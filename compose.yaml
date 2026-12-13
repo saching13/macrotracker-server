@@ -95,6 +95,7 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       WEB_ORIGINS: ${WEB_ORIGINS:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      FITNESS_ENABLED: ${FITNESS_ENABLED:-true}
       MCP_ENABLED: ${MCP_ENABLED:-true}
       MCP_WRITE_ENABLED: ${MCP_WRITE_ENABLED:-true}
       MCP_DESTROY_ENABLED: ${MCP_DESTROY_ENABLED:-false}
