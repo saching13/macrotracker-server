@@ -1,9 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { defineSyncDomain, MACRO_SYNC, SYNC_TABLES, syncRowSchemas } from '@macrotracker/shared';
+import {
+  defineSyncDomain,
+  FITNESS_SYNC,
+  FITNESS_TABLES,
+  MACRO_SYNC,
+  SYNC_TABLES,
+  syncRowSchemas,
+} from '@macrotracker/shared';
 import { describe, expect, it } from 'vitest';
 import * as s from '../../src/db/schema.js';
 import {
   disjoint,
+  FITNESS_DOMAIN,
   MACRO_DOMAIN,
   Rejection,
   SYNC_DOMAINS,
@@ -22,10 +30,12 @@ const probeDef = defineSyncDomain({
 const PROBE = syncDomain(probeDef, { weight_entries: s.weightEntries });
 
 describe('sync domain registry', () => {
-  it('serves macro, with exactly the app’s synced tables', () => {
-    expect(SYNC_DOMAINS.map((d) => d.def.name)).toEqual(['macro']);
+  it('serves macro and fitness, each with exactly its app’s synced tables', () => {
+    expect(SYNC_DOMAINS.map((d) => d.def.name)).toEqual(['macro', 'fitness']);
     expect(MACRO_DOMAIN.def).toBe(MACRO_SYNC);
     expect([...MACRO_DOMAIN.specs.keys()]).toEqual(SYNC_TABLES);
+    expect(FITNESS_DOMAIN.def).toBe(FITNESS_SYNC);
+    expect([...FITNESS_DOMAIN.specs.keys()]).toEqual(FITNESS_TABLES);
   });
 
   it('refuses domains that repeat a name or share a table', () => {

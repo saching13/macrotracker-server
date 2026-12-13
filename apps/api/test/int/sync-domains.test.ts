@@ -45,7 +45,7 @@ async function device() {
   const u = await createUser();
   const headers = bearer((await session(app, u)).access_token);
   const call = (domain: string) => ({
-    push: (table: string, row: Record<string, unknown>, schema: number) =>
+    push: (table: string, row: Record<string, unknown>, schema: number, changeId = randomUUID()) =>
       app.inject({
         method: 'POST',
         url: `/${domain}/v1/sync/push`,
@@ -55,7 +55,7 @@ async function device() {
           client_now: new Date().toISOString(),
           changes: [
             {
-              change_id: randomUUID(),
+              change_id: changeId,
               table,
               id: keyOf(table as SyncTable, row),
               op: 'insert',
@@ -144,6 +144,35 @@ describe('sync domains', () => {
     const boot = await d.probe.bootstrap('weight_entries', weight, 1);
     expect(boot.json()).toMatchObject({ inserted: 1, rejected: [], rev: 1 });
     expect((await d.probe.pull()).changes.map((c) => c.table)).toEqual(['weight_entries']);
+  });
+
+  it('keeps change receipts per domain', async () => {
+    const d = await device();
+    const changeId = randomUUID();
+    const first = await d.macro.push(
+      'weight_entries',
+      sampleRow('weight_entries'),
+      SYNC_SCHEMA.max,
+      changeId,
+    );
+    expect(first.json<SyncPushResponse<string>>().results[0]).toMatchObject({
+      result: 'applied',
+      duplicate: false,
+    });
+
+    // The same change id in another domain is a different change, not a replay.
+    const weight = sampleRow('weight_entries');
+    const other = await d.probe.push('weight_entries', weight, 1, changeId);
+    expect(other.json<SyncPushResponse<string>>().results[0]).toMatchObject({
+      result: 'applied',
+      duplicate: false,
+      rev: 2,
+    });
+    expect((await d.probe.pull(1)).changes.map((c) => c.id)).toEqual([weight.id]);
+
+    // Within a domain a replay is still a duplicate.
+    const again = await d.probe.push('weight_entries', weight, 1, changeId);
+    expect(again.json<SyncPushResponse<string>>().results[0]).toMatchObject({ duplicate: true, rev: 2 });
   });
 
   it('rejects server writes to tables outside the domain', async () => {

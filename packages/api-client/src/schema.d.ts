@@ -1137,6 +1137,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         put?: never;
@@ -1220,6 +1229,15 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1269,7 +1287,25 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1352,6 +1388,337 @@ export interface paths {
                 };
                 /** @description Default Response */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/sync/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Account and server identity, current rev
+         * @description Called when the app connects, to decide between uploading its data, merging, or replacing it.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SyncStatus"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/sync/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send local changes
+         * @description Each change gets its own result. Retrying a change id is harmless. Stale and duplicate results carry the row's current server state.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        schema_version: number;
+                        /** Format: date-time */
+                        client_now: string;
+                        changes: {
+                            /** Format: uuid */
+                            change_id: string;
+                            /** @enum {string} */
+                            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings";
+                            id: string;
+                            /** @enum {string} */
+                            op: "insert" | "update" | "delete";
+                            /** Format: date-time */
+                            changed_at: string;
+                            /** @description The row as the app stores it (snake_case columns); see packages/shared/src/sync/rows.ts. */
+                            row?: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitnessSyncPushResponse"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/sync/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fetch changes after a rev
+         * @description Returns the current state of each row changed after `since`, in rev order. 409 `cursor_ahead` means the server is behind the app (restored from a backup); pull again from 0.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    since?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitnessSyncPullResponse"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/sync/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload an app's existing data on first connect
+         * @description Adds rows the server doesn't have; rows it already has (or has deleted) keep the server's version. Send in batches, then pull from 0.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        schema_version: number;
+                        rows: {
+                            /** @enum {string} */
+                            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings";
+                            /** @description The row as the app stores it (snake_case columns); see packages/shared/src/sync/rows.ts. */
+                            row: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SyncBootstrapResponse"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2769,6 +3136,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fitness/v1/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The shared exercise catalog
+         * @description About 900 exercises from free-exercise-db (public domain), with Hevy’s exercise types, equipment and muscle groups. Cache it with its `version`: pass that back as `?version=` and an unchanged catalog comes back as `unchanged: true` with no exercises.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    version?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CatalogResponse"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export all fitness data (JSON)
+         * @description Every fitness row in the account, by table, in the shape sync uses. Deleted rows are left out.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitnessExport"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/connections": {
         parameters: {
             query?: never;
@@ -3176,6 +3668,250 @@ export interface components {
             recipe_id: string;
             foods_created: number;
         };
+        FitnessSyncRowStateInput: {
+            /** @enum {string} */
+            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings";
+            id: string;
+            rev: number;
+            changed_at: string;
+            deleted: boolean;
+            /** @description The row as the app stores it (snake_case columns); see packages/shared/src/sync/rows.ts. */
+            row?: {
+                [key: string]: unknown;
+            };
+        };
+        FitnessSyncResultInput: {
+            /** Format: uuid */
+            change_id: string;
+            /** @enum {string} */
+            result: "applied" | "stale" | "rejected";
+            duplicate: boolean;
+            rev?: number;
+            current?: components["schemas"]["FitnessSyncRowStateInput"] | null;
+            error?: {
+                code: string;
+                message: string;
+            };
+        };
+        FitnessSyncPushResponseInput: {
+            results: components["schemas"]["FitnessSyncResultInput"][];
+            rev: number;
+            server_now: string;
+        };
+        FitnessSyncPullResponseInput: {
+            changes: components["schemas"]["FitnessSyncRowStateInput"][];
+            next: number;
+            has_more: boolean;
+            server_now: string;
+        };
+        CatalogExerciseInput: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            type: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+            /** @enum {string} */
+            equipment: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+            /** @enum {string} */
+            primary_muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            secondary_muscles: ("abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other")[];
+            aliases: string[];
+            category: string;
+            instructions: string[];
+        };
+        CatalogResponseInput: {
+            version: string;
+            unchanged: boolean;
+            exercises: components["schemas"]["CatalogExerciseInput"][];
+        };
+        FitnessExportInput: {
+            exported_at: string;
+            schema_version: number;
+            tables: {
+                fit_exercises: {
+                    id: string;
+                    title: string;
+                    /** @enum {string} */
+                    type: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+                    /** @enum {string} */
+                    equipment: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+                    /** @enum {string} */
+                    primary_muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+                    secondary_muscles: ("abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other")[];
+                    aliases: string[];
+                    notes: string | null;
+                    pinned_note: string | null;
+                    warmup_scheme: {
+                        percent: number | null;
+                        reps: number;
+                    }[] | null;
+                    /** @enum {string} */
+                    source: "custom" | "hevy" | "strong" | "fitnotes";
+                    catalog_id: string | null;
+                    archived: boolean;
+                }[];
+                fit_routine_folders: {
+                    id: string;
+                    title: string;
+                    position: number;
+                }[];
+                fit_routines: {
+                    id: string;
+                    folder_id: string | null;
+                    title: string;
+                    notes: string | null;
+                    position: number;
+                }[];
+                fit_routine_exercises: {
+                    id: string;
+                    routine_id: string;
+                    exercise_id: string;
+                    alternates: string[];
+                    position: number;
+                    superset_group: number | null;
+                    rest_seconds: number | null;
+                    notes: string | null;
+                    progression: {
+                        /** @enum {string} */
+                        rule: "linear" | "greyskull" | "double" | "triple" | "time";
+                        increment: number;
+                        /** @enum {string} */
+                        increment_unit: "kg" | "lb" | "s";
+                        stall_limit: number;
+                        deload_percent: number;
+                    } | null;
+                }[];
+                fit_routine_sets: {
+                    id: string;
+                    routine_exercise_id: string;
+                    position: number;
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    reps_min: number | null;
+                    reps_max: number | null;
+                    weight_kg: number | null;
+                    duration_s: number | null;
+                    distance_m: number | null;
+                    rpe_target: number | null;
+                    rir_target: number | null;
+                }[];
+                fit_workouts: {
+                    id: string;
+                    routine_id: string | null;
+                    schedule_slot: string | null;
+                    title: string;
+                    notes: string | null;
+                    /** Format: date-time */
+                    started_at: string;
+                    ended_at: string | null;
+                    /** Format: date */
+                    local_date: string;
+                }[];
+                fit_workout_exercises: {
+                    id: string;
+                    workout_id: string;
+                    exercise_id: string;
+                    exercise_title: string;
+                    substituted_for: string | null;
+                    position: number;
+                    superset_group: number | null;
+                    notes: string | null;
+                }[];
+                fit_workout_sets: {
+                    id: string;
+                    workout_exercise_id: string;
+                    position: number;
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    weight_kg: number | null;
+                    reps: number | null;
+                    duration_s: number | null;
+                    distance_m: number | null;
+                    rpe: number | null;
+                    rir: number | null;
+                    custom_metric: number | null;
+                    completed_at: string | null;
+                    target_weight_kg: number | null;
+                    target_reps: number | null;
+                    target_reason: string | null;
+                }[];
+                fit_body_measurements: {
+                    id: string;
+                    /** Format: date */
+                    date: string;
+                    bf_percent: number | null;
+                    lean_mass_kg: number | null;
+                    neck_cm: number | null;
+                    shoulder_cm: number | null;
+                    chest_cm: number | null;
+                    left_bicep_cm: number | null;
+                    right_bicep_cm: number | null;
+                    left_forearm_cm: number | null;
+                    right_forearm_cm: number | null;
+                    abdomen_cm: number | null;
+                    waist_cm: number | null;
+                    hips_cm: number | null;
+                    left_thigh_cm: number | null;
+                    right_thigh_cm: number | null;
+                    left_calf_cm: number | null;
+                    right_calf_cm: number | null;
+                }[];
+                fit_progress_photos: {
+                    id: string;
+                    /** Format: date */
+                    date: string;
+                    /** @enum {string} */
+                    pose: "front" | "side" | "back" | "other";
+                    blob_sha256: string;
+                    width: number;
+                    height: number;
+                    /** @enum {string} */
+                    content_type: "image/jpeg" | "image/webp";
+                    note: string | null;
+                }[];
+                fit_schedule: {
+                    id: string;
+                    /** @enum {string} */
+                    mode: "weekly" | "rotation";
+                    /** @enum {string} */
+                    week_start: "mon" | "sun";
+                    slots: {
+                        slot: number;
+                        routine_id: string | null;
+                    }[];
+                    active: boolean;
+                }[];
+                fit_schedule_moves: {
+                    id: string;
+                    /** Format: date */
+                    from_date: string;
+                    /** Format: date */
+                    to_date: string;
+                }[];
+                fit_settings: {
+                    /** @constant */
+                    id: "me";
+                    modules: {
+                        [key: string]: boolean;
+                    };
+                    /** @enum {string} */
+                    unit_weight: "kg" | "lb";
+                    /** @enum {string} */
+                    unit_distance: "km" | "mi";
+                    /** @enum {string} */
+                    unit_length: "cm" | "in";
+                    weight_step: number;
+                    /** @enum {string} */
+                    weight_step_unit: "kg" | "lb";
+                    warmup_scheme: {
+                        percent: number | null;
+                        reps: number;
+                    }[] | null;
+                    goal_weight_min_kg: number | null;
+                    goal_weight_max_kg: number | null;
+                    default_rest_seconds: number | null;
+                }[];
+            };
+        };
         ConnectionInput: {
             /** Format: uuid */
             id: string;
@@ -3505,6 +4241,250 @@ export interface components {
         LibraryCopy: {
             recipe_id: string;
             foods_created: number;
+        };
+        FitnessSyncRowState: {
+            /** @enum {string} */
+            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings";
+            id: string;
+            rev: number;
+            changed_at: string;
+            deleted: boolean;
+            /** @description The row as the app stores it (snake_case columns); see packages/shared/src/sync/rows.ts. */
+            row?: {
+                [key: string]: unknown;
+            };
+        };
+        FitnessSyncResult: {
+            /** Format: uuid */
+            change_id: string;
+            /** @enum {string} */
+            result: "applied" | "stale" | "rejected";
+            duplicate: boolean;
+            rev?: number;
+            current?: components["schemas"]["FitnessSyncRowState"] | null;
+            error?: {
+                code: string;
+                message: string;
+            };
+        };
+        FitnessSyncPushResponse: {
+            results: components["schemas"]["FitnessSyncResult"][];
+            rev: number;
+            server_now: string;
+        };
+        FitnessSyncPullResponse: {
+            changes: components["schemas"]["FitnessSyncRowState"][];
+            next: number;
+            has_more: boolean;
+            server_now: string;
+        };
+        CatalogExercise: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            type: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+            /** @enum {string} */
+            equipment: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+            /** @enum {string} */
+            primary_muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            secondary_muscles: ("abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other")[];
+            aliases: string[];
+            category: string;
+            instructions: string[];
+        };
+        CatalogResponse: {
+            version: string;
+            unchanged: boolean;
+            exercises: components["schemas"]["CatalogExercise"][];
+        };
+        FitnessExport: {
+            exported_at: string;
+            schema_version: number;
+            tables: {
+                fit_exercises: {
+                    id: string;
+                    title: string;
+                    /** @enum {string} */
+                    type: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+                    /** @enum {string} */
+                    equipment: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+                    /** @enum {string} */
+                    primary_muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+                    secondary_muscles: ("abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other")[];
+                    aliases: string[];
+                    notes: string | null;
+                    pinned_note: string | null;
+                    warmup_scheme: {
+                        percent: number | null;
+                        reps: number;
+                    }[] | null;
+                    /** @enum {string} */
+                    source: "custom" | "hevy" | "strong" | "fitnotes";
+                    catalog_id: string | null;
+                    archived: boolean;
+                }[];
+                fit_routine_folders: {
+                    id: string;
+                    title: string;
+                    position: number;
+                }[];
+                fit_routines: {
+                    id: string;
+                    folder_id: string | null;
+                    title: string;
+                    notes: string | null;
+                    position: number;
+                }[];
+                fit_routine_exercises: {
+                    id: string;
+                    routine_id: string;
+                    exercise_id: string;
+                    alternates: string[];
+                    position: number;
+                    superset_group: number | null;
+                    rest_seconds: number | null;
+                    notes: string | null;
+                    progression: {
+                        /** @enum {string} */
+                        rule: "linear" | "greyskull" | "double" | "triple" | "time";
+                        increment: number;
+                        /** @enum {string} */
+                        increment_unit: "kg" | "lb" | "s";
+                        stall_limit: number;
+                        deload_percent: number;
+                    } | null;
+                }[];
+                fit_routine_sets: {
+                    id: string;
+                    routine_exercise_id: string;
+                    position: number;
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    reps_min: number | null;
+                    reps_max: number | null;
+                    weight_kg: number | null;
+                    duration_s: number | null;
+                    distance_m: number | null;
+                    rpe_target: number | null;
+                    rir_target: number | null;
+                }[];
+                fit_workouts: {
+                    id: string;
+                    routine_id: string | null;
+                    schedule_slot: string | null;
+                    title: string;
+                    notes: string | null;
+                    /** Format: date-time */
+                    started_at: string;
+                    ended_at: string | null;
+                    /** Format: date */
+                    local_date: string;
+                }[];
+                fit_workout_exercises: {
+                    id: string;
+                    workout_id: string;
+                    exercise_id: string;
+                    exercise_title: string;
+                    substituted_for: string | null;
+                    position: number;
+                    superset_group: number | null;
+                    notes: string | null;
+                }[];
+                fit_workout_sets: {
+                    id: string;
+                    workout_exercise_id: string;
+                    position: number;
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    weight_kg: number | null;
+                    reps: number | null;
+                    duration_s: number | null;
+                    distance_m: number | null;
+                    rpe: number | null;
+                    rir: number | null;
+                    custom_metric: number | null;
+                    completed_at: string | null;
+                    target_weight_kg: number | null;
+                    target_reps: number | null;
+                    target_reason: string | null;
+                }[];
+                fit_body_measurements: {
+                    id: string;
+                    /** Format: date */
+                    date: string;
+                    bf_percent: number | null;
+                    lean_mass_kg: number | null;
+                    neck_cm: number | null;
+                    shoulder_cm: number | null;
+                    chest_cm: number | null;
+                    left_bicep_cm: number | null;
+                    right_bicep_cm: number | null;
+                    left_forearm_cm: number | null;
+                    right_forearm_cm: number | null;
+                    abdomen_cm: number | null;
+                    waist_cm: number | null;
+                    hips_cm: number | null;
+                    left_thigh_cm: number | null;
+                    right_thigh_cm: number | null;
+                    left_calf_cm: number | null;
+                    right_calf_cm: number | null;
+                }[];
+                fit_progress_photos: {
+                    id: string;
+                    /** Format: date */
+                    date: string;
+                    /** @enum {string} */
+                    pose: "front" | "side" | "back" | "other";
+                    blob_sha256: string;
+                    width: number;
+                    height: number;
+                    /** @enum {string} */
+                    content_type: "image/jpeg" | "image/webp";
+                    note: string | null;
+                }[];
+                fit_schedule: {
+                    id: string;
+                    /** @enum {string} */
+                    mode: "weekly" | "rotation";
+                    /** @enum {string} */
+                    week_start: "mon" | "sun";
+                    slots: {
+                        slot: number;
+                        routine_id: string | null;
+                    }[];
+                    active: boolean;
+                }[];
+                fit_schedule_moves: {
+                    id: string;
+                    /** Format: date */
+                    from_date: string;
+                    /** Format: date */
+                    to_date: string;
+                }[];
+                fit_settings: {
+                    /** @constant */
+                    id: "me";
+                    modules: {
+                        [key: string]: boolean;
+                    };
+                    /** @enum {string} */
+                    unit_weight: "kg" | "lb";
+                    /** @enum {string} */
+                    unit_distance: "km" | "mi";
+                    /** @enum {string} */
+                    unit_length: "cm" | "in";
+                    weight_step: number;
+                    /** @enum {string} */
+                    weight_step_unit: "kg" | "lb";
+                    warmup_scheme: {
+                        percent: number | null;
+                        reps: number;
+                    }[] | null;
+                    goal_weight_min_kg: number | null;
+                    goal_weight_max_kg: number | null;
+                    default_rest_seconds: number | null;
+                }[];
+            };
         };
         Connection: {
             /** Format: uuid */

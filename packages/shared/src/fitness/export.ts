@@ -1,0 +1,20 @@
+import { z } from 'zod';
+import { fitnessRowSchemas, type FitnessTable } from '../sync/fitness-rows.js';
+
+/**
+ * `GET /fitness/v1/export`: every live fitness row of the account, by table,
+ * in the same shape sync uses. Deleted rows are left out. (CSV comes in F4.)
+ */
+export const fitnessExport = z
+  .object({
+    exported_at: z.string(),
+    /** The row shapes' version (FITNESS_SYNC_SCHEMA.max when exported). */
+    schema_version: z.number().int(),
+    tables: z.object(
+      Object.fromEntries(Object.entries(fitnessRowSchemas).map(([t, row]) => [t, z.array(row)])) as {
+        [K in FitnessTable]: z.ZodArray<(typeof fitnessRowSchemas)[K]>;
+      },
+    ),
+  })
+  .meta({ id: 'FitnessExport' });
+export type FitnessExport = z.infer<typeof fitnessExport>;

@@ -44,6 +44,8 @@ const configSchema = z.object({
     .default(5 * 1024 * 1024),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
 
+  /** The fitness API (/fitness/v1: sync, catalog, export). Off: no /fitness routes at all. */
+  FITNESS_ENABLED: flag(true),
   /** The MCP endpoint (/macro/mcp; /mcp still works) for AI agents, with personal access tokens. */
   MCP_ENABLED: flag(true),
   /** Lets agents log and edit (tokens also need mcp:write). */

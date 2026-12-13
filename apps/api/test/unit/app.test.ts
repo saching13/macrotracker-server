@@ -91,6 +91,35 @@ describe('meta and docs', () => {
   });
 });
 
+describe('FITNESS_ENABLED', () => {
+  const fitnessPaths = ['/fitness/v1/sync/status', '/fitness/v1/catalog', '/fitness/v1/export'];
+
+  it('serves /fitness by default (behind sign-in)', async () => {
+    for (const url of fitnessPaths) expect((await app.inject({ url })).statusCode, url).toBe(401);
+    const doc = (await app.inject({ url: '/v1/openapi.json' })).json();
+    expect(Object.keys(doc.paths)).toEqual(
+      expect.arrayContaining([...fitnessPaths, '/fitness/v1/sync/push', '/fitness/v1/sync/pull']),
+    );
+    expect(doc.components.schemas).toHaveProperty('FitnessSyncPushResponse');
+  });
+
+  it('when off, registers no /fitness routes at all', async () => {
+    const off = await buildApp({
+      config: { ...config, FITNESS_ENABLED: false },
+      database: fakeDatabase,
+      logger: false,
+    });
+    try {
+      for (const url of fitnessPaths) expect((await off.inject({ url })).statusCode, url).toBe(404);
+      const doc = (await off.inject({ url: '/v1/openapi.json' })).json();
+      expect(Object.keys(doc.paths).filter((p) => p.startsWith('/fitness'))).toEqual([]);
+      expect((await off.inject({ url: '/macro/v1/sync/status' })).statusCode).toBe(401);
+    } finally {
+      await off.close();
+    }
+  });
+});
+
 describe('browser protections', () => {
   it('sends security headers', async () => {
     const res = await app.inject({ url: '/healthz' });

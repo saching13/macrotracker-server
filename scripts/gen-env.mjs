@@ -53,6 +53,8 @@ PUBLIC_URL=http://localhost:8080
 # Comma-separated browser origins allowed to call the API with credentials.
 WEB_ORIGINS=http://localhost:5173
 LOG_LEVEL=info
+# The fitness API (/fitness/v1). false: no /fitness routes at all.
+FITNESS_ENABLED=true
 # AI agents (MCP at /macro/mcp): on; logging and editing allowed; deleting off.
 MCP_ENABLED=true
 MCP_WRITE_ENABLED=true

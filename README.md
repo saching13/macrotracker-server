@@ -105,6 +105,7 @@ All settings come from the environment (`.env`); the API refuses to start if any
 | `API_BIND`, `API_PORT` | Where the API is published on the host (default `127.0.0.1:8080`).                         |
 | `LOG_LEVEL`            | `info` by default. Logs are JSON, carry `request_id`, and never include tokens or cookies. |
 | `SIGNUP`               | `invite` (default): admins invite people. `open`: anyone can create an account on the web. |
+| `FITNESS_ENABLED`      | `true` (default): serve the fitness API (`/fitness/v1`). `false`: no `/fitness` routes.    |
 
 ## API
 
@@ -172,6 +173,22 @@ For the web app and agents (`/macro/v1/*`; personal access tokens need `mcp:read
 - `status` and check-ins run the [engine](#engine) over the synced history, so they match the app.
 - The **USDA reference foods** (SR Legacy, 7,793 foods per 100 g) ship in `apps/api/data` and load on first boot. They
   have the same ids as the app's copy, so a food logged on the web is the one the phone already has.
+
+### Fitness
+
+The workout app's backend (`/fitness/v1`; off with `FITNESS_ENABLED=false`). The plan is
+[docs/fitness-server-plan.md](docs/fitness-server-plan.md). So far:
+
+- **Sync** at `/fitness/v1/sync/*`: the same protocol as the macro app, over the `fit_*` tables (exercises, routines
+  and folders, workouts with their exercises and sets, body measurements, progress photo records, schedule, settings).
+  One `rev` counter covers both apps; each app's pull sees only its own tables. Everything is stored in metric (kg, m,
+  s, cm); weights are totals as entered.
+- **Exercise catalog**: `GET /fitness/v1/catalog`, about 900 exercises from
+  [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain) with Hevy's exercise types, equipment
+  and muscle groups, plus aliases (Hevy's titles among them). Cache it by its `version`: `?version=` returns
+  `unchanged: true` while it still matches.
+- **Export**: `GET /fitness/v1/export`, every fitness row as JSON (signed-in sessions only). Deleting an account
+  removes its fitness data too.
 
 ### Shared recipe library
 
@@ -292,4 +309,5 @@ Set `BACKUP_UID`/`BACKUP_GID` to your user's ids so the files are yours (they're
 ## License
 
 [MIT](LICENSE). `apps/api/data/usda_sr_legacy.json.gz` is from USDA FoodData Central (SR Legacy, April 2018), which is
-in the public domain (CC0 1.0).
+in the public domain (CC0 1.0). The exercise catalog (`fixtures/fitness/free-exercise-db`) is from
+[free-exercise-db](https://github.com/yuhonas/free-exercise-db), dedicated to the public domain (The Unlicense).

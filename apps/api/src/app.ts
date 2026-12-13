@@ -23,13 +23,14 @@ import { authRoutes } from './routes/auth.js';
 import { pageRoutes } from './routes/pages.js';
 import { dataRoutes } from './routes/data.js';
 import { libraryRoutes } from './routes/library.js';
+import { fitnessRoutes } from './routes/fitness/index.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { oauthRoutes } from './routes/oauth.js';
 import { syncRoutes } from './routes/sync.js';
 import { webRoutes } from './routes/web.js';
 import { systemRoutes } from './routes/system.js';
 import { GoTrue } from './services/gotrue.js';
-import { SYNC_DOMAINS } from './services/sync.js';
+import { FITNESS_DOMAIN, SYNC_DOMAINS } from './services/sync.js';
 import { version } from './version.js';
 
 export interface Deps {
@@ -158,10 +159,12 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(accountRoutes, { prefix: '/v1' });
   await app.register(adminRoutes, { prefix: '/v1/admin' });
   for (const domain of SYNC_DOMAINS) {
+    if (domain === FITNESS_DOMAIN && !config.FITNESS_ENABLED) continue;
     await app.register(syncRoutes, { prefix: `/${domain.def.name}/v1/sync`, domain });
   }
   await app.register(dataRoutes, { prefix: '/macro/v1' });
   await app.register(libraryRoutes, { prefix: '/macro/v1/library' });
+  if (config.FITNESS_ENABLED) await app.register(fitnessRoutes, { prefix: '/fitness/v1' });
   await app.register(mcpRoutes, { config });
   await app.register(oauthRoutes, { config });
   await app.register(pageRoutes);

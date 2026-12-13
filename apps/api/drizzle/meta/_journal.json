@@ -57,6 +57,27 @@
       "when": 1793719248338,
       "tag": "0007_oauth_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797197212658,
+      "tag": "0008_sync_receipts_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797197411428,
+      "tag": "0009_fitness",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797197523629,
+      "tag": "0010_fit_catalog",
+      "breakpoints": true
     }
   ]
 }

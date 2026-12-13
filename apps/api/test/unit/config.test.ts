@@ -15,6 +15,8 @@ describe('config', () => {
     expect(c.PORT).toBe(8080);
     expect(c.PUBLIC_URL).toBe('https://mt.example.ts.net');
     expect(c.WEB_ORIGINS).toEqual(['http://a.test', 'http://b.test']);
+    expect(c.FITNESS_ENABLED).toBe(true);
+    expect(loadConfig({ ...base, FITNESS_ENABLED: 'false' }).FITNESS_ENABLED).toBe(false);
   });
 
   it('fails fast and names every bad setting', () => {

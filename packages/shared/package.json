@@ -19,6 +19,11 @@
       "types": "./dist/diary.d.ts",
       "default": "./dist/diary.js"
     },
+    "./fitness": {
+      "development": "./src/fitness/index.ts",
+      "types": "./dist/fitness/index.d.ts",
+      "default": "./dist/fitness/index.js"
+    },
     "./engine": {
       "development": "./src/engine/index.ts",
       "types": "./dist/engine/index.d.ts",

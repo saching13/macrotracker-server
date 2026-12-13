@@ -59,13 +59,27 @@ service (`make mobile-dev`).
 - **MCP tools (`routes/mcp.ts`) are thin wrappers over `DataService`**, never their own queries or writes. A tool is
   registered only when the caller's scopes and the `MCP_*_ENABLED` flags allow it; anything that changes or deletes
   takes `confirm: true`. Tool errors are `AppError`s returned as tool results, not protocol failures.
+- **Fitness (`/fitness/v1`, plan: `docs/fitness-server-plan.md`)** is its own sync domain (`FITNESS_SYNC` in
+  `packages/shared/src/sync/fitness-rows.ts`, `FITNESS_DOMAIN`; schema `FITNESS_SYNC_SCHEMA`), served only when
+  `FITNESS_ENABLED`. Its `fit_*` tables follow every synced-table rule above: the mobile app's SQLite tables mirror
+  them column for column, writes go through `services/sync.ts` (server-side ones via `SyncService.write` from
+  `services/fitness-data.ts`), and later columns are `.optional()`. Fitness rows travel as Drizzle objects (booleans,
+  JSON arrays and objects), not the Dart app's 0/1 and JSON text. `fit_catalog` is reference data (not synced), changed
+  only by a new seed migration from `fixtures/fitness/free-exercise-db` (`apps/api/scripts/gen-fit-catalog.ts`).
+- **`packages/shared/src/fitness` is shared by the server, web and mobile apps.** It stays pure (no I/O, no clock, no
+  React or Node APIs) so it runs in all three. A behavior change updates its golden fixtures in the same commit.
+- **Fitness units:** stored metric (`weight_kg`, `distance_m`, `duration_s`, `*_cm`). Weights are totals as entered (no
+  per-hand or per-side doubling). Conversions go through `units.ts` (mass units are `kg` / `lb`, as there). Stats
+  bucket by the workout's `local_date`, never UTC; `started_at` / `ended_at` are for duration and recovery.
+- **Progress photos never reach logs or MCP**, and EXIF is always stripped on upload.
 - Free and self-hostable only: no paid services, no SMTP requirement.
 
 ## Testing
 
 - `test/unit`: no database; `buildApp` with a fake `Database`.
 - `test/int`: real Postgres + GoTrue. Use `helpers.ts` (`createUser`, `session`, `owner` pool for arranging data).
-  Every new user-data table gets an RLS isolation test in `rls.test.ts`.
+  Every new user-data table gets an RLS isolation test in `rls.test.ts`. A new `fit_*` table needs a sample row in
+  `test/fixtures/fitness-rows.ts`; the RLS, sync, export and deletion tests iterate `FITNESS_TABLES`.
 - `sync-convergence.test.ts` is the sync protocol's safety net: seeded random edits on three devices must converge.
   Run a failing seed alone to debug it; don't loosen the assertions.
 - American English in code, comments and docs.
