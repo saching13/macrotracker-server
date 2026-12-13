@@ -6,3 +6,11 @@ packages:
 minimumReleaseAge: 10080
 onlyBuiltDependencies:
   - esbuild
+
+# The node service is Alpine (musl); the mobile-android build image is glibc.
+# Install both builds of native optional dependencies so one node_modules
+# serves both containers.
+supportedArchitectures:
+  os: [current]
+  cpu: [current]
+  libc: [current, musl, glibc]

@@ -1,0 +1,13 @@
+const preset = require('jest-expo/jest-preset');
+
+/** @type {import('jest').Config} */
+module.exports = {
+  preset: 'jest-expo',
+  testEnvironmentOptions: {
+    ...preset.testEnvironmentOptions,
+    // @macrotracker/shared's TypeScript sources (see metro.config.js).
+    customExportConditions: [...(preset.testEnvironmentOptions?.customExportConditions ?? []), 'development'],
+  },
+  // packages/shared imports `./x.js` meaning `./x.ts` (Node ESM style).
+  moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
+};

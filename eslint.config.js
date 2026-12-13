@@ -11,6 +11,11 @@ export default tseslint.config(
       'apps/api/drizzle/**',
       'apps/api/web/**',
       'apps/web/src/api/schema.d.ts',
+      'packages/api-client/src/schema.d.ts',
+      'apps/mobile/android/**',
+      'apps/mobile/ios/**',
+      'apps/mobile/.expo/**',
+      'apps/mobile/expo-env.d.ts',
       '**/playwright-report/**',
       '**/test-results/**',
     ],
@@ -26,8 +31,18 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**', 'apps/api/src/cli/**', 'apps/api/scripts/**'],
+    files: ['scripts/**', 'apps/api/src/cli/**', 'apps/api/scripts/**', 'packages/*/scripts/**'],
     rules: { 'no-console': 'off' },
+  },
+  {
+    // Metro, Babel and Jest load these as CommonJS.
+    files: ['apps/mobile/*.js'],
+    languageOptions: { sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
+    files: ['apps/mobile/__tests__/**'],
+    languageOptions: { globals: { ...globals.jest } },
   },
   {
     files: ['apps/api/public/**/*.js', 'apps/web/src/**'],

@@ -1,0 +1,25 @@
+{
+  "name": "@macrotracker/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The typed API client for the web and mobile apps, generated from openapi.json.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "gen:api": "openapi-typescript ../../openapi.json -o src/schema.d.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "vitest run",
+    "test:int": "echo 'no integration tests'"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.14.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "openapi-typescript": "7.13.0",
+    "typescript": "~6.0.0",
+    "vitest": "^5.0.0"
+  }
+}
