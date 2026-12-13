@@ -1,0 +1,838 @@
+{
+  "exercises": {
+    "bench": {
+      "title": "Bench Press (Barbell)",
+      "type": "weight_reps",
+      "primary_muscle": "chest",
+      "secondary_muscles": ["triceps", "shoulders"]
+    },
+    "squat": {
+      "title": "Squat (Barbell)",
+      "type": "weight_reps",
+      "primary_muscle": "quadriceps",
+      "secondary_muscles": ["glutes", "hamstrings"]
+    },
+    "deadlift": {
+      "title": "Deadlift (Barbell)",
+      "type": "weight_reps",
+      "primary_muscle": "hamstrings",
+      "secondary_muscles": ["glutes", "lower_back"]
+    },
+    "pullup": {
+      "title": "Pull Up",
+      "type": "bodyweight_reps",
+      "primary_muscle": "lats",
+      "secondary_muscles": ["biceps"]
+    },
+    "dip_assisted": {
+      "title": "Assisted Dip",
+      "type": "bodyweight_assisted_reps",
+      "primary_muscle": "triceps",
+      "secondary_muscles": ["chest"]
+    },
+    "plank": {
+      "title": "Plank",
+      "type": "duration",
+      "primary_muscle": "abdominals",
+      "secondary_muscles": []
+    },
+    "run": {
+      "title": "Running",
+      "type": "distance_duration",
+      "primary_muscle": "cardio",
+      "secondary_muscles": []
+    },
+    "curl": {
+      "title": "Bicep Curl (Dumbbell)",
+      "type": "weight_reps",
+      "primary_muscle": "biceps",
+      "secondary_muscles": ["forearms"]
+    }
+  },
+  "body_weights": [
+    {
+      "date": "2026-10-01",
+      "weight_kg": 80
+    },
+    {
+      "date": "2026-10-20",
+      "weight_kg": 81.5
+    },
+    {
+      "date": "2026-10-20",
+      "weight_kg": 81
+    },
+    {
+      "date": "2026-11-15",
+      "weight_kg": 80.5
+    }
+  ],
+  "profile": {
+    "sex": "male",
+    "birth_date": "1980-06-15"
+  },
+  "nutrition": [
+    {
+      "date": "2026-12-07",
+      "kcal": 2600,
+      "protein_g": 180,
+      "partial": false
+    },
+    {
+      "date": "2026-12-08",
+      "kcal": 2800,
+      "protein_g": 190,
+      "partial": false
+    },
+    {
+      "date": "2026-12-09",
+      "kcal": 2200,
+      "protein_g": 150,
+      "partial": false
+    },
+    {
+      "date": "2026-12-06",
+      "kcal": 1200,
+      "protein_g": 60,
+      "partial": true
+    },
+    {
+      "date": "2026-11-30",
+      "kcal": 2100,
+      "protein_g": 140,
+      "partial": false
+    }
+  ],
+  "query": {
+    "today": "2026-12-10",
+    "now": "2026-12-09T08:00:00Z",
+    "from": "2026-10-01",
+    "to": "2026-12-31"
+  },
+  "workouts": [
+    {
+      "id": "w01",
+      "title": "Push",
+      "started_at": "2026-10-05T17:00:00Z",
+      "ended_at": "2026-10-05T18:10:00Z",
+      "local_date": "2026-10-05",
+      "exercises": [
+        {
+          "exercise_id": "bench",
+          "title": "Bench Press (Barbell)",
+          "position": 0,
+          "sets": [
+            {
+              "id": "s1",
+              "type": "warmup",
+              "weight_kg": 40,
+              "reps": 10,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s2",
+              "type": "normal",
+              "weight_kg": 80,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            },
+            {
+              "id": "s3",
+              "type": "normal",
+              "weight_kg": 80,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 2
+            },
+            {
+              "id": "s4",
+              "type": "normal",
+              "weight_kg": 80,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 3
+            }
+          ]
+        },
+        {
+          "exercise_id": "squat",
+          "title": "Squat (Barbell)",
+          "position": 1,
+          "sets": [
+            {
+              "id": "s5",
+              "type": "normal",
+              "weight_kg": 100,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s6",
+              "type": "normal",
+              "weight_kg": 100,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            },
+            {
+              "id": "s7",
+              "type": "normal",
+              "weight_kg": 100,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w02",
+      "title": "Pull",
+      "started_at": "2026-10-08T17:00:00Z",
+      "ended_at": "2026-10-08T18:00:00Z",
+      "local_date": "2026-10-08",
+      "exercises": [
+        {
+          "exercise_id": "deadlift",
+          "title": "Deadlift (Barbell)",
+          "position": 0,
+          "sets": [
+            {
+              "id": "s8",
+              "type": "warmup",
+              "weight_kg": 60,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s9",
+              "type": "normal",
+              "weight_kg": 140,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            }
+          ]
+        },
+        {
+          "exercise_id": "pullup",
+          "title": "Pull Up",
+          "position": 1,
+          "sets": [
+            {
+              "id": "s10",
+              "type": "normal",
+              "weight_kg": null,
+              "reps": 10,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s11",
+              "type": "normal",
+              "weight_kg": 10,
+              "reps": 6,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            }
+          ]
+        },
+        {
+          "exercise_id": "plank",
+          "title": "Plank",
+          "position": 2,
+          "sets": [
+            {
+              "id": "s12",
+              "type": "normal",
+              "weight_kg": null,
+              "reps": null,
+              "duration_s": 60,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s13",
+              "type": "normal",
+              "weight_kg": null,
+              "reps": null,
+              "duration_s": 90,
+              "distance_m": null,
+              "position": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w03",
+      "title": "Push",
+      "started_at": "2026-10-12T17:00:00Z",
+      "ended_at": "2026-10-12T18:15:00Z",
+      "local_date": "2026-10-12",
+      "exercises": [
+        {
+          "exercise_id": "bench",
+          "title": "Bench Press (Barbell)",
+          "position": 0,
+          "sets": [
+            {
+              "id": "s14",
+              "type": "normal",
+              "weight_kg": 82.5,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s15",
+              "type": "normal",
+              "weight_kg": 82.5,
+              "reps": 7,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            },
+            {
+              "id": "s16",
+              "type": "dropset",
+              "weight_kg": 60,
+              "reps": 12,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 2
+            }
+          ]
+        },
+        {
+          "exercise_id": "squat",
+          "title": "Squat (Barbell)",
+          "position": 1,
+          "sets": [
+            {
+              "id": "s17",
+              "type": "normal",
+              "weight_kg": 105,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s18",
+              "type": "normal",
+              "weight_kg": 105,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            }
+          ]
+        },
+        {
+          "exercise_id": "curl",
+          "title": "Bicep Curl (Dumbbell)",
+          "position": 2,
+          "sets": [
+            {
+              "id": "s19",
+              "type": "normal",
+              "weight_kg": 14,
+              "reps": 12,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s20",
+              "type": "normal",
+              "weight_kg": 14,
+              "reps": 10,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w04",
+      "title": "Cardio and dips",
+      "started_at": "2026-10-15T07:00:00Z",
+      "ended_at": "2026-10-15T07:45:00Z",
+      "local_date": "2026-10-15",
+      "exercises": [
+        {
+          "exercise_id": "run",
+          "title": "Running",
+          "position": 0,
+          "sets": [
+            {
+              "id": "s21",
+              "type": "normal",
+              "weight_kg": null,
+              "reps": null,
+              "duration_s": 1500,
+              "distance_m": 5000,
+              "position": 0
+            }
+          ]
+        },
+        {
+          "exercise_id": "dip_assisted",
+          "title": "Assisted Dip",
+          "position": 1,
+          "sets": [
+            {
+              "id": "s22",
+              "type": "normal",
+              "weight_kg": 20,
+              "reps": 10,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s23",
+              "type": "normal",
+              "weight_kg": 20,
+              "reps": 10,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            }
+          ]
+        },
+        {
+          "exercise_id": "pullup",
+          "title": "Pull Up",
+          "position": 2,
+          "sets": [
+            {
+              "id": "s24",
+              "type": "normal",
+              "weight_kg": null,
+              "reps": 12,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w05",
+      "title": "Heavy bench",
+      "started_at": "2026-10-19T17:00:00Z",
+      "ended_at": "2026-10-19T18:00:00Z",
+      "local_date": "2026-10-19",
+      "exercises": [
+        {
+          "exercise_id": "bench",
+          "title": "Bench Press (Barbell)",
+          "position": 0,
+          "sets": [
+            {
+              "id": "s25",
+              "type": "normal",
+              "weight_kg": 85,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s26",
+              "type": "normal",
+              "weight_kg": 85,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            },
+            {
+              "id": "s27",
+              "type": "normal",
+              "weight_kg": 85,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 2
+            }
+          ]
+        },
+        {
+          "exercise_id": "curl",
+          "title": "Bicep Curl (Dumbbell)",
+          "position": 1,
+          "sets": [
+            {
+              "id": "s28",
+              "type": "normal",
+              "weight_kg": 15,
+              "reps": 10,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            }
+          ]
+        },
+        {
+          "exercise_id": "bench",
+          "title": "Bench Press (Barbell)",
+          "position": 2,
+          "sets": [
+            {
+              "id": "s29",
+              "type": "normal",
+              "weight_kg": 70,
+              "reps": 10,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w06",
+      "title": "Late squat",
+      "started_at": "2026-11-01T23:30:00-05:00",
+      "ended_at": "2026-11-02T00:30:00-05:00",
+      "local_date": "2026-11-01",
+      "exercises": [
+        {
+          "exercise_id": "squat",
+          "title": "Squat (Barbell)",
+          "position": 0,
+          "sets": [
+            {
+              "id": "s30",
+              "type": "warmup",
+              "weight_kg": 60,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s31",
+              "type": "normal",
+              "weight_kg": 110,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            },
+            {
+              "id": "s32",
+              "type": "failure",
+              "weight_kg": 110,
+              "reps": 3,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w07",
+      "title": "Pull",
+      "started_at": "2026-11-02T17:00:00Z",
+      "ended_at": "2026-11-02T18:05:00Z",
+      "local_date": "2026-11-02",
+      "exercises": [
+        {
+          "exercise_id": "deadlift",
+          "title": "Deadlift (Barbell)",
+          "position": 0,
+          "sets": [
+            {
+              "id": "s33",
+              "type": "normal",
+              "weight_kg": 150,
+              "reps": 3,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s34",
+              "type": "rest_pause",
+              "weight_kg": 130,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            }
+          ]
+        },
+        {
+          "exercise_id": "plank",
+          "title": "Plank",
+          "position": 1,
+          "sets": [
+            {
+              "id": "s35",
+              "type": "normal",
+              "weight_kg": null,
+              "reps": null,
+              "duration_s": 120,
+              "distance_m": null,
+              "position": 0
+            }
+          ]
+        },
+        {
+          "exercise_id": "run",
+          "title": "Running",
+          "position": 2,
+          "sets": [
+            {
+              "id": "s36",
+              "type": "normal",
+              "weight_kg": null,
+              "reps": null,
+              "duration_s": 1900,
+              "distance_m": 6000,
+              "position": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w08",
+      "title": "Live",
+      "started_at": "2026-11-20T17:00:00Z",
+      "ended_at": null,
+      "local_date": "2026-11-20",
+      "exercises": [
+        {
+          "exercise_id": "bench",
+          "title": "Bench Press (Barbell)",
+          "position": 0,
+          "sets": [
+            {
+              "id": "s37",
+              "type": "normal",
+              "weight_kg": 87.5,
+              "reps": 3,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w09",
+      "title": "Arms",
+      "started_at": "2026-12-07T17:00:00Z",
+      "ended_at": "2026-12-07T17:40:00Z",
+      "local_date": "2026-12-07",
+      "exercises": [
+        {
+          "exercise_id": "squat",
+          "title": "Squat (Barbell)",
+          "position": 0,
+          "sets": [
+            {
+              "id": "s38",
+              "type": "warmup",
+              "weight_kg": 60,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s39",
+              "type": "warmup",
+              "weight_kg": 80,
+              "reps": 3,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            }
+          ]
+        },
+        {
+          "exercise_id": "curl",
+          "title": "Bicep Curl (Dumbbell)",
+          "position": 1,
+          "sets": [
+            {
+              "id": "s40",
+              "type": "normal",
+              "weight_kg": 16,
+              "reps": 10,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s41",
+              "type": "normal",
+              "weight_kg": 16,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            }
+          ]
+        },
+        {
+          "exercise_id": "ghost",
+          "title": "Gone",
+          "position": 2,
+          "sets": [
+            {
+              "id": "s42",
+              "type": "normal",
+              "weight_kg": 30,
+              "reps": 10,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w10",
+      "title": "Heavy day",
+      "started_at": "2026-12-08T17:00:00Z",
+      "ended_at": "2026-12-08T18:20:00Z",
+      "local_date": "2026-12-08",
+      "exercises": [
+        {
+          "exercise_id": "bench",
+          "title": "Bench Press (Barbell)",
+          "position": 0,
+          "sets": [
+            {
+              "id": "s43",
+              "type": "normal",
+              "weight_kg": 90,
+              "reps": 1,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s44",
+              "type": "normal",
+              "weight_kg": 80,
+              "reps": 10,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            }
+          ]
+        },
+        {
+          "exercise_id": "pullup",
+          "title": "Pull Up",
+          "position": 1,
+          "sets": [
+            {
+              "id": "s45",
+              "type": "normal",
+              "weight_kg": 20,
+              "reps": 5,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            }
+          ]
+        },
+        {
+          "exercise_id": "squat",
+          "title": "Squat (Barbell)",
+          "position": 2,
+          "sets": [
+            {
+              "id": "s46",
+              "type": "normal",
+              "weight_kg": 120,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 0
+            },
+            {
+              "id": "s47",
+              "type": "normal",
+              "weight_kg": 120,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 1
+            },
+            {
+              "id": "s48",
+              "type": "normal",
+              "weight_kg": 120,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 2
+            },
+            {
+              "id": "s49",
+              "type": "normal",
+              "weight_kg": 120,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 3
+            },
+            {
+              "id": "s50",
+              "type": "normal",
+              "weight_kg": 120,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 4
+            },
+            {
+              "id": "s51",
+              "type": "normal",
+              "weight_kg": 120,
+              "reps": 8,
+              "duration_s": null,
+              "distance_m": null,
+              "position": 5
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

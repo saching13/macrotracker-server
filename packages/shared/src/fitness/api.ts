@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fitnessRowId, fitnessRowSchemas } from '../sync/fitness-rows.js';
 import { CIRCUMFERENCES, EQUIPMENT, EXERCISE_SOURCES, EXERCISE_TYPES, MUSCLE_GROUPS } from './enums.js';
+import { workoutPr } from './stats-api.js';
 
 /**
  * `/fitness/v1` REST: exercises, routines, workouts and body measurements,
@@ -240,7 +241,11 @@ export const workout = rows.fit_workouts
   .extend({
     /** Seconds from start to end; null while live. */
     duration_s: z.number().nullable(),
+    /** Load × reps over working sets (body weight counted for bodyweight exercises). */
+    volume_kg: z.number(),
     exercises: z.array(workoutExercise),
+    /** The records this workout set against every earlier one (by start). Derived on every read, never stored. */
+    prs: z.array(workoutPr),
   })
   .meta({ id: 'FitWorkout' });
 export type Workout = z.infer<typeof workout>;
@@ -251,7 +256,12 @@ export const workoutCard = rows.fit_workouts
   .extend({
     duration_s: z.number().nullable(),
     exercise_count: z.number().int(),
+    /** Every set, warm-ups included. */
     set_count: z.number().int(),
+    /** Load × reps over working sets (body weight counted for bodyweight exercises). */
+    volume_kg: z.number(),
+    /** Records the workout set. */
+    pr_count: z.number().int(),
   })
   .meta({ id: 'FitWorkoutCard' });
 export type WorkoutCard = z.infer<typeof workoutCard>;
