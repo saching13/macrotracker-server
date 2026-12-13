@@ -40,6 +40,11 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
+    // Metro bundles assets through `require` (fonts, images).
+    files: ['apps/mobile/**/*.{ts,tsx}'],
+    rules: { '@typescript-eslint/no-require-imports': ['error', { allow: ['/assets/'] }] },
+  },
+  {
     files: ['apps/mobile/__tests__/**'],
     languageOptions: { globals: { ...globals.jest } },
   },

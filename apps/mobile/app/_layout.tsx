@@ -2,14 +2,16 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useAppFonts } from '../src/fonts';
 import { SessionProvider, useSession } from '../src/session';
 import { useTheme } from '../src/theme';
 import { Orb } from '../src/ui';
 
 function Root() {
   const { ready, signedIn } = useSession();
+  const fontsReady = useAppFonts();
   const { colors } = useTheme();
-  if (!ready) {
+  if (!ready || !fontsReady) {
     return (
       <View
         style={{

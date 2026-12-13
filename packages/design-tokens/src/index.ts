@@ -111,25 +111,31 @@ export const fontFamily = {
   css: "Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
 } as const;
 
-type Weight = '400' | '500' | '600' | '700';
+export type Weight = '400' | '500' | '600' | '700';
 export interface TextStyle {
+  /**
+   * The family's name. React Native picks the face by `fontWeight`; the app
+   * bundles one static face per weight (apps/mobile/assets/fonts).
+   */
+  fontFamily: typeof fontFamily.name;
   fontSize: number;
   fontWeight: Weight;
   lineHeight?: number;
 }
 
+const f = fontFamily.name;
 export const typography = {
   /** The large page title. */
-  largeTitle: { fontSize: 32, fontWeight: '700' },
+  largeTitle: { fontFamily: f, fontSize: 32, fontWeight: '700' },
   /** Section and sheet titles, and headline numbers. */
-  title: { fontSize: 20, fontWeight: '700' },
+  title: { fontFamily: f, fontSize: 20, fontWeight: '700' },
   /** The navigation bar's small title. */
-  headline: { fontSize: 17, fontWeight: '600' },
-  body: { fontSize: 16, fontWeight: '400', lineHeight: 22 },
+  headline: { fontFamily: f, fontSize: 17, fontWeight: '600' },
+  body: { fontFamily: f, fontSize: 16, fontWeight: '400', lineHeight: 22 },
   /** Footnotes, section headers and secondary details. */
-  footnote: { fontSize: 13, fontWeight: '400' },
+  footnote: { fontFamily: f, fontSize: 13, fontWeight: '400' },
   /** Tab bar labels. */
-  caption: { fontSize: 12, fontWeight: '400' },
+  caption: { fontFamily: f, fontSize: 12, fontWeight: '400' },
 } as const satisfies Record<string, TextStyle>;
 
 /** Section headers: uppercase, tracked out, secondary label color. */
