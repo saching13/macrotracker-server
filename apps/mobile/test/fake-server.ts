@@ -52,6 +52,25 @@ function check(table: string, row: Record<string, unknown>): string | null {
   if (table === 'fit_settings' && !ordered(row.goal_weight_min_kg, row.goal_weight_max_kg)) {
     return 'goal_weight_min_kg is more than goal_weight_max_kg';
   }
+  if (
+    table === 'fit_workouts' &&
+    typeof row.started_at === 'string' &&
+    typeof row.ended_at === 'string' &&
+    Date.parse(row.ended_at) < Date.parse(row.started_at)
+  ) {
+    return 'ended_at is before started_at';
+  }
+  if (table === 'fit_schedule_moves' && row.from_date === row.to_date) {
+    return 'from_date and to_date are the same day';
+  }
+  if (
+    table === 'fit_schedule' &&
+    row.mode === 'weekly' &&
+    Array.isArray(row.slots) &&
+    row.slots.some((x: { slot?: unknown }) => typeof x.slot !== 'number' || x.slot < 1 || x.slot > 7)
+  ) {
+    return 'weekly slots are ISO weekdays, 1 (Monday) to 7';
+  }
   return null;
 }
 
