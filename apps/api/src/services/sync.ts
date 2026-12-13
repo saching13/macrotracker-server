@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
-  SYNC_SCHEMA,
+  MACRO_SYNC,
   SYNCED_META_KEYS,
-  syncKeyColumn,
-  syncRowSchemas,
   USER_FOOD_SOURCES,
   type SyncBootstrapBody,
+  type SyncDomainDef,
   type SyncBootstrapResponse,
   type SyncChange,
   type SyncPullResponse,
@@ -29,8 +28,9 @@ const RECEIPT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SYNC_PROPS = new Set(['userId', 'rev', 'changedAt', 'deletedAt', 'updatedByDevice', 'schemaVersion']);
 
 interface Spec {
-  name: SyncTable;
+  name: string;
   table: PgTable;
+  row: z.ZodObject;
   cols: {
     userId: PgColumn;
     key: PgColumn;
@@ -43,9 +43,8 @@ interface Spec {
   props: [wire: string, prop: string][];
 }
 
-function spec(name: SyncTable, table: PgTable): Spec {
+function spec(name: string, table: PgTable, row: z.ZodObject, keyColumn: 'id' | 'key'): Spec {
   const all = getTableColumns(table) as Record<string, PgColumn>;
-  const keyColumn = syncKeyColumn(name);
   const col = (prop: string) => {
     const c = all[prop];
     if (!c) throw new Error(`${name} has no column ${prop}`);
@@ -54,6 +53,7 @@ function spec(name: SyncTable, table: PgTable): Spec {
   return {
     name,
     table,
+    row,
     cols: {
       userId: col('userId'),
       key: col(keyColumn),
@@ -68,28 +68,31 @@ function spec(name: SyncTable, table: PgTable): Spec {
   };
 }
 
-const SPECS: Record<SyncTable, Spec> = {
-  user_profile: spec('user_profile', s.userProfile),
-  weight_entries: spec('weight_entries', s.weightEntries),
-  body_metric_entries: spec('body_metric_entries', s.bodyMetricEntries),
-  foods: spec('foods', s.foods),
-  food_servings: spec('food_servings', s.foodServings),
-  recipes: spec('recipes', s.recipes),
-  recipe_items: spec('recipe_items', s.recipeItems),
-  log_entries: spec('log_entries', s.logEntries),
-  programs: spec('programs', s.programs),
-  goals: spec('goals', s.goals),
-  targets: spec('targets', s.targets),
-  app_meta: spec('app_meta', s.userMeta),
-};
-const ALL_SPECS = Object.values(SPECS);
+/**
+ * A sync domain as the server runs it: the shared definition (row schemas,
+ * schema versions, wire schemas) plus the Postgres table behind each synced
+ * table. Every domain shares the account's rev counter and lock, so writes
+ * across domains stay in one order; status, pull and bootstrap see only the
+ * domain's own tables.
+ */
+export interface SyncDomain<T extends string = string> {
+  def: SyncDomainDef<T>;
+  /** The domain's tables, by wire name. */
+  specs: ReadonlyMap<string, Spec>;
+  /** Domain rules beyond the row schema; throws a Rejection. */
+  check?: (table: string, input: Record<string, unknown>) => void;
+}
 
-type DbRow = Record<string, unknown>;
-
-export interface SyncActor {
-  userId: string;
-  /** The signed-in device; null for writes from the web app or agents. */
-  deviceId: string | null;
+export function syncDomain<T extends string>(
+  def: SyncDomainDef<T>,
+  tables: { readonly [K in T]: PgTable },
+  check?: (table: string, input: Record<string, unknown>) => void,
+): SyncDomain<T> {
+  const specs = new Map<string, Spec>();
+  for (const name of def.tables) {
+    specs.set(name, spec(name, tables[name], def.rows[name], def.keyColumn(name)));
+  }
+  return { def, specs, ...(check ? { check } : {}) };
 }
 
 /** A row the server won't store; reported per change instead of failing the push. */
@@ -102,16 +105,67 @@ export class Rejection extends Error {
   }
 }
 
-export function checkSchemaVersion(version: number): void {
-  if (version < SYNC_SCHEMA.min) {
-    throw conflict('app_update_required', `Update the app to sync (schema ${version} < ${SYNC_SCHEMA.min})`);
+/** The MacroTracker app's tables. */
+export const MACRO_DOMAIN: SyncDomain<SyncTable> = syncDomain(
+  MACRO_SYNC,
+  {
+    user_profile: s.userProfile,
+    weight_entries: s.weightEntries,
+    body_metric_entries: s.bodyMetricEntries,
+    foods: s.foods,
+    food_servings: s.foodServings,
+    recipes: s.recipes,
+    recipe_items: s.recipeItems,
+    log_entries: s.logEntries,
+    programs: s.programs,
+    goals: s.goals,
+    targets: s.targets,
+    app_meta: s.userMeta,
+  },
+  (table, input) => {
+    if (table === 'app_meta' && !(SYNCED_META_KEYS as readonly unknown[]).includes(input.key)) {
+      throw new Rejection('meta_key_not_synced', `app_meta key ${String(input.key)} stays on the device`);
+    }
+    if (
+      table === 'foods' &&
+      typeof input.source === 'string' &&
+      !(USER_FOOD_SOURCES as readonly string[]).includes(input.source)
+    ) {
+      throw new Rejection('reference_food', `${input.source} foods ship with the app and aren't synced`);
+    }
+  },
+);
+
+/** Every sync domain, each served at `/{name}/v1/sync/*`. A table belongs to one domain. */
+export const SYNC_DOMAINS: readonly SyncDomain[] = [MACRO_DOMAIN];
+
+type DbRow = Record<string, unknown>;
+
+export interface SyncActor {
+  userId: string;
+  /** The signed-in device; null for writes from the web app or agents. */
+  deviceId: string | null;
+}
+
+export function checkSchemaVersion(version: number, schema = MACRO_SYNC.schema): void {
+  if (version < schema.min) {
+    throw conflict('app_update_required', `Update the app to sync (schema ${version} < ${schema.min})`);
   }
-  if (version > SYNC_SCHEMA.max) {
+  if (version > schema.max) {
     throw conflict(
       'server_update_required',
-      `This server is older than the app (schema ${version} > ${SYNC_SCHEMA.max}); update the server`,
+      `This server is older than the app (schema ${version} > ${schema.max}); update the server`,
     );
   }
+}
+
+const notInDomain = (domain: SyncDomain, table: string) =>
+  new Rejection('unknown_table', `${table} isn't synced by ${domain.def.name}`);
+
+function specOf(domain: SyncDomain, table: string): Spec {
+  const sp = domain.specs.get(table);
+  if (!sp) throw notInDomain(domain, table);
+  return sp;
 }
 
 /**
@@ -119,23 +173,18 @@ export function checkSchemaVersion(version: number): void {
  * columns only, and only those present, so columns an older app doesn't know
  * keep their stored values).
  */
-function parseRow(sp: Spec, raw: unknown, expectedKey?: string): { key: string; values: DbRow } {
+function parseRow(
+  domain: SyncDomain,
+  sp: Spec,
+  raw: unknown,
+  expectedKey?: string,
+): { key: string; values: DbRow } {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new Rejection('invalid_row', 'row must be an object');
   }
   const input = raw as Record<string, unknown>;
-  if (sp.name === 'app_meta' && !(SYNCED_META_KEYS as readonly unknown[]).includes(input.key)) {
-    throw new Rejection('meta_key_not_synced', `app_meta key ${String(input.key)} stays on the device`);
-  }
-  if (
-    sp.name === 'foods' &&
-    typeof input.source === 'string' &&
-    !(USER_FOOD_SOURCES as readonly string[]).includes(input.source)
-  ) {
-    throw new Rejection('reference_food', `${input.source} foods ship with the app and aren't synced`);
-  }
-  const schema = syncRowSchemas[sp.name] as z.ZodObject;
-  const parsed = schema.safeParse(input);
+  domain.check?.(sp.name, input);
+  const parsed = sp.row.safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0]!;
     throw new Rejection('invalid_row', `${issue.path.join('.') || 'row'}: ${issue.message}`);
@@ -152,27 +201,37 @@ function parseRow(sp: Spec, raw: unknown, expectedKey?: string): { key: string; 
   return { key, values };
 }
 
-/** Validates a row as push and bootstrap do; throws a Rejection. */
-export const validateRow = (table: SyncTable, raw: unknown) => parseRow(SPECS[table], raw);
+/** Validates a row as push and bootstrap do (macro unless `domain` says otherwise); throws a Rejection. */
+export function validateRow<T extends string = SyncTable>(
+  table: T,
+  raw: unknown,
+  domain: SyncDomain<T> = MACRO_DOMAIN as unknown as SyncDomain<T>,
+) {
+  return parseRow(domain, specOf(domain, table), raw);
+}
 
 /** A synced table's Drizzle row in wire form (the app's column names). */
-export function wireRow(table: SyncTable, row: Record<string, unknown>): Record<string, unknown> {
+export function wireRow<T extends string = SyncTable>(
+  table: T,
+  row: Record<string, unknown>,
+  domain: SyncDomain<T> = MACRO_DOMAIN as unknown as SyncDomain<T>,
+): Record<string, unknown> {
   const wire: Record<string, unknown> = {};
-  for (const [name, prop] of SPECS[table].props) wire[name] = row[prop];
+  for (const [name, prop] of specOf(domain, table).props) wire[name] = row[prop];
   return wire;
 }
 
 /** A write made on the server (web app, agents), in wire form. */
-export interface ServerWrite {
-  table: SyncTable;
+export interface ServerWrite<T extends string = SyncTable> {
+  table: T;
   id: string;
   op: 'insert' | 'update' | 'delete';
   row?: Record<string, unknown>;
 }
 
-function toState(sp: Spec, row: DbRow): SyncRowState {
+function toState(sp: Spec, row: DbRow): SyncRowState<string> {
   const deleted = row.deletedAt != null;
-  const state: SyncRowState = {
+  const state: SyncRowState<string> = {
     table: sp.name,
     id: String(row[sp.keyColumn]),
     rev: Number(row.rev),
@@ -187,7 +246,12 @@ function toState(sp: Spec, row: DbRow): SyncRowState {
   return state;
 }
 
-async function readState(tx: Tx, sp: Spec, userId: string, key: string): Promise<SyncRowState | null> {
+async function readState(
+  tx: Tx,
+  sp: Spec,
+  userId: string,
+  key: string,
+): Promise<SyncRowState<string> | null> {
   const [row] = await tx
     .select()
     .from(sp.table)
@@ -223,11 +287,20 @@ export function serverTime(changedAt: string, clientNow: string, now: Date): Dat
   return new Date(Math.min(Date.parse(changedAt) + offset, now.getTime()));
 }
 
-export class SyncService {
+/**
+ * Sync for one domain (macro unless given). Every domain locks and advances
+ * the same per-account rev counter.
+ */
+export class SyncService<T extends string = SyncTable> {
+  private readonly domain: SyncDomain;
+
   constructor(
     private readonly db: Db,
     private readonly clock: () => Date = () => new Date(),
-  ) {}
+    domain: SyncDomain<T> = MACRO_DOMAIN as unknown as SyncDomain<T>,
+  ) {
+    this.domain = domain;
+  }
 
   async status(actor: SyncActor): Promise<SyncStatus> {
     return withContext(
@@ -237,7 +310,7 @@ export class SyncService {
         const [info] = await tx.select().from(s.serverInfo);
         if (!info) throw new AppError(500, 'server_not_initialized', 'Server identity is missing');
         let empty = true;
-        for (const sp of ALL_SPECS) {
+        for (const sp of this.domain.specs.values()) {
           const live = await tx
             .select({ one: sql`1` })
             .from(sp.table)
@@ -253,7 +326,7 @@ export class SyncService {
           server_id: info.serverId,
           rev: await readCounter(tx, actor.userId),
           empty,
-          schema: { min: SYNC_SCHEMA.min, max: SYNC_SCHEMA.max },
+          schema: { min: this.domain.def.schema.min, max: this.domain.def.schema.max },
           server_now: this.clock().toISOString(),
         };
       },
@@ -261,8 +334,8 @@ export class SyncService {
     );
   }
 
-  async push(actor: SyncActor, body: SyncPushBody): Promise<SyncPushResponse> {
-    checkSchemaVersion(body.schema_version);
+  async push(actor: SyncActor, body: SyncPushBody<T>): Promise<SyncPushResponse<T>> {
+    checkSchemaVersion(body.schema_version, this.domain.def.schema);
     const now = this.clock();
     return withContext(this.db, { userId: actor.userId }, async (tx) => {
       let rev = await lockCounter(tx, actor.userId);
@@ -287,9 +360,20 @@ export class SyncService {
             ).map((r) => [r.changeId, r]),
       );
 
-      const results: SyncResult[] = [];
+      const results: SyncResult<string>[] = [];
       for (const change of body.changes) {
-        const sp = SPECS[change.table];
+        const sp = this.domain.specs.get(change.table);
+        if (!sp) {
+          // The routes' schemas already limit tables to the domain's; this guards server writes.
+          const { code, message } = notInDomain(this.domain, change.table);
+          results.push({
+            change_id: change.change_id,
+            result: 'rejected',
+            duplicate: false,
+            error: { code, message },
+          });
+          continue;
+        }
         const earlier = seen.get(change.change_id);
         if (earlier) {
           results.push({
@@ -320,7 +404,7 @@ export class SyncService {
       }
 
       await saveCounter(tx, actor.userId, rev);
-      return { results, rev, server_now: now.toISOString() };
+      return { results: results as SyncResult<T>[], rev, server_now: now.toISOString() };
     });
   }
 
@@ -328,11 +412,11 @@ export class SyncService {
     tx: Tx,
     sp: Spec,
     actor: SyncActor,
-    change: SyncChange,
-    body: SyncPushBody,
+    change: SyncChange<string>,
+    body: SyncPushBody<string>,
     now: Date,
     nextRev: () => number,
-  ): Promise<SyncResult> {
+  ): Promise<SyncResult<string>> {
     const base = { change_id: change.change_id, duplicate: false };
     const changedAt = serverTime(change.changed_at, body.client_now, now);
     const stamp = {
@@ -371,7 +455,7 @@ export class SyncService {
     }
     let parsed: { key: string; values: DbRow };
     try {
-      parsed = parseRow(sp, change.row, change.id);
+      parsed = parseRow(this.domain, sp, change.row, change.id);
     } catch (err) {
       if (!(err instanceof Rejection)) throw err;
       return { ...base, result: 'rejected', error: { code: err.code, message: err.message } };
@@ -399,21 +483,16 @@ export class SyncService {
   }
 
   /**
-   * Current state of every row changed after `since`, oldest first. One
-   * repeatable-read snapshot covers all tables, so a page never mixes before
-   * and after a concurrent push.
-   */
-  /**
    * Writes made on the server (web app, agents): stamped with the server's
    * clock and applied exactly like a phone's push, so every synced write
    * takes the account's next rev and reaches the phones on their next pull.
    * Throws 422 if the server would refuse a row.
    */
-  async write(actor: SyncActor, writes: ServerWrite[]): Promise<number> {
+  async write(actor: SyncActor, writes: ServerWrite<T>[]): Promise<number> {
     if (writes.length === 0) return 0;
     const now = this.clock().toISOString();
     const res = await this.push(actor, {
-      schema_version: SYNC_SCHEMA.max,
+      schema_version: this.domain.def.schema.max,
       client_now: now,
       changes: writes.map((w) => ({
         change_id: randomUUID(),
@@ -431,7 +510,13 @@ export class SyncService {
     return res.rev;
   }
 
-  async pull(actor: SyncActor, since: number, limit: number): Promise<SyncPullResponse> {
+  /**
+   * Current state of every row in this domain changed after `since`, oldest
+   * first. One repeatable-read snapshot covers all tables, so a page never
+   * mixes before and after a concurrent push. Revs that other domains took
+   * are simply absent.
+   */
+  async pull(actor: SyncActor, since: number, limit: number): Promise<SyncPullResponse<T>> {
     const now = this.clock();
     return withContext(
       this.db,
@@ -444,8 +529,8 @@ export class SyncService {
             'This server is behind the app (restored from a backup?); sync again from the start',
           );
         }
-        const all: SyncRowState[] = [];
-        for (const sp of ALL_SPECS) {
+        const all: SyncRowState<string>[] = [];
+        for (const sp of this.domain.specs.values()) {
           const rows = await tx
             .select()
             .from(sp.table)
@@ -455,7 +540,7 @@ export class SyncService {
           all.push(...rows.map((r) => toState(sp, r as DbRow)));
         }
         all.sort((a, b) => a.rev - b.rev);
-        const changes = all.slice(0, limit);
+        const changes = all.slice(0, limit) as SyncRowState<T>[];
         return {
           changes,
           next: changes.at(-1)?.rev ?? since,
@@ -472,8 +557,8 @@ export class SyncService {
    * server doesn't have and keeps the server's version of the rest (including
    * rows it has deleted). The app then pulls to pick up everything else.
    */
-  async bootstrap(actor: SyncActor, body: SyncBootstrapBody): Promise<SyncBootstrapResponse> {
-    checkSchemaVersion(body.schema_version);
+  async bootstrap(actor: SyncActor, body: SyncBootstrapBody<T>): Promise<SyncBootstrapResponse> {
+    checkSchemaVersion(body.schema_version, this.domain.def.schema);
     const now = this.clock();
     return withContext(this.db, { userId: actor.userId }, async (tx) => {
       let rev = await lockCounter(tx, actor.userId);
@@ -481,10 +566,11 @@ export class SyncService {
       let skipped = 0;
       const rejected: SyncBootstrapResponse['rejected'] = [];
       for (const [index, item] of body.rows.entries()) {
-        const sp = SPECS[item.table];
+        let sp: Spec;
         let parsed: { key: string; values: DbRow };
         try {
-          parsed = parseRow(sp, item.row);
+          sp = specOf(this.domain, item.table);
+          parsed = parseRow(this.domain, sp, item.row);
         } catch (err) {
           if (!(err instanceof Rejection)) throw err;
           rejected.push({ index, code: err.code, message: err.message });
