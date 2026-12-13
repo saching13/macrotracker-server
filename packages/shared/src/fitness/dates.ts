@@ -10,6 +10,34 @@ import type { WeekStart } from './enums.js';
 export const STAT_BUCKETS = ['week', 'month', 'year'] as const;
 export type StatBucket = (typeof STAT_BUCKETS)[number];
 
+/**
+ * The local dates the statistics accept. Day arithmetic only works on
+ * four-digit years, and a year bucket of 9998 still ends inside 9999.
+ */
+export const MIN_STAT_DATE = '1900-01-01';
+export const MAX_STAT_DATE = '9998-12-31';
+
+const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A well-formed local date between MIN_STAT_DATE and MAX_STAT_DATE. */
+export const isStatDate = (d: string): boolean =>
+  LOCAL_DATE.test(d) && d >= MIN_STAT_DATE && d <= MAX_STAT_DATE;
+
+/**
+ * The longest range, in days, a bucketed series (trend, muscle sets) may
+ * cover: about 10 years of weeks (~520 points), 50 years of months (600)
+ * and 200 years of years. A longer explicit range is a 400; a range taken
+ * from the data is cut to its last `MAX_BUCKET_SPAN_DAYS` days.
+ */
+export const MAX_BUCKET_SPAN_DAYS: Readonly<Record<StatBucket, number>> = {
+  week: 3653,
+  month: 18_263,
+  year: 73_050,
+};
+
+/** The most buckets `bucketStarts` makes, whatever it's given (a backstop). */
+export const MAX_BUCKETS = 10_000;
+
 export const addDays = (date: string, n: number): string => fromDay(toDay(date) + n);
 
 /** Whole days from `a` to `b` (negative when `b` is earlier). */
@@ -30,27 +58,62 @@ export function bucketStart(date: string, bucket: StatBucket, weekStart: WeekSta
   return `${date.slice(0, 4)}-01-01`;
 }
 
-/** The first day of the bucket after the one starting on `start`. */
+/** The first day of the bucket after the one starting on `start`; a RangeError past year 9999. */
 export function nextBucketStart(start: string, bucket: StatBucket): string {
   if (bucket === 'week') return addDays(start, 7);
   const y = Number(start.slice(0, 4));
-  if (bucket === 'year') return `${String(y + 1).padStart(4, '0')}-01-01`;
   const m = Number(start.slice(5, 7));
-  return m === 12
-    ? `${String(y + 1).padStart(4, '0')}-01-01`
-    : `${start.slice(0, 4)}-${String(m + 1).padStart(2, '0')}-01`;
+  const next =
+    bucket === 'year' || m === 12
+      ? `${String(y + 1).padStart(4, '0')}-01-01`
+      : `${start.slice(0, 4)}-${String(m + 1).padStart(2, '0')}-01`;
+  if (!LOCAL_DATE.test(next)) throw new RangeError(`no bucket after ${start}`);
+  return next;
 }
 
 /** The last day of the bucket starting on `start`. */
 export const bucketEnd = (start: string, bucket: StatBucket): string =>
   addDays(nextBucketStart(start, bucket), -1);
 
-/** Every bucket start from the one holding `from` to the one holding `to`, oldest first. */
+/**
+ * Every bucket start from the one holding `from` to the one holding `to`,
+ * oldest first. Compares day numbers, and throws a RangeError rather than
+ * make more than MAX_BUCKETS.
+ */
 export function bucketStarts(from: string, to: string, bucket: StatBucket, weekStart: WeekStart): string[] {
   const out: string[] = [];
-  const last = bucketStart(to, bucket, weekStart);
-  for (let b = bucketStart(from, bucket, weekStart); b <= last; b = nextBucketStart(b, bucket)) out.push(b);
+  const last = toDay(bucketStart(to, bucket, weekStart));
+  let b = bucketStart(from, bucket, weekStart);
+  while (toDay(b) <= last) {
+    if (out.length >= MAX_BUCKETS) throw new RangeError(`more than ${MAX_BUCKETS} buckets`);
+    out.push(b);
+    if (toDay(b) === last) break;
+    b = nextBucketStart(b, bucket);
+  }
   return out;
+}
+
+/** Whether a range is short enough for a series of `bucket`s (see MAX_BUCKET_SPAN_DAYS). */
+export const bucketSpanOk = (from: string, to: string, bucket: StatBucket): boolean =>
+  daysBetween(from, to) < MAX_BUCKET_SPAN_DAYS[bucket];
+
+/**
+ * A range taken in part from the data, made safe for a series: kept within
+ * MIN_STAT_DATE–MAX_STAT_DATE and cut to MAX_BUCKET_SPAN_DAYS, keeping the
+ * side the caller gave (`keep`): from `from` on, or up to `to`.
+ */
+export function boundedBucketRange(
+  range: { from: string; to: string },
+  bucket: StatBucket,
+  keep: 'from' | 'to',
+): { from: string; to: string } {
+  const clamp = (d: string) => (d < MIN_STAT_DATE ? MIN_STAT_DATE : d > MAX_STAT_DATE ? MAX_STAT_DATE : d);
+  const from = clamp(range.from);
+  const to = clamp(range.to);
+  const span = MAX_BUCKET_SPAN_DAYS[bucket] - 1;
+  // Only stepped when too long, so the step lands between `from` and `to`.
+  if (daysBetween(from, to) <= span) return { from, to };
+  return keep === 'from' ? { from, to: addDays(from, span) } : { from: addDays(to, -span), to };
 }
 
 /** The week starts that hold at least one of `dates`. */

@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import { REPORT_PERIODS, TREND_METRICS } from './analytics.js';
-import { STAT_BUCKETS } from './dates.js';
+import {
+  MAX_BUCKET_SPAN_DAYS,
+  MAX_STAT_DATE,
+  MIN_STAT_DATE,
+  STAT_BUCKETS,
+  bucketSpanOk,
+  daysBetween,
+  isStatDate,
+  type StatBucket,
+} from './dates.js';
 import { MUSCLE_GROUPS, SET_TYPES, WEEK_STARTS } from './enums.js';
 import { CHART_METRICS, RECORD_KINDS } from './stats.js';
 import { STRENGTH_LEVELS, STRENGTH_LIFTS, STRENGTH_SEXES } from './strength.js';
@@ -8,18 +17,31 @@ import { STRENGTH_LEVELS, STRENGTH_LIFTS, STRENGTH_SEXES } from './strength.js';
 /**
  * `/fitness/v1` statistics: records, charts, the `stats/*` screens, reports,
  * the calendar and the summary. Everything is derived from the logged sets
- * on each request (records are never stored), in kg, seconds and metres.
+ * on each request (records are never stored), in kg, seconds and meters.
  * The server doesn't know the user's timezone, so "today" and "now" are
  * the caller's.
  */
 
 const localDate = z.iso.date();
+/** A local date in a query: day arithmetic needs it within MIN_STAT_DATE–MAX_STAT_DATE. */
+const queryDate = z.iso.date().refine(isStatDate, `must be between ${MIN_STAT_DATE} and ${MAX_STAT_DATE}`);
 const muscle = z.enum(MUSCLE_GROUPS);
 const recordKind = z.enum(RECORD_KINDS);
 const kg = z.number();
 
 const rangeOk = (q: { from?: string; to?: string }) => !q.from || !q.to || q.from <= q.to;
-const range = { from: localDate.optional(), to: localDate.optional() };
+const range = { from: queryDate.optional(), to: queryDate.optional() };
+/** Only once both dates are valid (an object refinement can run after a field failed). */
+const both = (q: { from?: unknown; to?: unknown }): q is { from: string; to: string } =>
+  typeof q.from === 'string' && typeof q.to === 'string' && isStatDate(q.from) && isStatDate(q.to);
+const spanOk = (q: { bucket: StatBucket; from?: string; to?: string }) =>
+  !both(q) || q.from > q.to || bucketSpanOk(q.from, q.to, q.bucket);
+const spanMessage = {
+  message: `range too long for the bucket (at most ${MAX_BUCKET_SPAN_DAYS.week} days of weeks, ${MAX_BUCKET_SPAN_DAYS.month} of months, ${MAX_BUCKET_SPAN_DAYS.year} of years)`,
+  path: ['from'],
+};
+/** The longest distribution range: its comparison period must stay within the accepted dates. */
+export const MAX_DISTRIBUTION_SPAN_DAYS = 36_525;
 const weekStart = {
   /** The first day of the week; defaults to the active schedule's, else Monday. */
   week_start: z.enum(WEEK_STARTS).optional(),
@@ -215,12 +237,13 @@ export const allRecordsResponse = z
 
 // ── stats/* ──
 
-export const overviewQuery = z.object({ today: localDate, ...weekStart });
+export const overviewQuery = z.object({ today: queryDate, ...weekStart });
 
 export const overviewResponse = z
   .object({
     today: localDate,
     week_start: localDate,
+    /** Workouts dated up to today; later-dated ones count nowhere here (nor in `lifetime`). */
     total_workouts: z.number().int(),
     this_week: fitTotals,
     last_7_days: z.object({
@@ -242,13 +265,20 @@ export const trendQuery = z
     ...range,
     ...weekStart,
   })
-  .refine(rangeOk, 'from is after to');
+  .refine(rangeOk, 'from is after to')
+  .refine(spanOk, spanMessage);
 
 export const trendResponse = z
   .object({
     metric: z.enum(TREND_METRICS),
     bucket: z.enum(STAT_BUCKETS),
-    /** The range used: as given, else the data's first and last workout days; null with no workouts. */
+    /**
+     * The range used: as given; a side left out is the data's first or last
+     * workout day (the given side when there are none, for zero-filled
+     * buckets), cut to the bucket's longest span from the given side (the
+     * latest part when neither is given). Null when neither is given and
+     * there are no workouts.
+     */
     from: localDate.nullable(),
     to: localDate.nullable(),
     points: z.array(bucketPoint),
@@ -269,7 +299,8 @@ export const muscleSetsQuery = z
     ...range,
     ...weekStart,
   })
-  .refine(rangeOk, 'from is after to');
+  .refine(rangeOk, 'from is after to')
+  .refine(spanOk, spanMessage);
 
 export const muscleSetsResponse = z
   .object({
@@ -282,12 +313,16 @@ export const muscleSetsResponse = z
 
 export const distributionQuery = z
   .object({
-    from: localDate,
-    to: localDate,
+    from: queryDate,
+    to: queryDate,
     /** `previous`: also the same number of days just before. */
     compare: z.enum(['previous', 'none']).default('previous'),
   })
-  .refine(rangeOk, 'from is after to');
+  .refine(rangeOk, 'from is after to')
+  .refine((q) => !both(q) || q.from > q.to || daysBetween(q.from, q.to) < MAX_DISTRIBUTION_SPAN_DAYS, {
+    message: `range too long (at most ${MAX_DISTRIBUTION_SPAN_DAYS} days)`,
+    path: ['from'],
+  });
 
 const distributionPeriod = z.object({ from: localDate, to: localDate, muscles: z.array(muscleShare) });
 
@@ -305,7 +340,14 @@ export const mainExercisesResponse = z
 
 export const recoveryQuery = z.object({
   /** The caller's current instant (ISO-8601 with an offset): recovery is hour-sensitive. */
-  now: z.iso.datetime({ offset: true }),
+  now: z.iso
+    .datetime({ offset: true })
+    .refine(
+      (t) => !Number.isNaN(Date.parse(t)) && isStatDate(new Date(Date.parse(t)).toISOString().slice(0, 10)),
+      {
+        message: `must be between ${MIN_STAT_DATE} and ${MAX_STAT_DATE}`,
+      },
+    ),
 });
 
 export const recoveryResponse = z
@@ -330,7 +372,7 @@ export const recoveryResponse = z
 export const reportQuery = z.object({
   period: z.enum(REPORT_PERIODS),
   /** Any day in the month or year. */
-  date: localDate,
+  date: queryDate,
   ...weekStart,
 });
 
@@ -355,7 +397,7 @@ export const reportResponse = z
 // ── Calendar and summary ──
 
 export const calendarQuery = z
-  .object({ from: localDate, to: localDate, ...weekStart })
+  .object({ from: queryDate, to: queryDate, ...weekStart })
   .refine(rangeOk, 'from is after to');
 
 export const calendarResponse = z
@@ -381,7 +423,7 @@ export const calendarResponse = z
   .meta({ id: 'FitCalendar' });
 
 export const summaryQuery = z.object({
-  today: localDate,
+  today: queryDate,
   weeks: z.coerce.number().int().min(1).max(52).default(4),
   ...weekStart,
 });

@@ -118,6 +118,8 @@ export function statsOverview(
   ctx: StatsContext,
   today: string,
 ): Overview {
+  // Workouts dated after today (a clock ahead, a planned entry) count nowhere.
+  workouts = workouts.filter((w) => w.local_date <= today);
   const weekStart = weekStartOf(today, ctx.weekStart);
   const last7 = { from: addDays(today, -6), to: today };
   const recent = within(workouts, last7);
@@ -167,10 +169,18 @@ const metricOf = (t: Totals, m: TrendMetric) =>
           ? t.sets
           : t.reps;
 
-/** The range the data covers, when the caller gave none (null with no workouts). */
+/**
+ * The range to report on: as given, with a side left out taken from the
+ * data's first or last workout day. With no workouts, a side left out is the
+ * given one (so its buckets still come back, zero-filled); null when neither
+ * side is given and there are no workouts.
+ */
 export function dataRange(workouts: readonly LoggedWorkout[], r: Partial<DateRange>): DateRange | null {
   if (r.from && r.to) return { from: r.from, to: r.to };
-  if (workouts.length === 0) return null;
+  if (workouts.length === 0) {
+    const d = r.from ?? r.to;
+    return d ? { from: d, to: d } : null;
+  }
   let lo = workouts[0]!.local_date;
   let hi = lo;
   for (const w of workouts) {

@@ -229,7 +229,7 @@ export function exerciseTitle(ctx: StatsContext, exerciseId: string, w?: LoggedW
 export const isWorkingSet = (s: Pick<StatSet, 'type'>): boolean => s.type !== 'warmup';
 
 /** Exercise types whose `weight_kg` is a load lifted (records track the heaviest). */
-const WEIGHTED: ReadonlySet<ExerciseType> = new Set([
+export const WEIGHTED_TYPES: ReadonlySet<ExerciseType> = new Set([
   'weight_reps',
   'bodyweight_reps',
   'weight_duration',
@@ -280,7 +280,7 @@ function setValues(
 ): Record<SetRecordKind, number | null> {
   const positive = (v: number | null) => (v !== null && v > 0 ? v : null);
   return {
-    heaviest: WEIGHTED.has(type) ? positive(set.weight_kg) : null,
+    heaviest: WEIGHTED_TYPES.has(type) ? positive(set.weight_kg) : null,
     e1rm: type === 'weight_reps' ? epley(set.weight_kg, set.reps) : null,
     best_set_volume: positive(setVolume(type, set, bodyWeightKg)),
     most_reps: positive(set.reps),
@@ -371,16 +371,43 @@ export interface WorkoutPr {
   set_id: string | null;
 }
 
+/** Each exercise's best value per record kind (missing kinds were never done). */
+export type RecordBests = Map<string, Partial<Record<RecordKind, number>>>;
+
+/**
+ * The bests of every exercise over `workouts`: the most each record kind
+ * reached in any session. Seeding `personalRecords` with the bests of every
+ * workout before a window judges the window as if it had walked them all
+ * (the server works these out with one aggregate query instead of loading
+ * the history; it still derives them from the sets, never stores them).
+ */
+export function recordBests(workouts: readonly LoggedWorkout[], ctx: StatsContext): RecordBests {
+  const out: RecordBests = new Map();
+  for (const w of workouts) {
+    for (const s of sessionsOf(w, ctx)) {
+      const seen = out.get(s.exercise_id) ?? {};
+      for (const kind of RECORD_KINDS) {
+        const b = s.bests[kind];
+        if (b && (seen[kind] === undefined || b.value > seen[kind])) seen[kind] = b.value;
+      }
+      out.set(s.exercise_id, seen);
+    }
+  }
+  return out;
+}
+
 /**
  * Every workout's PRs, by workout id, walking the workouts in start order.
  * A PR is judged against everything earlier in the list, so pass every
- * earlier workout with the exercises you ask about.
+ * earlier workout with the exercises you ask about, or pass `prior`: the
+ * `recordBests` of everything before the earliest of them.
  */
 export function personalRecords(
   workouts: readonly LoggedWorkout[],
   ctx: StatsContext,
+  prior?: RecordBests,
 ): Map<string, WorkoutPr[]> {
-  const best = new Map<string, Partial<Record<RecordKind, number>>>();
+  const best: RecordBests = new Map([...(prior ?? [])].map(([id, b]) => [id, { ...b }]));
   const out = new Map<string, WorkoutPr[]>();
   for (const w of chronological(workouts)) {
     const prs: WorkoutPr[] = [];
@@ -476,7 +503,7 @@ export function exerciseRecords(
   const sessions = exerciseSessions(exerciseId, workouts, ctx);
   const records: Partial<Record<RecordKind, RecordHolder>> = {};
   const byReps = new Map<number, SetRecord>();
-  const weighted = WEIGHTED.has(ctx.info(exerciseId).type);
+  const weighted = WEIGHTED_TYPES.has(ctx.info(exerciseId).type);
   for (const s of sessions) {
     for (const kind of RECORD_KINDS) {
       const b = s.bests[kind];
