@@ -1,6 +1,7 @@
-import { SYNC_TABLES, type SyncTable } from '@macrotracker/shared';
+import { FITNESS_TABLES, SYNC_TABLES, type FitnessTable, type SyncTable } from '@macrotracker/shared';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fitSampleRow } from '../fixtures/fitness-rows.js';
 import { sampleRow } from '../fixtures/sync-rows.js';
 import { createUser, owner, type TestUser } from './helpers.js';
 
@@ -29,14 +30,20 @@ async function as<T>(
 }
 
 const pgTable = (t: SyncTable) => (t === 'app_meta' ? 'user_meta' : t);
-const SYNCED = [...SYNC_TABLES.map(pgTable), 'sync_state', 'sync_receipts'];
+const SYNCED = [...SYNC_TABLES.map(pgTable), ...FITNESS_TABLES, 'sync_state', 'sync_receipts'];
+
+/** jsonb columns: node-pg would send JS arrays as Postgres arrays. */
+const JSONB = new Set(['warmup_scheme', 'progression', 'slots', 'modules']);
 
 /** Inserts a synced row for `userId` straight into Postgres, as the owner. */
-async function seedSynced(userId: string, table: SyncTable): Promise<void> {
-  const row = { ...sampleRow(table), user_id: userId, rev: 1, changed_at: new Date(), schema_version: 11 };
+async function seedSynced(userId: string, table: SyncTable | FitnessTable): Promise<void> {
+  const data = table.startsWith('fit_') ? fitSampleRow(table as FitnessTable) : sampleRow(table as SyncTable);
+  for (const [col, v] of Object.entries(data))
+    if (JSONB.has(col) && v !== null) data[col] = JSON.stringify(v);
+  const row = { ...data, user_id: userId, rev: 1, changed_at: new Date(), schema_version: 11 };
   const cols = Object.keys(row);
   await owner.query(
-    `insert into app.${pgTable(table)} (${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')})`,
+    `insert into app.${table.startsWith('fit_') ? table : pgTable(table as SyncTable)} (${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')})`,
     Object.values(row),
   );
 }
@@ -55,7 +62,7 @@ beforeAll(async () => {
       "insert into app.api_tokens (user_id, name, prefix, token_hash, scopes) values ($1, 't', 'mt_pat_x', md5(random()::text), '{mcp:read}')",
       [u.id],
     );
-    for (const table of SYNC_TABLES) await seedSynced(u.id, table);
+    for (const table of [...SYNC_TABLES, ...FITNESS_TABLES]) await seedSynced(u.id, table);
     await owner.query('insert into app.sync_state (user_id, rev) values ($1, 12)', [u.id]);
     await owner.query(
       "insert into app.sync_receipts (user_id, change_id, result) values ($1, gen_random_uuid(), 'applied')",
@@ -114,6 +121,32 @@ describe('row-level security for mt_api', () => {
         ),
       ),
     ).rejects.toThrow(/row-level security/);
+    await expect(
+      as(a.id, (c) =>
+        c.query(
+          "insert into app.fit_routine_folders (user_id, id, title, rev, changed_at, schema_version) values ($1, 'f', 'x', 1, now(), 1)",
+          [b.id],
+        ),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it('lets any signed-in user read the exercise catalog, and nobody change it', async () => {
+    const { rows } = await as(a.id, (c) =>
+      c.query<{ n: string }>('select count(*) as n from app.fit_catalog'),
+    );
+    expect(Number(rows[0]!.n)).toBeGreaterThan(800);
+    expect((await as(null, (c) => c.query('select 1 from app.fit_catalog'))).rowCount).toBe(0);
+    await expect(
+      as(a.id, (c) =>
+        c.query(
+          "insert into app.fit_catalog (id, title, type, equipment, primary_muscle, secondary_muscles, aliases, category, instructions) values ('x', 'x', 'reps_only', 'none', 'chest', '{}', '{}', 'strength', '{}')",
+        ),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    const changed = await as(a.id, (c) => c.query("update app.fit_catalog set title = 'hijacked'"));
+    expect(changed.rowCount).toBe(0);
+    expect((await as(a.id, (c) => c.query('delete from app.fit_catalog'))).rowCount).toBe(0);
   });
 
   it('lets the API read but not change the server identity', async () => {

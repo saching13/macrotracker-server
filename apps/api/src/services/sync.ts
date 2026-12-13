@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
+  FITNESS_SYNC,
   MACRO_SYNC,
   SYNCED_META_KEYS,
   USER_FOOD_SOURCES,
   type SyncBootstrapBody,
+  type FitnessTable,
   type SyncDomainDef,
   type SyncBootstrapResponse,
   type SyncChange,
@@ -136,8 +138,38 @@ export const MACRO_DOMAIN: SyncDomain<SyncTable> = syncDomain(
   },
 );
 
+const ordered = (lo: unknown, hi: unknown) => typeof lo !== 'number' || typeof hi !== 'number' || lo <= hi;
+
+/** The fitness app's tables (served only when FITNESS_ENABLED). */
+export const FITNESS_DOMAIN: SyncDomain<FitnessTable> = syncDomain(
+  FITNESS_SYNC,
+  {
+    fit_exercises: s.fitExercises,
+    fit_routine_folders: s.fitRoutineFolders,
+    fit_routines: s.fitRoutines,
+    fit_routine_exercises: s.fitRoutineExercises,
+    fit_routine_sets: s.fitRoutineSets,
+    fit_workouts: s.fitWorkouts,
+    fit_workout_exercises: s.fitWorkoutExercises,
+    fit_workout_sets: s.fitWorkoutSets,
+    fit_body_measurements: s.fitBodyMeasurements,
+    fit_progress_photos: s.fitProgressPhotos,
+    fit_schedule: s.fitSchedule,
+    fit_schedule_moves: s.fitScheduleMoves,
+    fit_settings: s.fitSettings,
+  },
+  (table, input) => {
+    if (table === 'fit_routine_sets' && !ordered(input.reps_min, input.reps_max)) {
+      throw new Rejection('invalid_row', 'reps_min is more than reps_max');
+    }
+    if (table === 'fit_settings' && !ordered(input.goal_weight_min_kg, input.goal_weight_max_kg)) {
+      throw new Rejection('invalid_row', 'goal_weight_min_kg is more than goal_weight_max_kg');
+    }
+  },
+);
+
 /** Every sync domain, each served at `/{name}/v1/sync/*`. A table belongs to one domain. */
-export const SYNC_DOMAINS: readonly SyncDomain[] = disjoint([MACRO_DOMAIN]);
+export const SYNC_DOMAINS: readonly SyncDomain[] = disjoint([MACRO_DOMAIN, FITNESS_DOMAIN]);
 
 /** Domain names and tables must not repeat: each domain's status, pull and bootstrap see only its own rows. */
 export function disjoint(domains: readonly SyncDomain[]): readonly SyncDomain[] {

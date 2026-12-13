@@ -1,14 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import {
+  FITNESS_SYNC_SCHEMA,
   SYNC_SCHEMA,
+  type FitnessTable,
   type SyncChange,
   type SyncPullResponse,
   type SyncPushResponse,
   type SyncRowState,
-  type SyncTable,
 } from '@macrotracker/shared';
 import type { FastifyInstance } from 'fastify';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { fitSampleRow } from '../fixtures/fitness-rows.js';
 import { sampleRow } from '../fixtures/sync-rows.js';
 import { bearer, createUser, session, testApp } from './helpers.js';
 
@@ -48,13 +50,27 @@ function rng(seed: number) {
 }
 
 type Row = Record<string, unknown>;
-const k = (table: SyncTable, id: string) => `${table}/${id}`;
+type Table = string;
+const k = (table: Table, id: string) => `${table}/${id}`;
+
+/** Which sync domain a replica speaks. */
+interface Domain {
+  name: string;
+  schema: number;
+  keyColumn: (table: Table) => 'id' | 'key';
+}
+const MACRO: Domain = {
+  name: 'macro',
+  schema: SYNC_SCHEMA.max,
+  keyColumn: (t) => (t === 'app_meta' ? 'key' : 'id'),
+};
+const FITNESS: Domain = { name: 'fitness', schema: FITNESS_SYNC_SCHEMA.max, keyColumn: () => 'id' };
 
 class Replica {
-  rows = new Map<string, { table: SyncTable; id: string; row: Row }>();
+  rows = new Map<string, { table: Table; id: string; row: Row }>();
   /** Recently deleted rows, so an undo can re-create them. */
-  trash = new Map<string, { table: SyncTable; id: string; row: Row }>();
-  outbox: SyncChange[] = [];
+  trash = new Map<string, { table: Table; id: string; row: Row }>();
+  outbox: SyncChange<Table>[] = [];
   cursor = 0;
 
   constructor(
@@ -62,11 +78,12 @@ class Replica {
     private readonly headers: Record<string, string>,
     /** This phone's clock error (ms), after its offset correction. */
     private readonly skew: number,
+    private readonly domain: Domain = MACRO,
   ) {}
 
   private now = () => new Date(Date.now() + this.skew).toISOString();
 
-  private record(table: SyncTable, id: string, op: SyncChange['op'], row?: Row) {
+  private record(table: Table, id: string, op: SyncChange['op'], row?: Row) {
     this.outbox.push({
       change_id: randomUUID(),
       table,
@@ -77,8 +94,8 @@ class Replica {
     });
   }
 
-  insert(table: SyncTable, row: Row) {
-    const id = String(table === 'app_meta' ? row.key : row.id);
+  insert(table: Table, row: Row) {
+    const id = String(row[this.domain.keyColumn(table)]);
     const op = this.rows.has(k(table, id)) ? 'update' : 'insert';
     this.rows.set(k(table, id), { table, id, row });
     this.trash.delete(k(table, id));
@@ -98,11 +115,11 @@ class Replica {
     this.record(r.table, r.id, 'delete');
   }
 
-  private pending(table: SyncTable, id: string) {
+  private pending(table: Table, id: string) {
     return this.outbox.some((c) => c.table === table && c.id === id);
   }
 
-  private apply(state: SyncRowState) {
+  private apply(state: SyncRowState<Table>) {
     if (this.pending(state.table, state.id)) {
       seen.skippedPending++;
       return;
@@ -112,20 +129,20 @@ class Replica {
     else this.rows.set(key, { table: state.table, id: state.id, row: state.row! });
   }
 
-  lastBatch: SyncChange[] | null = null;
+  lastBatch: SyncChange<Table>[] | null = null;
 
-  async push(retry?: SyncChange[]) {
+  async push(retry?: SyncChange<Table>[]) {
     if (!retry && this.outbox.length === 0) return;
     const batch = retry ?? this.outbox.slice(0, 50);
     this.lastBatch = batch;
     const res = await app.inject({
       method: 'POST',
-      url: '/macro/v1/sync/push',
+      url: `/${this.domain.name}/v1/sync/push`,
       headers: this.headers,
-      payload: { schema_version: SYNC_SCHEMA.max, client_now: this.now(), changes: batch },
+      payload: { schema_version: this.domain.schema, client_now: this.now(), changes: batch },
     });
     expect(res.statusCode, res.body).toBe(200);
-    const body = res.json<SyncPushResponse>();
+    const body = res.json<SyncPushResponse<Table>>();
     const sent = new Set(batch.map((c) => c.change_id));
     this.outbox = this.outbox.filter((c) => !sent.has(c.change_id));
     for (const r of body.results) {
@@ -139,11 +156,11 @@ class Replica {
   async pull() {
     for (;;) {
       const res = await app.inject({
-        url: `/macro/v1/sync/pull?since=${this.cursor}&limit=20`,
+        url: `/${this.domain.name}/v1/sync/pull?since=${this.cursor}&limit=20`,
         headers: this.headers,
       });
       expect(res.statusCode, res.body).toBe(200);
-      const page = res.json<SyncPullResponse>();
+      const page = res.json<SyncPullResponse<Table>>();
       page.changes.forEach((c) => this.apply(c));
       this.cursor = page.next;
       if (!page.has_more) return;
@@ -238,5 +255,148 @@ describe('sync convergence', () => {
     expect(seen.duplicate).toBeGreaterThan(0);
     expect(seen.skippedPending).toBeGreaterThan(0);
     expect(seen.undo).toBeGreaterThan(0);
+  });
+});
+
+/*
+ * The same check for the fitness domain, with nested rows: workouts, their
+ * exercises and those exercises' sets (parent ids in the child rows, no
+ * foreign keys), created, edited and deleted on three devices. Deleting a
+ * parent deletes its children on that device, as the app does; another
+ * device may still add a child to it before it hears of the delete.
+ */
+const fitSeen = { stale: 0, duplicate: 0, skippedPending: 0, undo: 0, sets: 0, parentDeletes: 0 };
+
+const CHILD: Record<string, [table: string, parentColumn: string] | undefined> = {
+  fit_workouts: ['fit_workout_exercises', 'workout_id'],
+  fit_workout_exercises: ['fit_workout_sets', 'workout_exercise_id'],
+};
+
+function fitPatch(table: Table, name: string, step: number): Row {
+  switch (table) {
+    case 'fit_workouts':
+      return { notes: `${name}#${step}`, ended_at: new Date(Date.now() - step).toISOString() };
+    case 'fit_workout_exercises':
+      return { notes: `${name}#${step}`, position: step };
+    case 'fit_workout_sets':
+      return { reps: step % 30, weight_kg: 20 + step / 4, rpe: [7, 8, 8.5, 9.5][step % 4] };
+    default:
+      return { default_rest_seconds: step };
+  }
+}
+
+async function runFitness(seed: number, steps: number) {
+  const r = rng(seed);
+  const user = await createUser();
+  const replicas = await Promise.all(
+    ['phone', 'tablet', 'old phone'].map(async (name, i) => {
+      const s = await session(app, user, name);
+      return new Replica(name, bearer(s.access_token), (i - 1) * r.int(3000), FITNESS);
+    }),
+  );
+  const created = new Set<string>();
+  const everDeleted = new Set<string>();
+  const counted = { ...seen };
+
+  const of = (d: Replica, table: Table) => [...d.rows.entries()].filter(([, v]) => v.table === table);
+  const add = (d: Replica, table: FitnessTable, overrides: Row = {}) => {
+    const row = fitSampleRow(table, overrides);
+    created.add(k(table, String(row.id)));
+    d.insert(table, row);
+  };
+  /** A row and everything under it, deepest first. */
+  const subtree = (d: Replica, key: string): string[] => {
+    const { table, id } = d.rows.get(key)!;
+    const child = CHILD[table];
+    if (!child) return [key];
+    const [childTable, column] = child;
+    const kids = of(d, childTable).filter(([, v]) => v.row[column] === id);
+    return [...kids.flatMap(([kk]) => subtree(d, kk)), key];
+  };
+
+  for (let step = 0; step < steps; step++) {
+    const d = r.pick(replicas);
+    const workouts = of(d, 'fit_workouts');
+    const exercises = of(d, 'fit_workout_exercises');
+    const keys = [...d.rows.keys()].filter((key) => !key.startsWith('fit_settings/'));
+    const roll = r.next();
+    if (roll < 0.12 || workouts.length === 0) {
+      add(d, 'fit_workouts', { title: `${d.name} ${step}` });
+    } else if (roll < 0.24) {
+      const [, w] = r.pick(workouts);
+      add(d, 'fit_workout_exercises', { workout_id: w.id, position: step });
+    } else if (roll < 0.36 && exercises.length > 0) {
+      const [, x] = r.pick(exercises);
+      fitSeen.sets++;
+      add(d, 'fit_workout_sets', { workout_exercise_id: x.id, position: step, reps: step % 12 });
+    } else if (roll < 0.42) {
+      // One settings row per account that every device edits: frequent conflicts.
+      d.insert('fit_settings', fitSampleRow('fit_settings', { default_rest_seconds: step }));
+    } else if (roll < 0.58) {
+      const key = r.pick([...d.rows.keys()]);
+      d.update(key, fitPatch(d.rows.get(key)!.table, d.name, step));
+    } else if (roll < 0.64 && keys.length > 0) {
+      const doomed = subtree(d, r.pick(keys));
+      if (doomed.length > 1) fitSeen.parentDeletes++;
+      for (const key of doomed) {
+        everDeleted.add(key);
+        d.delete(key);
+      }
+    } else if (roll < 0.68 && d.trash.size > 0) {
+      const [, gone] = r.pick([...d.trash.entries()]);
+      seen.undo++;
+      d.insert(gone.table, gone.row);
+    } else if (roll < 0.84) {
+      await d.push();
+    } else if (roll < 0.86 && d.lastBatch) {
+      await d.push(d.lastBatch);
+    } else {
+      await d.pull();
+    }
+  }
+
+  for (const d of replicas) while (d.outbox.length) await d.push();
+  for (const d of replicas) await d.pull();
+
+  const observer = new Replica(
+    'observer',
+    bearer((await session(app, user, 'observer')).access_token),
+    0,
+    FITNESS,
+  );
+  await observer.pull();
+  const server = observer.snapshot();
+  for (const d of replicas) expect(d.snapshot(), `${d.name} (seed ${seed})`).toStrictEqual(server);
+  for (const key of created) {
+    if (!everDeleted.has(key)) expect(server, `${key} (seed ${seed})`).toHaveProperty([key]);
+  }
+
+  // The macro domain saw none of it.
+  const macro = new Replica('macro observer', bearer((await session(app, user, 'macro')).access_token), 0);
+  await macro.pull();
+  expect(macro.snapshot()).toStrictEqual({});
+
+  for (const c of ['stale', 'duplicate', 'skippedPending', 'undo'] as const)
+    fitSeen[c] += seen[c] - counted[c];
+  return Object.keys(server).length;
+}
+
+describe('fitness sync convergence', () => {
+  const seeds = [11, 12, 13, 14, 15, 16];
+  it.each(seeds)(
+    'devices converge with nested rows (seed %i)',
+    async (seed) => {
+      expect(await runFitness(seed, 150)).toBeGreaterThan(0);
+    },
+    60_000,
+  );
+
+  it('exercised conflicts, retries, undo, sets and parent deletes', () => {
+    expect(fitSeen.stale).toBeGreaterThan(0);
+    expect(fitSeen.duplicate).toBeGreaterThan(0);
+    expect(fitSeen.skippedPending).toBeGreaterThan(0);
+    expect(fitSeen.undo).toBeGreaterThan(0);
+    expect(fitSeen.sets).toBeGreaterThan(0);
+    expect(fitSeen.parentDeletes).toBeGreaterThan(0);
   });
 });

@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
+import type { Progression, ScheduleSlot, WarmupStep } from '@macrotracker/shared';
 import {
   bigint,
+  boolean,
   check,
   date,
   doublePrecision,
@@ -505,6 +507,317 @@ export const userMeta = app
       ...syncColumns(),
     },
     (t) => syncExtras('user_meta', t, t.key),
+  )
+  .enableRLS();
+
+/*
+ * Fitness (the workout app's synced tables, `fit_*`). Same rules as the macro
+ * tables above: keyed (user_id, id), sync bookkeeping columns, a
+ * currentUserId policy and no foreign keys between them. Row shapes are in
+ * packages/shared/src/sync/fitness-rows.ts; the mobile app's SQLite tables
+ * mirror these column for column. Everything is metric (kg, m, s, cm).
+ * Client timestamps are ISO text, kept verbatim like the macro tables'.
+ */
+
+export const fitExercises = app
+  .table(
+    'fit_exercises',
+    {
+      id: text('id').notNull(),
+      title: text('title').notNull(),
+      type: text('type').notNull(),
+      equipment: text('equipment').notNull(),
+      primaryMuscle: text('primary_muscle').notNull(),
+      secondaryMuscles: text('secondary_muscles')
+        .array()
+        .notNull()
+        .default(sql`'{}'::text[]`),
+      aliases: text('aliases')
+        .array()
+        .notNull()
+        .default(sql`'{}'::text[]`),
+      notes: text('notes'),
+      pinnedNote: text('pinned_note'),
+      warmupScheme: jsonb('warmup_scheme').$type<WarmupStep[]>(),
+      source: text('source').notNull().default('custom'),
+      catalogId: text('catalog_id'),
+      archived: boolean('archived').notNull().default(false),
+      ...syncColumns(),
+    },
+    (t) => syncExtras('fit_exercises', t, t.id),
+  )
+  .enableRLS();
+
+export const fitRoutineFolders = app
+  .table(
+    'fit_routine_folders',
+    {
+      id: text('id').notNull(),
+      title: text('title').notNull(),
+      position: integer('position').notNull().default(0),
+      ...syncColumns(),
+    },
+    (t) => syncExtras('fit_routine_folders', t, t.id),
+  )
+  .enableRLS();
+
+export const fitRoutines = app
+  .table(
+    'fit_routines',
+    {
+      id: text('id').notNull(),
+      folderId: text('folder_id'),
+      title: text('title').notNull(),
+      notes: text('notes'),
+      position: integer('position').notNull().default(0),
+      ...syncColumns(),
+    },
+    (t) => syncExtras('fit_routines', t, t.id),
+  )
+  .enableRLS();
+
+export const fitRoutineExercises = app
+  .table(
+    'fit_routine_exercises',
+    {
+      id: text('id').notNull(),
+      routineId: text('routine_id').notNull(),
+      exerciseId: text('exercise_id').notNull(),
+      alternates: text('alternates')
+        .array()
+        .notNull()
+        .default(sql`'{}'::text[]`),
+      position: integer('position').notNull().default(0),
+      supersetGroup: integer('superset_group'),
+      restSeconds: integer('rest_seconds'),
+      notes: text('notes'),
+      progression: jsonb('progression').$type<Progression>(),
+      ...syncColumns(),
+    },
+    (t) => [
+      ...syncExtras('fit_routine_exercises', t, t.id),
+      index('fit_routine_exercises_routine_idx').on(t.userId, t.routineId),
+    ],
+  )
+  .enableRLS();
+
+export const fitRoutineSets = app
+  .table(
+    'fit_routine_sets',
+    {
+      id: text('id').notNull(),
+      routineExerciseId: text('routine_exercise_id').notNull(),
+      position: integer('position').notNull().default(0),
+      type: text('type').notNull().default('normal'),
+      repsMin: integer('reps_min'),
+      repsMax: integer('reps_max'),
+      weightKg: real('weight_kg'),
+      durationS: real('duration_s'),
+      distanceM: real('distance_m'),
+      rpeTarget: real('rpe_target'),
+      rirTarget: integer('rir_target'),
+      ...syncColumns(),
+    },
+    (t) => [
+      ...syncExtras('fit_routine_sets', t, t.id),
+      index('fit_routine_sets_exercise_idx').on(t.userId, t.routineExerciseId),
+    ],
+  )
+  .enableRLS();
+
+export const fitWorkouts = app
+  .table(
+    'fit_workouts',
+    {
+      id: text('id').notNull(),
+      routineId: text('routine_id'),
+      scheduleSlot: text('schedule_slot'),
+      title: text('title').notNull(),
+      notes: text('notes'),
+      startedAt: text('started_at').notNull(),
+      endedAt: text('ended_at'),
+      localDate: date('local_date', { mode: 'string' }).notNull(),
+      ...syncColumns(),
+    },
+    (t) => [...syncExtras('fit_workouts', t, t.id), index('fit_workouts_date_idx').on(t.userId, t.localDate)],
+  )
+  .enableRLS();
+
+export const fitWorkoutExercises = app
+  .table(
+    'fit_workout_exercises',
+    {
+      id: text('id').notNull(),
+      workoutId: text('workout_id').notNull(),
+      exerciseId: text('exercise_id').notNull(),
+      exerciseTitle: text('exercise_title').notNull(),
+      substitutedFor: text('substituted_for'),
+      position: integer('position').notNull().default(0),
+      supersetGroup: integer('superset_group'),
+      notes: text('notes'),
+      ...syncColumns(),
+    },
+    (t) => [
+      ...syncExtras('fit_workout_exercises', t, t.id),
+      index('fit_workout_exercises_workout_idx').on(t.userId, t.workoutId),
+      index('fit_workout_exercises_exercise_idx').on(t.userId, t.exerciseId),
+    ],
+  )
+  .enableRLS();
+
+export const fitWorkoutSets = app
+  .table(
+    'fit_workout_sets',
+    {
+      id: text('id').notNull(),
+      workoutExerciseId: text('workout_exercise_id').notNull(),
+      position: integer('position').notNull().default(0),
+      type: text('type').notNull().default('normal'),
+      weightKg: real('weight_kg'),
+      reps: integer('reps'),
+      durationS: real('duration_s'),
+      distanceM: real('distance_m'),
+      rpe: real('rpe'),
+      rir: integer('rir'),
+      customMetric: real('custom_metric'),
+      completedAt: text('completed_at'),
+      targetWeightKg: real('target_weight_kg'),
+      targetReps: integer('target_reps'),
+      targetReason: text('target_reason'),
+      ...syncColumns(),
+    },
+    (t) => [
+      ...syncExtras('fit_workout_sets', t, t.id),
+      index('fit_workout_sets_exercise_idx').on(t.userId, t.workoutExerciseId),
+    ],
+  )
+  .enableRLS();
+
+/** One row per date in practice, but not enforced: two offline devices may each create one. */
+export const fitBodyMeasurements = app
+  .table(
+    'fit_body_measurements',
+    {
+      id: text('id').notNull(),
+      date: date('date', { mode: 'string' }).notNull(),
+      bfPercent: real('bf_percent'),
+      leanMassKg: real('lean_mass_kg'),
+      neckCm: real('neck_cm'),
+      shoulderCm: real('shoulder_cm'),
+      chestCm: real('chest_cm'),
+      leftBicepCm: real('left_bicep_cm'),
+      rightBicepCm: real('right_bicep_cm'),
+      leftForearmCm: real('left_forearm_cm'),
+      rightForearmCm: real('right_forearm_cm'),
+      abdomenCm: real('abdomen_cm'),
+      waistCm: real('waist_cm'),
+      hipsCm: real('hips_cm'),
+      leftThighCm: real('left_thigh_cm'),
+      rightThighCm: real('right_thigh_cm'),
+      leftCalfCm: real('left_calf_cm'),
+      rightCalfCm: real('right_calf_cm'),
+      ...syncColumns(),
+    },
+    (t) => [
+      ...syncExtras('fit_body_measurements', t, t.id),
+      index('fit_body_measurements_date_idx').on(t.userId, t.date),
+    ],
+  )
+  .enableRLS();
+
+/** The row syncs; the image bytes go through their own upload endpoint (F6b). */
+export const fitProgressPhotos = app
+  .table(
+    'fit_progress_photos',
+    {
+      id: text('id').notNull(),
+      date: date('date', { mode: 'string' }).notNull(),
+      pose: text('pose').notNull(),
+      blobSha256: text('blob_sha256').notNull(),
+      width: integer('width').notNull(),
+      height: integer('height').notNull(),
+      contentType: text('content_type').notNull(),
+      note: text('note'),
+      ...syncColumns(),
+    },
+    (t) => [
+      ...syncExtras('fit_progress_photos', t, t.id),
+      index('fit_progress_photos_date_idx').on(t.userId, t.date),
+    ],
+  )
+  .enableRLS();
+
+export const fitSchedule = app
+  .table(
+    'fit_schedule',
+    {
+      id: text('id').notNull(),
+      mode: text('mode').notNull(),
+      weekStart: text('week_start').notNull().default('mon'),
+      slots: jsonb('slots').$type<ScheduleSlot[]>().notNull(),
+      active: boolean('active').notNull().default(false),
+      ...syncColumns(),
+    },
+    (t) => syncExtras('fit_schedule', t, t.id),
+  )
+  .enableRLS();
+
+export const fitScheduleMoves = app
+  .table(
+    'fit_schedule_moves',
+    {
+      id: text('id').notNull(),
+      fromDate: date('from_date', { mode: 'string' }).notNull(),
+      toDate: date('to_date', { mode: 'string' }).notNull(),
+      ...syncColumns(),
+    },
+    (t) => syncExtras('fit_schedule_moves', t, t.id),
+  )
+  .enableRLS();
+
+/** One row per account (id `me`). */
+export const fitSettings = app
+  .table(
+    'fit_settings',
+    {
+      id: text('id').notNull(),
+      modules: jsonb('modules').$type<Record<string, boolean>>().notNull(),
+      unitWeight: text('unit_weight').notNull().default('kg'),
+      unitDistance: text('unit_distance').notNull().default('km'),
+      unitLength: text('unit_length').notNull().default('cm'),
+      weightStep: real('weight_step').notNull().default(2.5),
+      weightStepUnit: text('weight_step_unit').notNull().default('kg'),
+      warmupScheme: jsonb('warmup_scheme').$type<WarmupStep[]>(),
+      goalWeightMinKg: real('goal_weight_min_kg'),
+      goalWeightMaxKg: real('goal_weight_max_kg'),
+      defaultRestSeconds: integer('default_rest_seconds'),
+      ...syncColumns(),
+    },
+    (t) => syncExtras('fit_settings', t, t.id),
+  )
+  .enableRLS();
+
+/**
+ * The shared exercise catalog: free-exercise-db (public domain), mapped onto
+ * Hevy's enums. Reference data, not user data: not synced, readable by any
+ * signed-in account, written only by migrations (see
+ * fixtures/fitness/free-exercise-db and scripts/gen-fit-catalog.ts).
+ */
+export const fitCatalog = app
+  .table(
+    'fit_catalog',
+    {
+      id: text('id').primaryKey(),
+      title: text('title').notNull(),
+      type: text('type').notNull(),
+      equipment: text('equipment').notNull(),
+      primaryMuscle: text('primary_muscle').notNull(),
+      secondaryMuscles: text('secondary_muscles').array().notNull(),
+      aliases: text('aliases').array().notNull(),
+      category: text('category').notNull(),
+      instructions: text('instructions').array().notNull(),
+    },
+    () => [pgPolicy('fit_catalog_read', { for: 'select', using: sql`${currentUserId} is not null` })],
   )
   .enableRLS();
 

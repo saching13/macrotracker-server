@@ -13,7 +13,7 @@ import { SYNC_TABLES, type SyncTable } from '../sync/rows.js';
  * - Deletes are explicit tombstones and win over later edits. Only an `insert`
  *   (the app re-creating the row, e.g. undo) brings a deleted row back.
  *
- * Each sync domain (`macro`, later `fitness`; see `sync/domain.ts`) speaks
+ * Each sync domain (`macro`, `fitness`; see `sync/domain.ts`) speaks
  * this same protocol over its own tables. The `rev` counter is the account's,
  * shared by every domain, so a domain's revs have gaps where another domain
  * wrote.

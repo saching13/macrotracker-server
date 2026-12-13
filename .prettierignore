@@ -5,6 +5,7 @@ apps/api/drizzle
 openapi.json
 fixtures/engine
 fixtures/sync
+fixtures/fitness/free-exercise-db/exercises.json
 apps/api/web
 packages/api-client/src/schema.d.ts
 apps/web/src/tokens.css
