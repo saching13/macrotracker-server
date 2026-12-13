@@ -34,6 +34,65 @@ describe('createApiClient', () => {
   });
 });
 
+describe('onUnauthorized', () => {
+  function expiring() {
+    const seen: Request[] = [];
+    const fetch = async (request: Request) => {
+      seen.push(request);
+      const ok = request.headers.get('authorization') === 'Bearer fresh';
+      return new Response(JSON.stringify(ok ? { ok: true } : { error: { code: 'unauthorized' } }), {
+        status: ok ? 200 : 401,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    return { seen, fetch };
+  }
+
+  it('retries a read once with the fresh token', async () => {
+    const { seen, fetch } = expiring();
+    let calls = 0;
+    const api = createApiClient({
+      baseUrl: 'http://h',
+      getAccessToken: () => 'stale',
+      onUnauthorized: async () => (calls++, 'fresh'),
+      fetch,
+    });
+    const { response } = await api.GET('/v1/me');
+    expect(response.status).toBe(200);
+    expect(calls).toBe(1);
+    expect(seen.map((r) => r.headers.get('authorization'))).toEqual(['Bearer stale', 'Bearer fresh']);
+  });
+
+  it('refreshes but reports a failed write instead of resending it', async () => {
+    const { seen, fetch } = expiring();
+    let calls = 0;
+    const api = createApiClient({
+      baseUrl: 'http://h',
+      getAccessToken: () => 'stale',
+      onUnauthorized: async () => (calls++, 'fresh'),
+      fetch,
+    });
+    const { response } = await api.POST('/v1/auth/logout');
+    expect(response.status).toBe(401);
+    expect(calls).toBe(1);
+    expect(seen).toHaveLength(1);
+  });
+
+  it('leaves calls that authenticate themselves alone', async () => {
+    const { seen, fetch } = expiring();
+    let calls = 0;
+    const api = createApiClient({
+      baseUrl: 'http://h',
+      getAccessToken: () => 'stale',
+      onUnauthorized: async () => (calls++, 'fresh'),
+      fetch,
+    });
+    await api.POST('/v1/auth/refresh', { body: {} });
+    expect(calls).toBe(0);
+    expect(seen).toHaveLength(1);
+  });
+});
+
 describe('unwrap', () => {
   it('throws the server error as an ApiError', async () => {
     const { fetch } = recorder(401, {

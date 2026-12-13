@@ -216,7 +216,7 @@ make typecheck
 make shell         # a Node 26 container with the repo mounted, on the test network
 make gen-migration NAME=add_thing             # after editing apps/api/src/db/schema.ts
 make gen-migration NAME=add_function CUSTOM=1 # hand-written SQL (functions, triggers, grants)
-make gen-openapi   # after changing routes (also regenerates the typed clients: web and packages/api-client)
+make gen-openapi   # after changing routes (also regenerates the typed client in packages/api-client)
 make gen-tokens    # after changing packages/design-tokens (writes apps/web/src/tokens.css)
 make web-dev       # the web app with hot reload on http://localhost:5173, against `make up`
 make e2e           # Playwright against a throwaway stack (SCREENSHOTS=1 also saves a visual tour)

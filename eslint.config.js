@@ -10,7 +10,6 @@ export default tseslint.config(
       '**/coverage/**',
       'apps/api/drizzle/**',
       'apps/api/web/**',
-      'apps/web/src/api/schema.d.ts',
       'packages/api-client/src/schema.d.ts',
       'apps/mobile/android/**',
       'apps/mobile/ios/**',

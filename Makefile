@@ -80,18 +80,18 @@ test-reset:
 gen-migration: install
 	$(TOOLS) sh -c 'cd apps/api && pnpm exec drizzle-kit generate $(if $(NAME),--name $(NAME)) $(if $(CUSTOM),--custom)'
 
-# The OpenAPI document, then the typed clients from it (web, and
-# packages/api-client for the mobile app).
+# The OpenAPI document, then the typed client from it (packages/api-client,
+# used by the web and mobile apps).
 gen-openapi: install
 	$(TOOLS) pnpm gen:openapi
 	$(MAKE) --no-print-directory gen-api
 
 gen-api: install
-	$(TOOLS) sh -c 'pnpm --filter @macrotracker/web gen:api && pnpm --filter @macrotracker/api-client gen:api'
+	$(TOOLS) pnpm --filter @macrotracker/api-client gen:api
 
-# Fails if openapi.json (or a client) is out of date with the routes.
+# Fails if openapi.json (or the client) is out of date with the routes.
 check-openapi: gen-openapi
-	git diff --exit-code openapi.json apps/web/src/api/schema.d.ts packages/api-client/src/schema.d.ts
+	git diff --exit-code openapi.json packages/api-client/src/schema.d.ts
 
 # apps/web/src/tokens.css from packages/design-tokens (a unit test fails when stale).
 gen-tokens: install
