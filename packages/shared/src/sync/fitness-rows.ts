@@ -43,7 +43,9 @@ import { defineSyncDomain } from './domain.js';
 /** The mobile app's local schema versions whose rows this server understands. */
 export const FITNESS_SYNC_SCHEMA = { min: 1, max: 1 } as const;
 
-const id = z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/, 'not a valid row id');
+/** A fitness row id: client-made (UUIDs), or a catalog id for catalog exercises. */
+export const fitnessRowId = z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/, 'not a valid row id');
+const id = fitnessRowId;
 const text = (max = 200) => z.string().max(max);
 const title = z.string().min(1).max(200);
 const notes = text(4000).nullable();

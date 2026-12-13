@@ -3,3 +3,5 @@
 export * from './enums.js';
 export * from './catalog.js';
 export * from './export.js';
+export * from './api.js';
+export * from './stats.js';

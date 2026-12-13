@@ -354,6 +354,30 @@ export function serverTime(changedAt: string, clientNow: string, now: Date): Dat
   return new Date(Math.min(Date.parse(changedAt) + offset, now.getTime()));
 }
 
+/** Server writes as a push from the newest schema, stamped `now`. */
+function serverPush(domain: SyncDomain, writes: ServerWrite<string>[], now: Date): SyncPushBody<string> {
+  const at = now.toISOString();
+  return {
+    schema_version: domain.def.schema.max,
+    client_now: at,
+    changes: writes.map((w) => ({
+      change_id: randomUUID(),
+      table: w.table,
+      id: w.id,
+      op: w.op,
+      changed_at: at,
+      ...(w.row ? { row: w.row } : {}),
+    })),
+  };
+}
+
+function refuseRejected(res: SyncPushResponse<string>): void {
+  const refused = res.results.find((r) => r.result === 'rejected');
+  if (refused) {
+    throw new AppError(422, refused.error?.code ?? 'invalid_row', refused.error?.message ?? 'Invalid data');
+  }
+}
+
 /**
  * Sync for one domain (macro unless given). Every domain locks and advances
  * the same per-account rev counter.
@@ -404,83 +428,92 @@ export class SyncService<T extends string = SyncTable> {
   async push(actor: SyncActor, body: SyncPushBody<T>): Promise<SyncPushResponse<T>> {
     checkSchemaVersion(body.schema_version, this.domain.def.schema);
     const now = this.clock();
-    return withContext(this.db, { userId: actor.userId }, async (tx) => {
-      let rev = await lockCounter(tx, actor.userId);
+    return withContext(this.db, { userId: actor.userId }, async (tx) =>
+      this.pushLocked(tx, actor, body, now, await lockCounter(tx, actor.userId)),
+    );
+  }
 
-      await tx
-        .delete(s.syncReceipts)
-        .where(
-          and(
-            eq(s.syncReceipts.userId, actor.userId),
-            lt(s.syncReceipts.createdAt, new Date(now.getTime() - RECEIPT_TTL_MS)),
-          ),
-        );
-      const ids = body.changes.map((c) => c.change_id);
-      const seen = new Map(
-        ids.length === 0
-          ? []
-          : (
-              await tx
-                .select()
-                .from(s.syncReceipts)
-                .where(
-                  and(
-                    eq(s.syncReceipts.userId, actor.userId),
-                    eq(s.syncReceipts.domain, this.domain.def.name),
-                    inArray(s.syncReceipts.changeId, ids),
-                  ),
-                )
-            ).map((r) => [r.changeId, r]),
+  /** A push inside a transaction that already holds the counter lock; `rev` is the counter's value. */
+  private async pushLocked(
+    tx: Tx,
+    actor: SyncActor,
+    body: SyncPushBody<string>,
+    now: Date,
+    rev: number,
+  ): Promise<SyncPushResponse<T>> {
+    await tx
+      .delete(s.syncReceipts)
+      .where(
+        and(
+          eq(s.syncReceipts.userId, actor.userId),
+          lt(s.syncReceipts.createdAt, new Date(now.getTime() - RECEIPT_TTL_MS)),
+        ),
       );
+    const ids = body.changes.map((c) => c.change_id);
+    const seen = new Map(
+      ids.length === 0
+        ? []
+        : (
+            await tx
+              .select()
+              .from(s.syncReceipts)
+              .where(
+                and(
+                  eq(s.syncReceipts.userId, actor.userId),
+                  eq(s.syncReceipts.domain, this.domain.def.name),
+                  inArray(s.syncReceipts.changeId, ids),
+                ),
+              )
+          ).map((r) => [r.changeId, r]),
+    );
 
-      const results: SyncResult<string>[] = [];
-      for (const change of body.changes) {
-        const sp = this.domain.specs.get(change.table);
-        if (!sp) {
-          // The routes' schemas already limit tables to the domain's; this guards server writes.
-          const { code, message } = notInDomain(this.domain, change.table);
-          results.push({
-            change_id: change.change_id,
-            result: 'rejected',
-            duplicate: false,
-            error: { code, message },
-          });
-          continue;
-        }
-        const earlier = seen.get(change.change_id);
-        if (earlier) {
-          results.push({
-            change_id: change.change_id,
-            result: earlier.result,
-            duplicate: true,
-            ...(earlier.rev == null ? {} : { rev: earlier.rev }),
-            current: await readState(tx, sp, actor.userId, change.id),
-          });
-          continue;
-        }
-
-        const result = await this.applyChange(tx, sp, actor, change, body, now, () => ++rev);
-        results.push(result);
-        seen.set(change.change_id, {
-          userId: actor.userId,
-          domain: this.domain.def.name,
-          changeId: change.change_id,
-          result: result.result,
-          rev: result.rev ?? null,
-          createdAt: now,
+    const results: SyncResult<string>[] = [];
+    for (const change of body.changes) {
+      const sp = this.domain.specs.get(change.table);
+      if (!sp) {
+        // The routes' schemas already limit tables to the domain's; this guards server writes.
+        const { code, message } = notInDomain(this.domain, change.table);
+        results.push({
+          change_id: change.change_id,
+          result: 'rejected',
+          duplicate: false,
+          error: { code, message },
         });
-        await tx.insert(s.syncReceipts).values({
-          userId: actor.userId,
-          domain: this.domain.def.name,
-          changeId: change.change_id,
-          result: result.result,
-          rev: result.rev ?? null,
+        continue;
+      }
+      const earlier = seen.get(change.change_id);
+      if (earlier) {
+        results.push({
+          change_id: change.change_id,
+          result: earlier.result,
+          duplicate: true,
+          ...(earlier.rev == null ? {} : { rev: earlier.rev }),
+          current: await readState(tx, sp, actor.userId, change.id),
         });
+        continue;
       }
 
-      await saveCounter(tx, actor.userId, rev);
-      return { results: results as SyncResult<T>[], rev, server_now: now.toISOString() };
-    });
+      const result = await this.applyChange(tx, sp, actor, change, body, now, () => ++rev);
+      results.push(result);
+      seen.set(change.change_id, {
+        userId: actor.userId,
+        domain: this.domain.def.name,
+        changeId: change.change_id,
+        result: result.result,
+        rev: result.rev ?? null,
+        createdAt: now,
+      });
+      await tx.insert(s.syncReceipts).values({
+        userId: actor.userId,
+        domain: this.domain.def.name,
+        changeId: change.change_id,
+        result: result.result,
+        rev: result.rev ?? null,
+      });
+    }
+
+    await saveCounter(tx, actor.userId, rev);
+    return { results: results as SyncResult<T>[], rev, server_now: now.toISOString() };
   }
 
   private async applyChange(
@@ -565,24 +598,40 @@ export class SyncService<T extends string = SyncTable> {
    */
   async write(actor: SyncActor, writes: ServerWrite<T>[]): Promise<number> {
     if (writes.length === 0) return 0;
-    const now = this.clock().toISOString();
-    const res = await this.push(actor, {
-      schema_version: this.domain.def.schema.max,
-      client_now: now,
-      changes: writes.map((w) => ({
-        change_id: randomUUID(),
-        table: w.table,
-        id: w.id,
-        op: w.op,
-        changed_at: now,
-        ...(w.row ? { row: w.row } : {}),
-      })),
-    });
-    const refused = res.results.find((r) => r.result === 'rejected');
-    if (refused) {
-      throw new AppError(422, refused.error?.code ?? 'invalid_row', refused.error?.message ?? 'Invalid data');
-    }
+    const now = this.clock();
+    const res = await this.push(actor, serverPush(this.domain, writes, now) as SyncPushBody<T>);
+    refuseRejected(res);
     return res.rev;
+  }
+
+  /**
+   * Server writes worked out from what the account holds: `build` runs in
+   * the write's own transaction after the counter lock is taken. Every
+   * writer of synced rows (push, bootstrap, server writes) takes that lock,
+   * so nothing changes the account's rows between `build`'s reads and the
+   * writes. Reads in `build` see everything committed before the lock (the
+   * transaction is read committed). All or nothing: a refused row is 422, a
+   * write that would be lost as stale (a row changed or deleted since) is
+   * 409 `write_conflict`, and either rolls back every write.
+   */
+  async writeWith<R>(
+    actor: SyncActor,
+    build: (tx: Tx) => Promise<{ writes: ServerWrite<T>[]; result: R }>,
+  ): Promise<R> {
+    return withContext(this.db, { userId: actor.userId }, async (tx) => {
+      const rev = await lockCounter(tx, actor.userId);
+      const { writes, result } = await build(tx);
+      if (writes.length === 0) return result;
+      // The clock is read under the lock, so no stored row is newer than these writes.
+      const now = this.clock();
+      const res = await this.pushLocked(tx, actor, serverPush(this.domain, writes, now), now, rev);
+      refuseRejected(res);
+      const stale = res.results.find((r) => r.result === 'stale');
+      if (stale) {
+        throw conflict('write_conflict', 'The data changed while saving; reload and try again');
+      }
+      return result;
+    });
   }
 
   /**

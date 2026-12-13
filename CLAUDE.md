@@ -36,7 +36,9 @@ service (`make mobile-dev`).
   `.optional()` there so older apps don't wipe it. Bump `SYNC_SCHEMA` when the app's schema version changes. Every
   write to a synced table (sync, and later web/MCP) goes through `services/sync.ts` so it takes the account's next
   `rev` under the counter lock; never write those tables directly. Server-side writes (web, MCP) use
-  `SyncService.write`, from `services/data.ts`; reads there filter tombstones with `live()`. Synced tables belong to
+  `SyncService.write`, from `services/data.ts`; reads there filter tombstones with `live()`. A write that depends on
+  what's stored (children to replace, ids to check) uses `SyncService.writeWith`, which runs its reads and writes in
+  one transaction under the counter lock (`services/fitness-data.ts` does this for every write). Synced tables belong to
   one sync domain (`MACRO_SYNC` in `packages/shared/src/sync/domain.ts`, `SYNC_DOMAINS` in `services/sync.ts`), served
   at `/{domain}/v1/sync/*`; each domain has its own `SYNC_SCHEMA`, and all share the account's one `rev`.
 - **Diary entries snapshot their macros** when logged or re-measured (`foodMacros` / `recipeMacros` in
@@ -66,6 +68,12 @@ service (`make mobile-dev`).
   `services/fitness-data.ts`), and later columns are `.optional()`. Fitness rows travel as Drizzle objects (booleans,
   JSON arrays and objects), not the Dart app's 0/1 and JSON text. `fit_catalog` is reference data (not synced), changed
   only by a new seed migration from `fixtures/fitness/free-exercise-db` (`apps/api/scripts/gen-fit-catalog.ts`).
+- **Fitness REST (`routes/fitness/*`) is thin over `FitnessDataService`**, which stores nested routines and workouts
+  as flat synced rows and serves them nested. A create with an existing id replaces it (never a duplicate), and a
+  replace deletes the children it no longer lists. A `fit_exercises` row whose id is a catalog id is the account's
+  override of that catalog exercise; deleting an exercise archives it. Body measurements are one per date over REST
+  (readers take a date's most recently changed row; a REST write folds the others in). Fitness data routes are
+  session-only until the `fitness:*` scopes ship (F5).
 - **`packages/shared/src/fitness` is shared by the server, web and mobile apps.** It stays pure (no I/O, no clock, no
   React or Node APIs) so it runs in all three. A behavior change updates its golden fixtures in the same commit.
 - **Fitness units:** stored metric (`weight_kg`, `distance_m`, `duration_s`, `*_cm`). Weights are totals as entered (no
