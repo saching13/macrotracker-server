@@ -57,6 +57,13 @@
       "when": 1793719248338,
       "tag": "0007_oauth_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797197212658,
+      "tag": "0008_sync_receipts_domain",
+      "breakpoints": true
     }
   ]
 }

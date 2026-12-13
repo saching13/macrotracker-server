@@ -372,7 +372,13 @@ export class SyncService<T extends string = SyncTable> {
               await tx
                 .select()
                 .from(s.syncReceipts)
-                .where(and(eq(s.syncReceipts.userId, actor.userId), inArray(s.syncReceipts.changeId, ids)))
+                .where(
+                  and(
+                    eq(s.syncReceipts.userId, actor.userId),
+                    eq(s.syncReceipts.domain, this.domain.def.name),
+                    inArray(s.syncReceipts.changeId, ids),
+                  ),
+                )
             ).map((r) => [r.changeId, r]),
       );
 
@@ -406,6 +412,7 @@ export class SyncService<T extends string = SyncTable> {
         results.push(result);
         seen.set(change.change_id, {
           userId: actor.userId,
+          domain: this.domain.def.name,
           changeId: change.change_id,
           result: result.result,
           rev: result.rev ?? null,
@@ -413,6 +420,7 @@ export class SyncService<T extends string = SyncTable> {
         });
         await tx.insert(s.syncReceipts).values({
           userId: actor.userId,
+          domain: this.domain.def.name,
           changeId: change.change_id,
           result: result.result,
           rev: result.rev ?? null,

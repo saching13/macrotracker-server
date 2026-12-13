@@ -174,7 +174,11 @@ export const syncState = app
   )
   .enableRLS();
 
-/** Change ids already received, so a retried push is a no-op. Pruned after 30 days. */
+/**
+ * Change ids already received, so a retried push is a no-op. Pruned after 30
+ * days. Scoped to the sync domain: a change id one domain has seen means
+ * nothing to another.
+ */
 export const syncReceipts = app
   .table(
     'sync_receipts',
@@ -182,13 +186,14 @@ export const syncReceipts = app
       userId: uuid('user_id')
         .notNull()
         .references(() => appUsers.userId, { onDelete: 'cascade' }),
+      domain: text('domain').notNull().default('macro'),
       changeId: uuid('change_id').notNull(),
       result: text('result', { enum: ['applied', 'stale', 'rejected'] }).notNull(),
       rev: bigint('rev', { mode: 'number' }),
       createdAt: ts('created_at').notNull().defaultNow(),
     },
     (t) => [
-      primaryKey({ columns: [t.userId, t.changeId] }),
+      primaryKey({ columns: [t.userId, t.domain, t.changeId] }),
       index('sync_receipts_created_idx').on(t.createdAt),
       pgPolicy('sync_receipts_owner', {
         for: 'all',
