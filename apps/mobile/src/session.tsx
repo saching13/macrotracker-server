@@ -126,6 +126,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (Date.now() / 1000 < s.expiresAt - 60) return s.accessToken;
         return refresh(s);
       },
+      // Revoked or expired early: refresh now (reads are retried once).
+      onUnauthorized: async () => {
+        const s = current.current;
+        return s ? refresh(s) : null;
+      },
     });
   }, [serverUrl, apply]);
 
