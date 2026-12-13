@@ -9,6 +9,9 @@ const workspaceRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
+// The local database's migrations import .sql files (inlined by Babel).
+config.resolver.sourceExts = [...new Set([...config.resolver.sourceExts, 'sql'])];
+
 // Watch packages/* so edits there hot-reload the app.
 config.watchFolders = [...new Set([...(config.watchFolders ?? []), workspaceRoot])];
 // The app's own node_modules first, then the workspace root's.
