@@ -21,7 +21,7 @@ const MEAL_NAMES: Record<Meal, string> = {
 function useEnergyUnit() {
   const profile = useQuery({
     queryKey: ['profile'],
-    queryFn: () => unwrap(api.GET('/v1/profile')),
+    queryFn: () => unwrap(api.GET('/macro/v1/profile')),
   });
   return profile.data?.profile?.unit_energy ?? 'kcal';
 }
@@ -39,7 +39,7 @@ export function DiaryPage() {
   const energy = useEnergyUnit();
   const day = useQuery({
     queryKey: ['day', date],
-    queryFn: () => unwrap(api.GET('/v1/day', { params: { query: { date } } })),
+    queryFn: () => unwrap(api.GET('/macro/v1/day', { params: { query: { date } } })),
   });
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Entry | null>(null);
@@ -136,18 +136,19 @@ function AddSheet({ date, energy, onClose }: { date: string; energy: string; onC
   const recipes = useQuery({
     queryKey: ['recipes'],
     enabled: mode === 'recipes',
-    queryFn: () => unwrap(api.GET('/v1/recipes')),
+    queryFn: () => unwrap(api.GET('/macro/v1/recipes')),
   });
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<Food | null>(null);
   const search = useQuery({
     queryKey: ['foods', q.trim()],
     enabled: q.trim().length >= 2,
-    queryFn: () => unwrap(api.GET('/v1/foods/search', { params: { query: { q: q.trim(), limit: 25 } } })),
+    queryFn: () =>
+      unwrap(api.GET('/macro/v1/foods/search', { params: { query: { q: q.trim(), limit: 25 } } })),
   });
   const recent = useQuery({
     queryKey: ['recent'],
-    queryFn: () => unwrap(api.GET('/v1/foods/recent', { params: { query: { limit: 15 } } })),
+    queryFn: () => unwrap(api.GET('/macro/v1/foods/recent', { params: { query: { limit: 15 } } })),
   });
 
   if (picked) {
@@ -287,7 +288,7 @@ function AmountSheet({
   const log = useMutation({
     mutationFn: () =>
       unwrap(
-        api.POST('/v1/entries', {
+        api.POST('/macro/v1/entries', {
           body: {
             date,
             time,
@@ -382,7 +383,7 @@ function RecipeSheet({
   const ok = Number.isFinite(n) && n > 0;
   const log = useMutation({
     mutationFn: () =>
-      unwrap(api.POST('/v1/entries', { body: { date, time, recipe_id: recipe.id, quantity: n } })),
+      unwrap(api.POST('/macro/v1/entries', { body: { date, time, recipe_id: recipe.id, quantity: n } })),
     onSuccess: async () => {
       await invalidate();
       onDone();
@@ -445,7 +446,7 @@ function QuickAdd({ date, onDone }: { date: string; onDone: () => void }) {
   const log = useMutation({
     mutationFn: () =>
       unwrap(
-        api.POST('/v1/entries', {
+        api.POST('/macro/v1/entries', {
           body: {
             date,
             time,
@@ -523,7 +524,7 @@ function EditSheet({ entry, energy, onClose }: { entry: Entry; energy: string; o
         if (inServings && a !== entry.serving_amount) body.serving_amount = a;
         if (!inServings && a !== entry.quantity) body.quantity = a;
       }
-      return unwrap(api.PATCH('/v1/entries/{id}', { params: { path: { id: entry.id } }, body }));
+      return unwrap(api.PATCH('/macro/v1/entries/{id}', { params: { path: { id: entry.id } }, body }));
     },
     onSuccess: async () => {
       await invalidate();
@@ -531,7 +532,7 @@ function EditSheet({ entry, energy, onClose }: { entry: Entry; energy: string; o
     },
   });
   const remove = useMutation({
-    mutationFn: () => unwrap(api.DELETE('/v1/entries/{id}', { params: { path: { id: entry.id } } })),
+    mutationFn: () => unwrap(api.DELETE('/macro/v1/entries/{id}', { params: { path: { id: entry.id } } })),
     onSuccess: async () => {
       await invalidate();
       onClose();

@@ -11,7 +11,7 @@ async function listening(overrides: Record<string, string> = {}) {
   const app = await testApp(overrides);
   await app.listen({ host: '127.0.0.1', port: 0 });
   const { port } = app.server.address() as { port: number };
-  return { app, url: new URL(`http://127.0.0.1:${port}/mcp`) };
+  return { app, url: new URL(`http://127.0.0.1:${port}/macro/mcp`) };
 }
 
 let main: { app: FastifyInstance; url: URL };
@@ -32,7 +32,7 @@ async function account(scopes: string[]) {
   const phone = bearer(s.access_token);
   await main.app.inject({
     method: 'POST',
-    url: '/v1/sync/bootstrap',
+    url: '/macro/v1/sync/bootstrap',
     headers: phone,
     payload: {
       schema_version: SYNC_SCHEMA.max,
@@ -56,14 +56,14 @@ async function account(scopes: string[]) {
   });
   const t = await main.app.inject({
     method: 'POST',
-    url: '/v1/tokens',
+    url: '/macro/v1/tokens',
     headers: phone,
     payload: { name: 'agent', scopes },
   });
   expect(t.statusCode, t.body).toBe(201);
   const pull = async () =>
     (
-      await main.app.inject({ url: '/v1/sync/pull?since=0&limit=1000', headers: phone })
+      await main.app.inject({ url: '/macro/v1/sync/pull?since=0&limit=1000', headers: phone })
     ).json<SyncPullResponse>();
   return { token: t.json<{ token: string }>().token, phoneToken: s.access_token, pull };
 }
@@ -203,7 +203,7 @@ describe('MCP', () => {
     const tokenA = (await connect(a.token)).call;
     await main.app.inject({
       method: 'POST',
-      url: '/v1/sync/bootstrap',
+      url: '/macro/v1/sync/bootstrap',
       headers: bearer(a.phoneToken),
       payload: { schema_version: SYNC_SCHEMA.max, rows: [phoneRecipe, item] },
     });
@@ -225,10 +225,10 @@ describe('MCP', () => {
   });
 
   it('turns away calls without a token, and is off when disabled', async () => {
-    const res = await main.app.inject({ method: 'POST', url: '/mcp', payload: {} });
+    const res = await main.app.inject({ method: 'POST', url: '/macro/mcp', payload: {} });
     expect(res.statusCode).toBe(401);
-    expect((await main.app.inject({ method: 'GET', url: '/mcp' })).statusCode).toBe(405);
+    expect((await main.app.inject({ method: 'GET', url: '/macro/mcp' })).statusCode).toBe(405);
     const off = await testApp({ MCP_ENABLED: 'false' });
-    expect((await off.inject({ method: 'POST', url: '/mcp', payload: {} })).statusCode).toBe(404);
+    expect((await off.inject({ method: 'POST', url: '/macro/mcp', payload: {} })).statusCode).toBe(404);
   });
 });

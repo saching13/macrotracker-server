@@ -68,7 +68,7 @@ export async function login(
 ) {
   return app.inject({
     method: 'POST',
-    url: '/v1/auth/login',
+    url: '/macro/v1/auth/login',
     payload: {
       email: user.email,
       password: opts.password ?? user.password,

@@ -474,7 +474,7 @@ function buildServer(
 }
 
 /**
- * MCP over Streamable HTTP at /mcp, stateless: each request gets a fresh
+ * MCP over Streamable HTTP at /macro/mcp, stateless: each request gets a fresh
  * server bound to its caller. Personal access tokens (`mt_pat_…`) decide what
  * an agent may do (mcp:read / mcp:write / mcp:destroy), within the server's
  * MCP_*_ENABLED flags; tools the caller can't use aren't listed at all.
@@ -486,14 +486,14 @@ export const mcpRoutes: FastifyPluginAsync<{ config: Config }> = async (app, { c
     if (reply.statusCode === 401) {
       reply.header(
         'www-authenticate',
-        `Bearer resource_metadata="${config.PUBLIC_URL}/.well-known/oauth-protected-resource"`,
+        `Bearer resource_metadata="${config.PUBLIC_URL}/.well-known/oauth-protected-resource/macro/mcp"`,
       );
     }
   });
   const data = new DataService(app.deps.db);
   const library = new LibraryService(app.deps.db);
 
-  app.post('/mcp', { preHandler: app.requireAuth(), schema: { hide: true } }, async (req, reply) => {
+  app.post('/macro/mcp', { preHandler: app.requireAuth(), schema: { hide: true } }, async (req, reply) => {
     const auth = authOf(req);
     const can = allowed(auth, config);
     if (!can.read && !can.write) {
@@ -519,7 +519,7 @@ export const mcpRoutes: FastifyPluginAsync<{ config: Config }> = async (app, { c
   for (const method of ['GET', 'DELETE'] as const) {
     app.route({
       method,
-      url: '/mcp',
+      url: '/macro/mcp',
       schema: { hide: true },
       handler: async (req, reply) =>
         reply

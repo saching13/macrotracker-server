@@ -46,7 +46,7 @@ export const systemRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.get(
-    '/v1/meta',
+    '/macro/v1/meta',
     {
       schema: {
         tags: ['system'],

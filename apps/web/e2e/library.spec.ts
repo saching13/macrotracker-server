@@ -12,14 +12,14 @@ const recipeName = `Lentil soup ${randomUUID().slice(0, 6)}`;
 
 test.beforeAll(async ({ request }) => {
   // The cook's phone synced a recipe made of their own food.
-  const login = await request.post('/v1/auth/login', {
+  const login = await request.post('/macro/v1/auth/login', {
     data: { email: cook, password, device: { name: 'e2e phone', platform: 'other' }, client: 'app' },
   });
   const { access_token } = (await login.json()) as { access_token: string };
   const foodId = randomUUID();
   const recipeId = randomUUID();
   const now = new Date().toISOString();
-  const res = await request.post('/v1/sync/bootstrap', {
+  const res = await request.post('/macro/v1/sync/bootstrap', {
     headers: { authorization: `Bearer ${access_token}` },
     data: {
       schema_version: 11,

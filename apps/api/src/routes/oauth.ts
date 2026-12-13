@@ -90,20 +90,23 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   });
 
   const resourceMetadata = {
-    resource: `${base}/mcp`,
+    resource: `${base}/macro/mcp`,
     authorization_servers: [base],
     scopes_supported: [...SCOPES],
     bearer_methods_supported: ['header'],
     resource_name: 'MacroTracker',
   };
-  for (const path of ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp']) {
+  for (const path of [
+    '/.well-known/oauth-protected-resource',
+    '/.well-known/oauth-protected-resource/macro/mcp',
+  ]) {
     app.get(path, { schema: { hide: true } }, async () => resourceMetadata);
   }
   app.get('/.well-known/oauth-authorization-server', { schema: { hide: true } }, async () => ({
     issuer: base,
-    authorization_endpoint: `${base}/oauth/authorize`,
-    token_endpoint: `${base}/oauth/token`,
-    registration_endpoint: `${base}/oauth/register`,
+    authorization_endpoint: `${base}/macro/oauth/authorize`,
+    token_endpoint: `${base}/macro/oauth/token`,
+    registration_endpoint: `${base}/macro/oauth/register`,
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
@@ -112,7 +115,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   }));
 
   app.post(
-    '/oauth/register',
+    '/macro/oauth/register',
     { config: { rateLimit: authLimit }, schema: { hide: true } },
     async (req, reply) => {
       try {
@@ -141,12 +144,12 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
     },
   );
 
-  // The consent page; it reads the request from its own URL and asks /oauth/authorize/info.
-  app.get('/oauth/authorize', { schema: { hide: true } }, async (_req, reply) =>
+  // The consent page; it reads the request from its own URL and asks /macro/oauth/authorize/info.
+  app.get('/macro/oauth/authorize', { schema: { hide: true } }, async (_req, reply) =>
     reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(consentHtml),
   );
 
-  app.get('/oauth/authorize/info', { schema: { hide: true } }, async (req, reply) => {
+  app.get('/macro/oauth/authorize/info', { schema: { hide: true } }, async (req, reply) => {
     try {
       const q = authorizeQuery.parse(req.query);
       const client = await oauth.checkRequest(q);
@@ -162,7 +165,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   });
 
   app.post(
-    '/oauth/authorize',
+    '/macro/oauth/authorize',
     { config: { rateLimit: authLimit }, schema: { hide: true } },
     async (req: FastifyRequest, reply) => {
       try {
@@ -221,7 +224,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   );
 
   app.post(
-    '/oauth/token',
+    '/macro/oauth/token',
     { config: { rateLimit: authLimit }, schema: { hide: true } },
     async (req, reply) => {
       try {
@@ -266,7 +269,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
     })
     .meta({ id: 'Connection' });
   app.get(
-    '/v1/connections',
+    '/macro/v1/connections',
     {
       preHandler: app.requireAuth({ sessionOnly: true }),
       schema: {
@@ -286,7 +289,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
       })),
   );
   app.delete(
-    '/v1/connections/:id',
+    '/macro/v1/connections/:id',
     {
       preHandler: app.requireAuth({ sessionOnly: true }),
       schema: {

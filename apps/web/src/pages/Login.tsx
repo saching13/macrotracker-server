@@ -8,7 +8,7 @@ type Mode = 'signIn' | 'signUp';
 /** Sign in, or (when the server allows it) create an account. */
 export function LoginPage() {
   const { signIn, signUp } = useAuth();
-  const meta = useQuery({ queryKey: ['meta'], queryFn: () => unwrap(api.GET('/v1/meta')) });
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => unwrap(api.GET('/macro/v1/meta')) });
   const open = meta.data?.signup === 'open';
   const [mode, setMode] = useState<Mode>('signIn');
   const [name, setName] = useState('');

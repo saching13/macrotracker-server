@@ -59,7 +59,7 @@ async function account() {
   }
   const res = await app.inject({
     method: 'POST',
-    url: '/v1/sync/bootstrap',
+    url: '/macro/v1/sync/bootstrap',
     headers: phone,
     payload: { schema_version: SYNC_SCHEMA.max, rows },
   });
@@ -80,7 +80,7 @@ async function account() {
     return { status: r.statusCode, body: r.body ? (r.json() as T) : (undefined as T) };
   };
   const pull = async (since = 0) => {
-    const r = await app.inject({ url: `/v1/sync/pull?since=${since}&limit=1000`, headers: phone });
+    const r = await app.inject({ url: `/macro/v1/sync/pull?since=${since}&limit=1000`, headers: phone });
     return r.json<SyncPullResponse>();
   };
   return { user, phone, web, call, pull };
@@ -92,13 +92,13 @@ const rowOf = (changes: SyncRowState[], table: string, id: string) =>
 describe('diary', () => {
   it('logs a USDA food with its macros snapshotted, and the phone pulls it', async () => {
     const a = await account();
-    const search = await a.call<{ foods: Food[] }>('GET', '/v1/foods/search?q=banana%20raw');
+    const search = await a.call<{ foods: Food[] }>('GET', '/macro/v1/foods/search?q=banana%20raw');
     expect(search.status).toBe(200);
     const banana = search.body.foods.find((f) => f.reference)!;
     expect(banana.source).toBe('usda');
 
     const before = (await a.pull()).next;
-    const made = await a.call<Entry>('POST', '/v1/entries', {
+    const made = await a.call<Entry>('POST', '/macro/v1/entries', {
       date: TODAY,
       time: '08:15',
       food_id: banana.id,
@@ -121,7 +121,7 @@ describe('diary', () => {
 
     const today = await a.call<{ entries: Entry[]; totals: { kcal: number } }>(
       'GET',
-      `/v1/day?date=${TODAY}`,
+      `/macro/v1/day?date=${TODAY}`,
     );
     expect(today.body.entries.map((e) => e.id)).toEqual([made.body.id]);
     expect(today.body.totals.kcal).toBeCloseTo(made.body.kcal, 9);
@@ -129,7 +129,7 @@ describe('diary', () => {
 
   it('logs quick adds and recipe servings', async () => {
     const a = await account();
-    const quick = await a.call<Entry>('POST', '/v1/entries', { date: TODAY, kcal: 250, protein_g: 10 });
+    const quick = await a.call<Entry>('POST', '/macro/v1/entries', { date: TODAY, kcal: 250, protein_g: 10 });
     expect(quick.status).toBe(201);
     expect(quick.body).toMatchObject({
       name: 'Quick Add',
@@ -138,7 +138,7 @@ describe('diary', () => {
       carb_g: 0,
       food_id: null,
     });
-    const dal = await a.call<Entry>('POST', '/v1/entries', {
+    const dal = await a.call<Entry>('POST', '/macro/v1/entries', {
       date: TODAY,
       time: '19:30',
       recipe_id: 'dal',
@@ -152,16 +152,21 @@ describe('diary', () => {
       serving_amount: 2,
     });
 
-    const bad = await a.call('POST', '/v1/entries', { date: TODAY, food_id: 'oats', kcal: 5, quantity: 1 });
+    const bad = await a.call('POST', '/macro/v1/entries', {
+      date: TODAY,
+      food_id: 'oats',
+      kcal: 5,
+      quantity: 1,
+    });
     expect(bad.status).toBe(400);
-    const missing = await a.call('POST', '/v1/entries', { date: TODAY, food_id: 'nope', quantity: 1 });
+    const missing = await a.call('POST', '/macro/v1/entries', { date: TODAY, food_id: 'nope', quantity: 1 });
     expect(missing.status).toBe(404);
   });
 
   it('edits re-snapshot from the food; deletes reach the phone', async () => {
     const a = await account();
     const e = (
-      await a.call<Entry>('POST', '/v1/entries', {
+      await a.call<Entry>('POST', '/macro/v1/entries', {
         date: TODAY,
         food_id: 'oats',
         quantity: 250,
@@ -170,27 +175,30 @@ describe('diary', () => {
       })
     ).body;
     // Two jars, given in the entry's serving.
-    const twice = await a.call<Entry>('PATCH', `/v1/entries/${e.id}`, { serving_amount: 2, time: '07:00' });
+    const twice = await a.call<Entry>('PATCH', `/macro/v1/entries/${e.id}`, {
+      serving_amount: 2,
+      time: '07:00',
+    });
     expect(twice.status, JSON.stringify(twice.body)).toBe(200);
     expect(twice.body).toMatchObject({ quantity: 500, serving_amount: 2, meal: 'breakfast', time: '07:00' });
     expect(twice.body.kcal).toBeCloseTo(e.kcal * 2, 9);
-    expect((await a.call('PATCH', `/v1/entries/${e.id}`, { kcal: 1 })).status).toBe(422);
+    expect((await a.call('PATCH', `/macro/v1/entries/${e.id}`, { kcal: 1 })).status).toBe(422);
 
     const before = (await a.pull()).next;
-    expect((await a.call('DELETE', `/v1/entries/${e.id}`)).status).toBe(204);
+    expect((await a.call('DELETE', `/macro/v1/entries/${e.id}`)).status).toBe(204);
     expect(rowOf((await a.pull(before)).changes, 'log_entries', e.id)?.deleted).toBe(true);
-    expect((await a.call('DELETE', `/v1/entries/${e.id}`)).status).toBe(404);
+    expect((await a.call('DELETE', `/macro/v1/entries/${e.id}`)).status).toBe(404);
   });
 
   it('keeps accounts apart', async () => {
     const a = await account();
     const b = await account();
-    const e = (await a.call<Entry>('POST', '/v1/entries', { date: TODAY, kcal: 100 })).body;
-    expect((await b.call('PATCH', `/v1/entries/${e.id}`, { kcal: 1 })).status).toBe(404);
-    expect((await b.call('DELETE', `/v1/entries/${e.id}`)).status).toBe(404);
-    const bDay = await b.call<{ entries: Entry[] }>('GET', `/v1/day?date=${TODAY}`);
+    const e = (await a.call<Entry>('POST', '/macro/v1/entries', { date: TODAY, kcal: 100 })).body;
+    expect((await b.call('PATCH', `/macro/v1/entries/${e.id}`, { kcal: 1 })).status).toBe(404);
+    expect((await b.call('DELETE', `/macro/v1/entries/${e.id}`)).status).toBe(404);
+    const bDay = await b.call<{ entries: Entry[] }>('GET', `/macro/v1/day?date=${TODAY}`);
     expect(bDay.body.entries).toEqual([]);
-    await a.call('POST', '/v1/foods', {
+    await a.call('POST', '/macro/v1/foods', {
       name: 'Grandma sambar',
       serving_qty: 100,
       serving_unit: 'g',
@@ -199,7 +207,7 @@ describe('diary', () => {
       carb_g: 12,
       fat_g: 3,
     });
-    const bFoods = await b.call<{ foods: Food[] }>('GET', '/v1/foods/search?q=grandma%20sambar');
+    const bFoods = await b.call<{ foods: Food[] }>('GET', '/macro/v1/foods/search?q=grandma%20sambar');
     expect(bFoods.body.foods).toEqual([]);
   });
 });
@@ -207,20 +215,22 @@ describe('diary', () => {
 describe('foods', () => {
   it('finds your foods before reference foods, with servings', async () => {
     const a = await account();
-    const res = await a.call<{ foods: Food[] }>('GET', '/v1/foods/search?q=oats');
+    const res = await a.call<{ foods: Food[] }>('GET', '/macro/v1/foods/search?q=oats');
     expect(res.body.foods[0]).toMatchObject({ id: 'oats', reference: false, is_favorite: true });
     expect(res.body.foods[0]!.servings).toEqual([
       expect.objectContaining({ label: 'jar', base_amount: 250 }),
     ]);
     expect(res.body.foods.slice(1).every((f) => f.reference)).toBe(true);
     // LIKE wildcards are literal.
-    expect((await a.call<{ foods: Food[] }>('GET', '/v1/foods/search?q=%25%25')).body.foods).toEqual([]);
+    expect((await a.call<{ foods: Food[] }>('GET', '/macro/v1/foods/search?q=%25%25')).body.foods).toEqual(
+      [],
+    );
   });
 
   it('creates foods the phone receives', async () => {
     const a = await account();
     const before = (await a.pull()).next;
-    const made = await a.call<Food>('POST', '/v1/foods', {
+    const made = await a.call<Food>('POST', '/macro/v1/foods', {
       name: 'Paneer tikka',
       serving_qty: 100,
       serving_unit: 'g',
@@ -239,7 +249,7 @@ describe('foods', () => {
     });
     expect(changes.filter((c) => c.table === 'food_servings')).toHaveLength(1);
 
-    const recent = await a.call<{ foods: Food[] }>('GET', '/v1/foods/recent');
+    const recent = await a.call<{ foods: Food[] }>('GET', '/macro/v1/foods/recent');
     expect(recent.body.foods.map((f) => f.id)).toEqual(['oats']);
   });
 });
@@ -247,16 +257,19 @@ describe('foods', () => {
 describe('weight and profile', () => {
   it('logs, lists and deletes weigh-ins', async () => {
     const a = await account();
-    const w = await a.call<{ id: string }>('POST', '/v1/weights', { date: TODAY, weight_kg: 70.4 });
+    const w = await a.call<{ id: string }>('POST', '/macro/v1/weights', { date: TODAY, weight_kg: 70.4 });
     expect(w.status).toBe(201);
-    const list = await a.call<{ weights: { id: string }[] }>('GET', `/v1/weights?from=${TODAY}&to=${TODAY}`);
+    const list = await a.call<{ weights: { id: string }[] }>(
+      'GET',
+      `/macro/v1/weights?from=${TODAY}&to=${TODAY}`,
+    );
     expect(list.body.weights.map((x) => x.id)).toEqual([w.body.id]);
-    expect((await a.call('DELETE', `/v1/weights/${w.body.id}`)).status).toBe(204);
+    expect((await a.call('DELETE', `/macro/v1/weights/${w.body.id}`)).status).toBe(204);
   });
 
   it('changes units, keeping the rest of the profile', async () => {
     const a = await account();
-    const p = await a.call<{ unit_mass: string; height_cm: number }>('PATCH', '/v1/profile', {
+    const p = await a.call<{ unit_mass: string; height_cm: number }>('PATCH', '/macro/v1/profile', {
       unit_mass: 'lb',
     });
     expect(p.body).toMatchObject({ unit_mass: 'lb', height_cm: 168.5 });
@@ -268,7 +281,7 @@ describe('weight and profile', () => {
 describe('status and check-ins', () => {
   it('runs the engine over the synced history', async () => {
     const a = await account();
-    const res = await a.call<Status>('GET', `/v1/status?today=${TODAY}`);
+    const res = await a.call<Status>('GET', `/macro/v1/status?today=${TODAY}`);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.estimate).not.toBeNull();
     expect(res.body.estimate!.trend_weight_kg).toBeGreaterThan(70);
@@ -284,14 +297,14 @@ describe('status and check-ins', () => {
     const a = await account();
     const preview = await a.call<{ week: unknown[]; logged_days: number }>(
       'GET',
-      `/v1/check-in?today=${TODAY}`,
+      `/macro/v1/check-in?today=${TODAY}`,
     );
     expect(preview.status, JSON.stringify(preview.body)).toBe(200);
     expect(preview.body.week).toHaveLength(7);
     expect(preview.body.logged_days).toBe(7);
 
     const before = (await a.pull()).next;
-    const done = await a.call<Status>('POST', '/v1/check-in', { today: TODAY });
+    const done = await a.call<Status>('POST', '/macro/v1/check-in', { today: TODAY });
     expect(done.status, JSON.stringify(done.body)).toBe(200);
     expect(done.body.week).toHaveLength(7);
     expect(done.body.check_in).toMatchObject({ last_check_in: TODAY, is_due: false });
@@ -314,7 +327,7 @@ describe('status and check-ins', () => {
     const web = bearer((await session(app, user)).access_token);
     const res = await app.inject({
       method: 'POST',
-      url: '/v1/check-in',
+      url: '/macro/v1/check-in',
       headers: web,
       payload: { today: TODAY },
     });
@@ -327,16 +340,16 @@ describe('access tokens', () => {
   it('need the scope for each kind of call', async () => {
     const a = await account();
     const token = async (scopes: string[]) => {
-      const r = await a.call<{ token: string }>('POST', '/v1/tokens', { name: 'agent', scopes });
+      const r = await a.call<{ token: string }>('POST', '/macro/v1/tokens', { name: 'agent', scopes });
       expect(r.status, JSON.stringify(r.body)).toBe(201);
       return bearer(r.body.token);
     };
     const reader = await token(['mcp:read']);
     const writer = await token(['mcp:read', 'mcp:write']);
-    expect((await a.call('GET', `/v1/day?date=${TODAY}`, undefined, reader)).status).toBe(200);
-    expect((await a.call('POST', '/v1/entries', { date: TODAY, kcal: 1 }, reader)).status).toBe(403);
-    const e = await a.call<Entry>('POST', '/v1/entries', { date: TODAY, kcal: 1 }, writer);
+    expect((await a.call('GET', `/macro/v1/day?date=${TODAY}`, undefined, reader)).status).toBe(200);
+    expect((await a.call('POST', '/macro/v1/entries', { date: TODAY, kcal: 1 }, reader)).status).toBe(403);
+    const e = await a.call<Entry>('POST', '/macro/v1/entries', { date: TODAY, kcal: 1 }, writer);
     expect(e.status).toBe(201);
-    expect((await a.call('DELETE', `/v1/entries/${e.body.id}`, undefined, writer)).status).toBe(403);
+    expect((await a.call('DELETE', `/macro/v1/entries/${e.body.id}`, undefined, writer)).status).toBe(403);
   });
 });

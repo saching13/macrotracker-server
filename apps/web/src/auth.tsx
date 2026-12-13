@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     async signIn(email, password) {
       const s = await unwrap(
-        api.POST('/v1/auth/login', {
+        api.POST('/macro/v1/auth/login', {
           body: { email, password, device: { name: browserName(), platform: 'web' }, client: 'web' },
         }),
       );
@@ -49,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     async signUp(email, password, displayName) {
       const s = await unwrap(
-        api.POST('/v1/auth/signup', {
+        api.POST('/macro/v1/auth/signup', {
           body: {
             email,
             password,
@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     async signOut() {
       try {
-        await unwrap(api.POST('/v1/auth/logout'));
+        await unwrap(api.POST('/macro/v1/auth/logout'));
       } catch (e) {
         if (!(e instanceof ApiError)) throw e;
       }

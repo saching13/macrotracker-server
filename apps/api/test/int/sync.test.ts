@@ -31,7 +31,7 @@ async function device(user?: Awaited<ReturnType<typeof createUser>>) {
   const push = async (changes: Partial<SyncChange>[], opts: { clientNow?: string; schema?: number } = {}) => {
     const res = await app.inject({
       method: 'POST',
-      url: '/v1/sync/push',
+      url: '/macro/v1/sync/push',
       headers,
       payload: {
         schema_version: opts.schema ?? V,
@@ -51,12 +51,12 @@ async function device(user?: Awaited<ReturnType<typeof createUser>>) {
     return res.json<SyncPushResponse>();
   };
   const pull = async (since = 0, limit = 500) => {
-    const res = await app.inject({ url: `/v1/sync/pull?since=${since}&limit=${limit}`, headers });
+    const res = await app.inject({ url: `/macro/v1/sync/pull?since=${since}&limit=${limit}`, headers });
     expect(res.statusCode, res.body).toBe(200);
     return res.json<SyncPullResponse>();
   };
   const status = async () => {
-    const res = await app.inject({ url: '/v1/sync/status', headers });
+    const res = await app.inject({ url: '/macro/v1/sync/status', headers });
     expect(res.statusCode, res.body).toBe(200);
     return res.json<SyncStatus>();
   };
@@ -66,7 +66,7 @@ async function device(user?: Awaited<ReturnType<typeof createUser>>) {
   ) => {
     const res = await app.inject({
       method: 'POST',
-      url: '/v1/sync/bootstrap',
+      url: '/macro/v1/sync/bootstrap',
       headers,
       payload: { schema_version: schema, rows },
     });
@@ -114,11 +114,11 @@ describe('sync status', () => {
     const d = await device();
     const created = await app.inject({
       method: 'POST',
-      url: '/v1/tokens',
+      url: '/macro/v1/tokens',
       headers: d.headers,
       payload: { name: 'agent', scopes: ['mcp:read', 'mcp:write'] },
     });
-    const res = await app.inject({ url: '/v1/sync/status', headers: bearer(created.json().token) });
+    const res = await app.inject({ url: '/macro/v1/sync/status', headers: bearer(created.json().token) });
     expect(res.statusCode).toBe(403);
     expect(res.json().error.code).toBe('session_required');
   });
@@ -183,7 +183,7 @@ describe('push and pull', () => {
 
   it('tells an app whose cursor is ahead of the server to start over', async () => {
     const d = await device();
-    const res = await app.inject({ url: '/v1/sync/pull?since=99', headers: d.headers });
+    const res = await app.inject({ url: '/macro/v1/sync/pull?since=99', headers: d.headers });
     expect(res.statusCode).toBe(409);
     expect(res.json().error.code).toBe('cursor_ahead');
   });

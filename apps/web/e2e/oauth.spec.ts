@@ -8,7 +8,7 @@ const redirect = 'http://localhost:9/callback';
 
 test('consent page sends the connector back with a code', async ({ page, request }, info) => {
   test.skip(info.project.name !== 'desktop', 'one run is enough');
-  const reg = await request.post('/oauth/register', {
+  const reg = await request.post('/macro/oauth/register', {
     data: { client_name: 'Test connector', redirect_uris: [redirect], token_endpoint_auth_method: 'none' },
   });
   const { client_id } = (await reg.json()) as { client_id: string };
@@ -23,7 +23,7 @@ test('consent page sends the connector back with a code', async ({ page, request
     state: 'abc',
   });
 
-  await page.goto(`/oauth/authorize?${params}`);
+  await page.goto(`/macro/oauth/authorize?${params}`);
   await expect(page.getByRole('heading', { name: 'Allow Test connector?' })).toBeVisible();
   await expect(page.getByText('Log food and weight')).toBeVisible();
   await page.getByLabel('Email').fill(email);
@@ -36,7 +36,7 @@ test('consent page sends the connector back with a code', async ({ page, request
   await expect(page.getByText('connected')).toBeVisible();
   expect(url.searchParams.get('state')).toBe('abc');
 
-  const tok = await request.post('/oauth/token', {
+  const tok = await request.post('/macro/oauth/token', {
     form: {
       grant_type: 'authorization_code',
       code: url.searchParams.get('code')!,

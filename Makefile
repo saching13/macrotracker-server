@@ -91,7 +91,7 @@ build: install
 e2e: install
 	scripts/e2e.sh
 
-# Proxies /v1 to the API that `make up` runs on the host.
+# Proxies /macro to the API that `make up` runs on the host.
 web-dev: install
 	$(TEST) run --rm -p 127.0.0.1:5173:5173 -e API_URL=http://host.docker.internal:8080 \
 	  node sh -c 'cd apps/web && pnpm dev'

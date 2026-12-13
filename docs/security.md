@@ -10,13 +10,13 @@ someone on the internet, another account on the same server, a leaked token, and
 
 ## Ways in
 
-| Path                        | Who                                    | Controls                                                                                                                                                                                    |
-| --------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/v1/auth/*`                | anyone                                 | Invite-only accounts; GoTrue password hashing; 20 tries/min per address here plus GoTrue's own limits; refresh tokens rotate with reuse detection; generic errors (no account enumeration). |
-| `/v1/*` data, sync, library | signed-in sessions, tokens with scopes | Access tokens verified locally against GoTrue's JWKS (ES256); devices can be signed out at once; tokens are scoped (`mcp:read` / `mcp:write` / `mcp:destroy`) and can't manage the account. |
-| `/v1/admin/*`               | admins                                 | Admin role and a password session (no tokens); every action audited. Reachable wherever the server is (see _Choices_).                                                                      |
-| `/mcp`                      | tokens (or sessions)                   | Same scopes, plus `MCP_*_ENABLED`; tools that change or delete need `confirm: true`.                                                                                                        |
-| Web app, invite pages       | anyone                                 | Static files only (no wildcard routes); CSP `'self'`, frame-ancestors none; HSTS over HTTPS.                                                                                                |
+| Path                              | Who                                    | Controls                                                                                                                                                                                    |
+| --------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/macro/v1/auth/*`                | anyone                                 | Invite-only accounts; GoTrue password hashing; 20 tries/min per address here plus GoTrue's own limits; refresh tokens rotate with reuse detection; generic errors (no account enumeration). |
+| `/macro/v1/*` data, sync, library | signed-in sessions, tokens with scopes | Access tokens verified locally against GoTrue's JWKS (ES256); devices can be signed out at once; tokens are scoped (`mcp:read` / `mcp:write` / `mcp:destroy`) and can't manage the account. |
+| `/macro/v1/admin/*`               | admins                                 | Admin role and a password session (no tokens); every action audited. Reachable wherever the server is (see _Choices_).                                                                      |
+| `/macro/mcp`                      | tokens (or sessions)                   | Same scopes, plus `MCP_*_ENABLED`; tools that change or delete need `confirm: true`.                                                                                                        |
+| Web app, invite pages             | anyone                                 | Static files only (no wildcard routes); CSP `'self'`, frame-ancestors none; HSTS over HTTPS.                                                                                                |
 
 ## Isolation between accounts
 
@@ -32,7 +32,7 @@ someone on the internet, another account on the same server, a leaked token, and
 - Secrets live in `.env` (mode 600) or Docker secrets; tokens and refresh tokens are stored hashed; logs redact
   authorization headers and cookies and never include bodies.
 - The browser keeps its access token in memory only; the refresh token is an httpOnly, SameSite=Strict cookie (Secure
-  over HTTPS) scoped to `/v1/auth`, with a double-submit CSRF token.
+  over HTTPS) scoped to `/macro/v1/auth`, with a double-submit CSRF token.
 - Backups (`backups/`) contain every account; files are mode 600. Keep copies somewhere equally private.
 - The server makes no outbound requests except to GoTrue (no SSRF surface until a food-lookup proxy exists; when it
   does, it needs the SSRF guard in plan-11).

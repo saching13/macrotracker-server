@@ -6,7 +6,7 @@ export const publicDir = new URL('../../public/', import.meta.url);
 
 /**
  * The two pages an invite or reset link opens. They post to
- * /v1/auth/complete-link; the React web app will take these over later.
+ * /macro/v1/auth/complete-link; the React web app will take these over later.
  */
 export const pageRoutes: FastifyPluginAsync = async (app) => {
   await app.register(fastifyStatic, { root: publicDir, prefix: '/assets/', index: false, wildcard: false });

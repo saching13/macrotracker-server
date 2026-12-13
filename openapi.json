@@ -3,7 +3,7 @@
   "info": {
     "title": "MacroTracker server API",
     "version": "0.1.0",
-    "description": "REST API for the MacroTracker app, web app and agents. MCP is served separately at /mcp.",
+    "description": "REST API for the MacroTracker app, web app and agents. MCP is served separately at /macro/mcp.",
     "license": {
       "name": "MIT",
       "identifier": "MIT"
@@ -14,7 +14,7 @@
       "bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "A session access token from /v1/auth/login, or a personal access token (mt_pat_…)."
+        "description": "A session access token from /macro/v1/auth/login, or a personal access token (mt_pat_…)."
       }
     },
     "schemas": {
@@ -3208,7 +3208,7 @@
         }
       }
     },
-    "/v1/meta": {
+    "/macro/v1/meta": {
       "get": {
         "summary": "Server identity and API version",
         "tags": [
@@ -3229,7 +3229,7 @@
         }
       }
     },
-    "/v1/auth/signup": {
+    "/macro/v1/auth/signup": {
       "post": {
         "summary": "Create an account (servers with open sign-up)",
         "tags": [
@@ -3345,7 +3345,7 @@
         }
       }
     },
-    "/v1/auth/login": {
+    "/macro/v1/auth/login": {
       "post": {
         "summary": "Sign in with email and password",
         "tags": [
@@ -3445,7 +3445,7 @@
         }
       }
     },
-    "/v1/auth/refresh": {
+    "/macro/v1/auth/refresh": {
       "post": {
         "summary": "Exchange a refresh token for a new session",
         "tags": [
@@ -3510,7 +3510,7 @@
         }
       }
     },
-    "/v1/auth/logout": {
+    "/macro/v1/auth/logout": {
       "post": {
         "summary": "Sign this device out",
         "tags": [
@@ -3538,7 +3538,7 @@
         }
       }
     },
-    "/v1/auth/complete-link": {
+    "/macro/v1/auth/complete-link": {
       "post": {
         "summary": "Redeem an invite or password-reset link and set a password",
         "tags": [
@@ -3655,7 +3655,7 @@
         }
       }
     },
-    "/v1/auth/change-password": {
+    "/macro/v1/auth/change-password": {
       "post": {
         "summary": "Change password; signs out every other device",
         "tags": [
@@ -3719,7 +3719,7 @@
         }
       }
     },
-    "/v1/me": {
+    "/macro/v1/me": {
       "get": {
         "summary": "Who am I",
         "tags": [
@@ -3804,7 +3804,7 @@
         }
       }
     },
-    "/v1/devices": {
+    "/macro/v1/devices": {
       "get": {
         "summary": "Devices signed in to my account",
         "tags": [
@@ -3832,7 +3832,7 @@
         }
       }
     },
-    "/v1/devices/{id}": {
+    "/macro/v1/devices/{id}": {
       "delete": {
         "summary": "Sign a device out",
         "tags": [
@@ -3873,7 +3873,7 @@
         }
       }
     },
-    "/v1/tokens": {
+    "/macro/v1/tokens": {
       "get": {
         "summary": "My personal access tokens",
         "tags": [
@@ -3973,7 +3973,7 @@
         }
       }
     },
-    "/v1/tokens/{id}": {
+    "/macro/v1/tokens/{id}": {
       "delete": {
         "summary": "Revoke a personal access token",
         "tags": [
@@ -4013,7 +4013,7 @@
         }
       }
     },
-    "/v1/admin/users": {
+    "/macro/v1/admin/users": {
       "get": {
         "summary": "All accounts on this server",
         "tags": [
@@ -4041,7 +4041,7 @@
         }
       }
     },
-    "/v1/admin/invites": {
+    "/macro/v1/admin/invites": {
       "post": {
         "summary": "Invite someone",
         "tags": [
@@ -4111,7 +4111,7 @@
         }
       }
     },
-    "/v1/admin/users/{id}/reset-link": {
+    "/macro/v1/admin/users/{id}/reset-link": {
       "post": {
         "summary": "Make a password-reset link",
         "tags": [
@@ -4159,7 +4159,7 @@
         }
       }
     },
-    "/v1/admin/users/{id}": {
+    "/macro/v1/admin/users/{id}": {
       "patch": {
         "summary": "Change someone's role",
         "tags": [
@@ -4279,7 +4279,7 @@
         }
       }
     },
-    "/v1/admin/audit": {
+    "/macro/v1/admin/audit": {
       "get": {
         "summary": "Security audit log, newest first",
         "tags": [
@@ -4330,7 +4330,7 @@
         }
       }
     },
-    "/v1/sync/status": {
+    "/macro/v1/sync/status": {
       "get": {
         "summary": "Account and server identity, current rev",
         "tags": [
@@ -4366,7 +4366,7 @@
         }
       }
     },
-    "/v1/sync/push": {
+    "/macro/v1/sync/push": {
       "post": {
         "summary": "Send local changes",
         "tags": [
@@ -4513,7 +4513,7 @@
         }
       }
     },
-    "/v1/sync/pull": {
+    "/macro/v1/sync/pull": {
       "get": {
         "summary": "Fetch changes after a rev",
         "tags": [
@@ -4583,7 +4583,7 @@
         }
       }
     },
-    "/v1/sync/bootstrap": {
+    "/macro/v1/sync/bootstrap": {
       "post": {
         "summary": "Upload an app's existing data on first connect",
         "tags": [
@@ -4699,7 +4699,7 @@
         }
       }
     },
-    "/v1/status": {
+    "/macro/v1/status": {
       "get": {
         "summary": "Dashboard: estimate, today, targets, check-in",
         "tags": [
@@ -4756,7 +4756,7 @@
         }
       }
     },
-    "/v1/day": {
+    "/macro/v1/day": {
       "get": {
         "summary": "A day's diary, totals and targets",
         "tags": [
@@ -4813,7 +4813,7 @@
         }
       }
     },
-    "/v1/entries": {
+    "/macro/v1/entries": {
       "post": {
         "summary": "Log a food, a recipe or quick-add macros",
         "tags": [
@@ -4948,7 +4948,7 @@
         }
       }
     },
-    "/v1/entries/{id}": {
+    "/macro/v1/entries/{id}": {
       "patch": {
         "summary": "Change an entry (amount, time, day, or quick-add macros)",
         "tags": [
@@ -5144,7 +5144,7 @@
         }
       }
     },
-    "/v1/foods/search": {
+    "/macro/v1/foods/search": {
       "get": {
         "summary": "Search your foods and the USDA reference foods",
         "tags": [
@@ -5224,7 +5224,7 @@
         }
       }
     },
-    "/v1/foods/recent": {
+    "/macro/v1/foods/recent": {
       "get": {
         "summary": "Foods from your latest entries",
         "tags": [
@@ -5294,7 +5294,7 @@
         }
       }
     },
-    "/v1/foods/{id}": {
+    "/macro/v1/foods/{id}": {
       "get": {
         "summary": "A food with its servings",
         "tags": [
@@ -5361,7 +5361,7 @@
         }
       }
     },
-    "/v1/foods": {
+    "/macro/v1/foods": {
       "post": {
         "summary": "Create a food",
         "tags": [
@@ -5531,7 +5531,7 @@
         }
       }
     },
-    "/v1/recipes": {
+    "/macro/v1/recipes": {
       "get": {
         "summary": "Your recipes",
         "tags": [
@@ -5588,7 +5588,7 @@
         }
       }
     },
-    "/v1/weights": {
+    "/macro/v1/weights": {
       "get": {
         "summary": "Weigh-ins between two days",
         "tags": [
@@ -5746,7 +5746,7 @@
         }
       }
     },
-    "/v1/weights/{id}": {
+    "/macro/v1/weights/{id}": {
       "delete": {
         "summary": "Delete a weigh-in",
         "tags": [
@@ -5806,7 +5806,7 @@
         }
       }
     },
-    "/v1/profile": {
+    "/macro/v1/profile": {
       "get": {
         "summary": "Your profile (null until set up in the app)",
         "tags": [
@@ -5946,7 +5946,7 @@
         }
       }
     },
-    "/v1/check-in": {
+    "/macro/v1/check-in": {
       "get": {
         "summary": "Preview this week's check-in",
         "tags": [
@@ -6086,7 +6086,7 @@
         }
       }
     },
-    "/v1/library": {
+    "/macro/v1/library": {
       "get": {
         "summary": "Browse the shared recipes",
         "tags": [
@@ -6249,7 +6249,7 @@
         }
       }
     },
-    "/v1/library/{id}": {
+    "/macro/v1/library/{id}": {
       "get": {
         "summary": "A shared recipe with its ingredients",
         "tags": [
@@ -6375,7 +6375,7 @@
         }
       }
     },
-    "/v1/library/{id}/copy": {
+    "/macro/v1/library/{id}/copy": {
       "post": {
         "summary": "Add a shared recipe to your recipes",
         "tags": [
@@ -6453,7 +6453,7 @@
         }
       }
     },
-    "/v1/connections": {
+    "/macro/v1/connections": {
       "get": {
         "summary": "Apps connected with OAuth (MCP connectors)",
         "tags": [
@@ -6481,7 +6481,7 @@
         }
       }
     },
-    "/v1/connections/{id}": {
+    "/macro/v1/connections/{id}": {
       "delete": {
         "summary": "Disconnect an app (its tokens stop working at once)",
         "tags": [

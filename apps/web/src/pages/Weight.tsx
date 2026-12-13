@@ -10,15 +10,15 @@ export function WeightPage() {
   const qc = useQueryClient();
   const date = today();
   const from = addDays(date, -59);
-  const profile = useQuery({ queryKey: ['profile'], queryFn: () => unwrap(api.GET('/v1/profile')) });
+  const profile = useQuery({ queryKey: ['profile'], queryFn: () => unwrap(api.GET('/macro/v1/profile')) });
   const unit = profile.data?.profile?.unit_mass ?? 'kg';
   const weights = useQuery({
     queryKey: ['weights', from, date],
-    queryFn: () => unwrap(api.GET('/v1/weights', { params: { query: { from, to: date } } })),
+    queryFn: () => unwrap(api.GET('/macro/v1/weights', { params: { query: { from, to: date } } })),
   });
   const status = useQuery({
     queryKey: ['status', date],
-    queryFn: () => unwrap(api.GET('/v1/status', { params: { query: { today: date } } })),
+    queryFn: () => unwrap(api.GET('/macro/v1/status', { params: { query: { today: date } } })),
   });
   const [value, setValue] = useState('');
   const [day, setDay] = useState(date);
@@ -27,7 +27,7 @@ export function WeightPage() {
   const add = useMutation({
     mutationFn: () =>
       unwrap(
-        api.POST('/v1/weights', {
+        api.POST('/macro/v1/weights', {
           body: { date: day, weight_kg: displayToKg(Number(value.replace(',', '.')), unit) },
         }),
       ),
@@ -37,7 +37,7 @@ export function WeightPage() {
     },
   });
   const remove = useMutation({
-    mutationFn: (id: string) => unwrap(api.DELETE('/v1/weights/{id}', { params: { path: { id } } })),
+    mutationFn: (id: string) => unwrap(api.DELETE('/macro/v1/weights/{id}', { params: { path: { id } } })),
     onSuccess: refresh,
   });
   const n = Number(value.replace(',', '.'));

@@ -11,7 +11,7 @@ export function DashboardPage() {
   const date = today();
   const status = useQuery({
     queryKey: ['status', date],
-    queryFn: () => unwrap(api.GET('/v1/status', { params: { query: { today: date } } })),
+    queryFn: () => unwrap(api.GET('/macro/v1/status', { params: { query: { today: date } } })),
   });
   const [checkIn, setCheckIn] = useState(false);
 
@@ -103,10 +103,10 @@ function CheckInSheet({ date, energy, onClose }: { date: string; energy: string;
   const qc = useQueryClient();
   const preview = useQuery({
     queryKey: ['check-in', date],
-    queryFn: () => unwrap(api.GET('/v1/check-in', { params: { query: { today: date } } })),
+    queryFn: () => unwrap(api.GET('/macro/v1/check-in', { params: { query: { today: date } } })),
   });
   const accept = useMutation({
-    mutationFn: () => unwrap(api.POST('/v1/check-in', { body: { today: date } })),
+    mutationFn: () => unwrap(api.POST('/macro/v1/check-in', { body: { today: date } })),
     onSuccess: (status: Schemas['Status']) => {
       qc.setQueryData(['status', date], status);
       void qc.invalidateQueries({ queryKey: ['day'] });

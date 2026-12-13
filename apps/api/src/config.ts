@@ -66,7 +66,7 @@ const configSchema = z.object({
   /**
    * Who can create an account. `invite` (default): only admins, by invite
    * link. `open`: anyone who can reach the server can sign up from the web
-   * app (`POST /v1/auth/signup`) as a member.
+   * app (`POST /macro/v1/auth/signup`) as a member.
    */
   SIGNUP: z.enum(['invite', 'open']).default('invite'),
 });

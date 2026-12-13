@@ -38,10 +38,10 @@ export function SettingsPage() {
 
 function Units() {
   const qc = useQueryClient();
-  const profile = useQuery({ queryKey: ['profile'], queryFn: () => unwrap(api.GET('/v1/profile')) });
+  const profile = useQuery({ queryKey: ['profile'], queryFn: () => unwrap(api.GET('/macro/v1/profile')) });
   const set = useMutation({
     mutationFn: (b: { unit_mass?: 'kg' | 'lb'; unit_energy?: 'kcal' | 'kj' }) =>
-      unwrap(api.PATCH('/v1/profile', { body: b })),
+      unwrap(api.PATCH('/macro/v1/profile', { body: b })),
     onSuccess: () => qc.invalidateQueries(),
   });
   const p = profile.data?.profile;
@@ -87,9 +87,9 @@ function Units() {
 
 function Devices() {
   const qc = useQueryClient();
-  const devices = useQuery({ queryKey: ['devices'], queryFn: () => unwrap(api.GET('/v1/devices')) });
+  const devices = useQuery({ queryKey: ['devices'], queryFn: () => unwrap(api.GET('/macro/v1/devices')) });
   const revoke = useMutation({
-    mutationFn: (id: string) => unwrap(api.DELETE('/v1/devices/{id}', { params: { path: { id } } })),
+    mutationFn: (id: string) => unwrap(api.DELETE('/macro/v1/devices/{id}', { params: { path: { id } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['devices'] }),
   });
   const live = (devices.data ?? []).filter((d) => !d.revoked_at);
@@ -120,14 +120,14 @@ function Devices() {
 
 function Tokens() {
   const qc = useQueryClient();
-  const tokens = useQuery({ queryKey: ['tokens'], queryFn: () => unwrap(api.GET('/v1/tokens')) });
+  const tokens = useQuery({ queryKey: ['tokens'], queryFn: () => unwrap(api.GET('/macro/v1/tokens')) });
   const [name, setName] = useState('');
   const [scopes, setScopes] = useState<string[]>(['mcp:read']);
   const [created, setCreated] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: () =>
       unwrap(
-        api.POST('/v1/tokens', {
+        api.POST('/macro/v1/tokens', {
           body: { name: name.trim(), scopes: scopes as Schemas['ApiToken']['scopes'] },
         }),
       ),
@@ -138,7 +138,7 @@ function Tokens() {
     },
   });
   const revoke = useMutation({
-    mutationFn: (id: string) => unwrap(api.DELETE('/v1/tokens/{id}', { params: { path: { id } } })),
+    mutationFn: (id: string) => unwrap(api.DELETE('/macro/v1/tokens/{id}', { params: { path: { id } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['tokens'] }),
   });
   const live = (tokens.data ?? []).filter((t) => !t.revoked_at);
@@ -211,9 +211,13 @@ function Tokens() {
 
 function Connections() {
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ['connections'], queryFn: () => unwrap(api.GET('/v1/connections')) });
+  const list = useQuery({
+    queryKey: ['connections'],
+    queryFn: () => unwrap(api.GET('/macro/v1/connections')),
+  });
   const revoke = useMutation({
-    mutationFn: (id: string) => unwrap(api.DELETE('/v1/connections/{id}', { params: { path: { id } } })),
+    mutationFn: (id: string) =>
+      unwrap(api.DELETE('/macro/v1/connections/{id}', { params: { path: { id } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['connections'] }),
   });
   if (!list.data?.length) return null;
@@ -246,7 +250,9 @@ function Password() {
   const change = useMutation({
     mutationFn: () =>
       unwrap(
-        api.POST('/v1/auth/change-password', { body: { current_password: current, new_password: next } }),
+        api.POST('/macro/v1/auth/change-password', {
+          body: { current_password: current, new_password: next },
+        }),
       ),
     onSuccess: () => {
       setDone(true);
@@ -296,12 +302,15 @@ function Password() {
 
 function Admin() {
   const qc = useQueryClient();
-  const users = useQuery({ queryKey: ['admin-users'], queryFn: () => unwrap(api.GET('/v1/admin/users')) });
+  const users = useQuery({
+    queryKey: ['admin-users'],
+    queryFn: () => unwrap(api.GET('/macro/v1/admin/users')),
+  });
   const [email, setEmail] = useState('');
   const [link, setLink] = useState<{ email: string; url: string } | null>(null);
   const invite = useMutation({
     mutationFn: () =>
-      unwrap(api.POST('/v1/admin/invites', { body: { email: email.trim(), role: 'member' } })),
+      unwrap(api.POST('/macro/v1/admin/invites', { body: { email: email.trim(), role: 'member' } })),
     onSuccess: async (r) => {
       setLink({ email: email.trim(), url: r.url });
       setEmail('');
@@ -310,10 +319,12 @@ function Admin() {
   });
   const reset = useMutation({
     mutationFn: (u: { id: string; email: string }) =>
-      unwrap(api.POST('/v1/admin/users/{id}/reset-link', { params: { path: { id: u.id } } })).then((r) => ({
-        email: u.email,
-        url: r.url,
-      })),
+      unwrap(api.POST('/macro/v1/admin/users/{id}/reset-link', { params: { path: { id: u.id } } })).then(
+        (r) => ({
+          email: u.email,
+          url: r.url,
+        }),
+      ),
     onSuccess: setLink,
   });
   return (
