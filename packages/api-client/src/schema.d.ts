@@ -1099,7 +1099,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sync/status": {
+    "/macro/v1/sync/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -1147,7 +1147,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sync/push": {
+    "/macro/v1/sync/push": {
         parameters: {
             query?: never;
             header?: never;
@@ -1236,7 +1236,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sync/pull": {
+    "/macro/v1/sync/pull": {
         parameters: {
             query?: never;
             header?: never;
@@ -1296,7 +1296,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sync/bootstrap": {
+    "/macro/v1/sync/bootstrap": {
         parameters: {
             query?: never;
             header?: never;
@@ -1376,7 +1376,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/status": {
+    "/macro/v1/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -1432,7 +1432,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/day": {
+    "/macro/v1/day": {
         parameters: {
             query?: never;
             header?: never;
@@ -1488,7 +1488,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/entries": {
+    "/macro/v1/entries": {
         parameters: {
             query?: never;
             header?: never;
@@ -1580,7 +1580,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/entries/{id}": {
+    "/macro/v1/entries/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1724,7 +1724,7 @@ export interface paths {
         };
         trace?: never;
     };
-    "/v1/foods/search": {
+    "/macro/v1/foods/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -1783,7 +1783,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/foods/recent": {
+    "/macro/v1/foods/recent": {
         parameters: {
             query?: never;
             header?: never;
@@ -1841,7 +1841,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/foods/{id}": {
+    "/macro/v1/foods/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1906,7 +1906,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/foods": {
+    "/macro/v1/foods": {
         parameters: {
             query?: never;
             header?: never;
@@ -1989,7 +1989,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/recipes": {
+    "/macro/v1/recipes": {
         parameters: {
             query?: never;
             header?: never;
@@ -2045,7 +2045,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/weights": {
+    "/macro/v1/weights": {
         parameters: {
             query?: never;
             header?: never;
@@ -2159,7 +2159,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/weights/{id}": {
+    "/macro/v1/weights/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2222,7 +2222,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profile": {
+    "/macro/v1/profile": {
         parameters: {
             query?: never;
             header?: never;
@@ -2334,7 +2334,7 @@ export interface paths {
         };
         trace?: never;
     };
-    "/v1/check-in": {
+    "/macro/v1/check-in": {
         parameters: {
             query?: never;
             header?: never;
@@ -2453,7 +2453,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/library": {
+    "/macro/v1/library": {
         parameters: {
             query?: never;
             header?: never;
@@ -2577,7 +2577,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/library/{id}": {
+    "/macro/v1/library/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2692,7 +2692,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/library/{id}/copy": {
+    "/macro/v1/library/{id}/copy": {
         parameters: {
             query?: never;
             header?: never;
