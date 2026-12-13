@@ -18,3 +18,12 @@ supportedArchitectures:
 # Security patches for transitive dependencies (pnpm audit --prod in CI).
 overrides:
   cross-spawn: ^7.1.1
+
+# @react-native/jest-preset requires react-native without declaring it, so it
+# would resolve through pnpm's hidden hoisting, which may pick a variant other
+# than the mobile app's. Declaring the peer links the app's own. (drizzle-orm's
+# mobile-only optional peers are dropped in .pnpmfile.cjs.)
+packageExtensions:
+  '@react-native/jest-preset':
+    peerDependencies:
+      react-native: '*'

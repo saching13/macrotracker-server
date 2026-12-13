@@ -4,7 +4,7 @@
 FROM node:26-alpine AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 WORKDIR /src
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs tsconfig.base.json ./
 # Node 25+ no longer bundles corepack; install the pnpm that packageManager pins.
 RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
 COPY apps/api/package.json apps/api/

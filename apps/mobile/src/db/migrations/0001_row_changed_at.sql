@@ -1,0 +1,1 @@
+ALTER TABLE `sync_row_revs` ADD `changed_at` text;

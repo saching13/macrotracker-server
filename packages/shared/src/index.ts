@@ -8,6 +8,7 @@ export * from './diary.js';
 export * from './sync/rows.js';
 export * from './sync/domain.js';
 export * from './sync/fitness-rows.js';
+export * from './sync/fitness-rules.js';
 export * from './fitness/index.js';
 export * as engine from './engine/index.js';
 export * as units from './units.js';

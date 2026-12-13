@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAppFonts } from '../src/fonts';
 import { SessionProvider, useSession } from '../src/session';
+import { SyncProvider } from '../src/sync/provider';
 import { useTheme } from '../src/theme';
 import { Orb } from '../src/ui';
 
@@ -43,8 +44,10 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <StatusBar style="auto" />
-        <Root />
+        <SyncProvider>
+          <StatusBar style="auto" />
+          <Root />
+        </SyncProvider>
       </SessionProvider>
     </SafeAreaProvider>
   );

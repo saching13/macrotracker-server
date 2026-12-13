@@ -4,6 +4,7 @@ import {
   MACRO_SYNC,
   SYNCED_META_KEYS,
   USER_FOOD_SOURCES,
+  fitnessRowRule,
   type SyncBootstrapBody,
   type FitnessTable,
   type SyncDomainDef,
@@ -138,8 +139,6 @@ export const MACRO_DOMAIN: SyncDomain<SyncTable> = syncDomain(
   },
 );
 
-const ordered = (lo: unknown, hi: unknown) => typeof lo !== 'number' || typeof hi !== 'number' || lo <= hi;
-
 /** The fitness app's tables (served only when FITNESS_ENABLED). */
 export const FITNESS_DOMAIN: SyncDomain<FitnessTable> = syncDomain(
   FITNESS_SYNC,
@@ -159,31 +158,8 @@ export const FITNESS_DOMAIN: SyncDomain<FitnessTable> = syncDomain(
     fit_settings: s.fitSettings,
   },
   (table, input) => {
-    if (table === 'fit_routine_sets' && !ordered(input.reps_min, input.reps_max)) {
-      throw new Rejection('invalid_row', 'reps_min is more than reps_max');
-    }
-    if (table === 'fit_settings' && !ordered(input.goal_weight_min_kg, input.goal_weight_max_kg)) {
-      throw new Rejection('invalid_row', 'goal_weight_min_kg is more than goal_weight_max_kg');
-    }
-    if (
-      table === 'fit_workouts' &&
-      typeof input.started_at === 'string' &&
-      typeof input.ended_at === 'string' &&
-      Date.parse(input.ended_at) < Date.parse(input.started_at)
-    ) {
-      throw new Rejection('invalid_row', 'ended_at is before started_at');
-    }
-    if (table === 'fit_schedule_moves' && input.from_date === input.to_date) {
-      throw new Rejection('invalid_row', 'from_date and to_date are the same day');
-    }
-    if (
-      table === 'fit_schedule' &&
-      input.mode === 'weekly' &&
-      Array.isArray(input.slots) &&
-      input.slots.some((x: { slot?: unknown }) => typeof x.slot !== 'number' || x.slot < 1 || x.slot > 7)
-    ) {
-      throw new Rejection('invalid_row', 'weekly slots are ISO weekdays, 1 (Monday) to 7');
-    }
+    const refused = fitnessRowRule(table, input);
+    if (refused) throw new Rejection('invalid_row', refused);
   },
 );
 
