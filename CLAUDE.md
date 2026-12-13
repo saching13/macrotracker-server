@@ -10,6 +10,10 @@ Docker only — never run `node`/`pnpm` on the host. Use `make` (see the Makefil
 `node` service of the `mt-test` compose project (`docker compose -p mt-test --env-file .env.test run --rm node …`),
 which sits on the same network as the test `db` and `auth`.
 
+The one exception: **iOS builds of `apps/mobile` run on the Mac host** (`make mobile-ios`, which needs Xcode). Android
+builds run in Docker (`docker/mobile-android`, `make mobile-apk-dev` / `make mobile-apk`), and Metro in the `node`
+service (`make mobile-dev`).
+
 ## Invariants
 
 - **Clients only talk to the API.** GoTrue and Postgres are internal. New auth flows go through `services/gotrue.ts`.

@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Consumed by bundlers (Vite, Metro), never built on its own. No DOM lib:
+    // the client must run on Hermes, which has fetch/Request/Headers (typed
+    // here through @types/node) but no document, window or cookies.
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "declaration": false,
+    "types": ["node"]
+  },
+  "include": ["src", "test"]
+}

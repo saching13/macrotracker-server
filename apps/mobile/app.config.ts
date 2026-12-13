@@ -1,0 +1,61 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+import { type ConfigPlugin, withAndroidManifest } from 'expo/config-plugins';
+
+/*
+ * The source of truth for the native projects: `expo prebuild` generates
+ * android/ and ios/ from this file (they are not committed).
+ *
+ * Plain HTTP must keep working: a self-hosted server on a tailnet or LAN
+ * often has no TLS (Tailscale's WireGuard already encrypts the hop).
+ *
+ * - iOS App Transport Security blocks plain HTTP by default.
+ *   `NSAllowsLocalNetworking` allows local names (`.local`, unqualified hosts)
+ *   and IP addresses, which covers a tailnet `100.x` address. Hostnames need an
+ *   `NSExceptionDomains` entry: MagicDNS names (`*.ts.net`) are allowed by
+ *   default; add your own with `MT_HTTP_HOSTS=nas.example.lan,other.host`
+ *   (comma-separated, subdomains included) when running prebuild.
+ * - Android blocks cleartext in release builds. The server URL is typed in at
+ *   sign-in, so it can't be scoped to known hosts (network security configs
+ *   match domains, not address ranges): `usesCleartextTraffic` allows it.
+ */
+const httpHosts = ['ts.net', ...(process.env.MT_HTTP_HOSTS ?? '').split(',')]
+  .map((h) => h.trim())
+  .filter(Boolean);
+
+const withCleartextTraffic: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (c) => {
+    const app = c.modResults.manifest.application?.[0];
+    if (app) app.$['android:usesCleartextTraffic'] = 'true';
+    return c;
+  });
+
+export default ({ config }: ConfigContext): ExpoConfig =>
+  withCleartextTraffic({
+    ...config,
+    name: 'MacroTracker Fitness',
+    slug: 'macrotracker-fitness',
+    scheme: 'mtfitness',
+    version: '0.1.0',
+    orientation: 'portrait',
+    userInterfaceStyle: 'automatic',
+    ios: {
+      bundleIdentifier: 'com.macrotracker.fitness',
+      supportsTablet: false,
+      infoPlist: {
+        NSAppTransportSecurity: {
+          NSAllowsLocalNetworking: true,
+          NSExceptionDomains: Object.fromEntries(
+            httpHosts.map((h) => [
+              h,
+              { NSIncludesSubdomains: true, NSExceptionAllowsInsecureHTTPLoads: true },
+            ]),
+          ),
+        },
+      },
+    },
+    android: {
+      package: 'com.macrotracker.fitness',
+    },
+    plugins: ['expo-router', 'expo-secure-store'],
+    experiments: { typedRoutes: true },
+  });

@@ -1,0 +1,21 @@
+{
+  "name": "@macrotracker/design-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Design tokens (MacroTracker DESIGN.md) for the web app's CSS and the mobile app.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "gen:css": "node scripts/gen-css.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "vitest run",
+    "test:int": "echo 'no integration tests'"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "~6.0.0",
+    "vitest": "^5.0.0"
+  }
+}
