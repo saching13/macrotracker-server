@@ -4,6 +4,10 @@ import { authOf } from '../../plugins/auth.js';
 import { audit } from '../../services/audit.js';
 import { FitnessCatalog } from '../../services/fitness-catalog.js';
 import { FitnessDataService } from '../../services/fitness-data.js';
+import { bodyRoutes } from './body.js';
+import { exerciseRoutes } from './exercises.js';
+import { routineRoutes } from './routines.js';
+import { workoutRoutes } from './workouts.js';
 
 /**
  * `/fitness/v1` beyond sync (which `routes/sync.ts` serves for FITNESS_DOMAIN).
@@ -11,8 +15,13 @@ import { FitnessDataService } from '../../services/fitness-data.js';
  */
 export const fitnessRoutes: FastifyPluginAsyncZod = async (app) => {
   const catalog = new FitnessCatalog(app.deps.db);
-  const data = new FitnessDataService(app.deps.db);
+  const data = new FitnessDataService(app.deps.db, catalog);
   const security = [{ bearer: [] }];
+
+  exerciseRoutes(app, { data });
+  routineRoutes(app, { data });
+  workoutRoutes(app, { data });
+  bodyRoutes(app, { data });
 
   app.get(
     '/catalog',

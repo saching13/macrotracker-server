@@ -135,6 +135,15 @@ Keep one per-account `rev` counter and lock, so cross-domain server writes stay 
 /.well-known/oauth-protected-resource/fitness/mcp
 ```
 
+**REST rules (F2).**
+
+- Nested resources are stored flat and served nested. Positions come from the order of the arrays. `POST` with an existing id replaces that resource, children included (`200` instead of `201`); `PUT` replaces; children it no longer lists are deleted (tombstoned), so retries never duplicate. A nested id that belongs to another parent is refused (`409 id_conflict`); ids belong to the account, so another account's ids are simply theirs.
+- **Exercises:** the library is the catalog plus `fit_exercises`. A row whose `id` is a catalog id is the account's override of that catalog exercise (PATCH on a catalog id saves one); any other row is a custom exercise (POST, with a UUID id). `DELETE` archives, so workouts and history keep the exercise; `PATCH {archived: false}` brings it back. `muscle` filters on the primary muscle.
+- **Workouts:** `exercise_title` is snapshotted from the exercise when left out. The feed is newest first by `local_date`, then `started_at` (as an instant), with an opaque cursor. Volume and PR counts on feed cards come with F3.
+- **Body measurements:** one per date over REST (`body-measurements/:date`: GET, PUT to set, PATCH to change, DELETE). Sync can't promise that, since two offline phones may each add one for a day, so there's no unique index: readers take a date's most recently changed row, and any REST write to a date tombstones the others.
+- **Auth:** fitness data routes take password sessions only until the `fitness:read` / `fitness:write` scopes ship in F5; the existing `mcp:*` scopes were granted for the macro diary. The catalog accepts any token.
+- Other accounts' ids are `404`, never `403`.
+
 **Shared identity moves to `/v1`** (phase F-1, before either app ships the new paths): `/v1/auth/*`, `/v1/me`, `/v1/devices`, `/v1/tokens`, `/v1/admin/*`, `/v1/connections`, `/v1/meta`, with the refresh cookie at `/v1/auth`. `/macro/v1` keeps only nutrition data and macro sync; `/fitness/v1` keeps only fitness. OAuth stays shared at `/oauth/*`, serving both MCP servers. Both apps sign in to the same account through `/v1/auth`. Fitness reuses sessions, personal access tokens and OAuth. Add the `fitness:read` and `fitness:write` scopes at the same time as the endpoints that check them.
 
 ## Hevy import (one-time migration)

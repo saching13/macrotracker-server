@@ -8,6 +8,7 @@ export interface Catalog {
   /** A hash of the contents: changes exactly when the catalog does. */
   version: string;
   exercises: CatalogExercise[];
+  byId: ReadonlyMap<string, CatalogExercise>;
 }
 
 /**
@@ -45,6 +46,6 @@ export class FitnessCatalog {
     // Hash in code-unit order (like the generator), not the database collation's.
     exercises.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const version = createHash('sha256').update(JSON.stringify(exercises)).digest('hex').slice(0, 16);
-    return { version, exercises };
+    return { version, exercises, byId: new Map(exercises.map((x) => [x.id, x])) };
   }
 }
