@@ -3136,6 +3136,1783 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fitness/v1/exercises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the exercise library
+         * @description The shared catalog and your custom exercises, merged; your overrides of catalog exercises (pinned note, warm-ups, archived, …) applied. `q` matches every word against the title or an alias. Best matches first (title starts with the query, then title, then alias), then by title. Archived exercises are left out unless `archived=true`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    muscle?: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+                    equipment?: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+                    type?: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+                    custom?: "true" | "false";
+                    archived?: "true" | "false";
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitExerciseList"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create a custom exercise
+         * @description The id is yours to make (a UUID). Sending the same id again replaces that exercise (200) instead of adding another, so a retry is safe.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateFitExerciseInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitExercise"];
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitExercise"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/exercises/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An exercise (catalog or custom; archived ones too) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitExercise"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Archive an exercise
+         * @description Hides it from the library. Workouts and routines that use it keep it, and its history stays.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change an exercise
+         * @description For a custom exercise, changes it. For a catalog exercise, saves your override of it (the catalog stays as it is for everyone else); `archived: false` brings an archived exercise back.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateFitExerciseInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitExercise"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/fitness/v1/routine-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Routine folders, in order */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutineFolderList"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create a routine folder
+         * @description Sending the same id again replaces that folder (200), so a retry is safe. Without a position it goes last.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateFitRoutineFolderInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutineFolder"];
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutineFolder"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/routine-folders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A routine folder */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutineFolder"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete a routine folder
+         * @description Its routines stay, outside any folder.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Rename or move a routine folder */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateFitRoutineFolderInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutineFolder"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/fitness/v1/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Routines with their exercises and sets */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutineList"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create a routine, with its exercises and sets
+         * @description Positions follow the order of the arrays. Sending the same id again replaces the whole routine (200): exercises and sets it no longer lists are deleted, so a retry never duplicates them.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateFitRoutineInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutine"];
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutine"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/routines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A routine with its exercises and sets */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutine"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Replace a routine, its exercises and sets included
+         * @description Exercises and sets it no longer lists are deleted; ones listed by id are kept and changed.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReplaceFitRoutineInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutine"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Delete a routine with its exercises and sets
+         * @description Workouts done from it are kept.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change a routine’s title, notes, folder or position */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateFitRoutineInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitRoutine"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/fitness/v1/workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workout feed, newest first
+         * @description Ordered by local date, then start, newest first. `from` and `to` are local dates (inclusive). Pages follow `next_cursor`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitWorkoutFeed"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Log a workout, with its exercises and sets
+         * @description Positions follow the order of the arrays; `exercise_title` is snapshotted from the exercise when left out. The id is yours to make: sending the same id again replaces that workout (200), exercises and sets included, so a retry never duplicates it. Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateFitWorkoutInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitWorkout"];
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitWorkout"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/workouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A workout with its exercises and sets
+         * @description Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitWorkout"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Replace a workout’s exercises and sets
+         * @description The workout’s title, times and notes stay. Exercises and sets it no longer lists are deleted; ones listed by id are kept and changed.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReplaceFitWorkoutExercisesInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitWorkout"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Delete a workout with its exercises and sets */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change a workout’s title, notes, times or date */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateFitWorkoutInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitWorkout"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/fitness/v1/body-measurements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Body measurements, oldest first
+         * @description `from` and `to` are local dates (inclusive). One measurement per date. Sync can’t promise that (two offline phones may each add one), so a date with several shows its most recently changed one, and writing a date here folds the others into it. Body weight is in the macro weights.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitBodyMeasurementList"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/body-measurements/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A day’s body measurement
+         * @description One measurement per date. Sync can’t promise that (two offline phones may each add one), so a date with several shows its most recently changed one, and writing a date here folds the others into it.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    date: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitBodyMeasurement"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set a day’s body measurement
+         * @description Creates it (201) or replaces it (200); values left out are cleared. One measurement per date. Sync can’t promise that (two offline phones may each add one), so a date with several shows its most recently changed one, and writing a date here folds the others into it.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    date: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutFitBodyMeasurementInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitBodyMeasurement"];
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitBodyMeasurement"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Delete a day’s body measurement */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    date: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change some of a day’s body measurements
+         * @description Only the values given change; null clears one.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    date: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateFitBodyMeasurementInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitBodyMeasurement"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/fitness/v1/catalog": {
         parameters: {
             query?: never;
@@ -3912,6 +5689,415 @@ export interface components {
                 }[];
             };
         };
+        FitExerciseInput: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            type: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+            /** @enum {string} */
+            equipment: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+            /** @enum {string} */
+            primary_muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            secondary_muscles: ("abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other")[];
+            aliases: string[];
+            notes: string | null;
+            pinned_note: string | null;
+            warmup_scheme: {
+                percent: number | null;
+                reps: number;
+            }[] | null;
+            /** @enum {string} */
+            source: "catalog" | "custom" | "hevy" | "strong" | "fitnotes";
+            is_custom: boolean;
+            catalog_id: string | null;
+            archived: boolean;
+            instructions: string[];
+        };
+        FitExerciseListInput: {
+            exercises: components["schemas"]["FitExerciseInput"][];
+        };
+        CreateFitExerciseInput: {
+            title: string;
+            /** @enum {string} */
+            type: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+            /** @enum {string} */
+            equipment: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+            /** @enum {string} */
+            primary_muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            secondary_muscles?: ("abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other")[];
+            aliases?: string[];
+            notes?: string | null;
+            pinned_note?: string | null;
+            warmup_scheme?: {
+                percent: number | null;
+                reps: number;
+            }[] | null;
+            catalog_id?: string | null;
+            /** Format: uuid */
+            id?: string;
+        };
+        UpdateFitExerciseInput: {
+            title?: string;
+            /** @enum {string} */
+            type?: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+            /** @enum {string} */
+            equipment?: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+            /** @enum {string} */
+            primary_muscle?: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            secondary_muscles?: ("abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other")[];
+            aliases?: string[];
+            notes?: string | null;
+            pinned_note?: string | null;
+            warmup_scheme?: {
+                percent: number | null;
+                reps: number;
+            }[] | null;
+            catalog_id?: string | null;
+            archived?: boolean;
+        };
+        FitRoutineFolderInput: {
+            id: string;
+            title: string;
+            position: number;
+        };
+        FitRoutineFolderListInput: {
+            folders: components["schemas"]["FitRoutineFolderInput"][];
+        };
+        CreateFitRoutineFolderInput: {
+            id?: string;
+            title: string;
+            position?: number;
+        };
+        UpdateFitRoutineFolderInput: {
+            title?: string;
+            position?: number;
+        };
+        FitRoutineSetInput: {
+            id: string;
+            position: number;
+            /** @enum {string} */
+            type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+            reps_min: number | null;
+            reps_max: number | null;
+            weight_kg: number | null;
+            duration_s: number | null;
+            distance_m: number | null;
+            rpe_target: number | null;
+            rir_target: number | null;
+        };
+        FitRoutineExerciseInput: {
+            id: string;
+            exercise_id: string;
+            alternates: string[];
+            position: number;
+            superset_group: number | null;
+            rest_seconds: number | null;
+            notes: string | null;
+            progression: {
+                /** @enum {string} */
+                rule: "linear" | "greyskull" | "double" | "triple" | "time";
+                increment: number;
+                /** @enum {string} */
+                increment_unit: "kg" | "lb" | "s";
+                stall_limit: number;
+                deload_percent: number;
+            } | null;
+            sets: components["schemas"]["FitRoutineSetInput"][];
+        };
+        FitRoutineInput: {
+            id: string;
+            folder_id: string | null;
+            title: string;
+            notes: string | null;
+            position: number;
+            exercises: components["schemas"]["FitRoutineExerciseInput"][];
+        };
+        FitRoutineListInput: {
+            routines: components["schemas"]["FitRoutineInput"][];
+        };
+        CreateFitRoutineInput: {
+            folder_id?: string | null;
+            title: string;
+            notes?: string | null;
+            position?: number;
+            /** @default [] */
+            exercises: {
+                exercise_id: string;
+                alternates?: string[];
+                superset_group?: number | null;
+                rest_seconds?: number | null;
+                notes?: string | null;
+                progression?: {
+                    /** @enum {string} */
+                    rule: "linear" | "greyskull" | "double" | "triple" | "time";
+                    increment: number;
+                    /** @enum {string} */
+                    increment_unit: "kg" | "lb" | "s";
+                    stall_limit: number;
+                    deload_percent: number;
+                } | null;
+                id?: string;
+                /** @default [] */
+                sets: {
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    reps_min?: number | null;
+                    reps_max?: number | null;
+                    weight_kg?: number | null;
+                    duration_s?: number | null;
+                    distance_m?: number | null;
+                    rpe_target?: number | null;
+                    rir_target?: number | null;
+                    id?: string;
+                }[];
+            }[];
+            id?: string;
+        };
+        ReplaceFitRoutineInput: {
+            folder_id?: string | null;
+            title: string;
+            notes?: string | null;
+            position?: number;
+            /** @default [] */
+            exercises: {
+                exercise_id: string;
+                alternates?: string[];
+                superset_group?: number | null;
+                rest_seconds?: number | null;
+                notes?: string | null;
+                progression?: {
+                    /** @enum {string} */
+                    rule: "linear" | "greyskull" | "double" | "triple" | "time";
+                    increment: number;
+                    /** @enum {string} */
+                    increment_unit: "kg" | "lb" | "s";
+                    stall_limit: number;
+                    deload_percent: number;
+                } | null;
+                id?: string;
+                /** @default [] */
+                sets: {
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    reps_min?: number | null;
+                    reps_max?: number | null;
+                    weight_kg?: number | null;
+                    duration_s?: number | null;
+                    distance_m?: number | null;
+                    rpe_target?: number | null;
+                    rir_target?: number | null;
+                    id?: string;
+                }[];
+            }[];
+        };
+        UpdateFitRoutineInput: {
+            folder_id?: string | null;
+            title?: string;
+            notes?: string | null;
+            position?: number;
+        };
+        FitPreviousSetInput: {
+            weight_kg: number | null;
+            reps: number | null;
+            duration_s: number | null;
+            distance_m: number | null;
+        };
+        FitWorkoutSetInput: {
+            id: string;
+            position: number;
+            /** @enum {string} */
+            type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+            weight_kg: number | null;
+            reps: number | null;
+            duration_s: number | null;
+            distance_m: number | null;
+            rpe: number | null;
+            rir: number | null;
+            custom_metric: number | null;
+            completed_at: string | null;
+            target_weight_kg: number | null;
+            target_reps: number | null;
+            target_reason: string | null;
+            previous: components["schemas"]["FitPreviousSetInput"] | null;
+        };
+        FitWorkoutExerciseInput: {
+            id: string;
+            exercise_id: string;
+            exercise_title: string;
+            substituted_for: string | null;
+            position: number;
+            superset_group: number | null;
+            notes: string | null;
+            sets: components["schemas"]["FitWorkoutSetInput"][];
+        };
+        FitWorkoutInput: {
+            id: string;
+            routine_id: string | null;
+            schedule_slot: string | null;
+            title: string;
+            notes: string | null;
+            /** Format: date-time */
+            started_at: string;
+            ended_at: string | null;
+            /** Format: date */
+            local_date: string;
+            duration_s: number | null;
+            exercises: components["schemas"]["FitWorkoutExerciseInput"][];
+        };
+        FitWorkoutCardInput: {
+            id: string;
+            routine_id: string | null;
+            title: string;
+            /** Format: date-time */
+            started_at: string;
+            ended_at: string | null;
+            /** Format: date */
+            local_date: string;
+            duration_s: number | null;
+            exercise_count: number;
+            set_count: number;
+        };
+        FitWorkoutFeedInput: {
+            workouts: components["schemas"]["FitWorkoutCardInput"][];
+            next_cursor: string | null;
+        };
+        CreateFitWorkoutInput: {
+            routine_id?: string | null;
+            schedule_slot?: string | null;
+            title: string;
+            notes?: string | null;
+            /** Format: date-time */
+            started_at: string;
+            ended_at?: string | null;
+            /** Format: date */
+            local_date: string;
+            id?: string;
+            /** @default [] */
+            exercises: {
+                exercise_id: string;
+                substituted_for?: string | null;
+                superset_group?: number | null;
+                notes?: string | null;
+                id?: string;
+                exercise_title?: string;
+                /** @default [] */
+                sets: {
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    weight_kg?: number | null;
+                    reps?: number | null;
+                    duration_s?: number | null;
+                    distance_m?: number | null;
+                    rpe?: number | null;
+                    rir?: number | null;
+                    custom_metric?: number | null;
+                    completed_at?: string | null;
+                    target_weight_kg?: number | null;
+                    target_reps?: number | null;
+                    target_reason?: string | null;
+                    id?: string;
+                }[];
+            }[];
+        };
+        ReplaceFitWorkoutExercisesInput: {
+            exercises: {
+                exercise_id: string;
+                substituted_for?: string | null;
+                superset_group?: number | null;
+                notes?: string | null;
+                id?: string;
+                exercise_title?: string;
+                /** @default [] */
+                sets: {
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    weight_kg?: number | null;
+                    reps?: number | null;
+                    duration_s?: number | null;
+                    distance_m?: number | null;
+                    rpe?: number | null;
+                    rir?: number | null;
+                    custom_metric?: number | null;
+                    completed_at?: string | null;
+                    target_weight_kg?: number | null;
+                    target_reps?: number | null;
+                    target_reason?: string | null;
+                    id?: string;
+                }[];
+            }[];
+        };
+        UpdateFitWorkoutInput: {
+            routine_id?: string | null;
+            schedule_slot?: string | null;
+            title?: string;
+            notes?: string | null;
+            /** Format: date-time */
+            started_at?: string;
+            ended_at?: string | null;
+            /** Format: date */
+            local_date?: string;
+        };
+        FitBodyMeasurementInput: {
+            id: string;
+            /** Format: date */
+            date: string;
+            bf_percent: number | null;
+            lean_mass_kg: number | null;
+            neck_cm: number | null;
+            shoulder_cm: number | null;
+            chest_cm: number | null;
+            left_bicep_cm: number | null;
+            right_bicep_cm: number | null;
+            left_forearm_cm: number | null;
+            right_forearm_cm: number | null;
+            abdomen_cm: number | null;
+            waist_cm: number | null;
+            hips_cm: number | null;
+            left_thigh_cm: number | null;
+            right_thigh_cm: number | null;
+            left_calf_cm: number | null;
+            right_calf_cm: number | null;
+        };
+        FitBodyMeasurementListInput: {
+            measurements: components["schemas"]["FitBodyMeasurementInput"][];
+        };
+        PutFitBodyMeasurementInput: {
+            bf_percent?: number | null;
+            lean_mass_kg?: number | null;
+            neck_cm?: number | null;
+            shoulder_cm?: number | null;
+            chest_cm?: number | null;
+            left_bicep_cm?: number | null;
+            right_bicep_cm?: number | null;
+            left_forearm_cm?: number | null;
+            right_forearm_cm?: number | null;
+            abdomen_cm?: number | null;
+            waist_cm?: number | null;
+            hips_cm?: number | null;
+            left_thigh_cm?: number | null;
+            right_thigh_cm?: number | null;
+            left_calf_cm?: number | null;
+            right_calf_cm?: number | null;
+            id?: string;
+        };
+        UpdateFitBodyMeasurementInput: {
+            bf_percent?: number | null;
+            lean_mass_kg?: number | null;
+            neck_cm?: number | null;
+            shoulder_cm?: number | null;
+            chest_cm?: number | null;
+            left_bicep_cm?: number | null;
+            right_bicep_cm?: number | null;
+            left_forearm_cm?: number | null;
+            right_forearm_cm?: number | null;
+            abdomen_cm?: number | null;
+            waist_cm?: number | null;
+            hips_cm?: number | null;
+            left_thigh_cm?: number | null;
+            right_thigh_cm?: number | null;
+            left_calf_cm?: number | null;
+            right_calf_cm?: number | null;
+        };
         ConnectionInput: {
             /** Format: uuid */
             id: string;
@@ -4485,6 +6671,415 @@ export interface components {
                     default_rest_seconds: number | null;
                 }[];
             };
+        };
+        FitExercise: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            type: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+            /** @enum {string} */
+            equipment: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+            /** @enum {string} */
+            primary_muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            secondary_muscles: ("abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other")[];
+            aliases: string[];
+            notes: string | null;
+            pinned_note: string | null;
+            warmup_scheme: {
+                percent: number | null;
+                reps: number;
+            }[] | null;
+            /** @enum {string} */
+            source: "catalog" | "custom" | "hevy" | "strong" | "fitnotes";
+            is_custom: boolean;
+            catalog_id: string | null;
+            archived: boolean;
+            instructions: string[];
+        };
+        FitExerciseList: {
+            exercises: components["schemas"]["FitExercise"][];
+        };
+        CreateFitExercise: {
+            title: string;
+            /** @enum {string} */
+            type: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+            /** @enum {string} */
+            equipment: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+            /** @enum {string} */
+            primary_muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            secondary_muscles?: ("abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other")[];
+            aliases?: string[];
+            notes?: string | null;
+            pinned_note?: string | null;
+            warmup_scheme?: {
+                percent: number | null;
+                reps: number;
+            }[] | null;
+            catalog_id?: string | null;
+            /** Format: uuid */
+            id?: string;
+        };
+        UpdateFitExercise: {
+            title?: string;
+            /** @enum {string} */
+            type?: "weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight";
+            /** @enum {string} */
+            equipment?: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+            /** @enum {string} */
+            primary_muscle?: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            secondary_muscles?: ("abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other")[];
+            aliases?: string[];
+            notes?: string | null;
+            pinned_note?: string | null;
+            warmup_scheme?: {
+                percent: number | null;
+                reps: number;
+            }[] | null;
+            catalog_id?: string | null;
+            archived?: boolean;
+        };
+        FitRoutineFolder: {
+            id: string;
+            title: string;
+            position: number;
+        };
+        FitRoutineFolderList: {
+            folders: components["schemas"]["FitRoutineFolder"][];
+        };
+        CreateFitRoutineFolder: {
+            id?: string;
+            title: string;
+            position?: number;
+        };
+        UpdateFitRoutineFolder: {
+            title?: string;
+            position?: number;
+        };
+        FitRoutineSet: {
+            id: string;
+            position: number;
+            /** @enum {string} */
+            type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+            reps_min: number | null;
+            reps_max: number | null;
+            weight_kg: number | null;
+            duration_s: number | null;
+            distance_m: number | null;
+            rpe_target: number | null;
+            rir_target: number | null;
+        };
+        FitRoutineExercise: {
+            id: string;
+            exercise_id: string;
+            alternates: string[];
+            position: number;
+            superset_group: number | null;
+            rest_seconds: number | null;
+            notes: string | null;
+            progression: {
+                /** @enum {string} */
+                rule: "linear" | "greyskull" | "double" | "triple" | "time";
+                increment: number;
+                /** @enum {string} */
+                increment_unit: "kg" | "lb" | "s";
+                stall_limit: number;
+                deload_percent: number;
+            } | null;
+            sets: components["schemas"]["FitRoutineSet"][];
+        };
+        FitRoutine: {
+            id: string;
+            folder_id: string | null;
+            title: string;
+            notes: string | null;
+            position: number;
+            exercises: components["schemas"]["FitRoutineExercise"][];
+        };
+        FitRoutineList: {
+            routines: components["schemas"]["FitRoutine"][];
+        };
+        CreateFitRoutine: {
+            folder_id?: string | null;
+            title: string;
+            notes?: string | null;
+            position?: number;
+            /** @default [] */
+            exercises: {
+                exercise_id: string;
+                alternates?: string[];
+                superset_group?: number | null;
+                rest_seconds?: number | null;
+                notes?: string | null;
+                progression?: {
+                    /** @enum {string} */
+                    rule: "linear" | "greyskull" | "double" | "triple" | "time";
+                    increment: number;
+                    /** @enum {string} */
+                    increment_unit: "kg" | "lb" | "s";
+                    stall_limit: number;
+                    deload_percent: number;
+                } | null;
+                id?: string;
+                /** @default [] */
+                sets: {
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    reps_min?: number | null;
+                    reps_max?: number | null;
+                    weight_kg?: number | null;
+                    duration_s?: number | null;
+                    distance_m?: number | null;
+                    rpe_target?: number | null;
+                    rir_target?: number | null;
+                    id?: string;
+                }[];
+            }[];
+            id?: string;
+        };
+        ReplaceFitRoutine: {
+            folder_id?: string | null;
+            title: string;
+            notes?: string | null;
+            position?: number;
+            /** @default [] */
+            exercises: {
+                exercise_id: string;
+                alternates?: string[];
+                superset_group?: number | null;
+                rest_seconds?: number | null;
+                notes?: string | null;
+                progression?: {
+                    /** @enum {string} */
+                    rule: "linear" | "greyskull" | "double" | "triple" | "time";
+                    increment: number;
+                    /** @enum {string} */
+                    increment_unit: "kg" | "lb" | "s";
+                    stall_limit: number;
+                    deload_percent: number;
+                } | null;
+                id?: string;
+                /** @default [] */
+                sets: {
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    reps_min?: number | null;
+                    reps_max?: number | null;
+                    weight_kg?: number | null;
+                    duration_s?: number | null;
+                    distance_m?: number | null;
+                    rpe_target?: number | null;
+                    rir_target?: number | null;
+                    id?: string;
+                }[];
+            }[];
+        };
+        UpdateFitRoutine: {
+            folder_id?: string | null;
+            title?: string;
+            notes?: string | null;
+            position?: number;
+        };
+        FitPreviousSet: {
+            weight_kg: number | null;
+            reps: number | null;
+            duration_s: number | null;
+            distance_m: number | null;
+        };
+        FitWorkoutSet: {
+            id: string;
+            position: number;
+            /** @enum {string} */
+            type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+            weight_kg: number | null;
+            reps: number | null;
+            duration_s: number | null;
+            distance_m: number | null;
+            rpe: number | null;
+            rir: number | null;
+            custom_metric: number | null;
+            completed_at: string | null;
+            target_weight_kg: number | null;
+            target_reps: number | null;
+            target_reason: string | null;
+            previous: components["schemas"]["FitPreviousSet"] | null;
+        };
+        FitWorkoutExercise: {
+            id: string;
+            exercise_id: string;
+            exercise_title: string;
+            substituted_for: string | null;
+            position: number;
+            superset_group: number | null;
+            notes: string | null;
+            sets: components["schemas"]["FitWorkoutSet"][];
+        };
+        FitWorkout: {
+            id: string;
+            routine_id: string | null;
+            schedule_slot: string | null;
+            title: string;
+            notes: string | null;
+            /** Format: date-time */
+            started_at: string;
+            ended_at: string | null;
+            /** Format: date */
+            local_date: string;
+            duration_s: number | null;
+            exercises: components["schemas"]["FitWorkoutExercise"][];
+        };
+        FitWorkoutCard: {
+            id: string;
+            routine_id: string | null;
+            title: string;
+            /** Format: date-time */
+            started_at: string;
+            ended_at: string | null;
+            /** Format: date */
+            local_date: string;
+            duration_s: number | null;
+            exercise_count: number;
+            set_count: number;
+        };
+        FitWorkoutFeed: {
+            workouts: components["schemas"]["FitWorkoutCard"][];
+            next_cursor: string | null;
+        };
+        CreateFitWorkout: {
+            routine_id?: string | null;
+            schedule_slot?: string | null;
+            title: string;
+            notes?: string | null;
+            /** Format: date-time */
+            started_at: string;
+            ended_at?: string | null;
+            /** Format: date */
+            local_date: string;
+            id?: string;
+            /** @default [] */
+            exercises: {
+                exercise_id: string;
+                substituted_for?: string | null;
+                superset_group?: number | null;
+                notes?: string | null;
+                id?: string;
+                exercise_title?: string;
+                /** @default [] */
+                sets: {
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    weight_kg?: number | null;
+                    reps?: number | null;
+                    duration_s?: number | null;
+                    distance_m?: number | null;
+                    rpe?: number | null;
+                    rir?: number | null;
+                    custom_metric?: number | null;
+                    completed_at?: string | null;
+                    target_weight_kg?: number | null;
+                    target_reps?: number | null;
+                    target_reason?: string | null;
+                    id?: string;
+                }[];
+            }[];
+        };
+        ReplaceFitWorkoutExercises: {
+            exercises: {
+                exercise_id: string;
+                substituted_for?: string | null;
+                superset_group?: number | null;
+                notes?: string | null;
+                id?: string;
+                exercise_title?: string;
+                /** @default [] */
+                sets: {
+                    /** @enum {string} */
+                    type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+                    weight_kg?: number | null;
+                    reps?: number | null;
+                    duration_s?: number | null;
+                    distance_m?: number | null;
+                    rpe?: number | null;
+                    rir?: number | null;
+                    custom_metric?: number | null;
+                    completed_at?: string | null;
+                    target_weight_kg?: number | null;
+                    target_reps?: number | null;
+                    target_reason?: string | null;
+                    id?: string;
+                }[];
+            }[];
+        };
+        UpdateFitWorkout: {
+            routine_id?: string | null;
+            schedule_slot?: string | null;
+            title?: string;
+            notes?: string | null;
+            /** Format: date-time */
+            started_at?: string;
+            ended_at?: string | null;
+            /** Format: date */
+            local_date?: string;
+        };
+        FitBodyMeasurement: {
+            id: string;
+            /** Format: date */
+            date: string;
+            bf_percent: number | null;
+            lean_mass_kg: number | null;
+            neck_cm: number | null;
+            shoulder_cm: number | null;
+            chest_cm: number | null;
+            left_bicep_cm: number | null;
+            right_bicep_cm: number | null;
+            left_forearm_cm: number | null;
+            right_forearm_cm: number | null;
+            abdomen_cm: number | null;
+            waist_cm: number | null;
+            hips_cm: number | null;
+            left_thigh_cm: number | null;
+            right_thigh_cm: number | null;
+            left_calf_cm: number | null;
+            right_calf_cm: number | null;
+        };
+        FitBodyMeasurementList: {
+            measurements: components["schemas"]["FitBodyMeasurement"][];
+        };
+        PutFitBodyMeasurement: {
+            bf_percent?: number | null;
+            lean_mass_kg?: number | null;
+            neck_cm?: number | null;
+            shoulder_cm?: number | null;
+            chest_cm?: number | null;
+            left_bicep_cm?: number | null;
+            right_bicep_cm?: number | null;
+            left_forearm_cm?: number | null;
+            right_forearm_cm?: number | null;
+            abdomen_cm?: number | null;
+            waist_cm?: number | null;
+            hips_cm?: number | null;
+            left_thigh_cm?: number | null;
+            right_thigh_cm?: number | null;
+            left_calf_cm?: number | null;
+            right_calf_cm?: number | null;
+            id?: string;
+        };
+        UpdateFitBodyMeasurement: {
+            bf_percent?: number | null;
+            lean_mass_kg?: number | null;
+            neck_cm?: number | null;
+            shoulder_cm?: number | null;
+            chest_cm?: number | null;
+            left_bicep_cm?: number | null;
+            right_bicep_cm?: number | null;
+            left_forearm_cm?: number | null;
+            right_forearm_cm?: number | null;
+            abdomen_cm?: number | null;
+            waist_cm?: number | null;
+            hips_cm?: number | null;
+            left_thigh_cm?: number | null;
+            right_thigh_cm?: number | null;
+            left_calf_cm?: number | null;
+            right_calf_cm?: number | null;
         };
         Connection: {
             /** Format: uuid */
