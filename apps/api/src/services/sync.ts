@@ -165,6 +165,25 @@ export const FITNESS_DOMAIN: SyncDomain<FitnessTable> = syncDomain(
     if (table === 'fit_settings' && !ordered(input.goal_weight_min_kg, input.goal_weight_max_kg)) {
       throw new Rejection('invalid_row', 'goal_weight_min_kg is more than goal_weight_max_kg');
     }
+    if (
+      table === 'fit_workouts' &&
+      typeof input.started_at === 'string' &&
+      typeof input.ended_at === 'string' &&
+      Date.parse(input.ended_at) < Date.parse(input.started_at)
+    ) {
+      throw new Rejection('invalid_row', 'ended_at is before started_at');
+    }
+    if (table === 'fit_schedule_moves' && input.from_date === input.to_date) {
+      throw new Rejection('invalid_row', 'from_date and to_date are the same day');
+    }
+    if (
+      table === 'fit_schedule' &&
+      input.mode === 'weekly' &&
+      Array.isArray(input.slots) &&
+      input.slots.some((x: { slot?: unknown }) => typeof x.slot !== 'number' || x.slot < 1 || x.slot > 7)
+    ) {
+      throw new Rejection('invalid_row', 'weekly slots are ISO weekdays, 1 (Monday) to 7');
+    }
   },
 );
 

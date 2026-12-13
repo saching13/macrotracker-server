@@ -59,7 +59,7 @@ const MUSCLES: Record<string, MuscleGroup> = {
 };
 
 const DISTANCE_CARDIO =
-  /\b(run|running|jog|jogging|walk|walking|bicycl\w*|cycl\w*|row\w*|elliptical|ski\w*|swim\w*|sprint\w*|stair\w*|step mill)\b/i;
+  /\b(run|running|jog|jogging|walk|walking|bicycl\w*|cycl\w*|bike|row\w*|skat\w*|elliptical|ski\w*|swim\w*|sprint\w*|stair\w*|step mill)\b/i;
 const CARRY = /\b(walk|carry|drag|sled|yoke|push|prowler)\b/i;
 
 function must<T>(map: Record<string, T>, key: string | null, what: string, id: string): T {

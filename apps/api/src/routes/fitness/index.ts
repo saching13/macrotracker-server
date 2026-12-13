@@ -28,7 +28,7 @@ export const fitnessRoutes: FastifyPluginAsyncZod = async (app) => {
           'back as `unchanged: true` with no exercises.',
         security,
         querystring: catalogQuery,
-        response: { 200: catalogResponse, 401: errorBody },
+        response: { 200: catalogResponse, 400: errorBody, 401: errorBody, 403: errorBody },
       },
     },
     async (req, reply) => {

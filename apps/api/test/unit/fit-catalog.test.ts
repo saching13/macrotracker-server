@@ -45,6 +45,9 @@ describe('exercise catalog', () => {
       type: 'distance_duration',
       primary_muscle: 'cardio',
     });
+    for (const bike of ['Fan_Bike', 'Recumbent_Bike']) {
+      expect(byId.get(bike), bike).toMatchObject({ type: 'distance_duration' });
+    }
     expect(byId.get('Farmers_Walk')).toMatchObject({ type: 'short_distance_weight' });
     expect(byId.get('Band_Assisted_Pull-Up')).toMatchObject({ type: 'bodyweight_assisted_reps' });
     expect(byId.get('Cable_Crunch')).toMatchObject({ equipment: 'machine' });

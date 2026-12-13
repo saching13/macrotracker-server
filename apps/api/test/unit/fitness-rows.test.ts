@@ -93,6 +93,32 @@ describe('fitness rows', () => {
     expect(() =>
       validate('fit_routine_sets', fitSampleRow('fit_routine_sets', { reps_min: 8, reps_max: null })),
     ).not.toThrow();
+    expect(
+      rejection(() =>
+        validate(
+          'fit_workouts',
+          fitSampleRow('fit_workouts', {
+            started_at: '2026-10-30T07:00:00.000Z',
+            ended_at: '2026-10-30T06:00:00.000Z',
+          }),
+        ),
+      ).message,
+    ).toMatch(/ended_at/);
+    expect(
+      rejection(() =>
+        validate('fit_schedule_moves', fitSampleRow('fit_schedule_moves', { to_date: '2026-11-02' })),
+      ).message,
+    ).toMatch(/same day/);
+  });
+
+  it('keeps weekly schedule slots to ISO weekdays', () => {
+    const slots = [{ slot: 0, routine_id: null }];
+    expect(
+      rejection(() => validate('fit_schedule', fitSampleRow('fit_schedule', { slots }))).message,
+    ).toMatch(/weekdays/);
+    expect(() =>
+      validate('fit_schedule', fitSampleRow('fit_schedule', { mode: 'rotation', slots })),
+    ).not.toThrow();
   });
 
   it('refuses macro tables', () => {

@@ -42,6 +42,8 @@ export class FitnessCatalog {
       category: r.category,
       instructions: r.instructions,
     }));
+    // Hash in code-unit order (like the generator), not the database collation's.
+    exercises.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const version = createHash('sha256').update(JSON.stringify(exercises)).digest('hex').slice(0, 16);
     return { version, exercises };
   }
