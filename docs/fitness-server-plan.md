@@ -1,0 +1,334 @@
+# Fitness server plan: `/fitness` API, web and MCP
+
+This is the server half of the Hevy replacement: the API, the web pages and MCP. The mobile app has its own plan in [fitness-mobile-plan.md](fitness-mobile-plan.md). The server and the mobile app share one TypeScript codebase for schemas, the API client and the training logic (`packages/shared`, `packages/api-client`).
+
+## Context
+
+The server now groups the nutrition API under `/macro`. The user is building their own workout app to replace Hevy, and `/fitness` is its backend. Three clients will use it: the new mobile app (offline-first, using sync), the existing web app, and MCP for Claude.
+
+This plan draws on two references:
+
+- **Hevy's public API** and its MCP. These set the data model and the feature bar.
+- **openGym**, an AGPL self-hosted tracker. We take ideas from it, not code or media: AGPL code would bind our server, and its media is licensed for openGym only. The ideas we adopted are listed in "Ideas adopted from openGym".
+
+Advantages over Hevy:
+
+- You own the data.
+- Writes are idempotent. Hevy's create calls duplicate on retry.
+- Sync uses cursors instead of `page` and `pageSize ≤ 10`.
+- No caps like Hevy's 4 routines or 7 custom exercises on free accounts.
+- Training can be joined with the macro diary, for example calories and protein on training days.
+
+## What Hevy does, and what we keep
+
+| Hevy concept                       | Hevy shape                                                                                                                                                                                                                       | Ours                                                                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Exercise template                  | `type` (8 kinds: weight_reps, reps_only, bodyweight_reps, bodyweight_assisted_reps, duration, weight_duration, distance_duration, short_distance_weight), `equipment` (9), primary and secondary muscle (20 values), `is_custom` | Same enums, so a Hevy import is lossless. The catalog plus custom exercises.                                            |
+| Workout                            | title, description, routine_id, start and end times, nested exercises, then sets                                                                                                                                                 | Same, stored as flat rows (sync is row-based) and served nested over REST and MCP                                       |
+| Set                                | index, type (normal, warmup, dropset, failure), weight_kg, reps, distance_m, duration_s, rpe (6–10 in half steps), custom_metric                                                                                                 | Same, plus `rir`, `completed_at`, and a `rest_pause` set type. Export to Hevy maps `rest_pause` to `normal`.            |
+| Superset                           | `superset_id` on each exercise                                                                                                                                                                                                   | `superset_group`                                                                                                        |
+| Routine and folder                 | routine sets carry `rep_range{start,end}` and `rest_seconds`                                                                                                                                                                     | Same, plus a progression rule (from openGym)                                                                            |
+| Body measurement                   | one per date: weight, bf%, lean mass, 15 circumferences                                                                                                                                                                          | Circumferences live in fitness. **Weight stays in the existing macro `weights` table**, so there's one source of truth. |
+| Incremental sync                   | `/workouts/events?since=`                                                                                                                                                                                                        | The existing rev-based `SyncService`, which is stronger                                                                 |
+| Exercise history, training summary | derived                                                                                                                                                                                                                          | Derived on the server: PRs, e1RM, volume per muscle, streaks                                                            |
+
+## Data model: synced tables keyed `(user_id, id)`
+
+All tables follow the existing rules:
+
+- `enableRLS` with a `currentUserId` policy and no FKs between tables.
+- Soft-delete tombstones.
+- Row shapes in `packages/shared/src/sync/fitness-rows.ts`.
+- Writes go only through `services/sync.ts`.
+
+The mobile app's local SQLite tables (Drizzle on `expo-sqlite`) mirror these column for column, generated from the same row schemas.
+
+| Table                     | Columns                                                                                                                                                                                                                                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fit_exercises`           | id, title, type, equipment, primary_muscle, secondary_muscles[], aliases[], notes, pinned_note? (shown on the exercise every session, for example "seat at 4"), warmup_scheme? (overrides the default), source (`custom` / `hevy` / `strong` / `fitnotes`), catalog_id?, archived. Holds user-owned exercises and overrides only. |
+| `fit_routine_folders`     | id, title, position                                                                                                                                                                                                                                                                                                               |
+| `fit_routines`            | id, folder_id?, title, notes, position                                                                                                                                                                                                                                                                                            |
+| `fit_routine_exercises`   | id, routine_id, exercise_id, alternates[] (backup exercise ids), position, superset_group?, rest_seconds?, notes, progression (json: rule, increment and its unit (`kg` / `lbs`), stall count, deload %; see "Progression engine")                                                                                                |
+| `fit_routine_sets`        | id, routine_exercise_id, position, type, reps_min/max, weight_kg, duration_s, distance_m, rpe_target, rir_target                                                                                                                                                                                                                  |
+| `fit_workouts`            | id, routine_id?, schedule_slot?, title, notes, started_at, ended_at, local_date                                                                                                                                                                                                                                                   |
+| `fit_workout_exercises`   | id, workout_id, exercise_id, exercise_title (a snapshot, like diary macros), substituted_for? (the planned exercise when a backup was used), position, superset_group?, notes                                                                                                                                                     |
+| `fit_workout_sets`        | id, workout_exercise_id, position, type, weight_kg, reps, duration_s, distance_m, rpe, rir, custom_metric, completed_at, target_weight_kg?, target_reps?, target_reason? (why the progression engine picked the target)                                                                                                           |
+| `fit_body_measurements`   | id, date, bf_percent, lean_mass_kg, neck … calves (cm)                                                                                                                                                                                                                                                                            |
+| `fit_progress_photos`     | id, date, pose (`front` / `side` / `back` / `other`), blob_sha256, width, height, content_type, note. The row syncs; the image bytes go through a separate upload endpoint.                                                                                                                                                       |
+| `fit_schedule` (F5)       | id, mode (`weekly` / `rotation`), week_start (`mon` / `sun`), slots json (weekday or rotation order → routine_id), active                                                                                                                                                                                                         |
+| `fit_schedule_moves` (F5) | id, from_date, to_date: moves one session to another day without changing the plan                                                                                                                                                                                                                                                |
+| `fit_settings`            | id (one row per user), modules json (`cardio`, `body`, `photos`, `progression`, … on or off), units: weight (`kg` / `lbs`), distance (`km` / `mi`), length (`cm` / `in`); weight rounding step (default 2.5 kg or 5 lb), default warm-up scheme, body-weight goal range, default_rest_seconds                                     |
+
+**Records are never stored.** PRs are always derived from the sets, so editing or deleting a past workout recalculates them and they can't go stale.
+
+**Units.** Everything is stored in metric (kg, m, cm) as doubles and shown in the user's units, so 172.18 lbs comes back exactly. Unit-sensitive logic works in the user's unit:
+
+- A progression increment is stored with its unit, so a lbs user gets +5 lb, not +2.5 kg (5.51 lb).
+- Targets round to the user's weight rounding step in their unit: 2.5 kg, 5 lb, or what their gym can load once plate math exists (F7).
+- All conversions go through `packages/shared/src/units.ts`.
+
+**Weights are totals, like Hevy.** For dumbbells and one-sided exercises, the weight entered is counted once, as entered, with no per-hand or per-side doubling. Reps are the reps entered. This keeps imported Hevy history, volume and PRs identical to what Hevy showed.
+
+**The "Previous" column** is derived, not stored. For each set it shows the same set position from the last completed workout containing that exercise, as "80 kg × 8", or "–" if there's none. Positions are counted per set type, so warm-ups line up with warm-ups. It's computed by `stats.ts` from the local database, so it works offline, and the API returns it on workout GET and `routines/:id/start`.
+
+**Warm-up calculator** (`packages/shared/src/fitness/warmup.ts`, pure). From the first working set's weight and a scheme (default: bar × 10, 40% × 5, 60% × 3, 80% × 2), it produces warm-up sets rounded to the user's rounding step. Duplicates and anything under the empty bar are dropped. The app inserts them with one tap as `warmup` sets, so they never count toward volume or PRs.
+
+**Shared exercise catalog.** This is reference data, not user data. A global table `fit_catalog` is seeded by a CUSTOM migration from **free-exercise-db** (public domain, about 800 exercises), mapped onto Hevy's enums.
+
+- It isn't synced by rev. Clients fetch `GET /fitness/v1/catalog?version=` and cache it, and the app can bundle it.
+- User exercises point to it with `catalog_id`.
+
+**IDs are client-generated UUIDs.** Any retried POST is therefore an upsert, never a duplicate.
+
+## Sync
+
+Generalize `services/sync.ts` to a per-domain table registry:
+
+- Each domain (`macro`, `fitness`) has its own table set and its own `SYNC_SCHEMA`.
+- Each domain is served at `/{domain}/v1/sync/{status,push,pull,bootstrap}`.
+
+Keep one per-account `rev` counter and lock, so cross-domain server writes stay ordered. Pull filters to the domain's tables. Extend `sync-convergence.test.ts` with fitness tables, with nested parent and child rows edited on three devices.
+
+## API layout under `/fitness`
+
+```
+/fitness/v1
+  sync/status|push|pull|bootstrap          app
+  catalog                                  GET (versioned, cacheable)
+  exercises                                GET ?q&muscle&equipment&type (catalog + custom merged) | POST
+  exercises/:id                            GET | PATCH | DELETE
+  exercises/:id/history                    GET ?from&to: sets per session
+  exercises/:id/records                    GET: heaviest, best e1RM (Epley), best set volume, best session volume, most reps, best time; plus set records (best weight for each rep count 1..20); each links to its workout
+  exercises/:id/chart                      GET ?metric=heaviest|e1rm|best_set_volume|session_volume|total_reps|best_time&range: one point per session
+  exercises/:id/strength-level             GET: beginner…elite for squat, bench and deadlift (see "Statistics")
+  routine-folders, routine-folders/:id     CRUD
+  routines, routines/:id                   CRUD, nested exercises and sets in and out
+  routines/:id/start                       POST: the session plan (exercises, sets, targets with reasons). The app normally builds this offline with the shared engine; this endpoint is the online fallback. Web and MCP don't start live sessions.
+  schedule                                 GET | PUT (weekly or rotation)
+  schedule/next                            GET ?today: the next session (weekly slot, or next not-done in the rotation), with moves applied
+  schedule/moves                           POST {from_date, to_date} | DELETE
+  settings                                 GET | PATCH (modules, units, rest default)
+  workouts                                 GET ?from&to&cursor: feed cards with title, date, duration, volume, set count and the number of PRs set | POST (nested, idempotent by id; `?preview=true` validates and returns the PRs it would set without saving)
+  workouts/:id                             GET | PUT (replace exercises) | PATCH (meta) | DELETE
+  workouts/:id/sets                        POST: append sets to an exercise in an existing workout (idempotent by set id)
+  records                                  GET: all-time PRs; PRs per workout flagged on workout GET
+  summary                                  GET ?weeks=1..52: sessions, volume per muscle, streak, top lifts, plus macros on training vs rest days
+  calendar                                 GET ?from&to: training-day heatmap
+  stats/overview                           GET ?today: profile header (total workouts, time this week), a 7-day strip (which days were trained, today marked), the muscles trained in those 7 days for the body graph, streak in weeks, lifetime totals (weight lifted, workouts, sets, reps, hours)
+  stats/trend                              GET ?metric=workouts|duration|volume|sets|reps&bucket=week|month|year&range: the profile bar chart
+  stats/muscles/sets                       GET ?muscles[]&bucket&range: set count per muscle over time
+  stats/muscles/distribution               GET ?range&compare=previous: share of sets, volume, workouts and duration per muscle, against the previous period (radar chart)
+  stats/main-exercises                     GET ?range: most-logged exercises, with sessions and best e1RM
+  stats/muscles/recovery                   GET ?now: per muscle, hours since last trained, weighted recent sets, and a 0–100 recovery score for the body graph
+  stats/report                             GET ?period=month|year&date: monthly report or year in review, for any past month or year
+  body-measurements, body-measurements/:date   CRUD
+  body/chart                               GET ?metric=weight|bf_percent|lean_mass|<circumference>&range: one series; weight comes from the macro weights table
+  body/history                             GET ?metric&cursor: newest-first list ("Weight History")
+  photos                                   GET ?cursor | POST (multipart; EXIF stripped, re-encoded to JPEG/WebP, thumbnail made)
+  photos/:id, photos/:id/image, photos/:id/thumb   GET | PATCH | DELETE
+  import/hevy                              POST {api_key} (or CSV upload): one-time migration
+  import/:job                              GET: preview (counts, matched and unmatched exercises) | PATCH {mappings}
+  import/:job/commit                       POST: write the reviewed import
+  import/strong, import/fitnotes           POST (CSV upload)
+  export                                   GET ?format=json|csv: everything (JSON) or workouts plus body data (CSV)
+/fitness/mcp                               MCP (Streamable HTTP)
+/.well-known/oauth-protected-resource/fitness/mcp
+```
+
+**Shared identity moves to `/v1`** (phase F-1, before either app ships the new paths): `/v1/auth/*`, `/v1/me`, `/v1/devices`, `/v1/tokens`, `/v1/admin/*`, `/v1/connections`, `/v1/meta`, with the refresh cookie at `/v1/auth`. `/macro/v1` keeps only nutrition data and macro sync; `/fitness/v1` keeps only fitness. OAuth stays shared at `/oauth/*`, serving both MCP servers. Both apps sign in to the same account through `/v1/auth`. Fitness reuses sessions, personal access tokens and OAuth. Add the `fitness:read` and `fitness:write` scopes at the same time as the endpoints that check them.
+
+## Hevy import (one-time migration)
+
+`services/hevy-import.ts` takes the user's key, uses it once and never stores it.
+
+1. Page through `exercise_templates`, `routine_folders`, `routines`, `workouts` and `body_measurements`. Pages hold 10 items, with a jittered backoff between requests.
+2. Match exercises to the catalog by title and aliases (case, punctuation and equipment words normalized, so "DB Bench" matches Dumbbell Bench Press).
+3. Derive IDs as UUIDv5 from the Hevy IDs, so re-running the import is idempotent.
+4. **Review before writing.** An import is staged as a job: `POST import/hevy` returns a preview of counts, matched exercises and **unmatched exercises**. For each unmatched exercise the user maps it to a catalog exercise or keeps it as custom (the default). The chosen mappings are saved as aliases for next time. Only `POST import/:job/commit` writes the data.
+5. Write everything through `SyncService.write`.
+
+Hevy body weight goes into the macro `weights` table. A CSV fallback covers non-Pro accounts. The import is audited with `audit()`.
+
+**Cut-over from Hevy.** Because the import is idempotent, it can be re-run as often as needed:
+
+1. Import, then use the new app alongside Hevy while testing. Re-import whenever you like; existing rows update and nothing duplicates.
+2. Stop logging in Hevy, run a final import, and confirm the counts against `/v1/workouts/count`.
+3. Switch to the new app. Edits made here to imported workouts are overwritten only if you import again, so stop importing after cut-over.
+
+Hevy's API doesn't export progress photos, so those are re-uploaded through a bulk folder upload (F6b).
+
+**Strong and FitNotes** CSV imports use the same pipeline (`services/fitness-import/{hevy,strong,fitnotes}.ts`), each a parser that produces common rows. Exercises are matched to the catalog by name. IDs are UUIDv5 of (source, date, exercise, set index), so re-importing is idempotent.
+
+## Ideas adopted from openGym
+
+These are reimplemented from openGym's descriptions; none of its code is used.
+
+1. **Progression engine** (`packages/shared/src/fitness/progression.ts`). It's pure: last performance, the rule and `today` in, targets and a reason out.
+   - Rules: `linear` (add weight each success), `greyskull` (linear, with the last set as many reps as possible), `double` (raise reps to the top of the range, then add weight and reset reps), `triple`, and `time` (add seconds).
+   - Missed reps never add weight. After N stalls the weight drops by a set percentage (a deload), and the reason says so.
+   - Every target carries a reason, for example "+2.5 kg: hit 3×8 last time" or "deload −10%: stalled 3×".
+   - The web and mobile apps import the same TypeScript module, so there's no port to keep in sync. Golden fixtures still pin its behavior.
+2. **Weekly or rotating schedule:** `fit_schedule` and `fit_schedule_moves`. A rotation picks the next routine not yet done. Moving a session changes one date, not the plan.
+3. **PRs recalculate on edit:** records are derived, never stored. There's a test for it.
+4. **Backup exercises:** `alternates[]` on routine exercises. A swap during a workout keeps the planned sets and reps and records `substituted_for`. History and PRs stay with the exercise actually done.
+5. **More set types and effort:** a `rest_pause` set type and a `rir` / `rir_target` effort value alongside RPE.
+6. **Export:** everything as JSON or CSV. This also satisfies the "you own the data" goal.
+7. **Imports:** Strong and FitNotes alongside Hevy.
+8. **Modules on and off:** a `fit_settings.modules` switch read by the web and the app to hide whole areas.
+
+**Deferred:** plate math with gyms (F7), signed webhooks (F8), and leaderboards (social, single-owner server). Progress photos moved up to F6b.
+**Not taken:** openGym's exercise images, its whole-document sync, its AI coach (MCP covers that), passkeys (they need HTTPS).
+
+## Statistics (Hevy parity, and more)
+
+Everything Hevy shows on its Statistics screen and in its reports, with no Pro gating. Every range is available, including all time.
+
+| Hevy feature                                                                                                   | Ours                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Last 7 days and body map                                                                                       | `stats/overview`: workouts, duration, volume, sets, and the muscles trained (primary counts 1 set, secondary 0.5)                                                                                                                                                                         |
+| Profile bar chart (duration, volume, reps per week)                                                            | `stats/trend`, by week, month or year                                                                                                                                                                                                                                                     |
+| Set count per muscle group (Pro beyond 3 months)                                                               | `stats/muscles/sets`, any muscles, any range                                                                                                                                                                                                                                              |
+| Muscle distribution, chart and body views                                                                      | `stats/muscles/distribution` against the previous period; the body view comes from the same data                                                                                                                                                                                          |
+| Main exercises (Pro beyond 3 months)                                                                           | `stats/main-exercises`                                                                                                                                                                                                                                                                    |
+| Exercise summary: heaviest, 1RM, best set volume, best session volume, most reps, best time, each with a graph | `exercises/:id/records` and `exercises/:id/chart`                                                                                                                                                                                                                                         |
+| Set records (best for each rep count)                                                                          | Part of `exercises/:id/records`                                                                                                                                                                                                                                                           |
+| Strength level for squat, bench and deadlift                                                                   | `exercises/:id/strength-level`, from a static table of open strength standards by sex, age and body weight. Body weight comes from the macro `weights` table and sex and age from the profile. Hevy compares against its own users, which we can't, so the label says "standard" instead. |
+| Calendar and weekly streak                                                                                     | `calendar`, and the streak in `stats/overview`                                                                                                                                                                                                                                            |
+| Monthly report (last month only)                                                                               | `stats/report?period=month` for **any** month: workouts, duration, volume, sets, muscle distribution vs the previous month, sets per muscle, PRs set that month, workout days and top exercises                                                                                           |
+| Year in review                                                                                                 | `stats/report?period=year`: the same plus totals, the busiest month, the longest streak and the year's PRs                                                                                                                                                                                |
+| Live PR notification                                                                                           | `POST /workouts` and sync push return the PRs the workout set; the app shows them at the moment of logging                                                                                                                                                                                |
+
+**From openGym:**
+
+- **Recovery mode on the body graph.** Each muscle gets a 0–100 score from its recent load and the time since it was last trained.
+  - Load is effective sets per muscle: primary 1, secondary 0.5, warm-ups excluded. Each set decays with a 48-hour half-life, scaled up for heavy volume, so 10 sets take longer to clear than 3.
+  - The score is 100 minus the decayed load mapped onto a 0–100 scale, clamped.
+  - The body graph gets three modes: **Volume** (sets in the period), **Frequency** (days trained), and **Recovery** (the score, from red to green).
+  - It's a planning hint, not physiology. The constants live in `stats.ts`, with golden fixtures.
+  - `stats/muscles/recovery` takes `now` (a timestamp, not a date) because recovery is hour-sensitive. It stays pure: no clock inside.
+- **Lifetime totals:** total weight lifted, workouts, sets, reps and hours, shown in the profile header and the year in review. Bodyweight exercises count the logged body weight, and assisted exercises count body weight minus the assistance.
+
+**Beyond Hevy**, joined with the macro diary:
+
+- Average calories and protein on training vs rest days.
+- Body-weight trend against weekly training volume.
+- Protein per kg of body weight on training days.
+
+**How it's computed.**
+
+- All of it is derived in `packages/shared/src/fitness/stats.ts`. It's pure, with `today` passed in. The mobile app imports the same module to show stats offline, and golden fixtures pin the results.
+- Definitions:
+  - **Volume** is weight × reps over normal, failure, dropset and rest-pause sets; warm-ups are excluded. The weight is the total as entered (see "Weights are totals").
+  - **Bodyweight volume** uses the logged body weight for that date.
+  - **e1RM** uses the Epley formula, for sets of 12 reps or fewer.
+  - **Streak** counts consecutive weeks with at least one workout.
+  - **Days, weeks, months and years** are bucketed by each workout's `local_date` (the user's local day when it started) and the user's `week_start`, never by UTC, so a late-night workout lands in the right week. `started_at` and `ended_at` stay UTC for duration and recovery.
+- On the server, the queries aggregate in SQL over `fit_workout_sets` joined to `fit_workout_exercises` and `fit_workouts`. They use the indexes `(user_id, local_date)` and `(user_id, exercise_id)`, filter tombstones with `live()`, and aren't cached until it's measured to be needed.
+
+## MCP tools (`/fitness/mcp`)
+
+These are thin wrappers over a new `FitnessDataService`. Anything that changes data takes `confirm: true`.
+
+They match Hevy MCP's set:
+
+- `search_exercises`, `get_exercise`, `create_exercise`
+- `list_workouts`, `get_workout`, `log_workout`, `log_sets`, `update_workout`, `delete_workout`
+
+**Logging through MCP is for after the fact, never live.**
+
+- `log_workout` and `log_sets` work in two steps. The first call returns a preview: exercises matched to the catalog (with any ambiguous names flagged), units converted to kg, and the PRs it would set. Only a second call with `confirm: true` and the same `id` saves it, so retries never duplicate.
+- `log_sets` appends to an existing workout, for example "add 2 more sets of curls to today's".
+- `get_exercise_history`, `get_records`, `get_training_summary`
+- `get_stats` (overview with lifetime totals, trend, muscle sets, distribution and recovery, main exercises) and `get_report` (month or year)
+- `list_routines`, `get_routine`, `create_routine`, `update_routine`
+- `log_body_measurement`
+
+Additions:
+
+- **`suggest_next_session`:** the scheduled routine with progression targets and their reasons.
+- **`move_session`** (`confirm: true`) and **`export_data`**.
+- **`get_training_nutrition`:** a cross-domain join with `DataService` (macro).
+
+## Web app: suggested layout
+
+This follows DESIGN.md: glass only on the nav bar and tab bar, solid cards for content. **Live logging happens only in the mobile app** (see [fitness-mobile-plan.md](fitness-mobile-plan.md)). On plain HTTP the browser blocks wake lock and service workers, so the web can't stay awake or work offline. The web is for review, planning, backfilling and corrections.
+
+- **Profile header** (on Fitness home): total workouts, "N hours this week", and the bar chart with Duration / Volume / Reps tabs and a range picker (Hevy's profile screen). Dashboard tiles: Statistics, Exercises, Measures, Calendar.
+- **Fitness home** (`/fitness`): today's session or the next session from the schedule, a "Start" button, this week's volume ring per muscle, a streak, and recent PRs.
+- **Workouts** (`/fitness/workouts`): a feed of workout cards (title, date, time, volume, records count), grouped by week. The detail view shows exercises, then sets, with PR badges and an edit option.
+- **Edit workout** (`/fitness/workouts/:id/edit`, and "Add past workout"): a set grid per exercise (type · weight · reps · RPE/RIR), add exercise or superset, swap exercise, delete with undo, and the PRs it would set, shown before saving. There's no rest timer, no wake lock, and no "start from routine"; those belong to the app.
+- **Routines** (`/fitness/routines`): folders containing routines, a routine editor (rep ranges, rest, progression rule, backup exercises), and the weekly or rotation schedule with "move session".
+- **Settings** (`/fitness/settings`): modules on or off, units, the default rest time, import (Hevy, Strong, FitNotes) and export.
+- **Exercises** (`/fitness/exercises`): catalog and custom exercises with muscle and equipment filters. The detail view has Summary (the six records, each with a chart and a link to its workout), Set records, Strength level for the big three, and History.
+- **Progress** (`/fitness/progress`): a last-7-days card with the body map, a trend bar chart (workouts, duration, volume, sets, reps by week, month or year), set count per muscle, a muscle distribution radar against the previous period, main exercises, a year heatmap with the streak, body measurements alongside the macro weight trend, and macros on training vs rest days.
+- **Statistics** (`/fitness/stats`): the 7-day strip and front and back body graph with a Volume / Frequency / Recovery toggle, then the advanced list: set count per muscle group, muscle distribution (chart), muscle distribution (body, a weekly heat map), main exercises, and monthly report. The body graph is an MIT-licensed SVG with one path per muscle in our 20-value enum (`react-body-highlighter`, or our own SVG), never Hevy's or openGym's art.
+- **Measures** (`/fitness/measures`): the newest progress photos with See All, a chart with the latest value and date, a range picker and Weight / Body Fat / Lean Body Mass / circumference tabs, then the Weight History list. Values show in the chosen unit, for example 172.18 lbs.
+- **Reports** (`/fitness/reports/:period/:date`): the monthly report and year in review, for any past month or year.
+
+## Code layout
+
+- `apps/api/src/routes/fitness/{sync,exercises,routines,workouts,stats,body,import}.ts` and `routes/fitness-mcp.ts`
+- `apps/api/src/services/fitness-data.ts` and `hevy-import.ts`. Sync is generalized in `services/sync.ts`.
+- `apps/api/src/db/schema.ts` gets the `fit_*` tables. Run `make gen-migration NAME=fitness`, plus a `CUSTOM=1` migration for the catalog seed.
+- `packages/api-client/` (new): the typed client generated from `openapi.json` (`openapi-typescript` and `openapi-fetch`), moved out of `apps/web/src/api`, plus shared TanStack Query hooks. Used by the web and mobile apps.
+- `packages/shared/src/fitness/`:
+  - zod request and response schemas
+  - row schemas
+  - a pure `stats.ts` (e1RM, PRs, volume) and `progression.ts` (targets, reasons, deloads) and `schedule.ts` (next session). No clock, `today` passed in. Imported unchanged by the web and mobile apps; no React, no I/O, so it runs in Node, the browser and React Native.
+- Register the routes in `app.ts` with the prefix `/fitness/v1`. Add the web pages under `apps/web/src/pages/fitness/`.
+
+## Phases (each ends with its exit criteria met)
+
+- **F-1:** Move shared identity to `/v1` (see "Shared identity"), regenerate OpenAPI, update the web client, and ship the MacroTracker app on the new auth paths.
+- **F0:** Generalize the sync domain registry. The macro tests and convergence test must still pass unchanged.
+- **F1:** Schema, catalog seed with aliases, the sync endpoints, RLS isolation tests for every `fit_*` table, convergence with fitness tables, the `FITNESS_ENABLED` flag, account deletion and export covering fitness tables, and the CLAUDE.md fitness invariants.
+- **F2:** REST CRUD for exercises, routines, workouts and body measurements, plus `FitnessDataService` and the OpenAPI doc.
+- **F3:** Statistics: exercise history, records, set records and charts, the `stats/*` endpoints, reports, muscle recovery, lifetime totals, calendar and streak, strength level, and PRs returned on save. Golden fixtures for `stats.ts`, a recalculate-on-edit test, and a performance check on 5 years of seeded workouts.
+- **F4:** Imports (Hevy by API key or CSV, Strong, FitNotes) and export (JSON, CSV). Integration tests against recorded fixtures for each source, and import → export → import round-trips with no duplicates.
+- **F5:** Schedule (weekly, rotation, moves), the progression engine with golden fixtures, `routines/:id/start`, settings and modules, MCP tools, and scopes.
+- **F6:** Web pages. The mobile app ([fitness-mobile-plan.md](fitness-mobile-plan.md)) can start once F1 and F2 exist; its phases are in that plan.
+- **F7 (later):** gyms and plate math: each gym's plates, dumbbells, bars and machine stacks, and target weights rounded to what can be loaded.
+- **F8 (later):** signed webhooks (HMAC) for workout finished, PR set, and weigh-in logged.
+- **F6b:** progress photos: local file storage, upload, a gallery and a before/after slider. Added because you use them in Hevy today; the Hevy API doesn't export photos, so they're re-uploaded by hand or from a bulk folder import.
+
+## Operations
+
+- **Flags:** `FITNESS_ENABLED` (off: no `/fitness` routes, MCP server or web pages) and `PHOTOS_ENABLED`, like `MCP_*_ENABLED`. Photo uploads get their own `PHOTO_MAX_BYTES` and rate limit, separate from `BODY_LIMIT_BYTES`.
+- **Backups:** the backup job and `make restore-drill` include the photo volume. The drill restores a photo and checks its `sha256`.
+- **Account deletion and export:** deleting a user removes all `fit_*` rows and their photo files. Export includes them. The RLS and deletion tests prove nothing is left behind.
+- **CLAUDE.md** gets fitness invariants:
+  - `fit_*` tables follow the synced-table rules: the mobile app's SQLite tables mirror them, writes go through `services/sync.ts`, and later columns are `.optional()`.
+  - `packages/shared/src/fitness` is shared by the server, web and mobile apps. It stays pure (no I/O, no clock, no React or Node APIs) so it runs in all three. A behavior change updates its golden fixtures in the same commit.
+  - Weights are totals as entered. Conversions go through `units.ts`. Stats bucket by `local_date`.
+  - Photos never reach logs or MCP, and EXIF is always stripped.
+
+## Verification
+
+- `make test`: unit, integration, RLS and convergence tests, with the fitness tables included.
+- `make gen-openapi`, which also keeps `make check-openapi` clean.
+- An end-to-end run with a real Hevy key on `make up`:
+  1. Import, then compare workout and set counts with Hevy's `/v1/workouts/count`.
+  2. Spot-check PRs against the Hevy app.
+- MCP: `claude mcp add --transport http fitness http://localhost:8080/fitness/mcp`. Then log a workout, retry it with the same id (expect no duplicate), and get the training summary.
+- Statistics: compare the stats for imported Hevy history with Hevy's own Statistics screen (sets per muscle, monthly report, exercise records).
+- Recovery: golden fixtures show a muscle trained heavily yesterday scores low and recovers over the following days, and that one untrained for a week scores 100. The lifetime total equals the sum of session volumes.
+- Units: a lbs user's +5 lb progression and target rounding; 172.18 lbs round-trips exactly.
+- Time zones: a workout at 23:30 local on Sunday lands in that week, not the next, for both week starts.
+- Warm-ups: golden fixtures for the default scheme in kg and lbs, including a light working weight near the bar.
+- Import review: an unmatched exercise mapped to the catalog becomes an alias, and a second import matches it automatically.
+- Deletion: deleting a user leaves no `fit_*` rows or photo files.
+- Progression: golden fixtures cover success, a miss (no weight added), and a stall that triggers a deload, for every rule.
+- Schedule: rotation picks the next not-done routine; a move shifts one date only.
+- Playwright: add a past workout, swap an exercise, see the PR preview, save, then see the PR on Fitness home and the workout in the feed.
+- MCP: `log_workout` without `confirm` saves nothing; with `confirm` and the same `id` twice it saves once.
+
+## Progress photos (F6b)
+
+- **Storage:** a local Docker volume (`/data/fitness-photos`), with files named by `sha256` under each user's folder. It's free and self-hostable, and backups include the volume.
+- **Privacy:**
+  - Photos are only served through authenticated API routes, with `cache-control: private` and a `user_id` check on every request; there's no public URL.
+  - GPS and other EXIF data is stripped on upload, then the image is re-encoded.
+  - Photos never reach MCP or logs.
+  - Deleting a photo removes the file once its tombstone syncs.
+- **Sync:** `fit_progress_photos` rows sync like any other table. The app uploads the bytes first (`POST /fitness/v1/photos`, idempotent by `id` and `sha256`), then the row. Other devices fetch `photos/:id/thumb` lazily.
+- **Limits:** a configurable maximum size per photo (`PHOTO_MAX_BYTES`), and image formats checked by magic bytes rather than file name.
