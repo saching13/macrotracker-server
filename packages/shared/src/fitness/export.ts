@@ -3,7 +3,8 @@ import { fitnessRowSchemas, type FitnessTable } from '../sync/fitness-rows.js';
 
 /**
  * `GET /fitness/v1/export`: every live fitness row of the account, by table,
- * in the same shape sync uses. Deleted rows are left out. (CSV comes in F4.)
+ * in the same shape sync uses. Deleted rows are left out. `?format=csv` gives
+ * workouts or body data as CSV instead (see import.ts).
  */
 export const fitnessExport = z
   .object({

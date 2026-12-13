@@ -1,12 +1,18 @@
-import { catalogQuery, catalogResponse, errorBody, fitnessExport } from '@macrotracker/shared';
+import { catalogQuery, catalogResponse, errorBody, exportQuery, fitnessExport } from '@macrotracker/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import { authOf } from '../../plugins/auth.js';
 import { audit } from '../../services/audit.js';
+import { DataService } from '../../services/data.js';
 import { FitnessCatalog } from '../../services/fitness-catalog.js';
 import { FitnessDataService } from '../../services/fitness-data.js';
 import { FitnessStatsService } from '../../services/fitness-stats.js';
+import { bodyCsv, workoutsCsv } from '../../services/fitness-import/export.js';
+import type { HevyOptions } from '../../services/fitness-import/hevy.js';
+import { ImportService } from '../../services/fitness-import/index.js';
 import { bodyRoutes } from './body.js';
 import { exerciseRoutes } from './exercises.js';
+import { importRoutes } from './import.js';
 import { routineRoutes } from './routines.js';
 import { statsRoutes } from './stats.js';
 import { workoutRoutes } from './workouts.js';
@@ -15,9 +21,18 @@ import { workoutRoutes } from './workouts.js';
  * `/fitness/v1` beyond sync (which `routes/sync.ts` serves for FITNESS_DOMAIN).
  * Registered only when FITNESS_ENABLED.
  */
-export const fitnessRoutes: FastifyPluginAsyncZod = async (app) => {
-  const catalog = new FitnessCatalog(app.deps.db);
-  const data = new FitnessDataService(app.deps.db, catalog);
+export const fitnessRoutes: FastifyPluginAsyncZod<{ hevy?: HevyOptions }> = async (app, opts) => {
+  const { config, db } = app.deps;
+  const catalog = new FitnessCatalog(db);
+  const data = new FitnessDataService(db, catalog);
+  const macro = new DataService(db);
+  const imports = new ImportService(db, data, macro, {
+    defaultTimezone: config.DEFAULT_TIMEZONE,
+    log: app.log,
+    ...(opts.hevy ? { hevy: opts.hevy } : {}),
+  });
+  // Background imports finish (or fail) before the database closes.
+  app.addHook('onClose', () => imports.idle());
   const security = [{ bearer: [] }];
 
   exerciseRoutes(app, { data });
@@ -25,6 +40,7 @@ export const fitnessRoutes: FastifyPluginAsyncZod = async (app) => {
   workoutRoutes(app, { data });
   bodyRoutes(app, { data });
   statsRoutes(app, { stats: new FitnessStatsService(data) });
+  importRoutes(app, { imports, bodyLimit: config.IMPORT_MAX_BYTES });
 
   app.get(
     '/catalog',
@@ -58,19 +74,54 @@ export const fitnessRoutes: FastifyPluginAsyncZod = async (app) => {
       preHandler: app.requireAuth({ sessionOnly: true }),
       schema: {
         tags: ['fitness'],
-        summary: 'Export all fitness data (JSON)',
+        summary: 'Export all fitness data (JSON or CSV)',
         description:
-          'Every fitness row in the account, by table, in the shape sync uses. Deleted rows are left out.',
+          '`format=json` (the default): every fitness row in the account, by table, in the shape sync uses; ' +
+          'deleted rows are left out. `format=csv`: `dataset=workouts` (the default) is one row per set, in ' +
+          'Hevy’s CSV columns (title, start_time, end_time, description, exercise_title, superset_id, ' +
+          'exercise_notes, set_index, set_type, weight_kg, reps, distance_km, duration_seconds, rpe) with ' +
+          'times in ISO-8601, then rir, custom_metric, local_date and the ids (routine_id, workout_id, ' +
+          'workout_exercise_id, exercise_id, ' +
+          'set_id): importing it with `POST import/hevy-csv` updates the same rows. `dataset=body` is one row ' +
+          'per date: weight_kg (from the macro weights), bf_percent, lean_mass_kg and the circumferences in cm.',
         security,
-        response: { 200: fitnessExport, 401: errorBody, 403: errorBody },
+        querystring: exportQuery,
+        response: {
+          200: {
+            description: 'The export',
+            content: { 'application/json': { schema: fitnessExport }, 'text/csv': { schema: z.string() } },
+          },
+          400: errorBody,
+          401: errorBody,
+          403: errorBody,
+        },
       },
     },
     async (req, reply) => {
       const auth = authOf(req);
-      const body = await data.export({ userId: auth.userId, deviceId: auth.deviceId ?? null });
-      await audit(app.deps.db, req, { event: 'fitness.export', userId: auth.userId });
+      const actor = { userId: auth.userId, deviceId: auth.deviceId ?? null };
+      const { format, dataset } = req.query;
       reply.header('cache-control', 'no-store');
-      return body;
+      if (format === 'json') {
+        const body = await data.export(actor);
+        await audit(db, req, { event: 'fitness.export', userId: auth.userId, details: { format } });
+        return reply.type('application/json').send(body);
+      }
+      let csv: string;
+      if (dataset === 'body') {
+        const [measurements, weights] = await Promise.all([
+          data.bodyMeasurements(actor),
+          macro.weights(actor, '0001-01-01', '9999-12-31'),
+        ]);
+        csv = bodyCsv(measurements, weights);
+      } else {
+        csv = workoutsCsv((await data.export(actor)).tables);
+      }
+      await audit(db, req, { event: 'fitness.export', userId: auth.userId, details: { format, dataset } });
+      return reply
+        .type('text/csv; charset=utf-8')
+        .header('content-disposition', `attachment; filename="fitness-${dataset}.csv"`)
+        .send(csv);
     },
   );
 };

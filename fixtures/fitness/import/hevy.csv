@@ -1,0 +1,14 @@
+"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
+"Push Day","5 Jan 2026, 18:00","5 Jan 2026, 19:05","Good one","Bench Press (Barbell)",,"",0,"warmup",40,10,,,
+"Push Day","5 Jan 2026, 18:00","5 Jan 2026, 19:05","Good one","Bench Press (Barbell)",,"",1,"normal",80,8,,,8
+"Push Day","5 Jan 2026, 18:00","5 Jan 2026, 19:05","Good one","Bench Press (Barbell)",,"",2,"normal",80,7,,,8.5
+"Push Day","5 Jan 2026, 18:00","5 Jan 2026, 19:05","Good one","Overhead Press (Barbell)",,"Felt strong, ""really""",0,"normal",45,8,,,
+"Push Day","5 Jan 2026, 18:00","5 Jan 2026, 19:05","Good one","Bicep Curl (Dumbbell)",0,"",0,"normal",14,12,,,
+"Push Day","5 Jan 2026, 18:00","5 Jan 2026, 19:05","Good one","Landmine Twist",0,"",0,"normal",,15,,,
+"Push Day","5 Jan 2026, 18:00","5 Jan 2026, 19:05","Good one","Bench Press (Barbell)",,"Back-off",0,"dropset",60,10,,,
+"Legs","7 Jan 2026, 18:00","7 Jan 2026, 19:10","","Squat (Barbell)",,"",0,"normal",100,5,,,
+"Legs","7 Jan 2026, 18:00","7 Jan 2026, 19:10","","Squat (Barbell)",,"",1,"normal",100,5,,,9
+"Legs","7 Jan 2026, 18:00","7 Jan 2026, 19:10","","Pull Up",,"",0,"normal",,10,,,
+"Legs","7 Jan 2026, 18:00","7 Jan 2026, 19:10","","Treadmill",,"",0,"normal",,,2.5005,900,
+"Legs","7 Jan 2026, 18:00","7 Jan 2026, 19:10","","Plank",,"",0,"normal",,,,60,
+"Broken","not a date","","","Squat (Barbell)",,"",0,"normal",100,5,,,

@@ -154,9 +154,13 @@ describe('fitness export and account deletion', () => {
     const admin = await signedIn(await createUser('admin'));
     const { user, headers } = await signedIn();
     await seedAll(headers);
+    await owner.query(
+      "insert into app.fit_import_jobs (user_id, source, status, expires_at) values ($1, 'strong', 'ready', now() + interval '1 day')",
+      [user.id],
+    );
     const counts = async () => {
       const out: Record<string, number> = {};
-      for (const t of [...FITNESS_TABLES, 'sync_state', 'sync_receipts']) {
+      for (const t of [...FITNESS_TABLES, 'fit_import_jobs', 'sync_state', 'sync_receipts']) {
         const { rows } = await owner.query<{ n: string }>(
           `select count(*) as n from app.${t} where user_id = $1`,
           [user.id],

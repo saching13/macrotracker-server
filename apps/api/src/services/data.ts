@@ -582,6 +582,56 @@ export class DataService {
     return { id, date, weight_kg: weightKg, source: 'manual' };
   }
 
+  /**
+   * Weigh-ins from a fitness import (Hevy's body weights), by ids the import
+   * derived, so importing again rewrites the same entries. The diary is the
+   * one source of truth for weight: a date that already has a weigh-in of
+   * the account's own keeps it, and the import's is left out.
+   */
+  async importWeights(
+    actor: SyncActor,
+    entries: { id: string; date: string; weight_kg: number }[],
+  ): Promise<{ written: number; kept: number }> {
+    if (entries.length === 0) return { written: 0, kept: 0 };
+    return this.sync.writeWith(actor, async (tx) => {
+      const w = s.weightEntries;
+      const have = await tx
+        .select({ id: w.id, date: w.localDate })
+        .from(w)
+        .where(
+          and(
+            live(w, actor.userId),
+            inArray(
+              w.localDate,
+              entries.map((e) => e.date),
+            ),
+          ),
+        );
+      const writes: ServerWrite[] = [];
+      let kept = 0;
+      for (const e of entries) {
+        if (have.some((h) => h.date === e.date && h.id !== e.id)) {
+          kept++;
+          continue;
+        }
+        writes.push({
+          table: 'weight_entries',
+          id: e.id,
+          op: 'insert',
+          row: {
+            id: e.id,
+            local_date: e.date,
+            weight_kg: e.weight_kg,
+            source: 'manual',
+            health_uuid: null,
+            created_at: `${e.date}T12:00:00.000Z`,
+          },
+        });
+      }
+      return { writes, result: { written: writes.length, kept } };
+    });
+  }
+
   async deleteWeight(actor: SyncActor, id: string): Promise<void> {
     const found = await this.read(actor, async (tx) =>
       tx

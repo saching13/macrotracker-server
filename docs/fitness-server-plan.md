@@ -126,11 +126,12 @@ Keep one per-account `rev` counter and lock, so cross-domain server writes stay 
   body/history                             GET ?metric&cursor: newest-first list ("Weight History")
   photos                                   GET ?cursor | POST (multipart; EXIF stripped, re-encoded to JPEG/WebP, thumbnail made)
   photos/:id, photos/:id/image, photos/:id/thumb   GET | PATCH | DELETE
-  import/hevy                              POST {api_key} (or CSV upload): one-time migration
-  import/:job                              GET: preview (counts, matched and unmatched exercises) | PATCH {mappings}
-  import/:job/commit                       POST: write the reviewed import
-  import/strong, import/fitnotes           POST (CSV upload)
-  export                                   GET ?format=json|csv: everything (JSON) or workouts plus body data (CSV)
+  import/hevy                              POST {api_key, timezone?}: 202, reads Hevy in the background (`fetching` → `ready`)
+  import/hevy-csv, import/strong, import/fitnotes   POST {csv, timezone?, weight_unit?, distance_unit?}: 201 `ready`
+  import/:job                              GET: status, preview (counts, matched and unmatched exercises), progress, result
+  import/:job/mappings                     POST {mappings: [{key, exercise_id | null}]}
+  import/:job/commit                       POST {mappings?}: 202, writes in the background (`committing` → `committed`)
+  export                                   GET ?format=json|csv&dataset=workouts|body: everything (JSON), or workouts or body data (CSV)
 /fitness/mcp                               MCP (Streamable HTTP)
 /.well-known/oauth-protected-resource/fitness/mcp
 ```
@@ -170,6 +171,21 @@ Hevy body weight goes into the macro `weights` table. A CSV fallback covers non-
 Hevy's API doesn't export progress photos, so those are re-uploaded through a bulk folder upload (F6b).
 
 **Strong and FitNotes** CSV imports use the same pipeline (`services/fitness-import/{hevy,strong,fitnotes}.ts`), each a parser that produces common rows. Exercises are matched to the catalog by name. IDs are UUIDv5 of (source, date, exercise, set index), so re-importing is idempotent.
+
+**As built (F4).**
+
+- **Pipeline.** `services/fitness-import/common.ts` holds the common rows, ids, CSV reading and writing, times, value cleaning and the `Matcher`; `hevy.ts` (API client and CSV), `strong.ts` and `fitnotes.ts` are parsers; `index.ts` is the `ImportService` (jobs); `export.ts` writes the CSVs. Writes go through `FitnessDataService.importBatch` (one `SyncService.writeWith` transaction per batch) and, for body weight, `DataService.importWeights`.
+- **Jobs** live in `fit_import_jobs` (not synced; RLS keyed on `currentUserId`; cascades with the account). A job holds the parsed rows, the mappings, a preview (so polling never reads the rows), progress, the result and an error. Jobs expire after 7 days; staging another prunes expired ones and keeps the account's newest 10. A fetch or commit that hasn't moved for 10 minutes, and isn't running in this process, reads as `failed` (`interrupted`) and can be started again.
+- **Background work.** Reading Hevy (hundreds of paced requests) and committing (thousands of workouts) run in the API process after the request returns `202`; clients poll `GET import/:job`. The app waits for running imports when it closes. One Hevy fetch at a time per account (`409 import_running`).
+- **Hevy key.** Lives only in the fetch's closure: never in the job row, an audit row, a log line or an error message (tested). A `401`/`403` from Hevy is `hevy_key_rejected`; `429` and `5xx` back off exponentially with jitter, honoring `Retry-After`, up to 6 tries. Pages of 10 with a 200–400 ms jittered pause. The base URL and fetch are injectable for tests only (`buildApp({hevy})`), not configurable by env.
+- **Time zones.** Hevy's API gives UTC instants; local dates come from the request's `timezone` (default `DEFAULT_TIMEZONE`). The CSVs give wall-clock times, read in that zone. Ids are derived from the times as written, so a different zone on re-import can't change them.
+- **Matching** (in order): an id the account already has (the custom exercise an earlier import made, or our export's `exercise_id`); the title or an alias, the same after case, punctuation, accents, word order, plurals, "pull up"/"pullups" and abbreviations (`DB`, `BB`, `KB`, `OHP`, `RDL`, …); then the same without filler words (`press`, `grip`, `medium`, `flat`, …). The account's own exercises and aliases win over the catalog's. A match must be unambiguous (the source's equipment can break a tie), else the exercise is unmatched and becomes a custom exercise (`source` `hevy` / `strong` / `fitnotes`; Hevy's type, equipment and muscles, or guessed from the sets and the title) unless mapped. Mappings can also re-map matched ones. On commit a mapping is saved as an alias on the target (a catalog exercise gets the account's override), so the next import matches it as `title`.
+- **Commit.** Batches of at most 1,000 rows or 100 parents, each one transaction under the counter lock; progress is saved after each. Every batch is idempotent, so a failed commit is simply committed again. Workouts and routines replace their children (ones the source no longer lists are tombstoned) and come back if deleted here; custom exercises are added only when missing (edits here stay). Body measurements and weigh-ins never replace the account's own on the same date (counted as `kept`); weigh-ins get `source: manual` so the MacroTracker app reads them like any other. Measured on the test stack: 2,000 workouts / 52,000 rows commit in about 40 s.
+- **Values** are cleaned before staging: RPE snaps to half steps in 6–10 (else dropped), negatives and junk become null, Strong's and FitNotes' zero-filled columns are dropped, titles are cut to 200 characters. Rows a parser can't read (a bad date) are skipped with a warning in the preview (at most 50).
+- **Hevy CSV vs Hevy API.** Their ids differ (the CSV has no workout ids), so use one route for a history; mixing them duplicates. Our own CSV export carries the ids, so exporting and importing it again (as `hevy-csv`) updates the same rows. The CSV round trip covers its columns; `schedule_slot`, `completed_at` and the targets aren't in it (the JSON export is lossless).
+- **CSV formats.** Hevy: `title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg | weight_lbs, reps, distance_km | distance_miles | distance_meters, duration_seconds, rpe` (times like `5 Jan 2026, 18:00` or ISO). Strong (comma or semicolon): `Date, Workout Name, Duration | Workout Duration, Exercise Name, Set Order (1…, W, D, F; rest timers skipped), Weight, Weight Unit?, Reps, Distance, Distance Unit?, Seconds, Notes, Workout Notes, RPE`. FitNotes: `Date, Exercise, Category, Weight (kgs) | Weight (lbs), Reps, Distance, Distance Unit, Time, Comment`; each date is one workout ("FitNotes", at noon, no end). Uploads are JSON `{csv}` up to `IMPORT_MAX_BYTES` (32 MB).
+- **Export CSV.** `dataset=workouts`: one row per set, Hevy's columns above (kg, km, ISO times with offsets) then `rir, custom_metric, local_date, routine_id, workout_id, workout_exercise_id, exercise_id, set_id`; a workout or exercise without sets still gets a row. `dataset=body`: `date, weight_kg` (the day's last macro weigh-in), `bf_percent, lean_mass_kg` and the 14 circumferences in cm.
+- **Audit:** `fitness.import.stage`, `fitness.import.commit` (with counts written and kept), `fitness.import.failed`, and `fitness.export` (with the format).
 
 ## Ideas adopted from openGym
 

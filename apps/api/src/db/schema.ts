@@ -798,6 +798,53 @@ export const fitSettings = app
   .enableRLS();
 
 /**
+ * Staged imports (Hevy, Strong, FitNotes): what was read, the exercise
+ * matches the person reviews, and how far a commit got. Not synced and not
+ * a copy of anything synced: the data reaches the fit_* tables only on
+ * commit, through the sync write path. Never holds the Hevy API key. Rows
+ * expire (`expires_at`) and are pruned when the account stages another.
+ */
+export const fitImportJobs = app
+  .table(
+    'fit_import_jobs',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      userId: uuid('user_id')
+        .notNull()
+        .references(() => appUsers.userId, { onDelete: 'cascade' }),
+      /** hevy | hevy_csv | strong | fitnotes */
+      source: text('source').notNull(),
+      /** fetching | ready | committing | committed | failed */
+      status: text('status').notNull(),
+      /** The parsed rows (fitness-import/common.ts ImportData); null while fetching. */
+      data: jsonb('data').$type<unknown>(),
+      /** Import exercise key → library exercise id, or null to keep it as a new custom exercise. */
+      mappings: jsonb('mappings')
+        .$type<Record<string, string | null>>()
+        .notNull()
+        .default(sql`'{}'::jsonb`),
+      /** What GET shows: counts and exercise matches (kept so polling doesn't read `data`). */
+      preview: jsonb('preview').$type<unknown>(),
+      progress: jsonb('progress').$type<unknown>(),
+      result: jsonb('result').$type<unknown>(),
+      error: jsonb('error').$type<{ code: string; message: string }>(),
+      createdAt: ts('created_at').notNull().defaultNow(),
+      updatedAt: ts('updated_at').notNull().defaultNow(),
+      expiresAt: ts('expires_at').notNull(),
+      committedAt: ts('committed_at'),
+    },
+    (t) => [
+      index('fit_import_jobs_user_idx').on(t.userId, t.createdAt),
+      pgPolicy('fit_import_jobs_owner', {
+        for: 'all',
+        using: sql`${t.userId} = ${currentUserId}`,
+        withCheck: sql`${t.userId} = ${currentUserId}`,
+      }),
+    ],
+  )
+  .enableRLS();
+
+/**
  * The shared exercise catalog: free-exercise-db (public domain), mapped onto
  * Hevy's enums. Reference data, not user data: not synced, readable by any
  * signed-in account, written only by migrations (see

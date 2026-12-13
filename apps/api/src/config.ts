@@ -43,6 +43,12 @@ const configSchema = z.object({
     .min(1024)
     .default(5 * 1024 * 1024),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
+  /** The largest fitness CSV import (a Strong, FitNotes or Hevy export), beyond BODY_LIMIT_BYTES. */
+  IMPORT_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .default(32 * 1024 * 1024),
 
   /** The fitness API (/fitness/v1: sync, catalog, export). Off: no /fitness routes at all. */
   FITNESS_ENABLED: flag(true),
