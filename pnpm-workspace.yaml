@@ -14,3 +14,7 @@ supportedArchitectures:
   os: [current]
   cpu: [current]
   libc: [current, musl, glibc]
+
+# Security patches for transitive dependencies (pnpm audit --prod in CI).
+overrides:
+  cross-spawn: ^7.1.1
