@@ -75,8 +75,8 @@ async function token(body: Record<string, string>, headers: Record<string, strin
 
 describe('OAuth for MCP connectors', () => {
   it('publishes discovery documents and points 401s at them', async () => {
-    const prm = (await app.inject({ url: '/.well-known/oauth-protected-resource' })).json();
-    expect(prm).toMatchObject({ resource: `${BASE}/mcp`, authorization_servers: [BASE] });
+    const prm = (await app.inject({ url: '/.well-known/oauth-protected-resource/macro/mcp' })).json();
+    expect(prm).toMatchObject({ resource: `${BASE}/macro/mcp`, authorization_servers: [BASE] });
     const as = (await app.inject({ url: '/.well-known/oauth-authorization-server' })).json();
     expect(as).toMatchObject({
       issuer: BASE,
@@ -84,10 +84,18 @@ describe('OAuth for MCP connectors', () => {
       registration_endpoint: `${BASE}/oauth/register`,
       code_challenge_methods_supported: ['S256'],
     });
-    const res = await app.inject({ method: 'POST', url: '/mcp', payload: {} });
+    const res = await app.inject({ method: 'POST', url: '/macro/mcp', payload: {} });
     expect(res.statusCode).toBe(401);
     expect(res.headers['www-authenticate']).toBe(
-      `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource"`,
+      `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource/macro/mcp"`,
+    );
+    // Connectors set up before the /macro prefix keep working.
+    const legacy = (await app.inject({ url: '/.well-known/oauth-protected-resource/mcp' })).json();
+    expect(legacy).toMatchObject({ resource: `${BASE}/mcp`, authorization_servers: [BASE] });
+    const old = await app.inject({ method: 'POST', url: '/mcp', payload: {} });
+    expect(old.statusCode).toBe(401);
+    expect(old.headers['www-authenticate']).toBe(
+      `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource/mcp"`,
     );
     const page = await app.inject({ url: '/oauth/authorize?client_id=x' });
     expect(page.headers['content-type']).toContain('text/html');
@@ -143,11 +151,14 @@ describe('OAuth for MCP connectors', () => {
     expect((await token(exchange)).json()).toMatchObject({ error: 'invalid_grant' });
 
     // The token reads data and lists MCP tools.
-    const status = await app.inject({ url: '/v1/day?date=2026-11-03', headers: bearer(tokens.access_token) });
+    const status = await app.inject({
+      url: '/macro/v1/day?date=2026-11-03',
+      headers: bearer(tokens.access_token),
+    });
     expect(status.statusCode).toBe(200);
     const mcp = await app.inject({
       method: 'POST',
-      url: '/mcp',
+      url: '/macro/mcp',
       headers: { ...bearer(tokens.access_token), accept: 'application/json, text/event-stream' },
       payload: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
     });
@@ -188,7 +199,8 @@ describe('OAuth for MCP connectors', () => {
       (await app.inject({ method: 'DELETE', url: `/v1/connections/${conn!.id}`, headers: web })).statusCode,
     ).toBe(204);
     expect(
-      (await app.inject({ url: '/v1/day?date=2026-11-03', headers: bearer(again.access_token) })).statusCode,
+      (await app.inject({ url: '/macro/v1/day?date=2026-11-03', headers: bearer(again.access_token) }))
+        .statusCode,
     ).toBe(401);
     expect(
       (

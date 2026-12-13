@@ -6,5 +6,6 @@ export * from './api/data.js';
 export * from './api/library.js';
 export * from './diary.js';
 export * from './sync/rows.js';
+export * from './sync/domain.js';
 export * as engine from './engine/index.js';
 export * as units from './units.js';

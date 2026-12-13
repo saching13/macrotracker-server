@@ -1,17 +1,8 @@
-import {
-  errorBody,
-  syncBootstrapBody,
-  syncBootstrapResponse,
-  syncPullQuery,
-  syncPullResponse,
-  syncPushBody,
-  syncPushResponse,
-  syncStatus,
-} from '@macrotracker/shared';
+import { errorBody, syncBootstrapResponse, syncPullQuery, syncStatus } from '@macrotracker/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { authOf } from '../plugins/auth.js';
-import { SyncService, type SyncActor } from '../services/sync.js';
+import { SyncService, type SyncActor, type SyncDomain } from '../services/sync.js';
 
 const actorOf = (req: FastifyRequest): SyncActor => {
   const auth = authOf(req);
@@ -19,12 +10,13 @@ const actorOf = (req: FastifyRequest): SyncActor => {
 };
 
 /**
- * Offline-first sync for the app (see packages/shared/src/api/sync.ts for the
- * protocol). Signed-in devices only: the web app and agents write through the
- * regular endpoints.
+ * Offline-first sync for one domain's app (see packages/shared/src/api/sync.ts
+ * for the protocol), registered under `/{domain}/v1/sync`. Signed-in devices
+ * only: the web app and agents write through the regular endpoints.
  */
-export const syncRoutes: FastifyPluginAsyncZod = async (app) => {
-  const sync = new SyncService(app.deps.db);
+export const syncRoutes: FastifyPluginAsyncZod<{ domain: SyncDomain }> = async (app, { domain }) => {
+  const sync = new SyncService(app.deps.db, undefined, domain);
+  const { wire, tag } = domain.def;
   const security = [{ bearer: [] }];
   const preHandler = app.requireAuth({ sessionOnly: true });
 
@@ -33,7 +25,7 @@ export const syncRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       preHandler,
       schema: {
-        tags: ['sync'],
+        tags: [tag],
         summary: 'Account and server identity, current rev',
         description:
           'Called when the app connects, to decide between uploading its data, merging, or replacing it.',
@@ -49,14 +41,14 @@ export const syncRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       preHandler,
       schema: {
-        tags: ['sync'],
+        tags: [tag],
         summary: 'Send local changes',
         description:
           'Each change gets its own result. Retrying a change id is harmless. Stale and duplicate results carry the ' +
           "row's current server state.",
         security,
-        body: syncPushBody,
-        response: { 200: syncPushResponse, 400: errorBody, 401: errorBody, 409: errorBody },
+        body: wire.pushBody,
+        response: { 200: wire.pushResponse, 400: errorBody, 401: errorBody, 409: errorBody },
       },
     },
     async (req) => sync.push(actorOf(req), req.body),
@@ -67,14 +59,14 @@ export const syncRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       preHandler,
       schema: {
-        tags: ['sync'],
+        tags: [tag],
         summary: 'Fetch changes after a rev',
         description:
           'Returns the current state of each row changed after `since`, in rev order. 409 `cursor_ahead` means the ' +
           'server is behind the app (restored from a backup); pull again from 0.',
         security,
         querystring: syncPullQuery,
-        response: { 200: syncPullResponse, 401: errorBody, 409: errorBody },
+        response: { 200: wire.pullResponse, 401: errorBody, 409: errorBody },
       },
     },
     async (req) => sync.pull(actorOf(req), req.query.since, req.query.limit),
@@ -85,13 +77,13 @@ export const syncRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       preHandler,
       schema: {
-        tags: ['sync'],
+        tags: [tag],
         summary: "Upload an app's existing data on first connect",
         description:
           "Adds rows the server doesn't have; rows it already has (or has deleted) keep the server's version. Send " +
           'in batches, then pull from 0.',
         security,
-        body: syncBootstrapBody,
+        body: wire.bootstrapBody,
         response: { 200: syncBootstrapResponse, 400: errorBody, 401: errorBody, 409: errorBody },
       },
     },

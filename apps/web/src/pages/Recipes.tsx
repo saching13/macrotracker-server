@@ -7,7 +7,7 @@ import { energyLabel, formatEnergyNumber, trim } from '../format';
 type Shared = Schemas['SharedRecipe'];
 
 function useEnergyUnit() {
-  const profile = useQuery({ queryKey: ['profile'], queryFn: () => unwrap(api.GET('/v1/profile')) });
+  const profile = useQuery({ queryKey: ['profile'], queryFn: () => unwrap(api.GET('/macro/v1/profile')) });
   return profile.data?.profile?.unit_energy ?? 'kcal';
 }
 
@@ -19,14 +19,14 @@ export function RecipesPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Shared | null>(null);
-  const mine = useQuery({ queryKey: ['recipes'], queryFn: () => unwrap(api.GET('/v1/recipes')) });
+  const mine = useQuery({ queryKey: ['recipes'], queryFn: () => unwrap(api.GET('/macro/v1/recipes')) });
   const library = useQuery({
     queryKey: ['library', q.trim()],
     queryFn: () =>
-      unwrap(api.GET('/v1/library', { params: { query: { q: q.trim() || undefined, limit: 50 } } })),
+      unwrap(api.GET('/macro/v1/library', { params: { query: { q: q.trim() || undefined, limit: 50 } } })),
   });
   const share = useMutation({
-    mutationFn: (recipe_id: string) => unwrap(api.POST('/v1/library', { body: { recipe_id } })),
+    mutationFn: (recipe_id: string) => unwrap(api.POST('/macro/v1/library', { body: { recipe_id } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['library'] }),
   });
   // Recipes already in the library (among those listed) offer an update.
@@ -107,14 +107,15 @@ function SharedSheet({ recipe, energy, onClose }: { recipe: Shared; energy: stri
   const refresh = () =>
     Promise.all(['library', 'recipes'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
   const add = useMutation({
-    mutationFn: () => unwrap(api.POST('/v1/library/{id}/copy', { params: { path: { id: recipe.id } } })),
+    mutationFn: () =>
+      unwrap(api.POST('/macro/v1/library/{id}/copy', { params: { path: { id: recipe.id } } })),
     onSuccess: async () => {
       await refresh();
       onClose();
     },
   });
   const remove = useMutation({
-    mutationFn: () => unwrap(api.DELETE('/v1/library/{id}', { params: { path: { id: recipe.id } } })),
+    mutationFn: () => unwrap(api.DELETE('/macro/v1/library/{id}', { params: { path: { id: recipe.id } } })),
     onSuccess: async () => {
       await refresh();
       onClose();

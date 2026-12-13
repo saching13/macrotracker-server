@@ -6,6 +6,7 @@ import type { Config } from '../config.js';
 import { AppError } from '../errors.js';
 import { audit } from '../services/audit.js';
 import { OAuthError, OAuthService, parseScopes } from '../services/oauth.js';
+import { LEGACY_MCP_PATH, MCP_PATH } from './mcp.js';
 import { publicDir } from './pages.js';
 
 /** What each scope lets a connector do, as the consent page says it. */
@@ -90,15 +91,27 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   });
 
   const resourceMetadata = {
-    resource: `${base}/mcp`,
+    resource: `${base}${MCP_PATH}`,
     authorization_servers: [base],
     scopes_supported: [...SCOPES],
     bearer_methods_supported: ['header'],
     resource_name: 'MacroTracker',
   };
-  for (const path of ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp']) {
+  for (const path of [
+    '/.well-known/oauth-protected-resource',
+    `/.well-known/oauth-protected-resource${MCP_PATH}`,
+  ]) {
     app.get(path, { schema: { hide: true } }, async () => resourceMetadata);
   }
+  // Connectors set up before the /macro prefix discover through the old path.
+  app.get(
+    `/.well-known/oauth-protected-resource${LEGACY_MCP_PATH}`,
+    { schema: { hide: true } },
+    async () => ({
+      ...resourceMetadata,
+      resource: `${base}${LEGACY_MCP_PATH}`,
+    }),
+  );
   app.get('/.well-known/oauth-authorization-server', { schema: { hide: true } }, async () => ({
     issuer: base,
     authorization_endpoint: `${base}/oauth/authorize`,

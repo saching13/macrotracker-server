@@ -29,6 +29,7 @@ import { syncRoutes } from './routes/sync.js';
 import { webRoutes } from './routes/web.js';
 import { systemRoutes } from './routes/system.js';
 import { GoTrue } from './services/gotrue.js';
+import { SYNC_DOMAINS } from './services/sync.js';
 import { version } from './version.js';
 
 export interface Deps {
@@ -134,7 +135,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         title: 'MacroTracker server API',
         version,
         description:
-          'REST API for the MacroTracker app, web app and agents. MCP is served separately at /mcp.',
+          'REST API for the MacroTracker app, web app and agents. MCP is served separately at /macro/mcp.',
         license: { name: 'MIT', identifier: 'MIT' },
       },
       components: {
@@ -156,9 +157,11 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(authRoutes, { prefix: '/v1/auth' });
   await app.register(accountRoutes, { prefix: '/v1' });
   await app.register(adminRoutes, { prefix: '/v1/admin' });
-  await app.register(syncRoutes, { prefix: '/v1/sync' });
-  await app.register(dataRoutes, { prefix: '/v1' });
-  await app.register(libraryRoutes, { prefix: '/v1/library' });
+  for (const domain of SYNC_DOMAINS) {
+    await app.register(syncRoutes, { prefix: `/${domain.def.name}/v1/sync`, domain });
+  }
+  await app.register(dataRoutes, { prefix: '/macro/v1' });
+  await app.register(libraryRoutes, { prefix: '/macro/v1/library' });
   await app.register(mcpRoutes, { config });
   await app.register(oauthRoutes, { config });
   await app.register(pageRoutes);

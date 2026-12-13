@@ -120,7 +120,7 @@ class Replica {
     this.lastBatch = batch;
     const res = await app.inject({
       method: 'POST',
-      url: '/v1/sync/push',
+      url: '/macro/v1/sync/push',
       headers: this.headers,
       payload: { schema_version: SYNC_SCHEMA.max, client_now: this.now(), changes: batch },
     });
@@ -139,7 +139,7 @@ class Replica {
   async pull() {
     for (;;) {
       const res = await app.inject({
-        url: `/v1/sync/pull?since=${this.cursor}&limit=20`,
+        url: `/macro/v1/sync/pull?since=${this.cursor}&limit=20`,
         headers: this.headers,
       });
       expect(res.statusCode, res.body).toBe(200);

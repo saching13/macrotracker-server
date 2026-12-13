@@ -66,7 +66,7 @@ async function seed(request: APIRequestContext) {
       },
     });
   }
-  const res = await request.post('/v1/sync/bootstrap', {
+  const res = await request.post('/macro/v1/sync/bootstrap', {
     headers: { authorization: `Bearer ${access_token}` },
     data: { schema_version: 11, rows },
   });

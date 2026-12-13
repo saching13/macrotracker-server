@@ -128,7 +128,11 @@ describe('signing out', () => {
   it('logout kills the access token and the refresh token', async () => {
     const user = await createUser();
     const s = await session(app, user);
-    const out = await app.inject({ method: 'POST', url: '/v1/auth/logout', headers: bearer(s.access_token) });
+    const out = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/logout',
+      headers: bearer(s.access_token),
+    });
     expect(out.statusCode).toBe(204);
     const me = await app.inject({ url: '/v1/me', headers: bearer(s.access_token) });
     expect(me.statusCode).toBe(401);
@@ -257,7 +261,11 @@ describe('self sign-up', () => {
 
     it('refuses an email that already has an account', async () => {
       const user = await createUser();
-      const res = await open.inject({ method: 'POST', url: '/v1/auth/signup', payload: body(user.email) });
+      const res = await open.inject({
+        method: 'POST',
+        url: '/v1/auth/signup',
+        payload: body(user.email),
+      });
       expect(res.statusCode).toBe(409);
       expect(res.json().error.code).toBe('email_exists');
     });

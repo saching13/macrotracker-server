@@ -31,10 +31,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:unit
       - run: pnpm build
-      - name: OpenAPI document and web client are up to date
+      - name: OpenAPI document and clients are up to date
         run: |
-          pnpm gen:openapi && pnpm --filter @macrotracker/web gen:api
-          git diff --exit-code openapi.json apps/web/src/api/schema.d.ts
+          pnpm gen:openapi && pnpm --filter @macrotracker/web gen:api && pnpm --filter @macrotracker/api-client gen:api
+          git diff --exit-code openapi.json apps/web/src/api/schema.d.ts packages/api-client/src/schema.d.ts
+      - name: Mobile app bundles (Android)
+        run: cd apps/mobile && EXPO_NO_TELEMETRY=1 pnpm exec expo export --platform android --output-dir dist
       - name: Migrations match the schema
         run: |
           cd apps/api && pnpm exec drizzle-kit check

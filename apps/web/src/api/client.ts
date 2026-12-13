@@ -64,7 +64,7 @@ function requestId(): string {
 }
 
 /** Calls that authenticate by themselves (password, link, refresh cookie). */
-const NO_BEARER = /\/v1\/auth\/(login|refresh|complete-link)$/;
+const NO_BEARER = /^\/v1\/auth\/(login|refresh|complete-link)$/;
 
 const auth: Middleware = {
   async onRequest({ request }) {

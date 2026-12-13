@@ -1,0 +1,46 @@
+// Metro for the pnpm monorepo (pnpm's default isolated node_modules, no
+// hoisting). Expo's defaults already detect the workspace; the settings below
+// make that explicit and add what the workspace packages need.
+const path = require('node:path');
+const { getDefaultConfig } = require('expo/metro-config');
+
+const projectRoot = __dirname;
+const workspaceRoot = path.resolve(projectRoot, '../..');
+
+const config = getDefaultConfig(projectRoot);
+
+// Watch packages/* so edits there hot-reload the app.
+config.watchFolders = [...new Set([...(config.watchFolders ?? []), workspaceRoot])];
+// The app's own node_modules first, then the workspace root's.
+config.resolver.nodeModulesPaths = [
+  path.resolve(projectRoot, 'node_modules'),
+  path.resolve(workspaceRoot, 'node_modules'),
+];
+// @macrotracker/shared exports its TypeScript sources under `development`
+// (its default export points at a dist/ build for the API's Node runtime).
+config.resolver.unstable_conditionNames = [
+  ...new Set([...(config.resolver.unstable_conditionNames ?? []), 'development']),
+];
+
+// packages/shared is written for Node's ESM resolution: `./units.js` in the
+// source means `./units.ts`. Try the TypeScript file first for relative
+// imports inside the workspace packages.
+const packagesDir = path.join(workspaceRoot, 'packages') + path.sep;
+const defaultResolve = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const resolve = defaultResolve ?? context.resolveRequest;
+  if (
+    moduleName.startsWith('.') &&
+    moduleName.endsWith('.js') &&
+    context.originModulePath.startsWith(packagesDir)
+  ) {
+    try {
+      return resolve(context, moduleName.slice(0, -3), platform);
+    } catch {
+      // Fall through: a real .js file.
+    }
+  }
+  return resolve(context, moduleName, platform);
+};
+
+module.exports = config;

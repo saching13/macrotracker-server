@@ -20,7 +20,7 @@ repo.
 ```
  phone app ─┐                 ┌──────────────────────────── docker compose ─┐
  web app  ──┼── HTTPS ──►  api (Fastify, TypeScript)  ──►  db (Postgres 17)  │
- agents   ──┘   /v1, /mcp     │  REST + OpenAPI          │   app schema: RLS │
+ agents   ──┘   /v1, /macro, /oauth       │  REST + OpenAPI          │   app schema: RLS │
                               │  auth proxy              ▼                   │
                               └───────────────────►  auth (Supabase GoTrue)  │
                                                      internal only           │
@@ -37,15 +37,18 @@ repo.
   runs in a transaction that sets `app.user_id`. A query that forgot its `WHERE user_id = …` still can't see someone
   else's rows. Migrations run as a separate owner role.
 
-| Path                  | What                                                                  |
-| --------------------- | --------------------------------------------------------------------- |
-| `apps/api`            | Fastify API, migrations (`drizzle/`), admin CLI, invite/reset pages   |
-| `apps/web`            | React web app (Vite, TanStack Router/Query); the API serves its build |
-| `packages/shared`     | Zod schemas, units and the TDEE engine port, shared with the web app  |
-| `fixtures/engine`     | Golden vectors from the app's Dart engine (see below)                 |
-| `docker/db/roles.sql` | First-boot database roles and grants                                  |
-| `compose.yaml`        | `db`, `auth`, `api` (+ a `node` toolbox for dev and tests)            |
-| `openapi.json`        | Generated API description; CI fails if it is stale                    |
+| Path                     | What                                                                   |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `apps/api`               | Fastify API, migrations (`drizzle/`), admin CLI, invite/reset pages    |
+| `apps/web`               | React web app (Vite, TanStack Router/Query); the API serves its build  |
+| `packages/shared`        | Zod schemas, units and the TDEE engine port, shared with the web app   |
+| `packages/api-client`    | Typed API client from `openapi.json` (web and mobile)                  |
+| `packages/design-tokens` | Design tokens; generates the web's `tokens.css`, styles the mobile app |
+| `apps/mobile`            | Expo (React Native) fitness app; see "Mobile app"                      |
+| `fixtures/engine`        | Golden vectors from the app's Dart engine (see below)                  |
+| `docker/db/roles.sql`    | First-boot database roles and grants                                   |
+| `compose.yaml`           | `db`, `auth`, `api` (+ a `node` toolbox for dev and tests)             |
+| `openapi.json`           | Generated API description; CI fails if it is stale                     |
 
 ## Run it
 
@@ -129,7 +132,7 @@ an account removes all of its data. Security events (logins, failures, tokens, a
 
 ### Sync
 
-The app keeps its own database and syncs row by row (`/v1/sync/*`, signed-in devices only):
+The app keeps its own database and syncs row by row (`/macro/v1/sync/*`, signed-in devices only):
 
 - **Push** sends local changes (`insert` / `update` / `delete`, each with a client-made `change_id`). Every change gets
   its own result: `applied`, `stale` (the server has something newer; the reply carries it) or `rejected` (invalid).
@@ -148,19 +151,19 @@ The app keeps its own database and syncs row by row (`/v1/sync/*`, signed-in dev
 
 ### Data
 
-For the web app and agents (`/v1/*`; personal access tokens need `mcp:read` / `mcp:write` / `mcp:destroy`):
+For the web app and agents (`/macro/v1/*`; personal access tokens need `mcp:read` / `mcp:write` / `mcp:destroy`):
 
-| Endpoint                                               | What                                                                      |
-| ------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `GET /v1/status?today=`                                | Trend weight, expenditure, today's totals and targets, the week, check-in |
-| `GET /v1/day?date=`                                    | A day's entries, totals and targets                                       |
-| `POST /v1/entries`, `PATCH`/`DELETE /v1/entries/{id}`  | Log a food (by id and amount), a recipe, or quick-add macros              |
-| `GET /v1/foods/search?q=`, `/v1/foods/recent`, `/{id}` | Your foods, then the USDA reference foods                                 |
-| `POST /v1/foods`                                       | Create a food (with servings)                                             |
-| `GET`/`POST /v1/weights`, `DELETE /v1/weights/{id}`    | Weigh-ins (kg)                                                            |
-| `GET`/`PATCH /v1/profile`                              | Profile; units                                                            |
-| `GET`/`POST /v1/check-in?today=`                       | Preview or accept the weekly check-in                                     |
-| `GET /v1/recipes`                                      | Your recipes                                                              |
+| Endpoint                                                           | What                                                                      |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `GET /macro/v1/status?today=`                                      | Trend weight, expenditure, today's totals and targets, the week, check-in |
+| `GET /macro/v1/day?date=`                                          | A day's entries, totals and targets                                       |
+| `POST /macro/v1/entries`, `PATCH`/`DELETE /macro/v1/entries/{id}`  | Log a food (by id and amount), a recipe, or quick-add macros              |
+| `GET /macro/v1/foods/search?q=`, `/macro/v1/foods/recent`, `/{id}` | Your foods, then the USDA reference foods                                 |
+| `POST /macro/v1/foods`                                             | Create a food (with servings)                                             |
+| `GET`/`POST /macro/v1/weights`, `DELETE /macro/v1/weights/{id}`    | Weigh-ins (kg)                                                            |
+| `GET`/`PATCH /macro/v1/profile`                                    | Profile; units                                                            |
+| `GET`/`POST /macro/v1/check-in?today=`                             | Preview or accept the weekly check-in                                     |
+| `GET /macro/v1/recipes`                                            | Your recipes                                                              |
 
 - The server doesn't know your timezone, so calls pass the local date (`today`, `date`).
 - Writes go through the same path as a phone's push: they get a `rev` and reach the phones on their next sync.
@@ -172,7 +175,7 @@ For the web app and agents (`/v1/*`; personal access tokens need `mcp:read` / `m
 
 ### Shared recipe library
 
-Everyone on a server can share recipes and add other people's to their own (`/v1/library`; web: Recipes; app: Library
+Everyone on a server can share recipes and add other people's to their own (`/macro/v1/library`; web: Recipes; app: Library
 › Recipes › Shared; MCP: `search_shared_recipes`, `share_recipe`, `add_shared_recipe`).
 
 - Sharing publishes a **snapshot**: the recipe with each ingredient's nutrition embedded. Sharing it again updates the
@@ -184,12 +187,12 @@ Everyone on a server can share recipes and add other people's to their own (`/v1
 
 ### MCP (AI agents)
 
-`POST /mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, stateless), so an
+`POST /macro/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, stateless), so an
 AI agent can read your diary and log for you. Make a token in the web app (Settings › Access tokens) and add the server
 to your agent, for example Claude Code:
 
 ```bash
-claude mcp add --transport http macrotracker https://your-server/mcp --header "Authorization: Bearer mt_pat_…"
+claude mcp add --transport http macrotracker https://your-server/macro/mcp --header "Authorization: Bearer mt_pat_…"
 ```
 
 | Tools                                                                                                                                          | Needs                                                 |
@@ -213,7 +216,8 @@ make typecheck
 make shell         # a Node 26 container with the repo mounted, on the test network
 make gen-migration NAME=add_thing             # after editing apps/api/src/db/schema.ts
 make gen-migration NAME=add_function CUSTOM=1 # hand-written SQL (functions, triggers, grants)
-make gen-openapi   # after changing routes (also regenerates the web app's typed client)
+make gen-openapi   # after changing routes (also regenerates the typed clients: web and packages/api-client)
+make gen-tokens    # after changing packages/design-tokens (writes apps/web/src/tokens.css)
 make web-dev       # the web app with hot reload on http://localhost:5173, against `make up`
 make e2e           # Playwright against a throwaway stack (SCREENSHOTS=1 also saves a visual tour)
 make test-reset    # drop the test database (needed after editing docker/db/roles.sql)
@@ -235,6 +239,40 @@ scripts/sync-engine-fixtures.sh ../MacroTracker      # here; then update the por
 it for a real server.
 
 Dependencies are installed with a 7-day minimum release age (`pnpm-workspace.yaml`) as supply-chain hygiene.
+
+## Mobile app
+
+`apps/mobile` is the fitness app (Expo SDK 58, React Native 0.88, Expo Router), in the same workspace: it uses
+`packages/api-client` (the typed client generated from `openapi.json`), `packages/design-tokens` and
+`packages/shared` directly. The plan is `docs/fitness-mobile-plan.md`. Lint, type-checking and Jest run with the rest
+(`make lint`, `make typecheck`, `make test-unit`).
+
+**Development loop.** Install a development build on the phone once, then edit and save: Metro reloads the JavaScript
+in about a second. Rebuild only when native dependencies or `app.config.ts` change.
+
+```bash
+make mobile-apk-dev    # Android development build, in Docker (JDK 17 + Android SDK image)
+adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+make mobile-dev        # Metro on :8081; phones on the LAN or tailnet connect to it
+```
+
+`make mobile-dev` advertises this machine's tailnet IPv4 (or its LAN address); set `MOBILE_HOST=…` to choose. In the
+development build, pick the server it lists, or enter `http://<host>:8081`.
+
+**Release builds.**
+
+- **Android:** `make mobile-apk` builds a signed APK in Docker. The keystore stays outside the repo and is mounted
+  read-only; passwords come from the environment:
+  `MT_KEYSTORE=~/keys/mt.jks MT_KEY_ALIAS=mt MT_KEYSTORE_PASSWORD=… MT_KEY_PASSWORD=… make mobile-apk`. Install it with
+  `adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk`.
+- **iOS:** on the Mac (the one exception to Docker-only), with Xcode and the iPhone connected:
+  `pnpm install && make mobile-ios`. With a free Apple ID the app expires after 7 days; reinstall from the Mac.
+
+`apps/mobile/android` and `apps/mobile/ios` are generated by `expo prebuild` from `app.config.ts` and not committed.
+
+**Plain HTTP.** The app signs in to the server URL typed on the sign-in screen, plain HTTP included. Android allows
+cleartext; iOS allows local networking and IP addresses (a tailnet `100.x` address works) and `*.ts.net` MagicDNS
+names. Other plain-HTTP hostnames need `MT_HTTP_HOSTS=host.one,host.two` set when building the iOS app.
 
 ## Backups
 

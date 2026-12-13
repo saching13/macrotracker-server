@@ -12,6 +12,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/v1': process.env.API_URL ?? 'http://localhost:8080',
+      '/macro': process.env.API_URL ?? 'http://localhost:8080',
+      '/oauth': process.env.API_URL ?? 'http://localhost:8080',
       '/accept-invite': process.env.API_URL ?? 'http://localhost:8080',
       '/reset-password': process.env.API_URL ?? 'http://localhost:8080',
       '/assets': process.env.API_URL ?? 'http://localhost:8080',

@@ -10,6 +10,10 @@ Docker only — never run `node`/`pnpm` on the host. Use `make` (see the Makefil
 `node` service of the `mt-test` compose project (`docker compose -p mt-test --env-file .env.test run --rm node …`),
 which sits on the same network as the test `db` and `auth`.
 
+The one exception: **iOS builds of `apps/mobile` run on the Mac host** (`make mobile-ios`, which needs Xcode). Android
+builds run in Docker (`docker/mobile-android`, `make mobile-apk-dev` / `make mobile-apk`), and Metro in the `node`
+service (`make mobile-dev`).
+
 ## Invariants
 
 - **Clients only talk to the API.** GoTrue and Postgres are internal. New auth flows go through `services/gotrue.ts`.
@@ -32,7 +36,9 @@ which sits on the same network as the test `db` and `auth`.
   `.optional()` there so older apps don't wipe it. Bump `SYNC_SCHEMA` when the app's schema version changes. Every
   write to a synced table (sync, and later web/MCP) goes through `services/sync.ts` so it takes the account's next
   `rev` under the counter lock; never write those tables directly. Server-side writes (web, MCP) use
-  `SyncService.write`, from `services/data.ts`; reads there filter tombstones with `live()`.
+  `SyncService.write`, from `services/data.ts`; reads there filter tombstones with `live()`. Synced tables belong to
+  one sync domain (`MACRO_SYNC` in `packages/shared/src/sync/domain.ts`, `SYNC_DOMAINS` in `services/sync.ts`), served
+  at `/{domain}/v1/sync/*`; each domain has its own `SYNC_SCHEMA`, and all share the account's one `rev`.
 - **Diary entries snapshot their macros** when logged or re-measured (`foodMacros` / `recipeMacros` in
   `packages/shared/src/diary.ts`), never recomputed later. The server doesn't know the user's timezone: data calls take
   the local date.

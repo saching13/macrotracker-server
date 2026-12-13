@@ -19,7 +19,7 @@ test.beforeAll(async ({ request }) => {
   const foodId = randomUUID();
   const recipeId = randomUUID();
   const now = new Date().toISOString();
-  const res = await request.post('/v1/sync/bootstrap', {
+  const res = await request.post('/macro/v1/sync/bootstrap', {
     headers: { authorization: `Bearer ${access_token}` },
     data: {
       schema_version: 11,

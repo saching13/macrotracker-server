@@ -8,3 +8,7 @@
 docs
 apps/web/node_modules
 apps/api/web
+apps/mobile/node_modules
+apps/mobile/android
+apps/mobile/ios
+apps/mobile/.expo

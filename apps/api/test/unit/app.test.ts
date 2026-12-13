@@ -80,8 +80,13 @@ describe('meta and docs', () => {
     const doc = (await app.inject({ url: '/v1/openapi.json' })).json();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths)).toEqual(
-      expect.arrayContaining(['/v1/auth/login', '/v1/me', '/v1/admin/invites']),
+      expect.arrayContaining(['/v1/auth/login', '/v1/me', '/v1/admin/invites', '/macro/v1/day']),
     );
+    // Identity is shared by every module; only nutrition lives under /macro.
+    const misplaced = Object.keys(doc.paths).filter((p) =>
+      /^\/macro\/v1\/(auth|me|devices|tokens|admin|meta|connections)\b/.test(p),
+    );
+    expect(misplaced).toEqual([]);
     expect(doc.components.schemas).toHaveProperty('Session');
   });
 });

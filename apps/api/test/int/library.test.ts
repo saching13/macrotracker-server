@@ -55,9 +55,10 @@ async function cook(role: 'member' | 'admin' = 'member') {
       }),
     },
   ];
-  const r = await call('POST', '/v1/sync/bootstrap', { schema_version: SYNC_SCHEMA.max, rows });
+  const r = await call('POST', '/macro/v1/sync/bootstrap', { schema_version: SYNC_SCHEMA.max, rows });
   expect(r.status).toBe(200);
-  const pull = async () => (await call<SyncPullResponse>('GET', '/v1/sync/pull?since=0&limit=1000')).body;
+  const pull = async () =>
+    (await call<SyncPullResponse>('GET', '/macro/v1/sync/pull?since=0&limit=1000')).body;
   return { user, call, pull, banana };
 }
 
@@ -66,7 +67,7 @@ describe('shared recipe library', () => {
     const alice = await cook();
     const bob = await cook();
 
-    const shared = await alice.call<SharedRecipe>('POST', '/v1/library', { recipe_id: 'porridge' });
+    const shared = await alice.call<SharedRecipe>('POST', '/macro/v1/library', { recipe_id: 'porridge' });
     expect(shared.status, JSON.stringify(shared.body)).toBe(200);
     expect(shared.body).toMatchObject({
       name: 'Banana porridge',
@@ -83,13 +84,13 @@ describe('shared recipe library', () => {
       ]),
     );
 
-    const found = await bob.call<{ recipes: SharedRecipe[] }>('GET', '/v1/library?q=banana%20porridge');
+    const found = await bob.call<{ recipes: SharedRecipe[] }>('GET', '/macro/v1/library?q=banana%20porridge');
     const mine = found.body.recipes.find((r) => r.id === shared.body.id)!;
     expect(mine).toMatchObject({ mine: false, added_as: null });
 
     const copied = await bob.call<{ recipe_id: string; foods_created: number }>(
       'POST',
-      `/v1/library/${shared.body.id}/copy`,
+      `/macro/v1/library/${shared.body.id}/copy`,
     );
     expect(copied.status, JSON.stringify(copied.body)).toBe(200);
     expect(copied.body.foods_created).toBe(1); // the USDA banana is reused
@@ -107,12 +108,12 @@ describe('shared recipe library', () => {
     expect(oats.row).toMatchObject({ source: 'import', brand: 'Home' });
 
     // Adding it again returns the same copy; it shows as added.
-    const again = await bob.call<{ recipe_id: string }>('POST', `/v1/library/${shared.body.id}/copy`);
+    const again = await bob.call<{ recipe_id: string }>('POST', `/macro/v1/library/${shared.body.id}/copy`);
     expect(again.body.recipe_id).toBe(copied.body.recipe_id);
-    const detail = await bob.call<SharedRecipe>('GET', `/v1/library/${shared.body.id}`);
+    const detail = await bob.call<SharedRecipe>('GET', `/macro/v1/library/${shared.body.id}`);
     expect(detail.body.added_as).toBe(copied.body.recipe_id);
     // Bob can log it.
-    const logged = await bob.call<{ kcal: number }>('POST', '/v1/entries', {
+    const logged = await bob.call<{ kcal: number }>('POST', '/macro/v1/entries', {
       date: '2026-11-02',
       recipe_id: copied.body.recipe_id,
       quantity: 1,
@@ -123,10 +124,11 @@ describe('shared recipe library', () => {
   it('republishing updates the shared copy; earlier copies keep theirs', async () => {
     const alice = await cook();
     const bob = await cook();
-    const first = (await alice.call<SharedRecipe>('POST', '/v1/library', { recipe_id: 'porridge' })).body;
-    const copy = (await bob.call<{ recipe_id: string }>('POST', `/v1/library/${first.id}/copy`)).body;
+    const first = (await alice.call<SharedRecipe>('POST', '/macro/v1/library', { recipe_id: 'porridge' }))
+      .body;
+    const copy = (await bob.call<{ recipe_id: string }>('POST', `/macro/v1/library/${first.id}/copy`)).body;
     // Alice's phone renames the recipe, then she shares it again.
-    await alice.call('POST', '/v1/sync/push', {
+    await alice.call('POST', '/macro/v1/sync/push', {
       schema_version: SYNC_SCHEMA.max,
       client_now: new Date().toISOString(),
       changes: [
@@ -145,18 +147,22 @@ describe('shared recipe library', () => {
         },
       ],
     });
-    const second = (await alice.call<SharedRecipe>('POST', '/v1/library', { recipe_id: 'porridge' })).body;
+    const second = (await alice.call<SharedRecipe>('POST', '/macro/v1/library', { recipe_id: 'porridge' }))
+      .body;
     expect(second).toMatchObject({ id: first.id, name: 'Better porridge', version: 2 });
     // Bob's copy is unchanged; adding the new version makes a new copy.
-    const bobRecipes = await bob.call<{ recipes: { id: string; name: string }[] }>('GET', '/v1/recipes');
+    const bobRecipes = await bob.call<{ recipes: { id: string; name: string }[] }>(
+      'GET',
+      '/macro/v1/recipes',
+    );
     expect(bobRecipes.body.recipes.find((r) => r.id === copy.recipe_id)?.name).toBe('Banana porridge');
-    const newer = (await bob.call<{ recipe_id: string }>('POST', `/v1/library/${first.id}/copy`)).body;
+    const newer = (await bob.call<{ recipe_id: string }>('POST', `/macro/v1/library/${first.id}/copy`)).body;
     expect(newer.recipe_id).not.toBe(copy.recipe_id);
   });
 
   it('refuses recipes with ingredients the server lacks (INDB foods never sync)', async () => {
     const alice = await cook();
-    await alice.call('POST', '/v1/sync/push', {
+    await alice.call('POST', '/macro/v1/sync/push', {
       schema_version: SYNC_SCHEMA.max,
       client_now: new Date().toISOString(),
       changes: [
@@ -176,14 +182,16 @@ describe('shared recipe library', () => {
         },
       ],
     });
-    const res = await alice.call<{ error: { code: string; message: string } }>('POST', '/v1/library', {
+    const res = await alice.call<{ error: { code: string; message: string } }>('POST', '/macro/v1/library', {
       recipe_id: 'porridge',
     });
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('not_shareable');
     expect(res.body.error.message).toContain('INDB');
     expect(
-      (await alice.call<{ recipes: SharedRecipe[] }>('GET', '/v1/library')).body.recipes.some((r) => r.mine),
+      (await alice.call<{ recipes: SharedRecipe[] }>('GET', '/macro/v1/library')).body.recipes.some(
+        (r) => r.mine,
+      ),
     ).toBe(false);
   });
 
@@ -191,20 +199,20 @@ describe('shared recipe library', () => {
     const alice = await cook();
     const bob = await cook();
     const admin = await cook('admin');
-    const a = (await alice.call<SharedRecipe>('POST', '/v1/library', { recipe_id: 'porridge' })).body;
-    expect((await alice.call('POST', `/v1/library/${a.id}/copy`)).status).toBe(409);
-    expect((await bob.call('DELETE', `/v1/library/${a.id}`)).status).toBe(404);
-    expect((await alice.call('DELETE', `/v1/library/${a.id}`)).status).toBe(204);
+    const a = (await alice.call<SharedRecipe>('POST', '/macro/v1/library', { recipe_id: 'porridge' })).body;
+    expect((await alice.call('POST', `/macro/v1/library/${a.id}/copy`)).status).toBe(409);
+    expect((await bob.call('DELETE', `/macro/v1/library/${a.id}`)).status).toBe(404);
+    expect((await alice.call('DELETE', `/macro/v1/library/${a.id}`)).status).toBe(204);
 
-    const b = (await bob.call<SharedRecipe>('POST', '/v1/library', { recipe_id: 'porridge' })).body;
-    expect((await admin.call('DELETE', `/v1/library/${b.id}`)).status).toBe(204);
-    expect((await bob.call('GET', `/v1/library/${b.id}`)).status).toBe(404);
+    const b = (await bob.call<SharedRecipe>('POST', '/macro/v1/library', { recipe_id: 'porridge' })).body;
+    expect((await admin.call('DELETE', `/macro/v1/library/${b.id}`)).status).toBe(204);
+    expect((await bob.call('GET', `/macro/v1/library/${b.id}`)).status).toBe(404);
   });
 
   it('row-level security keeps writes to the owner', async () => {
     const alice = await cook();
     const bob = await cook();
-    const a = (await alice.call<SharedRecipe>('POST', '/v1/library', { recipe_id: 'porridge' })).body;
+    const a = (await alice.call<SharedRecipe>('POST', '/macro/v1/library', { recipe_id: 'porridge' })).body;
     const api = new (await import('pg')).default.Pool({
       connectionString: process.env.TEST_DATABASE_URL,
       max: 1,
