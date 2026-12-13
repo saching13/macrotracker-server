@@ -114,7 +114,7 @@ describe('sync status', () => {
     const d = await device();
     const created = await app.inject({
       method: 'POST',
-      url: '/macro/v1/tokens',
+      url: '/v1/tokens',
       headers: d.headers,
       payload: { name: 'agent', scopes: ['mcp:read', 'mcp:write'] },
     });

@@ -340,7 +340,7 @@ describe('access tokens', () => {
   it('need the scope for each kind of call', async () => {
     const a = await account();
     const token = async (scopes: string[]) => {
-      const r = await a.call<{ token: string }>('POST', '/macro/v1/tokens', { name: 'agent', scopes });
+      const r = await a.call<{ token: string }>('POST', '/v1/tokens', { name: 'agent', scopes });
       expect(r.status, JSON.stringify(r.body)).toBe(201);
       return bearer(r.body.token);
     };

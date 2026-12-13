@@ -48,7 +48,7 @@ describe('error shape', () => {
   it('reports validation errors as 400', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/macro/v1/auth/login',
+      url: '/v1/auth/login',
       payload: { email: 'not-an-email' },
     });
     expect(res.statusCode).toBe(400);
@@ -58,7 +58,7 @@ describe('error shape', () => {
   it('says how big a too-large body was and what the limit is', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/macro/v1/auth/login',
+      url: '/v1/auth/login',
       payload: { email: 'a@b.test', password: 'x'.repeat(5000) },
     });
     expect(res.statusCode).toBe(413);
@@ -68,7 +68,7 @@ describe('error shape', () => {
 
 describe('meta and docs', () => {
   it('identifies itself', async () => {
-    const res = await app.inject({ url: '/macro/v1/meta' });
+    const res = await app.inject({ url: '/v1/meta' });
     expect(res.json()).toMatchObject({
       name: 'macrotracker-server',
       api_version: API_VERSION,
@@ -77,11 +77,16 @@ describe('meta and docs', () => {
   });
 
   it('publishes an OpenAPI 3.1 document', async () => {
-    const doc = (await app.inject({ url: '/macro/v1/openapi.json' })).json();
+    const doc = (await app.inject({ url: '/v1/openapi.json' })).json();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths)).toEqual(
-      expect.arrayContaining(['/macro/v1/auth/login', '/macro/v1/me', '/macro/v1/admin/invites']),
+      expect.arrayContaining(['/v1/auth/login', '/v1/me', '/v1/admin/invites', '/macro/v1/day']),
     );
+    // Identity is shared by every module; only nutrition lives under /macro.
+    const misplaced = Object.keys(doc.paths).filter((p) =>
+      /^\/macro\/v1\/(auth|me|devices|tokens|admin|meta|connections)\b/.test(p),
+    );
+    expect(misplaced).toEqual([]);
     expect(doc.components.schemas).toHaveProperty('Session');
   });
 });
@@ -98,13 +103,13 @@ describe('browser protections', () => {
   it('allows only configured origins', async () => {
     const ok = await app.inject({
       method: 'OPTIONS',
-      url: '/macro/v1/me',
+      url: '/v1/me',
       headers: { origin: 'http://localhost:5173', 'access-control-request-method': 'GET' },
     });
     expect(ok.headers['access-control-allow-origin']).toBe('http://localhost:5173');
     const evil = await app.inject({
       method: 'OPTIONS',
-      url: '/macro/v1/me',
+      url: '/v1/me',
       headers: { origin: 'https://evil.example', 'access-control-request-method': 'GET' },
     });
     expect(evil.headers['access-control-allow-origin']).toBeUndefined();

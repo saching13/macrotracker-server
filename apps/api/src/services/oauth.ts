@@ -68,7 +68,7 @@ export interface Client {
 }
 
 /**
- * The authorization server behind /macro/oauth/*, so MCP connectors (claude.ai,
+ * The authorization server behind /oauth/*, so MCP connectors (claude.ai,
  * desktop clients) can sign in without a hand-made token. Access tokens are
  * short-lived rows in api_tokens tied to a grant, so the existing token
  * checks (scopes, expiry, revocation) apply to them unchanged.

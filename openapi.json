@@ -14,7 +14,7 @@
       "bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "A session access token from /macro/v1/auth/login, or a personal access token (mt_pat_…)."
+        "description": "A session access token from /v1/auth/login, or a personal access token (mt_pat_…)."
       }
     },
     "schemas": {
@@ -3208,7 +3208,7 @@
         }
       }
     },
-    "/macro/v1/meta": {
+    "/v1/meta": {
       "get": {
         "summary": "Server identity and API version",
         "tags": [
@@ -3229,7 +3229,7 @@
         }
       }
     },
-    "/macro/v1/auth/signup": {
+    "/v1/auth/signup": {
       "post": {
         "summary": "Create an account (servers with open sign-up)",
         "tags": [
@@ -3345,7 +3345,7 @@
         }
       }
     },
-    "/macro/v1/auth/login": {
+    "/v1/auth/login": {
       "post": {
         "summary": "Sign in with email and password",
         "tags": [
@@ -3445,7 +3445,7 @@
         }
       }
     },
-    "/macro/v1/auth/refresh": {
+    "/v1/auth/refresh": {
       "post": {
         "summary": "Exchange a refresh token for a new session",
         "tags": [
@@ -3510,7 +3510,7 @@
         }
       }
     },
-    "/macro/v1/auth/logout": {
+    "/v1/auth/logout": {
       "post": {
         "summary": "Sign this device out",
         "tags": [
@@ -3538,7 +3538,7 @@
         }
       }
     },
-    "/macro/v1/auth/complete-link": {
+    "/v1/auth/complete-link": {
       "post": {
         "summary": "Redeem an invite or password-reset link and set a password",
         "tags": [
@@ -3655,7 +3655,7 @@
         }
       }
     },
-    "/macro/v1/auth/change-password": {
+    "/v1/auth/change-password": {
       "post": {
         "summary": "Change password; signs out every other device",
         "tags": [
@@ -3719,7 +3719,7 @@
         }
       }
     },
-    "/macro/v1/me": {
+    "/v1/me": {
       "get": {
         "summary": "Who am I",
         "tags": [
@@ -3804,7 +3804,7 @@
         }
       }
     },
-    "/macro/v1/devices": {
+    "/v1/devices": {
       "get": {
         "summary": "Devices signed in to my account",
         "tags": [
@@ -3832,7 +3832,7 @@
         }
       }
     },
-    "/macro/v1/devices/{id}": {
+    "/v1/devices/{id}": {
       "delete": {
         "summary": "Sign a device out",
         "tags": [
@@ -3873,7 +3873,7 @@
         }
       }
     },
-    "/macro/v1/tokens": {
+    "/v1/tokens": {
       "get": {
         "summary": "My personal access tokens",
         "tags": [
@@ -3973,7 +3973,7 @@
         }
       }
     },
-    "/macro/v1/tokens/{id}": {
+    "/v1/tokens/{id}": {
       "delete": {
         "summary": "Revoke a personal access token",
         "tags": [
@@ -4013,7 +4013,7 @@
         }
       }
     },
-    "/macro/v1/admin/users": {
+    "/v1/admin/users": {
       "get": {
         "summary": "All accounts on this server",
         "tags": [
@@ -4041,7 +4041,7 @@
         }
       }
     },
-    "/macro/v1/admin/invites": {
+    "/v1/admin/invites": {
       "post": {
         "summary": "Invite someone",
         "tags": [
@@ -4111,7 +4111,7 @@
         }
       }
     },
-    "/macro/v1/admin/users/{id}/reset-link": {
+    "/v1/admin/users/{id}/reset-link": {
       "post": {
         "summary": "Make a password-reset link",
         "tags": [
@@ -4159,7 +4159,7 @@
         }
       }
     },
-    "/macro/v1/admin/users/{id}": {
+    "/v1/admin/users/{id}": {
       "patch": {
         "summary": "Change someone's role",
         "tags": [
@@ -4279,7 +4279,7 @@
         }
       }
     },
-    "/macro/v1/admin/audit": {
+    "/v1/admin/audit": {
       "get": {
         "summary": "Security audit log, newest first",
         "tags": [
@@ -6453,7 +6453,7 @@
         }
       }
     },
-    "/macro/v1/connections": {
+    "/v1/connections": {
       "get": {
         "summary": "Apps connected with OAuth (MCP connectors)",
         "tags": [
@@ -6481,7 +6481,7 @@
         }
       }
     },
-    "/macro/v1/connections/{id}": {
+    "/v1/connections/{id}": {
       "delete": {
         "summary": "Disconnect an app (its tokens stop working at once)",
         "tags": [

@@ -6,7 +6,7 @@ export type Session = Schemas['Session'];
 
 /**
  * The access token lives only in memory. The refresh token is an httpOnly
- * cookie the browser sends to /macro/v1/auth (never readable by scripts); refresh
+ * cookie the browser sends to /v1/auth (never readable by scripts); refresh
  * proves it's us with the `mt_csrf` cookie echoed in a header.
  */
 let accessToken: string | null = null;
@@ -34,7 +34,7 @@ function csrfToken(): string {
 export function refreshSession(): Promise<Session | null> {
   refreshing ??= (async () => {
     try {
-      const res = await fetch('/macro/v1/auth/refresh', {
+      const res = await fetch('/v1/auth/refresh', {
         method: 'POST',
         credentials: 'include',
         headers: { 'x-csrf-token': csrfToken() },
@@ -64,7 +64,7 @@ function requestId(): string {
 }
 
 /** Calls that authenticate by themselves (password, link, refresh cookie). */
-const NO_BEARER = /\/macro\/v1\/auth\/(login|refresh|complete-link)$/;
+const NO_BEARER = /^\/v1\/auth\/(login|refresh|complete-link)$/;
 
 const auth: Middleware = {
   async onRequest({ request }) {

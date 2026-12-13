@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 
 async function createToken(accessToken: string, body: Record<string, unknown>) {
-  return app.inject({ method: 'POST', url: '/macro/v1/tokens', headers: bearer(accessToken), payload: body });
+  return app.inject({ method: 'POST', url: '/v1/tokens', headers: bearer(accessToken), payload: body });
 }
 
 describe('personal access tokens', () => {
@@ -33,14 +33,14 @@ describe('personal access tokens', () => {
     const read = await app.inject({ url: '/test/read', headers: bearer(token) });
     expect(read.statusCode).toBe(200);
     expect(read.json().user).toBe(user.id);
-    const me = await app.inject({ url: '/macro/v1/me', headers: bearer(token) });
+    const me = await app.inject({ url: '/v1/me', headers: bearer(token) });
     expect(me.json().email).toBe(user.email);
 
     const write = await app.inject({ url: '/test/write', headers: bearer(token) });
     expect(write.statusCode).toBe(403);
     expect(write.json().error.code).toBe('insufficient_scope');
 
-    const list = await app.inject({ url: '/macro/v1/tokens', headers: bearer(s.access_token) });
+    const list = await app.inject({ url: '/v1/tokens', headers: bearer(s.access_token) });
     expect(list.json()).toEqual([expect.not.objectContaining({ token: expect.anything() })]);
   });
 
@@ -50,9 +50,9 @@ describe('personal access tokens', () => {
       await createToken(s.access_token, { name: 'Agent', scopes: ['mcp:read', 'mcp:write'] })
     ).json();
     for (const [method, url] of [
-      ['GET', '/macro/v1/tokens'],
-      ['GET', '/macro/v1/devices'],
-      ['POST', '/macro/v1/auth/logout'],
+      ['GET', '/v1/tokens'],
+      ['GET', '/v1/devices'],
+      ['POST', '/v1/auth/logout'],
     ] as const) {
       const res = await app.inject({ method, url, headers: bearer(token) });
       expect(res.statusCode, `${method} ${url}`).toBe(403);
@@ -71,7 +71,7 @@ describe('personal access tokens', () => {
 
     const del = await app.inject({
       method: 'DELETE',
-      url: `/macro/v1/tokens/${a.id}`,
+      url: `/v1/tokens/${a.id}`,
       headers: bearer(s.access_token),
     });
     expect(del.statusCode).toBe(204);

@@ -39,7 +39,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       httpOnly: true,
       secure: secureCookies,
       sameSite: 'strict',
-      path: '/macro/v1/auth',
+      path: '/v1/auth',
       maxAge: COOKIE_MAX_AGE_S,
     });
     // Double-submit CSRF token: readable by our pages, sent back as a header.
@@ -53,7 +53,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   }
 
   function clearWebCookies(reply: FastifyReply) {
-    reply.clearCookie(REFRESH_COOKIE, { path: '/macro/v1/auth' });
+    reply.clearCookie(REFRESH_COOKIE, { path: '/v1/auth' });
     reply.clearCookie(CSRF_COOKIE, { path: '/' });
   }
 

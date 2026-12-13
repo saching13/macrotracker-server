@@ -56,7 +56,7 @@ async function account(scopes: string[]) {
   });
   const t = await main.app.inject({
     method: 'POST',
-    url: '/macro/v1/tokens',
+    url: '/v1/tokens',
     headers: phone,
     payload: { name: 'agent', scopes },
   });

@@ -104,9 +104,9 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   }
   app.get('/.well-known/oauth-authorization-server', { schema: { hide: true } }, async () => ({
     issuer: base,
-    authorization_endpoint: `${base}/macro/oauth/authorize`,
-    token_endpoint: `${base}/macro/oauth/token`,
-    registration_endpoint: `${base}/macro/oauth/register`,
+    authorization_endpoint: `${base}/oauth/authorize`,
+    token_endpoint: `${base}/oauth/token`,
+    registration_endpoint: `${base}/oauth/register`,
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
@@ -115,7 +115,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   }));
 
   app.post(
-    '/macro/oauth/register',
+    '/oauth/register',
     { config: { rateLimit: authLimit }, schema: { hide: true } },
     async (req, reply) => {
       try {
@@ -144,12 +144,12 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
     },
   );
 
-  // The consent page; it reads the request from its own URL and asks /macro/oauth/authorize/info.
-  app.get('/macro/oauth/authorize', { schema: { hide: true } }, async (_req, reply) =>
+  // The consent page; it reads the request from its own URL and asks /oauth/authorize/info.
+  app.get('/oauth/authorize', { schema: { hide: true } }, async (_req, reply) =>
     reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(consentHtml),
   );
 
-  app.get('/macro/oauth/authorize/info', { schema: { hide: true } }, async (req, reply) => {
+  app.get('/oauth/authorize/info', { schema: { hide: true } }, async (req, reply) => {
     try {
       const q = authorizeQuery.parse(req.query);
       const client = await oauth.checkRequest(q);
@@ -165,7 +165,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   });
 
   app.post(
-    '/macro/oauth/authorize',
+    '/oauth/authorize',
     { config: { rateLimit: authLimit }, schema: { hide: true } },
     async (req: FastifyRequest, reply) => {
       try {
@@ -224,7 +224,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   );
 
   app.post(
-    '/macro/oauth/token',
+    '/oauth/token',
     { config: { rateLimit: authLimit }, schema: { hide: true } },
     async (req, reply) => {
       try {
@@ -269,7 +269,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
     })
     .meta({ id: 'Connection' });
   app.get(
-    '/macro/v1/connections',
+    '/v1/connections',
     {
       preHandler: app.requireAuth({ sessionOnly: true }),
       schema: {
@@ -289,7 +289,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
       })),
   );
   app.delete(
-    '/macro/v1/connections/:id',
+    '/v1/connections/:id',
     {
       preHandler: app.requireAuth({ sessionOnly: true }),
       schema: {

@@ -19,7 +19,7 @@ function pkce() {
 async function register(method?: string) {
   const res = await app.inject({
     method: 'POST',
-    url: '/macro/oauth/register',
+    url: '/oauth/register',
     payload: {
       client_name: 'Claude',
       redirect_uris: [REDIRECT],
@@ -39,7 +39,7 @@ async function approve(
 ) {
   const res = await app.inject({
     method: 'POST',
-    url: '/macro/oauth/authorize',
+    url: '/oauth/authorize',
     payload: {
       query: {
         response_type: 'code',
@@ -67,7 +67,7 @@ async function token(body: Record<string, string>, headers: Record<string, strin
   const f = form(body);
   return app.inject({
     method: 'POST',
-    url: '/macro/oauth/token',
+    url: '/oauth/token',
     headers: { ...f.headers, ...headers },
     payload: f.payload,
   });
@@ -80,8 +80,8 @@ describe('OAuth for MCP connectors', () => {
     const as = (await app.inject({ url: '/.well-known/oauth-authorization-server' })).json();
     expect(as).toMatchObject({
       issuer: BASE,
-      token_endpoint: `${BASE}/macro/oauth/token`,
-      registration_endpoint: `${BASE}/macro/oauth/register`,
+      token_endpoint: `${BASE}/oauth/token`,
+      registration_endpoint: `${BASE}/oauth/register`,
       code_challenge_methods_supported: ['S256'],
     });
     const res = await app.inject({ method: 'POST', url: '/macro/mcp', payload: {} });
@@ -89,7 +89,7 @@ describe('OAuth for MCP connectors', () => {
     expect(res.headers['www-authenticate']).toBe(
       `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource/macro/mcp"`,
     );
-    const page = await app.inject({ url: '/macro/oauth/authorize?client_id=x' });
+    const page = await app.inject({ url: '/oauth/authorize?client_id=x' });
     expect(page.headers['content-type']).toContain('text/html');
   });
 
@@ -99,7 +99,7 @@ describe('OAuth for MCP connectors', () => {
     const { verifier, challenge } = pkce();
 
     const info = await app.inject({
-      url: `/macro/oauth/authorize/info?${new URLSearchParams({
+      url: `/oauth/authorize/info?${new URLSearchParams({
         response_type: 'code',
         client_id: client.client_id,
         redirect_uri: REDIRECT,
@@ -157,9 +157,9 @@ describe('OAuth for MCP connectors', () => {
     expect(mcp.statusCode, mcp.body).toBe(200);
     expect(mcp.body).toContain('log_food');
     // But it can't manage the account.
-    expect(
-      (await app.inject({ url: '/macro/v1/tokens', headers: bearer(tokens.access_token) })).statusCode,
-    ).toBe(403);
+    expect((await app.inject({ url: '/v1/tokens', headers: bearer(tokens.access_token) })).statusCode).toBe(
+      403,
+    );
 
     // Refresh rotates.
     const r = await token({
@@ -182,14 +182,13 @@ describe('OAuth for MCP connectors', () => {
 
     // The person sees the connection, not its tokens, and can disconnect it.
     const web = bearer((await session(app, user)).access_token);
-    const pats = await app.inject({ url: '/macro/v1/tokens', headers: web });
+    const pats = await app.inject({ url: '/v1/tokens', headers: web });
     expect(pats.json()).toEqual([]);
-    const list = await app.inject({ url: '/macro/v1/connections', headers: web });
+    const list = await app.inject({ url: '/v1/connections', headers: web });
     const [conn] = list.json<{ id: string; client_name: string }[]>();
     expect(conn).toMatchObject({ client_name: 'Claude' });
     expect(
-      (await app.inject({ method: 'DELETE', url: `/macro/v1/connections/${conn!.id}`, headers: web }))
-        .statusCode,
+      (await app.inject({ method: 'DELETE', url: `/v1/connections/${conn!.id}`, headers: web })).statusCode,
     ).toBe(204);
     expect(
       (await app.inject({ url: '/macro/v1/day?date=2026-11-03', headers: bearer(again.access_token) }))
@@ -223,7 +222,7 @@ describe('OAuth for MCP connectors', () => {
     expect(bad.json()).toMatchObject({ error: 'invalid_grant' });
 
     const wrongRedirect = await app.inject({
-      url: `/macro/oauth/authorize/info?${new URLSearchParams({
+      url: `/oauth/authorize/info?${new URLSearchParams({
         response_type: 'code',
         client_id: client.client_id,
         redirect_uri: 'https://evil.example/cb',
@@ -235,7 +234,7 @@ describe('OAuth for MCP connectors', () => {
 
     const insecure = await app.inject({
       method: 'POST',
-      url: '/macro/oauth/register',
+      url: '/oauth/register',
       payload: { redirect_uris: ['http://evil.example/cb'] },
     });
     expect(insecure.json()).toMatchObject({ error: 'invalid_redirect_uri' });

@@ -142,8 +142,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
           bearer: {
             type: 'http',
             scheme: 'bearer',
-            description:
-              'A session access token from /macro/v1/auth/login, or a personal access token (mt_pat_…).',
+            description: 'A session access token from /v1/auth/login, or a personal access token (mt_pat_…).',
           },
         },
       },
@@ -154,9 +153,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
 
   await app.register(authPlugin, { jwks: opts.jwks });
   await app.register(systemRoutes);
-  await app.register(authRoutes, { prefix: '/macro/v1/auth' });
-  await app.register(accountRoutes, { prefix: '/macro/v1' });
-  await app.register(adminRoutes, { prefix: '/macro/v1/admin' });
+  await app.register(authRoutes, { prefix: '/v1/auth' });
+  await app.register(accountRoutes, { prefix: '/v1' });
+  await app.register(adminRoutes, { prefix: '/v1/admin' });
   await app.register(syncRoutes, { prefix: '/macro/v1/sync' });
   await app.register(dataRoutes, { prefix: '/macro/v1' });
   await app.register(libraryRoutes, { prefix: '/macro/v1/library' });
@@ -165,7 +164,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(pageRoutes);
   await app.register(webRoutes);
 
-  app.get('/macro/v1/openapi.json', { schema: { hide: true } }, async () => app.swagger());
+  app.get('/v1/openapi.json', { schema: { hide: true } }, async () => app.swagger());
 
   return app;
 }

@@ -16,7 +16,7 @@ trap 'dc down -v >/dev/null 2>&1 || true; rm -rf "$BACKUP_DIR"' EXIT
 api=http://127.0.0.1:$API_PORT
 json() { python3 -c "import json,sys; print(json.load(sys.stdin)$1)"; }
 login() {
-  curl -sf -X POST "$api/macro/v1/auth/login" -H 'content-type: application/json' \
+  curl -sf -X POST "$api/v1/auth/login" -H 'content-type: application/json' \
     -d '{"email":"drill@example.test","password":"drill-password-123","device":{"name":"drill","platform":"cli"},"client":"app"}'
 }
 

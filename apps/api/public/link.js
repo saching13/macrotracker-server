@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     $('submit').disabled = true;
     try {
-      const res = await fetch('/macro/v1/auth/complete-link', {
+      const res = await fetch('/v1/auth/complete-link', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({

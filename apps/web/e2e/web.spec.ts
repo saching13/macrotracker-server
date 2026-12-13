@@ -16,7 +16,7 @@ const daysAgo = (n: number) => {
 };
 
 async function seed(request: APIRequestContext) {
-  const login = await request.post('/macro/v1/auth/login', {
+  const login = await request.post('/v1/auth/login', {
     data: { email, password, device: { name: 'e2e phone', platform: 'other' }, client: 'app' },
   });
   expect(login.ok(), await login.text()).toBe(true);

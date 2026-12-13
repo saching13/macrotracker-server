@@ -20,7 +20,7 @@ repo.
 ```
  phone app ─┐                 ┌──────────────────────────── docker compose ─┐
  web app  ──┼── HTTPS ──►  api (Fastify, TypeScript)  ──►  db (Postgres 17)  │
- agents   ──┘   /macro/v1, /macro/mcp     │  REST + OpenAPI          │   app schema: RLS │
+ agents   ──┘   /v1, /macro, /oauth       │  REST + OpenAPI          │   app schema: RLS │
                               │  auth proxy              ▼                   │
                               └───────────────────►  auth (Supabase GoTrue)  │
                                                      internal only           │
@@ -60,12 +60,12 @@ make admin EMAIL=you@example.com NAME=You  # prints an invite link that sets you
 Open the link, pick a password, and you are the server's first admin. Invite others from the web app (S5) or the API:
 
 ```bash
-curl -X POST localhost:8080/macro/v1/admin/invites -H "authorization: Bearer $TOKEN" \
+curl -X POST localhost:8080/v1/admin/invites -H "authorization: Bearer $TOKEN" \
      -H 'content-type: application/json' -d '{"email":"partner@example.com"}'
 ```
 
 No email is ever sent: invite and reset links are returned to the admin to pass on (no SMTP needed). Links last 24
-hours; `POST /macro/v1/admin/users/{id}/reset-link` makes a fresh one.
+hours; `POST /v1/admin/users/{id}/reset-link` makes a fresh one.
 
 ### Reaching it from your phone
 
@@ -105,27 +105,27 @@ All settings come from the environment (`.env`); the API refuses to start if any
 
 ## API
 
-- OpenAPI 3.1: `GET /macro/v1/openapi.json` (also committed as [`openapi.json`](openapi.json)).
-- `GET /healthz` (liveness), `GET /readyz` (database and auth reachable), `GET /macro/v1/meta` (server identity and API
+- OpenAPI 3.1: `GET /v1/openapi.json` (also committed as [`openapi.json`](openapi.json)).
+- `GET /healthz` (liveness), `GET /readyz` (database and auth reachable), `GET /v1/meta` (server identity and API
   version; the app checks it when you enter a server URL).
 - Errors are always `{"error": {"code", "message", "request_id", "details?"}}`. Send `X-Request-ID` to correlate
   client and server logs; the server echoes it back.
 
 ### Signing in
 
-| Client           | How                                                                                                                                                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **App**          | `POST /macro/v1/auth/login` with `client: "app"` returns an access token (15 min) and a refresh token. Refresh with `POST /macro/v1/auth/refresh {refresh_token}`.                                                           |
-| **Browser**      | `client: "web"` puts the refresh token in an httpOnly, SameSite=Strict cookie scoped to `/macro/v1/auth`. Refresh sends `x-csrf-token` equal to the `mt_csrf` cookie.                                                        |
-| **Agents / MCP** | A personal access token (`mt_pat_…`) from `POST /macro/v1/tokens`, with scopes `mcp:read`, `mcp:write`, `mcp:destroy`. Shown once, stored as a SHA-256 hash, revocable. Tokens can't manage the account or mint more tokens. |
+| Client           | How                                                                                                                                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **App**          | `POST /v1/auth/login` with `client: "app"` returns an access token (15 min) and a refresh token. Refresh with `POST /v1/auth/refresh {refresh_token}`.                                                                 |
+| **Browser**      | `client: "web"` puts the refresh token in an httpOnly, SameSite=Strict cookie scoped to `/v1/auth`. Refresh sends `x-csrf-token` equal to the `mt_csrf` cookie.                                                        |
+| **Agents / MCP** | A personal access token (`mt_pat_…`) from `POST /v1/tokens`, with scopes `mcp:read`, `mcp:write`, `mcp:destroy`. Shown once, stored as a SHA-256 hash, revocable. Tokens can't manage the account or mint more tokens. |
 
-Every login is a **device** (`GET /macro/v1/devices`). Signing a device out (`DELETE /macro/v1/devices/{id}`) stops its access
+Every login is a **device** (`GET /v1/devices`). Signing a device out (`DELETE /v1/devices/{id}`) stops its access
 token immediately and refuses its refresh token. A password change or reset signs out every other device.
 
 Accounts are **invite-only** by default, with two roles (`admin`, `member`). With `SIGNUP=open`, the web sign-in page
-also offers **Create an account** (`POST /macro/v1/auth/signup`, rate-limited like sign-in), which makes a member. The server always keeps at least one admin. Deleting
+also offers **Create an account** (`POST /v1/auth/signup`, rate-limited like sign-in), which makes a member. The server always keeps at least one admin. Deleting
 an account removes all of its data. Security events (logins, failures, tokens, admin actions) go to an audit log
-(`GET /macro/v1/admin/audit`).
+(`GET /v1/admin/audit`).
 
 ### Sync
 

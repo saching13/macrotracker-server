@@ -13,7 +13,7 @@ async function decide(approve) {
   $('approve').disabled = true;
   $('deny').disabled = true;
   try {
-    const res = await fetch('/macro/oauth/authorize', {
+    const res = await fetch('/oauth/authorize', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -36,7 +36,7 @@ async function decide(approve) {
 }
 
 async function load() {
-  const res = await fetch(`/macro/oauth/authorize/info?${new URLSearchParams(query)}`);
+  const res = await fetch(`/oauth/authorize/info?${new URLSearchParams(query)}`);
   const info = await res.json().catch(() => ({}));
   if (!res.ok) {
     $('title').textContent = 'This link doesn’t work';

@@ -33,11 +33,11 @@ describe('password login', () => {
     expect(s.refresh_token).toBeTruthy();
     expect(s.user).toMatchObject({ id: user.id, email: user.email, role: 'member' });
 
-    const me = await app.inject({ url: '/macro/v1/me', headers: bearer(s.access_token) });
+    const me = await app.inject({ url: '/v1/me', headers: bearer(s.access_token) });
     expect(me.statusCode).toBe(200);
     expect(me.json<Me>().id).toBe(user.id);
 
-    const devices = await app.inject({ url: '/macro/v1/devices', headers: bearer(s.access_token) });
+    const devices = await app.inject({ url: '/v1/devices', headers: bearer(s.access_token) });
     expect(devices.json()).toEqual([
       expect.objectContaining({ id: s.device_id, name: 'My iPhone', current: true }),
     ]);
@@ -64,8 +64,8 @@ describe('password login', () => {
   });
 
   it('rejects requests without a valid bearer token', async () => {
-    expect((await app.inject({ url: '/macro/v1/me' })).statusCode).toBe(401);
-    const res = await app.inject({ url: '/macro/v1/me', headers: bearer('not.a.jwt') });
+    expect((await app.inject({ url: '/v1/me' })).statusCode).toBe(401);
+    const res = await app.inject({ url: '/v1/me', headers: bearer('not.a.jwt') });
     expect(res.statusCode).toBe(401);
     expect(res.json().error.code).toBe('invalid_token');
   });
@@ -86,7 +86,7 @@ describe('app refresh', () => {
     const s = await session(app, user);
     const res = await app.inject({
       method: 'POST',
-      url: '/macro/v1/auth/refresh',
+      url: '/v1/auth/refresh',
       payload: { refresh_token: s.refresh_token },
     });
     expect(res.statusCode).toBe(200);
@@ -105,17 +105,17 @@ describe('web session', () => {
     expect(res.json<Session>().refresh_token).toBeUndefined();
     const rt = cookieOf(res, 'mt_rt');
     const csrf = cookieOf(res, 'mt_csrf');
-    expect(rt).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/macro/v1/auth' });
+    expect(rt).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/v1/auth' });
     expect(csrf?.httpOnly).toBeFalsy();
 
     const cookies = { mt_rt: rt!.value, mt_csrf: csrf!.value };
-    const noHeader = await app.inject({ method: 'POST', url: '/macro/v1/auth/refresh', cookies });
+    const noHeader = await app.inject({ method: 'POST', url: '/v1/auth/refresh', cookies });
     expect(noHeader.statusCode).toBe(403);
     expect(noHeader.json().error.code).toBe('csrf_failed');
 
     const ok = await app.inject({
       method: 'POST',
-      url: '/macro/v1/auth/refresh',
+      url: '/v1/auth/refresh',
       cookies,
       headers: { 'x-csrf-token': csrf!.value },
     });
@@ -130,16 +130,16 @@ describe('signing out', () => {
     const s = await session(app, user);
     const out = await app.inject({
       method: 'POST',
-      url: '/macro/v1/auth/logout',
+      url: '/v1/auth/logout',
       headers: bearer(s.access_token),
     });
     expect(out.statusCode).toBe(204);
-    const me = await app.inject({ url: '/macro/v1/me', headers: bearer(s.access_token) });
+    const me = await app.inject({ url: '/v1/me', headers: bearer(s.access_token) });
     expect(me.statusCode).toBe(401);
     expect(me.json().error.code).toBe('session_revoked');
     const refresh = await app.inject({
       method: 'POST',
-      url: '/macro/v1/auth/refresh',
+      url: '/v1/auth/refresh',
       payload: { refresh_token: s.refresh_token },
     });
     expect(refresh.statusCode).toBe(401);
@@ -151,23 +151,19 @@ describe('signing out', () => {
     const laptop = await session(app, user, 'Laptop');
     const revoke = await app.inject({
       method: 'DELETE',
-      url: `/macro/v1/devices/${phone.device_id}`,
+      url: `/v1/devices/${phone.device_id}`,
       headers: bearer(laptop.access_token),
     });
     expect(revoke.statusCode).toBe(204);
-    expect((await app.inject({ url: '/macro/v1/me', headers: bearer(phone.access_token) })).statusCode).toBe(
-      401,
-    );
+    expect((await app.inject({ url: '/v1/me', headers: bearer(phone.access_token) })).statusCode).toBe(401);
     const refresh = await app.inject({
       method: 'POST',
-      url: '/macro/v1/auth/refresh',
+      url: '/v1/auth/refresh',
       payload: { refresh_token: phone.refresh_token },
     });
     expect(refresh.statusCode).toBe(401);
     expect(refresh.json().error.code).toBe('session_revoked');
-    expect((await app.inject({ url: '/macro/v1/me', headers: bearer(laptop.access_token) })).statusCode).toBe(
-      200,
-    );
+    expect((await app.inject({ url: '/v1/me', headers: bearer(laptop.access_token) })).statusCode).toBe(200);
   });
 
   it("can't revoke someone else's device", async () => {
@@ -175,11 +171,11 @@ describe('signing out', () => {
     const b = await session(app, await createUser());
     const res = await app.inject({
       method: 'DELETE',
-      url: `/macro/v1/devices/${b.device_id}`,
+      url: `/v1/devices/${b.device_id}`,
       headers: bearer(a.access_token),
     });
     expect(res.statusCode).toBe(404);
-    expect((await app.inject({ url: '/macro/v1/me', headers: bearer(b.access_token) })).statusCode).toBe(200);
+    expect((await app.inject({ url: '/v1/me', headers: bearer(b.access_token) })).statusCode).toBe(200);
   });
 });
 
@@ -191,7 +187,7 @@ describe('change password', () => {
 
     const wrong = await app.inject({
       method: 'POST',
-      url: '/macro/v1/auth/change-password',
+      url: '/v1/auth/change-password',
       headers: bearer(laptop.access_token),
       payload: { current_password: 'nope-nope-nope', new_password: 'a-brand-new-password' },
     });
@@ -199,17 +195,13 @@ describe('change password', () => {
 
     const ok = await app.inject({
       method: 'POST',
-      url: '/macro/v1/auth/change-password',
+      url: '/v1/auth/change-password',
       headers: bearer(laptop.access_token),
       payload: { current_password: PASSWORD, new_password: 'a-brand-new-password' },
     });
     expect(ok.statusCode).toBe(204);
-    expect((await app.inject({ url: '/macro/v1/me', headers: bearer(phone.access_token) })).statusCode).toBe(
-      401,
-    );
-    expect((await app.inject({ url: '/macro/v1/me', headers: bearer(laptop.access_token) })).statusCode).toBe(
-      200,
-    );
+    expect((await app.inject({ url: '/v1/me', headers: bearer(phone.access_token) })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/v1/me', headers: bearer(laptop.access_token) })).statusCode).toBe(200);
     expect((await login(app, user)).statusCode).toBe(401);
     expect((await login(app, user, { password: 'a-brand-new-password' })).statusCode).toBe(200);
   });
@@ -227,12 +219,12 @@ describe('self sign-up', () => {
   it('is refused on an invite-only server, and meta says so', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/macro/v1/auth/signup',
+      url: '/v1/auth/signup',
       payload: body(uniqueEmail('closed')),
     });
     expect(res.statusCode).toBe(403);
     expect(res.json().error.code).toBe('signup_closed');
-    const meta = await app.inject({ url: '/macro/v1/meta' });
+    const meta = await app.inject({ url: '/v1/meta' });
     expect(meta.json().signup).toBe('invite');
   });
 
@@ -246,7 +238,7 @@ describe('self sign-up', () => {
       const email = uniqueEmail('signup');
       const res = await open.inject({
         method: 'POST',
-        url: '/macro/v1/auth/signup',
+        url: '/v1/auth/signup',
         payload: body(email.toUpperCase(), { display_name: 'New Person' }),
       });
       expect(res.statusCode).toBe(201);
@@ -254,7 +246,7 @@ describe('self sign-up', () => {
       expect(s.user).toMatchObject({ email, role: 'member', display_name: 'New Person' });
       expect(s.refresh_token).toBeTruthy();
 
-      const me = await open.inject({ url: '/macro/v1/me', headers: bearer(s.access_token) });
+      const me = await open.inject({ url: '/v1/me', headers: bearer(s.access_token) });
       expect(me.json<Me>().email).toBe(email);
       const again = await login(open, { id: s.user.id, email, password: PASSWORD });
       expect(again.statusCode).toBe(200);
@@ -263,7 +255,7 @@ describe('self sign-up', () => {
         [email],
       );
       expect(audit.rowCount).toBe(1);
-      const meta = await open.inject({ url: '/macro/v1/meta' });
+      const meta = await open.inject({ url: '/v1/meta' });
       expect(meta.json().signup).toBe('open');
     });
 
@@ -271,7 +263,7 @@ describe('self sign-up', () => {
       const user = await createUser();
       const res = await open.inject({
         method: 'POST',
-        url: '/macro/v1/auth/signup',
+        url: '/v1/auth/signup',
         payload: body(user.email),
       });
       expect(res.statusCode).toBe(409);
@@ -281,7 +273,7 @@ describe('self sign-up', () => {
     it('refuses a short password', async () => {
       const res = await open.inject({
         method: 'POST',
-        url: '/macro/v1/auth/signup',
+        url: '/v1/auth/signup',
         payload: body(uniqueEmail('short'), { password: 'short' }),
       });
       expect(res.statusCode).toBe(400);
@@ -290,7 +282,7 @@ describe('self sign-up', () => {
     it('web sign-up sets the refresh cookie, not a body token', async () => {
       const res = await open.inject({
         method: 'POST',
-        url: '/macro/v1/auth/signup',
+        url: '/v1/auth/signup',
         payload: body(uniqueEmail('web'), { client: 'web' }),
       });
       expect(res.statusCode).toBe(201);

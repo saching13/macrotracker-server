@@ -95,7 +95,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/meta": {
+    "/v1/meta": {
         parameters: {
             query?: never;
             header?: never;
@@ -134,7 +134,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/auth/signup": {
+    "/v1/auth/signup": {
         parameters: {
             query?: never;
             header?: never;
@@ -219,7 +219,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/auth/login": {
+    "/v1/auth/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -291,7 +291,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/auth/refresh": {
+    "/v1/auth/refresh": {
         parameters: {
             query?: never;
             header?: never;
@@ -354,7 +354,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/auth/logout": {
+    "/v1/auth/logout": {
         parameters: {
             query?: never;
             header?: never;
@@ -397,7 +397,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/auth/complete-link": {
+    "/v1/auth/complete-link": {
         parameters: {
             query?: never;
             header?: never;
@@ -479,7 +479,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/auth/change-password": {
+    "/v1/auth/change-password": {
         parameters: {
             query?: never;
             header?: never;
@@ -538,7 +538,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/me": {
+    "/v1/me": {
         parameters: {
             query?: never;
             header?: never;
@@ -609,7 +609,7 @@ export interface paths {
         };
         trace?: never;
     };
-    "/macro/v1/devices": {
+    "/v1/devices": {
         parameters: {
             query?: never;
             header?: never;
@@ -645,7 +645,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/devices/{id}": {
+    "/v1/devices/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -693,7 +693,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/tokens": {
+    "/v1/tokens": {
         parameters: {
             query?: never;
             header?: never;
@@ -769,7 +769,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/tokens/{id}": {
+    "/v1/tokens/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -814,7 +814,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/admin/users": {
+    "/v1/admin/users": {
         parameters: {
             query?: never;
             header?: never;
@@ -850,7 +850,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/admin/invites": {
+    "/v1/admin/invites": {
         parameters: {
             query?: never;
             header?: never;
@@ -911,7 +911,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/admin/users/{id}/reset-link": {
+    "/v1/admin/users/{id}/reset-link": {
         parameters: {
             query?: never;
             header?: never;
@@ -961,7 +961,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/admin/users/{id}": {
+    "/v1/admin/users/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1060,7 +1060,7 @@ export interface paths {
         };
         trace?: never;
     };
-    "/macro/v1/admin/audit": {
+    "/v1/admin/audit": {
         parameters: {
             query?: never;
             header?: never;
@@ -2769,7 +2769,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/connections": {
+    "/v1/connections": {
         parameters: {
             query?: never;
             header?: never;
@@ -2805,7 +2805,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/macro/v1/connections/{id}": {
+    "/v1/connections/{id}": {
         parameters: {
             query?: never;
             header?: never;
