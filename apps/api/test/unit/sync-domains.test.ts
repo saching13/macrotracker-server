@@ -2,7 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { defineSyncDomain, MACRO_SYNC, SYNC_TABLES, syncRowSchemas } from '@macrotracker/shared';
 import { describe, expect, it } from 'vitest';
 import * as s from '../../src/db/schema.js';
-import { MACRO_DOMAIN, Rejection, SYNC_DOMAINS, syncDomain, validateRow } from '../../src/services/sync.js';
+import {
+  disjoint,
+  MACRO_DOMAIN,
+  Rejection,
+  SYNC_DOMAINS,
+  syncDomain,
+  validateRow,
+} from '../../src/services/sync.js';
 import { sampleRow } from '../fixtures/sync-rows.js';
 
 const probeDef = defineSyncDomain({
@@ -19,6 +26,12 @@ describe('sync domain registry', () => {
     expect(SYNC_DOMAINS.map((d) => d.def.name)).toEqual(['macro']);
     expect(MACRO_DOMAIN.def).toBe(MACRO_SYNC);
     expect([...MACRO_DOMAIN.specs.keys()]).toEqual(SYNC_TABLES);
+  });
+
+  it('refuses domains that repeat a name or share a table', () => {
+    expect(() => disjoint([MACRO_DOMAIN, PROBE])).toThrow(/weight_entries is in both macro and probe/);
+    expect(() => disjoint([PROBE, PROBE])).toThrow(/registered twice/);
+    expect(disjoint([MACRO_DOMAIN])).toEqual([MACRO_DOMAIN]);
   });
 
   it('validates rows only for the domain’s tables', () => {

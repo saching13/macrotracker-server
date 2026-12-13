@@ -228,6 +228,7 @@ describe('MCP', () => {
     const res = await main.app.inject({ method: 'POST', url: '/macro/mcp', payload: {} });
     expect(res.statusCode).toBe(401);
     expect((await main.app.inject({ method: 'GET', url: '/macro/mcp' })).statusCode).toBe(405);
+    expect((await main.app.inject({ method: 'GET', url: '/mcp' })).statusCode).toBe(405);
     const off = await testApp({ MCP_ENABLED: 'false' });
     expect((await off.inject({ method: 'POST', url: '/macro/mcp', payload: {} })).statusCode).toBe(404);
   });

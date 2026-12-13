@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { engine, type Scope } from '@macrotracker/shared';
 import { displayToKg } from '@macrotracker/shared/units';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { AppError } from '../errors.js';
@@ -479,21 +479,26 @@ function buildServer(
  * an agent may do (mcp:read / mcp:write / mcp:destroy), within the server's
  * MCP_*_ENABLED flags; tools the caller can't use aren't listed at all.
  */
+export const MCP_PATH = '/macro/mcp';
+/** Where MCP lived before the /macro prefix; kept so existing connectors keep working. */
+export const LEGACY_MCP_PATH = '/mcp';
+
 export const mcpRoutes: FastifyPluginAsync<{ config: Config }> = async (app, { config }) => {
   if (!config.MCP_ENABLED) return;
   // Tells connectors where to sign in (MCP authorization spec, RFC 9728).
-  app.addHook('onSend', async (_req, reply) => {
+  app.addHook('onSend', async (req, reply) => {
     if (reply.statusCode === 401) {
+      const path = req.url.startsWith(LEGACY_MCP_PATH) ? LEGACY_MCP_PATH : MCP_PATH;
       reply.header(
         'www-authenticate',
-        `Bearer resource_metadata="${config.PUBLIC_URL}/.well-known/oauth-protected-resource/macro/mcp"`,
+        `Bearer resource_metadata="${config.PUBLIC_URL}/.well-known/oauth-protected-resource${path}"`,
       );
     }
   });
   const data = new DataService(app.deps.db);
   const library = new LibraryService(app.deps.db);
 
-  app.post('/macro/mcp', { preHandler: app.requireAuth(), schema: { hide: true } }, async (req, reply) => {
+  const handle = async (req: FastifyRequest, reply: FastifyReply) => {
     const auth = authOf(req);
     const can = allowed(auth, config);
     if (!can.read && !can.write) {
@@ -512,20 +517,24 @@ export const mcpRoutes: FastifyPluginAsync<{ config: Config }> = async (app, { c
     });
     await server.connect(transport);
     await transport.handleRequest(req.raw, reply.raw, req.body);
-  });
+  };
+  for (const url of [MCP_PATH, LEGACY_MCP_PATH]) {
+    app.post(url, { preHandler: app.requireAuth(), schema: { hide: true } }, handle);
+  }
 
   // Stateless: no server-initiated streams and no sessions to end.
   const notAllowed = { error: { code: 'method_not_allowed', message: 'Use POST', request_id: '' } };
   for (const method of ['GET', 'DELETE'] as const) {
-    app.route({
-      method,
-      url: '/macro/mcp',
-      schema: { hide: true },
-      handler: async (req, reply) =>
-        reply
-          .status(405)
-          .header('allow', 'POST')
-          .send({ error: { ...notAllowed.error, request_id: req.id } }),
-    });
+    for (const url of [MCP_PATH, LEGACY_MCP_PATH])
+      app.route({
+        method,
+        url,
+        schema: { hide: true },
+        handler: async (req, reply) =>
+          reply
+            .status(405)
+            .header('allow', 'POST')
+            .send({ error: { ...notAllowed.error, request_id: req.id } }),
+      });
   }
 };

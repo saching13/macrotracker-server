@@ -118,13 +118,13 @@ restore-drill:
 # ── Mobile app (apps/mobile) ──
 
 # Metro for development builds. Phones load the bundle from this machine, so
-# the port is published on all interfaces and Metro advertises MOBILE_HOST
+# the port is published on MOBILE_HOST only and Metro advertises MOBILE_HOST
 # (default: this machine's tailnet IPv4, else its first LAN address) instead
 # of the container's own address.
 mobile-dev: install
 	host="$(MOBILE_HOST)"; host="$${host:-$$(tailscale ip -4 2>/dev/null | head -1)}"; \
 	host="$${host:-$$(hostname -I | awk '{print $$1}')}"; echo "Metro at http://$$host:8081"; \
-	$(TEST) run --rm -p 8081:8081 -e REACT_NATIVE_PACKAGER_HOSTNAME="$$host" -e EXPO_NO_TELEMETRY=1 \
+	$(TEST) run --rm -p "$$host:8081:8081" -e REACT_NATIVE_PACKAGER_HOSTNAME="$$host" -e EXPO_NO_TELEMETRY=1 \
 	  node sh -c 'cd apps/mobile && pnpm exec expo start --dev-client --host lan --port 8081'
 
 mobile-export: install
@@ -150,7 +150,8 @@ mobile-apk-dev: install mobile-android-image
 	@echo "APK: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
 
 # A signed release build. The keystore stays outside the repo and is mounted
-# read-only; the passwords come from the environment, never the command line:
+# read-only; the passwords reach Gradle as ORG_GRADLE_PROJECT_* environment
+# variables (`env` execs Gradle at once), never as -P arguments:
 #   MT_KEYSTORE=~/keys/mt-release.jks MT_KEY_ALIAS=mt \
 #   MT_KEYSTORE_PASSWORD=… MT_KEY_PASSWORD=… make mobile-apk
 mobile-apk: install mobile-android-image
@@ -159,11 +160,12 @@ mobile-apk: install mobile-android-image
 	  (echo "set MT_KEYSTORE_PASSWORD, MT_KEY_ALIAS and MT_KEY_PASSWORD" && exit 2)
 	$(ANDROID_RUN) -v "$(abspath $(MT_KEYSTORE))":/keystore/release.jks:ro \
 	  -e MT_KEYSTORE_PASSWORD -e MT_KEY_ALIAS -e MT_KEY_PASSWORD $(ANDROID_IMAGE) sh -c \
-	  'node_modules/.bin/expo prebuild --platform android --no-install && cd android && ./gradlew --no-daemon assembleRelease \
-	    -Pandroid.injected.signing.store.file=/keystore/release.jks \
-	    -Pandroid.injected.signing.store.password="$$MT_KEYSTORE_PASSWORD" \
-	    -Pandroid.injected.signing.key.alias="$$MT_KEY_ALIAS" \
-	    -Pandroid.injected.signing.key.password="$$MT_KEY_PASSWORD"'
+	  'node_modules/.bin/expo prebuild --platform android --no-install && cd android && \
+	    exec env "ORG_GRADLE_PROJECT_android.injected.signing.store.password=$$MT_KEYSTORE_PASSWORD" \
+	      "ORG_GRADLE_PROJECT_android.injected.signing.key.password=$$MT_KEY_PASSWORD" \
+	      ./gradlew --no-daemon assembleRelease \
+	      -Pandroid.injected.signing.store.file=/keystore/release.jks \
+	      -Pandroid.injected.signing.key.alias="$$MT_KEY_ALIAS"'
 	@echo "APK: apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
 
 # iOS builds need Xcode, so this runs on the Mac host: the one exception to

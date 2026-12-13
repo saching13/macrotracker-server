@@ -6,7 +6,13 @@ describe('normalizeServerUrl', () => {
   it('defaults to plain HTTP for tailnet and LAN addresses', () => {
     expect(normalizeServerUrl(' 100.64.0.7:8080/ ')).toBe('http://100.64.0.7:8080');
     expect(normalizeServerUrl('HTTPS://mt.example.ts.net')).toBe('https://mt.example.ts.net');
-    expect(normalizeServerUrl('http://nas.lan/macro/')).toBe('http://nas.lan/macro');
+    expect(normalizeServerUrl('http://nas.lan/mt/')).toBe('http://nas.lan/mt');
+  });
+
+  it('drops an API prefix the app adds itself', () => {
+    expect(normalizeServerUrl('http://nas.lan/macro/')).toBe('http://nas.lan');
+    expect(normalizeServerUrl('nas.lan:8080/mt/fitness/v1')).toBe('http://nas.lan:8080/mt');
+    expect(normalizeServerUrl('http://nas.lan/v1')).toBe('http://nas.lan');
   });
 
   it('rejects what is not an http(s) URL', () => {

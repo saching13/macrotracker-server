@@ -137,7 +137,23 @@ export const MACRO_DOMAIN: SyncDomain<SyncTable> = syncDomain(
 );
 
 /** Every sync domain, each served at `/{name}/v1/sync/*`. A table belongs to one domain. */
-export const SYNC_DOMAINS: readonly SyncDomain[] = [MACRO_DOMAIN];
+export const SYNC_DOMAINS: readonly SyncDomain[] = disjoint([MACRO_DOMAIN]);
+
+/** Domain names and tables must not repeat: each domain's status, pull and bootstrap see only its own rows. */
+export function disjoint(domains: readonly SyncDomain[]): readonly SyncDomain[] {
+  const names = new Set<string>();
+  const tables = new Map<string, string>();
+  for (const d of domains) {
+    if (names.has(d.def.name)) throw new Error(`Sync domain ${d.def.name} is registered twice`);
+    names.add(d.def.name);
+    for (const table of d.specs.keys()) {
+      const owner = tables.get(table);
+      if (owner) throw new Error(`Sync table ${table} is in both ${owner} and ${d.def.name}`);
+      tables.set(table, d.def.name);
+    }
+  }
+  return domains;
+}
 
 type DbRow = Record<string, unknown>;
 
@@ -541,10 +557,13 @@ export class SyncService<T extends string = SyncTable> {
         }
         all.sort((a, b) => a.rev - b.rev);
         const changes = all.slice(0, limit) as SyncRowState<T>[];
+        const hasMore = all.length > limit;
         return {
           changes,
-          next: changes.at(-1)?.rev ?? since,
-          has_more: all.length > limit,
+          // Caught up: jump to the account's rev (same snapshot), past other domains' writes,
+          // so an app comparing status.rev with its cursor doesn't pull again for nothing.
+          next: hasMore ? changes.at(-1)!.rev : rev,
+          has_more: hasMore,
           server_now: now.toISOString(),
         };
       },

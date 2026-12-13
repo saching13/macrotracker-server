@@ -44,7 +44,7 @@ const configSchema = z.object({
     .default(5 * 1024 * 1024),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
 
-  /** The MCP endpoint (/mcp) for AI agents, with personal access tokens. */
+  /** The MCP endpoint (/macro/mcp; /mcp still works) for AI agents, with personal access tokens. */
   MCP_ENABLED: flag(true),
   /** Lets agents log and edit (tokens also need mcp:write). */
   MCP_WRITE_ENABLED: flag(true),

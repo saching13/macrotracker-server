@@ -96,7 +96,8 @@ describe('sync domains', () => {
     // Only a macro table has rows: macro isn't empty, probe is.
     expect(await d.macro.status()).toMatchObject({ rev: 1, empty: false, schema: SYNC_SCHEMA });
     expect(await d.probe.status()).toMatchObject({ rev: 1, empty: true, schema: { min: 1, max: 1 } });
-    expect(await d.probe.pull()).toMatchObject({ changes: [], next: 0, has_more: false });
+    // The cursor still moves to the account's rev, so status.rev == cursor means caught up.
+    expect(await d.probe.pull()).toMatchObject({ changes: [], next: 1, has_more: false });
 
     // A probe write takes the account's next rev.
     const weight = sampleRow('weight_entries');
@@ -121,7 +122,7 @@ describe('sync domains', () => {
 
     // Another macro-only write: the probe's pull after it skips the gap.
     await d.macro.push('foods', sampleRow('foods'), SYNC_SCHEMA.max);
-    expect(await d.probe.pull(2)).toMatchObject({ changes: [], next: 2, has_more: false });
+    expect(await d.probe.pull(2)).toMatchObject({ changes: [], next: 3, has_more: false });
     expect((await d.probe.status()).rev).toBe(3);
   });
 

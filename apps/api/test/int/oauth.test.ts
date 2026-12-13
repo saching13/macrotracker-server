@@ -89,6 +89,14 @@ describe('OAuth for MCP connectors', () => {
     expect(res.headers['www-authenticate']).toBe(
       `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource/macro/mcp"`,
     );
+    // Connectors set up before the /macro prefix keep working.
+    const legacy = (await app.inject({ url: '/.well-known/oauth-protected-resource/mcp' })).json();
+    expect(legacy).toMatchObject({ resource: `${BASE}/mcp`, authorization_servers: [BASE] });
+    const old = await app.inject({ method: 'POST', url: '/mcp', payload: {} });
+    expect(old.statusCode).toBe(401);
+    expect(old.headers['www-authenticate']).toBe(
+      `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource/mcp"`,
+    );
     const page = await app.inject({ url: '/oauth/authorize?client_id=x' });
     expect(page.headers['content-type']).toContain('text/html');
   });
