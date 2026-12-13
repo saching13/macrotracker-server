@@ -3704,7 +3704,7 @@
             }
           },
           "aliases": {
-            "maxItems": 50,
+            "maxItems": 200,
             "type": "array",
             "items": {
               "type": "string",
@@ -4208,7 +4208,7 @@
           },
           "exercises": {
             "default": [],
-            "maxItems": 50,
+            "maxItems": 30,
             "type": "array",
             "items": {
               "type": "object",
@@ -4318,7 +4318,7 @@
                 },
                 "sets": {
                   "default": [],
-                  "maxItems": 50,
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -4470,7 +4470,7 @@
           },
           "exercises": {
             "default": [],
-            "maxItems": 50,
+            "maxItems": 30,
             "type": "array",
             "items": {
               "type": "object",
@@ -4580,7 +4580,7 @@
                 },
                 "sets": {
                   "default": [],
-                  "maxItems": 50,
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -5259,7 +5259,7 @@
           },
           "exercises": {
             "default": [],
-            "maxItems": 50,
+            "maxItems": 30,
             "type": "array",
             "items": {
               "type": "object",
@@ -5313,7 +5313,7 @@
                 },
                 "sets": {
                   "default": [],
-                  "maxItems": 50,
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -5470,7 +5470,7 @@
         "type": "object",
         "properties": {
           "exercises": {
-            "maxItems": 50,
+            "maxItems": 30,
             "type": "array",
             "items": {
               "type": "object",
@@ -5524,7 +5524,7 @@
                 },
                 "sets": {
                   "default": [],
-                  "maxItems": 50,
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -10169,7 +10169,7 @@
             }
           },
           "aliases": {
-            "maxItems": 50,
+            "maxItems": 200,
             "type": "array",
             "items": {
               "type": "string",
@@ -10684,7 +10684,7 @@
           },
           "exercises": {
             "default": [],
-            "maxItems": 50,
+            "maxItems": 30,
             "type": "array",
             "items": {
               "type": "object",
@@ -10795,7 +10795,7 @@
                 },
                 "sets": {
                   "default": [],
-                  "maxItems": 50,
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -10952,7 +10952,7 @@
           },
           "exercises": {
             "default": [],
-            "maxItems": 50,
+            "maxItems": 30,
             "type": "array",
             "items": {
               "type": "object",
@@ -11063,7 +11063,7 @@
                 },
                 "sets": {
                   "default": [],
-                  "maxItems": 50,
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11754,7 +11754,7 @@
           },
           "exercises": {
             "default": [],
-            "maxItems": 50,
+            "maxItems": 30,
             "type": "array",
             "items": {
               "type": "object",
@@ -11808,7 +11808,7 @@
                 },
                 "sets": {
                   "default": [],
-                  "maxItems": 50,
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11970,7 +11970,7 @@
         "type": "object",
         "properties": {
           "exercises": {
-            "maxItems": 50,
+            "maxItems": 30,
             "type": "array",
             "items": {
               "type": "object",
@@ -12024,7 +12024,7 @@
                 },
                 "sets": {
                   "default": [],
-                  "maxItems": 50,
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "object",
