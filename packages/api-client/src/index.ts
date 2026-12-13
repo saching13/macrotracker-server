@@ -1,7 +1,7 @@
 import createClient, { type Client, type Middleware } from 'openapi-fetch';
 import type { components, paths } from './schema';
 
-export type { components, paths };
+export type { components, Middleware, paths };
 export type Schemas = components['schemas'];
 export type Session = Schemas['Session'];
 export type ApiClient = Client<paths>;
@@ -18,16 +18,45 @@ export interface ApiClientOptions {
   fetch?: (request: Request) => Promise<Response>;
   /** Browsers send the refresh cookie with `include`; apps leave it unset. */
   credentials?: 'include' | 'omit' | 'same-origin';
+  /**
+   * Called when the server rejects the access token the call carried (401,
+   * not a wrong password). Return a fresh token to resend the call once, or
+   * null to report the 401. Only calls without a body are resent (GET,
+   * DELETE and sign-out: a body can't be sent twice); others refresh and
+   * report the 401. A resent call keeps its request id and abort signal.
+   */
+  onUnauthorized?: () => Promise<string | null | undefined>;
 }
 
 /** Calls that authenticate by themselves (password, link, refresh token). */
 const NO_BEARER = /\/auth\/(login|signup|refresh|complete-link)(?:[?#]|$)/;
+/** Sign-out has no body, so it can be resent: otherwise the device stays signed in on the server. */
+const LOGOUT = /\/auth\/logout(?:[?#]|$)/;
+
+function resendable(request: Request): boolean {
+  return (
+    request.method === 'GET' ||
+    request.method === 'DELETE' ||
+    (request.method === 'POST' && LOGOUT.test(request.url))
+  );
+}
+
+/** A 401 about the token, not about a password the user typed (`invalid_credentials`). */
+async function tokenRejected(response: Response): Promise<boolean> {
+  try {
+    const body = (await response.clone().json()) as { error?: { code?: string } };
+    return body?.error?.code !== 'invalid_credentials';
+  } catch {
+    return true;
+  }
+}
 
 /**
  * A typed client for the API. Plain fetch, Request and Headers only (no DOM,
  * cookies or `URL` parsing), so it runs unchanged on Hermes.
  */
 export function createApiClient(options: ApiClientOptions): ApiClient {
+  const doFetch = options.fetch ?? ((request: Request) => fetch(request));
   const client = createClient<paths>({
     baseUrl: options.baseUrl.replace(/\/+$/, ''),
     ...(options.fetch ? { fetch: options.fetch } : {}),
@@ -39,6 +68,25 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const token = await options.getAccessToken();
       if (token) request.headers.set('authorization', `Bearer ${token}`);
       return request;
+    },
+    async onResponse({ request, response }) {
+      const { onUnauthorized } = options;
+      if (!onUnauthorized || response.status !== 401 || NO_BEARER.test(request.url)) return response;
+      // Signed out: there was no token to refresh (getAccessToken already tried).
+      if (!request.headers.has('authorization')) return response;
+      if (!(await tokenRejected(response))) return response;
+      const token = await onUnauthorized();
+      if (!token || !resendable(request)) return response;
+      const headers = new Headers(request.headers);
+      headers.set('authorization', `Bearer ${token}`);
+      return doFetch(
+        new Request(request.url, {
+          method: request.method,
+          headers,
+          signal: request.signal,
+          ...(options.credentials ? { credentials: options.credentials } : {}),
+        }),
+      );
     },
   };
   client.use(auth);

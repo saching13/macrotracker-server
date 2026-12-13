@@ -5,7 +5,6 @@ apps/api/drizzle
 openapi.json
 fixtures/engine
 fixtures/sync
-apps/web/src/api/schema.d.ts
 apps/api/web
 packages/api-client/src/schema.d.ts
 apps/web/src/tokens.css

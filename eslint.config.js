@@ -10,7 +10,6 @@ export default tseslint.config(
       '**/coverage/**',
       'apps/api/drizzle/**',
       'apps/api/web/**',
-      'apps/web/src/api/schema.d.ts',
       'packages/api-client/src/schema.d.ts',
       'apps/mobile/android/**',
       'apps/mobile/ios/**',
@@ -39,6 +38,11 @@ export default tseslint.config(
     files: ['apps/mobile/*.js'],
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
+    // Metro bundles assets through `require` (fonts, images).
+    files: ['apps/mobile/**/*.{ts,tsx}'],
+    rules: { '@typescript-eslint/no-require-imports': ['error', { allow: ['/assets/'] }] },
   },
   {
     files: ['apps/mobile/__tests__/**'],

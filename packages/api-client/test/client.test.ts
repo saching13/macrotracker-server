@@ -34,6 +34,102 @@ describe('createApiClient', () => {
   });
 });
 
+describe('onUnauthorized', () => {
+  function expiring(code = 'unauthorized') {
+    const seen: Request[] = [];
+    const fetch = async (request: Request) => {
+      seen.push(request);
+      const ok = request.headers.get('authorization') === 'Bearer fresh';
+      return new Response(JSON.stringify(ok ? { ok: true } : { error: { code } }), {
+        status: ok ? 200 : 401,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    return { seen, fetch };
+  }
+
+  it('retries a read once with the fresh token', async () => {
+    const { seen, fetch } = expiring();
+    let calls = 0;
+    const api = createApiClient({
+      baseUrl: 'http://h',
+      getAccessToken: () => 'stale',
+      onUnauthorized: async () => (calls++, 'fresh'),
+      fetch,
+    });
+    const { response } = await api.GET('/v1/me');
+    expect(response.status).toBe(200);
+    expect(calls).toBe(1);
+    expect(seen.map((r) => r.headers.get('authorization'))).toEqual(['Bearer stale', 'Bearer fresh']);
+  });
+
+  function client(fetch: (r: Request) => Promise<Response>, token: string | null = 'stale') {
+    const state = { calls: 0 };
+    const api = createApiClient({
+      baseUrl: 'http://h',
+      getAccessToken: () => token,
+      onUnauthorized: async () => (state.calls++, 'fresh'),
+      fetch,
+    });
+    return { api, state };
+  }
+
+  it('resends a DELETE, and sign-out so the device is really signed out', async () => {
+    const { seen, fetch } = expiring();
+    const { api, state } = client(fetch);
+    expect((await api.DELETE('/v1/devices/{id}', { params: { path: { id: 'd' } } })).response.status).toBe(
+      200,
+    );
+    expect((await api.POST('/v1/auth/logout')).response.status).toBe(200);
+    expect(state.calls).toBe(2);
+    expect(seen.map((r) => r.headers.get('authorization'))).toEqual([
+      'Bearer stale',
+      'Bearer fresh',
+      'Bearer stale',
+      'Bearer fresh',
+    ]);
+  });
+
+  it('refreshes but reports a failed write instead of resending it', async () => {
+    const { seen, fetch } = expiring();
+    const { api, state } = client(fetch);
+    const { response } = await api.POST('/v1/tokens', { body: { name: 't', scopes: [] } as never });
+    expect(response.status).toBe(401);
+    expect(state.calls).toBe(1);
+    expect(seen).toHaveLength(1);
+  });
+
+  it('does not refresh for a wrong password or a signed-out call', async () => {
+    const wrong = expiring('invalid_credentials');
+    const a = client(wrong.fetch);
+    const res = await a.api.POST('/v1/auth/change-password', {
+      body: { current_password: 'x', new_password: 'y' } as never,
+    });
+    expect(res.response.status).toBe(401);
+    expect(a.state.calls).toBe(0);
+
+    const out = expiring();
+    const b = client(out.fetch, null);
+    expect((await b.api.GET('/v1/me')).response.status).toBe(401);
+    expect(b.state.calls).toBe(0);
+    expect(out.seen).toHaveLength(1);
+  });
+
+  it('leaves calls that authenticate themselves alone', async () => {
+    const { seen, fetch } = expiring();
+    let calls = 0;
+    const api = createApiClient({
+      baseUrl: 'http://h',
+      getAccessToken: () => 'stale',
+      onUnauthorized: async () => (calls++, 'fresh'),
+      fetch,
+    });
+    await api.POST('/v1/auth/refresh', { body: {} });
+    expect(calls).toBe(0);
+    expect(seen).toHaveLength(1);
+  });
+});
+
 describe('unwrap', () => {
   it('throws the server error as an ApiError', async () => {
     const { fetch } = recorder(401, {

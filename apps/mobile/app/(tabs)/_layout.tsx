@@ -37,7 +37,10 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.label,
         tabBarInactiveTintColor: colors.secondaryLabel,
-        tabBarLabelStyle: { fontSize: typography.caption.fontSize },
+        tabBarLabelStyle: {
+          fontFamily: typography.caption.fontFamily,
+          fontSize: typography.caption.fontSize,
+        },
         tabBarBackground: () => <TabBarBackground />,
         tabBarStyle: {
           position: 'absolute',

@@ -10,8 +10,10 @@ RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
+COPY packages/api-client/package.json packages/api-client/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY packages/shared packages/shared
+COPY packages/api-client packages/api-client
 COPY apps/api apps/api
 COPY apps/web apps/web
 COPY openapi.json ./
