@@ -21,9 +21,8 @@ overrides:
 
 # @react-native/jest-preset requires react-native without declaring it, so it
 # would resolve through pnpm's hidden hoisting, which may pick a variant other
-# than the mobile app's (the API's drizzle-orm picks up the app's expo-sqlite,
-# and with it React Native, as optional peers). Declaring the peer links the
-# app's own.
+# than the mobile app's. Declaring the peer links the app's own. (drizzle-orm's
+# mobile-only optional peers are dropped in .pnpmfile.cjs.)
 packageExtensions:
   '@react-native/jest-preset':
     peerDependencies:
