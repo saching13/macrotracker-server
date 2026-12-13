@@ -189,6 +189,23 @@ The workout app's backend (`/fitness/v1`; off with `FITNESS_ENABLED=false`). The
   `unchanged: true` while it still matches.
 - **Export**: `GET /fitness/v1/export`, every fitness row as JSON (signed-in sessions only). Deleting an account
   removes its fitness data too.
+- **Statistics**: exercise history, records and charts (`exercises/:id/{history,records,chart,strength-level}`),
+  `records`, `stats/{overview,trend,muscles/sets,muscles/distribution,main-exercises,muscles/recovery,report}`,
+  `calendar` and `summary` (training joined with the diary). Workouts come back with the PRs they set, and feed cards
+  with volume and a PR count. Everything is derived from the sets on each request (records are never stored), by the
+  pure functions in `packages/shared/src/fitness` (`stats.ts`, `analytics.ts`, `strength.ts`) that the apps also use
+  offline. Warm-ups never count; volume is load × reps (body weight added for bodyweight exercises); e1RM is Epley's,
+  for 1–12 reps; days, weeks, months and years are each workout's local date.
+
+#### Fitness statistics fixtures
+
+`fixtures/fitness/stats/input.json` is a hand-made history; `expected.json` holds the statistics' outputs for it,
+pinned by `packages/shared/test/fitness-golden.test.ts`. After a deliberate change to the statistics, regenerate the
+outputs and commit the reviewed diff with the change:
+
+```bash
+make golden-fitness
+```
 
 ### Shared recipe library
 

@@ -4,8 +4,15 @@ import {
   FITNESS_TABLES,
   fitnessRowId,
   hasMeasurementValue,
+  personalRecords,
   previousSets,
+  statsContext,
+  workoutTotals,
   type BodyMeasurement,
+  type BodyWeight,
+  type LoggedWorkout,
+  type StatsContext,
+  type WeekStart,
   type CatalogExercise,
   type CreateExerciseBody,
   type CreateRoutineBody,
@@ -52,8 +59,10 @@ import { z } from 'zod';
 import { withContext, type Db, type Tx } from '../db/client.js';
 import * as s from '../db/schema.js';
 import { AppError, badRequest, conflict } from '../errors.js';
+import { DataService } from './data.js';
 import { live } from './engine.js';
 import type { FitnessCatalog } from './fitness-catalog.js';
+import { bodyWeights, loadLoggedWorkouts, scheduleWeekStart } from './fitness-load.js';
 import { FITNESS_DOMAIN, SyncService, wireRow, type ServerWrite, type SyncActor } from './sync.js';
 
 /** The most aliases an exercise keeps of its own (the synced row's limit). */
@@ -99,14 +108,14 @@ const normalize = (x: string) =>
 /** A timestamp column compared as an instant (they're stored as ISO text, offsets kept). */
 const instant = (col: PgColumn) => sql`(${col})::timestamptz`;
 
-function encodeCursor(w: Pick<WorkoutRow, 'localDate' | 'startedAt' | 'id'>): string {
+export function encodeCursor(w: Pick<WorkoutRow, 'localDate' | 'startedAt' | 'id'>): string {
   return Buffer.from(JSON.stringify([w.localDate, w.startedAt, w.id])).toString('base64url');
 }
 
 /** What a cursor holds: the last card's local date, start and id (a real date and instant, so the SQL casts can't fail). */
 const cursorFields = z.tuple([z.iso.date(), z.iso.datetime({ offset: true }), fitnessRowId]);
 
-function decodeCursor(cursor: string): { localDate: string; startedAt: string; id: string } {
+export function decodeCursor(cursor: string): { localDate: string; startedAt: string; id: string } {
   let v: unknown;
   try {
     v = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
@@ -132,6 +141,8 @@ const durationOf = (w: Pick<WorkoutRow, 'startedAt' | 'endedAt'>) =>
  */
 export class FitnessDataService {
   private readonly sync: SyncService<FitnessTable>;
+  /** The macro diary: body weight (for bodyweight volume) lives in its `weights` table. */
+  readonly macro: DataService;
 
   constructor(
     private readonly db: Db,
@@ -139,9 +150,11 @@ export class FitnessDataService {
     private readonly clock: () => Date = () => new Date(),
   ) {
     this.sync = new SyncService<FitnessTable>(db, clock, FITNESS_DOMAIN);
+    this.macro = new DataService(db, clock);
   }
 
-  private read<T>(actor: SyncActor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  /** Reads run in one snapshot, as the account (row-level security applies). */
+  read<T>(actor: SyncActor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return withContext(this.db, { userId: actor.userId }, fn, { isolationLevel: 'repeatable read' });
   }
 
@@ -157,6 +170,30 @@ export class FitnessDataService {
     // The catalog is read once, on its own connection: not while holding the lock.
     await this.catalog.get(actor.userId);
     return this.sync.writeWith(actor, build);
+  }
+
+  /**
+   * The statistics context for workouts: their exercises from the library,
+   * the account's weigh-ins and week start. `weights` come from the macro
+   * DataService, read before the snapshot opens (it runs its own).
+   */
+  async statsContextFor(
+    tx: Tx,
+    userId: string,
+    workouts: readonly LoggedWorkout[],
+    weights: BodyWeight[],
+    weekStart?: WeekStart,
+  ): Promise<{ ctx: StatsContext; library: Map<string, FitExercise> }> {
+    const ids = [...new Set(workouts.flatMap((w) => w.exercises.map((e) => e.exercise_id)))];
+    const library = await this.library(tx, userId, ids);
+    return {
+      library,
+      ctx: statsContext({
+        exercises: library,
+        body_weights: weights,
+        week_start: weekStart ?? (await scheduleWeekStart(tx, userId)),
+      }),
+    };
   }
 
   /** Every live fitness row, by table, in wire form; one snapshot. */
@@ -234,7 +271,7 @@ export class FitnessDataService {
   }
 
   /** The catalog and the account's rows, merged; archived ones included. */
-  private async library(tx: Tx, userId: string, ids?: string[]): Promise<Map<string, FitExercise>> {
+  async library(tx: Tx, userId: string, ids?: string[]): Promise<Map<string, FitExercise>> {
     const { exercises, byId } = await this.catalog.get(userId);
     if (ids?.length === 0) return new Map();
     const rows = await tx
@@ -761,6 +798,7 @@ export class FitnessDataService {
   async workouts(actor: SyncActor, q: WorkoutQuery): Promise<WorkoutFeed> {
     const after = q.cursor ? decodeCursor(q.cursor) : null;
     const w = s.fitWorkouts;
+    const weights = await bodyWeights(this.macro, actor);
     return this.read(actor, async (tx) => {
       const rows = await tx
         .select()
@@ -783,7 +821,11 @@ export class FitnessDataService {
         ids.length === 0
           ? []
           : await tx
-              .select({ id: s.fitWorkoutExercises.id, workoutId: s.fitWorkoutExercises.workoutId })
+              .select({
+                id: s.fitWorkoutExercises.id,
+                workoutId: s.fitWorkoutExercises.workoutId,
+                exerciseId: s.fitWorkoutExercises.exerciseId,
+              })
               .from(s.fitWorkoutExercises)
               .where(
                 and(live(s.fitWorkoutExercises, actor.userId), inArray(s.fitWorkoutExercises.workoutId, ids)),
@@ -805,9 +847,26 @@ export class FitnessDataService {
               )
               .groupBy(s.fitWorkoutSets.workoutExerciseId);
       const setsOf = new Map(setCounts.map((c) => [c.exerciseId, c.n]));
+
+      // Volume and PRs: the page's workouts plus every earlier one with their exercises.
+      const latest = page.reduce<string | null>(
+        (m, r) => (m === null || Date.parse(r.startedAt) > Date.parse(m) ? r.startedAt : m),
+        null,
+      );
+      const history =
+        latest === null
+          ? []
+          : await loadLoggedWorkouts(tx, actor.userId, {
+              exerciseIds: [...new Set(exercises.map((e) => e.exerciseId))],
+              until: latest,
+            });
+      const { ctx } = await this.statsContextFor(tx, actor.userId, history, weights);
+      const prs = personalRecords(history, ctx);
+      const logged = new Map(history.map((h) => [h.id, h]));
       return {
         workouts: page.map((r) => {
           const mine = exercises.filter((e) => e.workoutId === r.id);
+          const full = logged.get(r.id);
           return {
             id: r.id,
             routine_id: r.routineId,
@@ -818,6 +877,8 @@ export class FitnessDataService {
             duration_s: durationOf(r),
             exercise_count: mine.length,
             set_count: mine.reduce((n, e) => n + (setsOf.get(e.id) ?? 0), 0),
+            volume_kg: full ? workoutTotals(full, ctx).volume_kg : 0,
+            pr_count: prs.get(r.id)?.length ?? 0,
           };
         }),
         next_cursor: rows.length > q.limit ? encodeCursor(page.at(-1)!) : null,
@@ -896,6 +957,7 @@ export class FitnessDataService {
 
   async workout(actor: SyncActor, id: string): Promise<Workout> {
     const userId = actor.userId;
+    const weights = await bodyWeights(this.macro, actor);
     const out = await this.read(actor, async (tx) => {
       const w = await this.workoutRow(tx, userId, id);
       if (!w) return null;
@@ -936,9 +998,16 @@ export class FitnessDataService {
       const current = this.statWorkout(w, exercises, sets);
       const previous = previousSets(current, history);
 
+      // Records: this workout against every earlier one with its exercises (derived, never stored).
+      const logged = await loadLoggedWorkouts(tx, userId, { exerciseIds: exIds, until: w.startedAt });
+      const { ctx } = await this.statsContextFor(tx, userId, logged, weights);
+      const self = logged.find((l) => l.id === id);
+
       return {
-        ...(wire('fit_workouts', w) as Omit<Workout, 'exercises' | 'duration_s'>),
+        ...(wire('fit_workouts', w) as Omit<Workout, 'exercises' | 'duration_s' | 'volume_kg' | 'prs'>),
         duration_s: durationOf(w),
+        volume_kg: self ? workoutTotals(self, ctx).volume_kg : 0,
+        prs: personalRecords(logged, ctx).get(id) ?? [],
         exercises: current.rows.map((e, i) => ({
           ...(without(wire('fit_workout_exercises', e), 'workout_id') as Omit<
             Workout['exercises'][number],

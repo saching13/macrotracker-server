@@ -671,6 +671,9 @@ describe('fitness workouts', () => {
       duration_s: null,
       exercise_count: 1,
       set_count: 2,
+      // 60 × 5 each time: the same weight is no record.
+      volume_kg: 300,
+      pr_count: 0,
     });
     const range = (await call(headers, 'GET', '/workouts?from=2026-10-02&to=2026-10-04')).json<WorkoutFeed>();
     expect(range.workouts.map((w) => w.id)).toEqual([ids[3], ids[2], ids[1]]);

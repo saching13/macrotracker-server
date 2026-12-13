@@ -4,9 +4,11 @@ import { authOf } from '../../plugins/auth.js';
 import { audit } from '../../services/audit.js';
 import { FitnessCatalog } from '../../services/fitness-catalog.js';
 import { FitnessDataService } from '../../services/fitness-data.js';
+import { FitnessStatsService } from '../../services/fitness-stats.js';
 import { bodyRoutes } from './body.js';
 import { exerciseRoutes } from './exercises.js';
 import { routineRoutes } from './routines.js';
+import { statsRoutes } from './stats.js';
 import { workoutRoutes } from './workouts.js';
 
 /**
@@ -22,6 +24,7 @@ export const fitnessRoutes: FastifyPluginAsyncZod = async (app) => {
   routineRoutes(app, { data });
   workoutRoutes(app, { data });
   bodyRoutes(app, { data });
+  statsRoutes(app, { stats: new FitnessStatsService(data) });
 
   app.get(
     '/catalog',
