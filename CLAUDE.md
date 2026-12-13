@@ -36,7 +36,9 @@ service (`make mobile-dev`).
   `.optional()` there so older apps don't wipe it. Bump `SYNC_SCHEMA` when the app's schema version changes. Every
   write to a synced table (sync, and later web/MCP) goes through `services/sync.ts` so it takes the account's next
   `rev` under the counter lock; never write those tables directly. Server-side writes (web, MCP) use
-  `SyncService.write`, from `services/data.ts`; reads there filter tombstones with `live()`. Synced tables belong to
+  `SyncService.write`, from `services/data.ts`; reads there filter tombstones with `live()`. A write that depends on
+  what's stored (children to replace, ids to check) uses `SyncService.writeWith`, which runs its reads and writes in
+  one transaction under the counter lock (`services/fitness-data.ts` does this for every write). Synced tables belong to
   one sync domain (`MACRO_SYNC` in `packages/shared/src/sync/domain.ts`, `SYNC_DOMAINS` in `services/sync.ts`), served
   at `/{domain}/v1/sync/*`; each domain has its own `SYNC_SCHEMA`, and all share the account's one `rev`.
 - **Diary entries snapshot their macros** when logged or re-measured (`foodMacros` / `recipeMacros` in

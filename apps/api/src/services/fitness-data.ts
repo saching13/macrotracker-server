@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import {
   FITNESS_SYNC_SCHEMA,
   FITNESS_TABLES,
+  fitnessRowId,
+  hasMeasurementValue,
   previousSets,
   type BodyMeasurement,
   type CatalogExercise,
@@ -46,12 +48,16 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 import { withContext, type Db, type Tx } from '../db/client.js';
 import * as s from '../db/schema.js';
 import { AppError, badRequest, conflict } from '../errors.js';
 import { live } from './engine.js';
 import type { FitnessCatalog } from './fitness-catalog.js';
 import { FITNESS_DOMAIN, SyncService, wireRow, type ServerWrite, type SyncActor } from './sync.js';
+
+/** The most aliases an exercise keeps of its own (the synced row's limit). */
+const MAX_OWN_ALIASES = 50;
 
 type Write = ServerWrite<FitnessTable>;
 type Wire = Record<string, unknown>;
@@ -97,22 +103,20 @@ function encodeCursor(w: Pick<WorkoutRow, 'localDate' | 'startedAt' | 'id'>): st
   return Buffer.from(JSON.stringify([w.localDate, w.startedAt, w.id])).toString('base64url');
 }
 
+/** What a cursor holds: the last card's local date, start and id (a real date and instant, so the SQL casts can't fail). */
+const cursorFields = z.tuple([z.iso.date(), z.iso.datetime({ offset: true }), fitnessRowId]);
+
 function decodeCursor(cursor: string): { localDate: string; startedAt: string; id: string } {
+  let v: unknown;
   try {
-    const v = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as unknown;
-    if (
-      Array.isArray(v) &&
-      v.length === 3 &&
-      v.every((x) => typeof x === 'string') &&
-      /^\d{4}-\d{2}-\d{2}$/.test(v[0] as string) &&
-      !Number.isNaN(Date.parse(v[1] as string))
-    ) {
-      return { localDate: v[0] as string, startedAt: v[1] as string, id: v[2] as string };
-    }
+    v = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
   } catch {
-    // Falls through.
+    v = null;
   }
-  throw badRequest('invalid_cursor', 'The cursor is not one this server gave out');
+  const parsed = cursorFields.safeParse(v);
+  if (!parsed.success) throw badRequest('invalid_cursor', 'The cursor is not one this server gave out');
+  const [localDate, startedAt, id] = parsed.data;
+  return { localDate, startedAt, id };
 }
 
 const durationOf = (w: Pick<WorkoutRow, 'startedAt' | 'endedAt'>) =>
@@ -121,8 +125,9 @@ const durationOf = (w: Pick<WorkoutRow, 'startedAt' | 'endedAt'>) =>
 /**
  * Fitness data for the web app, the mobile app's online paths and (F5) MCP.
  * Reads see live rows only and run in one snapshot; every write goes through
- * `SyncService.write` with FITNESS_DOMAIN, so it takes the account's next rev
- * and reaches the phones on their next pull. Nested resources (routines,
+ * `SyncService.writeWith` with FITNESS_DOMAIN, reading what it depends on
+ * under the account's sync lock, so it takes the account's next rev and
+ * reaches the phones on their next pull. Nested resources (routines,
  * workouts) are stored flat, as sync stores them, and served nested.
  */
 export class FitnessDataService {
@@ -138,6 +143,20 @@ export class FitnessDataService {
 
   private read<T>(actor: SyncActor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return withContext(this.db, { userId: actor.userId }, fn, { isolationLevel: 'repeatable read' });
+  }
+
+  /**
+   * Reads what a write depends on, works out the writes and applies them in
+   * one transaction under the account's sync lock (`SyncService.writeWith`),
+   * so overlapping requests and phone pushes can't interleave with it.
+   */
+  private async write<R>(
+    actor: SyncActor,
+    build: (tx: Tx) => Promise<{ writes: Write[]; result: R }>,
+  ): Promise<R> {
+    // The catalog is read once, on its own connection: not while holding the lock.
+    await this.catalog.get(actor.userId);
+    return this.sync.writeWith(actor, build);
   }
 
   /** Every live fitness row, by table, in wire form; one snapshot. */
@@ -171,7 +190,7 @@ export class FitnessDataService {
   // Deleting archives: history keeps pointing at the exercise.
 
   private exerciseOut(row: ExerciseRow | null, cat: CatalogExercise | null): FitExercise {
-    if (row) {
+    if (row && !cat) {
       return {
         id: row.id,
         title: row.title,
@@ -179,18 +198,20 @@ export class FitnessDataService {
         equipment: row.equipment as FitExercise['equipment'],
         primary_muscle: row.primaryMuscle as FitExercise['primary_muscle'],
         secondary_muscles: row.secondaryMuscles as FitExercise['secondary_muscles'],
-        // An override's aliases are the account's own names for it, on top of the catalog's.
-        aliases: cat ? [...new Set([...cat.aliases, ...row.aliases])] : row.aliases,
+        aliases: row.aliases,
         notes: row.notes,
         pinned_note: row.pinnedNote,
         warmup_scheme: row.warmupScheme,
-        source: cat ? 'catalog' : (row.source as FitExercise['source']),
-        is_custom: !cat,
-        catalog_id: cat ? cat.id : row.catalogId,
+        source: row.source as FitExercise['source'],
+        is_custom: true,
+        catalog_id: row.catalogId,
         archived: row.archived,
-        instructions: cat?.instructions ?? [],
+        instructions: [],
       };
     }
+    // A catalog exercise, with the account's own fields from its override if
+    // it has one. The override row's copy of the catalog's fields is never
+    // served: the catalog may have changed since it was saved.
     const c = cat!;
     return {
       id: c.id,
@@ -199,14 +220,15 @@ export class FitnessDataService {
       equipment: c.equipment,
       primary_muscle: c.primary_muscle,
       secondary_muscles: c.secondary_muscles,
-      aliases: c.aliases,
-      notes: null,
-      pinned_note: null,
-      warmup_scheme: null,
+      // The account's own names for it come after the catalog's.
+      aliases: row ? [...new Set([...c.aliases, ...row.aliases])] : c.aliases,
+      notes: row?.notes ?? null,
+      pinned_note: row?.pinnedNote ?? null,
+      warmup_scheme: row?.warmupScheme ?? null,
       source: 'catalog',
       is_custom: false,
       catalog_id: c.id,
-      archived: false,
+      archived: row?.archived ?? false,
       instructions: c.instructions,
     };
   }
@@ -231,6 +253,8 @@ export class FitnessDataService {
   async exercises(actor: SyncActor, q: ExerciseQuery): Promise<FitExercise[]> {
     const all = await this.read(actor, (tx) => this.library(tx, actor.userId));
     const terms = q.q ? normalize(q.q).split(' ').filter(Boolean) : [];
+    // A query of only punctuation ("--") has nothing to match.
+    if (q.q !== undefined && q.q.trim() !== '' && terms.length === 0) return [];
     const phrase = terms.join(' ');
     const ranked: { x: FitExercise; rank: number }[] = [];
     for (const x of all.values()) {
@@ -269,6 +293,14 @@ export class FitnessDataService {
     if (!byId.has(catalogId)) throw invalid('catalog_not_found', `No catalog exercise ${catalogId}`);
   }
 
+  private async exerciseRow(tx: Tx, userId: string, id: string): Promise<ExerciseRow | null> {
+    const [row] = await tx
+      .select()
+      .from(s.fitExercises)
+      .where(and(live(s.fitExercises, userId), eq(s.fitExercises.id, id)));
+    return row ?? null;
+  }
+
   /** Creates a custom exercise, or replaces the one with this id (a retry). */
   async createExercise(
     actor: SyncActor,
@@ -276,69 +308,86 @@ export class FitnessDataService {
   ): Promise<{ exercise: FitExercise; created: boolean }> {
     const id = b.id ?? randomUUID();
     await this.checkCatalogId(actor.userId, b.catalog_id);
-    const existing = await this.read(actor, async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(s.fitExercises)
-        .where(and(live(s.fitExercises, actor.userId), eq(s.fitExercises.id, id)));
-      return row ?? null;
+    const created = await this.write(actor, async (tx) => {
+      const existing = await this.exerciseRow(tx, actor.userId, id);
+      return {
+        writes: [
+          upsert('fit_exercises', {
+            id,
+            title: b.title,
+            type: b.type,
+            equipment: b.equipment,
+            primary_muscle: b.primary_muscle,
+            secondary_muscles: b.secondary_muscles ?? [],
+            aliases: b.aliases ?? [],
+            notes: b.notes ?? null,
+            pinned_note: b.pinned_note ?? null,
+            warmup_scheme: b.warmup_scheme ?? null,
+            source: existing?.source ?? 'custom',
+            catalog_id: b.catalog_id ?? null,
+            archived: false,
+          }),
+        ],
+        result: !existing,
+      };
     });
-    await this.sync.write(actor, [
-      upsert('fit_exercises', {
-        id,
-        title: b.title,
-        type: b.type,
-        equipment: b.equipment,
-        primary_muscle: b.primary_muscle,
-        secondary_muscles: b.secondary_muscles ?? [],
-        aliases: b.aliases ?? [],
-        notes: b.notes ?? null,
-        pinned_note: b.pinned_note ?? null,
-        warmup_scheme: b.warmup_scheme ?? null,
-        source: existing?.source ?? 'custom',
-        catalog_id: b.catalog_id ?? null,
-        archived: false,
-      }),
-    ]);
-    return { exercise: await this.exercise(actor, id), created: !existing };
+    return { exercise: await this.exercise(actor, id), created };
   }
 
-  /** Changes a custom exercise, or saves the account's override of a catalog one. */
+  /**
+   * Changes a custom exercise, or saves the account's override of a catalog
+   * one. An override keeps only the account's own fields; the catalog's are
+   * written too (the synced row needs them) as the catalog has them now, and
+   * served from the catalog regardless.
+   */
   async updateExercise(actor: SyncActor, id: string, b: UpdateExerciseBody): Promise<FitExercise> {
     const { byId } = await this.catalog.get(actor.userId);
     const cat = byId.get(id) ?? null;
-    const row = await this.read(actor, async (tx) => {
-      const [r] = await tx
-        .select()
-        .from(s.fitExercises)
-        .where(and(live(s.fitExercises, actor.userId), eq(s.fitExercises.id, id)));
-      return r ?? null;
-    });
-    if (!row && !cat) throw missing('exercise', 'exercise_not_found');
-    if (cat && b.catalog_id !== undefined && b.catalog_id !== id) {
-      throw invalid('invalid_change', 'A catalog exercise’s catalog_id is its own id');
+    let aliases = b.aliases;
+    if (cat) {
+      if (b.catalog_id !== undefined && b.catalog_id !== id) {
+        throw invalid('invalid_change', 'A catalog exercise’s catalog_id is its own id');
+      }
+      const frozen = catalogFieldChanged(cat, b);
+      if (frozen) throw invalid('invalid_change', `A catalog exercise’s ${frozen} comes from the catalog`);
+      // The served list starts with the catalog's aliases; only the account's own are kept.
+      if (aliases) {
+        const theirs = new Set(cat.aliases.map(normalize));
+        aliases = [...new Set(aliases.filter((a) => !theirs.has(normalize(a))))];
+      }
+    } else {
+      await this.checkCatalogId(actor.userId, b.catalog_id);
     }
-    if (!cat) await this.checkCatalogId(actor.userId, b.catalog_id);
-    const base: Wire = row
-      ? wire('fit_exercises', row)
-      : {
-          id,
-          title: cat!.title,
-          type: cat!.type,
-          equipment: cat!.equipment,
-          primary_muscle: cat!.primary_muscle,
-          secondary_muscles: cat!.secondary_muscles,
-          aliases: [],
-          notes: null,
-          pinned_note: null,
-          warmup_scheme: null,
-          source: 'custom',
+    if (aliases && aliases.length > MAX_OWN_ALIASES) {
+      throw invalid('too_many_aliases', `At most ${MAX_OWN_ALIASES} aliases of the account’s own`);
+    }
+    await this.write(actor, async (tx) => {
+      const row = await this.exerciseRow(tx, actor.userId, id);
+      if (!row && !cat) throw missing('exercise', 'exercise_not_found');
+      const base: Wire = row
+        ? wire('fit_exercises', row)
+        : {
+            id,
+            aliases: [],
+            notes: null,
+            pinned_note: null,
+            warmup_scheme: null,
+            source: 'custom',
+            archived: false,
+          };
+      const next: Wire = { ...base, ...definedOnly(b), ...(aliases ? { aliases } : {}) };
+      if (cat) {
+        Object.assign(next, {
+          title: cat.title,
+          type: cat.type,
+          equipment: cat.equipment,
+          primary_muscle: cat.primary_muscle,
+          secondary_muscles: cat.secondary_muscles,
           catalog_id: id,
-          archived: false,
-        };
-    const next = { ...base, ...definedOnly(b) };
-    if (cat) next.catalog_id = id;
-    await this.sync.write(actor, [upsert('fit_exercises', next, row ? 'update' : 'insert')]);
+        });
+      }
+      return { writes: [upsert('fit_exercises', next, row ? 'update' : 'insert')], result: undefined };
+    });
     return this.exercise(actor, id);
   }
 
@@ -393,43 +442,55 @@ export class FitnessDataService {
     b: CreateRoutineFolderBody,
   ): Promise<{ folder: RoutineFolder; created: boolean }> {
     const id = b.id ?? randomUUID();
-    const { existing, last } = await this.read(actor, async (tx) => ({
-      existing: await this.folderRow(tx, actor.userId, id),
-      last: await this.lastPosition(tx, s.fitRoutineFolders, live(s.fitRoutineFolders, actor.userId)),
-    }));
-    await this.sync.write(actor, [
-      upsert('fit_routine_folders', {
-        id,
-        title: b.title,
-        position: b.position ?? existing?.position ?? last + 1,
-      }),
-    ]);
-    return { folder: await this.folder(actor, id), created: !existing };
+    const created = await this.write(actor, async (tx) => {
+      const existing = await this.folderRow(tx, actor.userId, id);
+      const last = await this.lastPosition(tx, s.fitRoutineFolders, live(s.fitRoutineFolders, actor.userId));
+      return {
+        writes: [
+          upsert('fit_routine_folders', {
+            id,
+            title: b.title,
+            position: b.position ?? existing?.position ?? last + 1,
+          }),
+        ],
+        result: !existing,
+      };
+    });
+    return { folder: await this.folder(actor, id), created };
   }
 
   async updateFolder(actor: SyncActor, id: string, b: UpdateRoutineFolderBody): Promise<RoutineFolder> {
-    const current = await this.folder(actor, id);
-    await this.sync.write(actor, [
-      upsert('fit_routine_folders', { ...current, ...definedOnly(b) }, 'update'),
-    ]);
+    await this.write(actor, async (tx) => {
+      const row = await this.folderRow(tx, actor.userId, id);
+      if (!row) throw missing('folder', 'folder_not_found');
+      return {
+        writes: [
+          upsert('fit_routine_folders', { ...wire('fit_routine_folders', row), ...definedOnly(b) }, 'update'),
+        ],
+        result: undefined,
+      };
+    });
     return this.folder(actor, id);
   }
 
   /** Deletes the folder; its routines stay, outside any folder. */
   async deleteFolder(actor: SyncActor, id: string): Promise<void> {
-    const routines = await this.read(actor, async (tx) => {
+    await this.write(actor, async (tx) => {
       if (!(await this.folderRow(tx, actor.userId, id))) throw missing('folder', 'folder_not_found');
-      return tx
+      const routines = await tx
         .select()
         .from(s.fitRoutines)
         .where(and(live(s.fitRoutines, actor.userId), eq(s.fitRoutines.folderId, id)));
+      return {
+        writes: [
+          remove('fit_routine_folders', id),
+          ...routines.map((r) =>
+            upsert('fit_routines', { ...wire('fit_routines', r), folder_id: null }, 'update'),
+          ),
+        ],
+        result: undefined,
+      };
     });
-    await this.sync.write(actor, [
-      remove('fit_routine_folders', id),
-      ...routines.map((r) =>
-        upsert('fit_routines', { ...wire('fit_routines', r), folder_id: null }, 'update'),
-      ),
-    ]);
   }
 
   private async lastPosition(
@@ -541,7 +602,7 @@ export class FitnessDataService {
     mustExist: boolean,
   ): Promise<boolean> {
     const userId = actor.userId;
-    const writes = await this.read(actor, async (tx) => {
+    return this.write(actor, async (tx) => {
       const existing = await this.routineRow(tx, userId, id);
       if (mustExist && !existing) throw missing('routine', 'routine_not_found');
       await this.checkFolder(tx, userId, b.folder_id);
@@ -658,35 +719,40 @@ export class FitnessDataService {
       }
       for (const x of oldSets) if (!keepSets.has(x.id)) out.push(remove('fit_routine_sets', x.id));
       for (const e of oldExIds) if (!keepEx.has(e)) out.push(remove('fit_routine_exercises', e));
-      return { out, created: !existing };
+      return { writes: out, result: !existing };
     });
-    await this.sync.write(actor, writes.out);
-    return writes.created;
   }
 
   async updateRoutine(actor: SyncActor, id: string, b: UpdateRoutineBody): Promise<Routine> {
-    const row = await this.read(actor, async (tx) => {
-      const r = await this.routineRow(tx, actor.userId, id);
-      if (!r) throw missing('routine', 'routine_not_found');
+    await this.write(actor, async (tx) => {
+      const row = await this.routineRow(tx, actor.userId, id);
+      if (!row) throw missing('routine', 'routine_not_found');
       await this.checkFolder(tx, actor.userId, b.folder_id);
-      return r;
+      return {
+        writes: [upsert('fit_routines', { ...wire('fit_routines', row), ...definedOnly(b) }, 'update')],
+        result: undefined,
+      };
     });
-    await this.sync.write(actor, [
-      upsert('fit_routines', { ...wire('fit_routines', row), ...definedOnly(b) }, 'update'),
-    ]);
     return this.routine(actor, id);
   }
 
   /** Deletes the routine with its exercises and sets. Workouts done from it keep their copy. */
   async deleteRoutine(actor: SyncActor, id: string): Promise<void> {
-    const r = await this.routine(actor, id);
-    await this.sync.write(actor, [
-      remove('fit_routines', id),
-      ...r.exercises.flatMap((e) => [
-        remove('fit_routine_exercises', e.id),
-        ...e.sets.map((x) => remove('fit_routine_sets', x.id)),
-      ]),
-    ]);
+    await this.write(actor, async (tx) => {
+      const row = await this.routineRow(tx, actor.userId, id);
+      if (!row) throw missing('routine', 'routine_not_found');
+      const [r] = await this.routinesOut(tx, actor.userId, [row]);
+      return {
+        writes: [
+          remove('fit_routines', id),
+          ...r!.exercises.flatMap((e) => [
+            remove('fit_routine_exercises', e.id),
+            ...e.sets.map((x) => remove('fit_routine_sets', x.id)),
+          ]),
+        ],
+        result: undefined,
+      };
+    });
   }
 
   // ── Workouts ──
@@ -941,15 +1007,19 @@ export class FitnessDataService {
     exercisesIn: CreateWorkoutBody['exercises'],
   ): Promise<boolean> {
     const userId = actor.userId;
-    const writes = await this.read(actor, async (tx) => {
+    return this.write(actor, async (tx) => {
       const existing = await this.workoutRow(tx, userId, id);
       const row = meta(existing);
+      if (row) await this.checkRoutine(tx, userId, row.routine_id as string | null, existing);
       const library = await this.checkExercises(
         tx,
         userId,
-        exercisesIn.map((e) => e.exercise_id),
+        exercisesIn.flatMap((e) => [e.exercise_id, ...(e.substituted_for ? [e.substituted_for] : [])]),
       );
-      const old = existing ? await this.children(tx, userId, [id]) : { exercises: [], sets: [] };
+      // Every live child of this id, even when the workout itself is new or
+      // was deleted: children a phone pushed without (or after) their parent
+      // are replaced too, never adopted.
+      const old = await this.children(tx, userId, [id]);
       const oldExIds = old.exercises.map((e) => e.id);
 
       const givenEx = exercisesIn.flatMap((e) => (e.id ? [e.id] : []));
@@ -1033,35 +1103,50 @@ export class FitnessDataService {
       }
       for (const x of old.sets) if (!keepSets.has(x.id)) out.push(remove('fit_workout_sets', x.id));
       for (const e of oldExIds) if (!keepEx.has(e)) out.push(remove('fit_workout_exercises', e));
-      return { out, created: !existing };
+      return { writes: out, result: !existing };
     });
-    await this.sync.write(actor, writes.out);
-    return writes.created;
+  }
+
+  /**
+   * Throws 422 unless a workout's routine is one of the account's live
+   * routines. Checked only when REST sets or changes it: a routine deleted
+   * since the workout was logged stays its routine_id (and sync never checks).
+   */
+  private async checkRoutine(tx: Tx, userId: string, routineId: string | null, existing: WorkoutRow | null) {
+    if (routineId === null || routineId === existing?.routineId) return;
+    if (!(await this.routineRow(tx, userId, routineId))) {
+      throw invalid('routine_not_found', `No routine ${routineId}`);
+    }
   }
 
   async updateWorkout(actor: SyncActor, id: string, b: UpdateWorkoutBody): Promise<Workout> {
-    const row = await this.read(actor, (tx) => this.workoutRow(tx, actor.userId, id));
-    if (!row) throw missing('workout', 'workout_not_found');
-    const next = { ...wire('fit_workouts', row), ...definedOnly(b) };
-    if (next.ended_at != null && Date.parse(String(next.ended_at)) < Date.parse(String(next.started_at))) {
-      throw invalid('invalid_change', 'ended_at is before started_at');
-    }
-    await this.sync.write(actor, [upsert('fit_workouts', next, 'update')]);
+    await this.write(actor, async (tx) => {
+      const row = await this.workoutRow(tx, actor.userId, id);
+      if (!row) throw missing('workout', 'workout_not_found');
+      const next = { ...wire('fit_workouts', row), ...definedOnly(b) };
+      if (next.ended_at != null && Date.parse(String(next.ended_at)) < Date.parse(String(next.started_at))) {
+        throw invalid('invalid_change', 'ended_at is before started_at');
+      }
+      await this.checkRoutine(tx, actor.userId, next.routine_id as string | null, row);
+      return { writes: [upsert('fit_workouts', next, 'update')], result: undefined };
+    });
     return this.workout(actor, id);
   }
 
   /** Deletes the workout with its exercises and sets, as tombstones the phones pull. */
   async deleteWorkout(actor: SyncActor, id: string): Promise<void> {
-    const writes = await this.read(actor, async (tx) => {
+    await this.write(actor, async (tx) => {
       if (!(await this.workoutRow(tx, actor.userId, id))) throw missing('workout', 'workout_not_found');
       const { exercises, sets } = await this.children(tx, actor.userId, [id]);
-      return [
-        remove('fit_workouts', id),
-        ...exercises.map((e) => remove('fit_workout_exercises', e.id)),
-        ...sets.map((x) => remove('fit_workout_sets', x.id)),
-      ];
+      return {
+        writes: [
+          remove('fit_workouts', id),
+          ...exercises.map((e) => remove('fit_workout_exercises', e.id)),
+          ...sets.map((x) => remove('fit_workout_sets', x.id)),
+        ],
+        result: undefined,
+      };
     });
-    await this.sync.write(actor, writes);
   }
 
   // ── Body measurements ──
@@ -1110,69 +1195,79 @@ export class FitnessDataService {
     b: PutBodyMeasurementBody,
   ): Promise<{ measurement: BodyMeasurement; created: boolean }> {
     const { id: wanted, ...values } = b;
-    const { rows, clash } = await this.read(actor, async (tx) => ({
-      rows: await this.bodyRows(tx, actor.userId, eq(s.fitBodyMeasurements.date, date)),
-      clash:
-        wanted === undefined
-          ? []
-          : await tx
-              .select({ id: s.fitBodyMeasurements.id })
-              .from(s.fitBodyMeasurements)
-              .where(
-                and(
-                  live(s.fitBodyMeasurements, actor.userId),
-                  eq(s.fitBodyMeasurements.id, wanted),
-                  ne(s.fitBodyMeasurements.date, date),
-                ),
-              ),
-    }));
-    if (rows.length === 0 && clash.length > 0) throw idTaken('measurement');
-    const keep = rows[0];
-    const empty = Object.fromEntries(
-      Object.keys(wire('fit_body_measurements', {})).map((k) => [k, null]),
-    ) as Wire;
-    await this.writeBody(actor, rows, {
-      ...empty,
-      ...values,
-      id: keep?.id ?? wanted ?? randomUUID(),
-      date,
+    const created = await this.write(actor, async (tx) => {
+      const rows = await this.bodyRows(tx, actor.userId, eq(s.fitBodyMeasurements.date, date));
+      const keep = rows[0];
+      if (!keep && wanted !== undefined) {
+        const clash = await tx
+          .select({ id: s.fitBodyMeasurements.id })
+          .from(s.fitBodyMeasurements)
+          .where(
+            and(
+              live(s.fitBodyMeasurements, actor.userId),
+              eq(s.fitBodyMeasurements.id, wanted),
+              ne(s.fitBodyMeasurements.date, date),
+            ),
+          );
+        if (clash.length > 0) throw idTaken('measurement');
+      }
+      const empty = Object.fromEntries(
+        Object.keys(wire('fit_body_measurements', {})).map((k) => [k, null]),
+      ) as Wire;
+      const row = { ...empty, ...values, id: keep?.id ?? wanted ?? randomUUID(), date };
+      return { writes: bodyWrites(rows, row), result: !keep };
     });
-    return { measurement: await this.bodyMeasurement(actor, date), created: !keep };
+    return { measurement: await this.bodyMeasurement(actor, date), created };
   }
 
-  /** Changes the values given; null clears one. */
+  /** Changes the values given; null clears one. Clearing them all is 422 (DELETE removes it). */
   async updateBodyMeasurement(
     actor: SyncActor,
     date: string,
     b: UpdateBodyMeasurementBody,
   ): Promise<BodyMeasurement> {
-    const rows = await this.read(actor, (tx) =>
-      this.bodyRows(tx, actor.userId, eq(s.fitBodyMeasurements.date, date)),
-    );
-    if (rows.length === 0) throw missing('measurement', 'measurement_not_found');
-    await this.writeBody(actor, rows, { ...wire('fit_body_measurements', rows[0]!), ...definedOnly(b) });
+    await this.write(actor, async (tx) => {
+      const rows = await this.bodyRows(tx, actor.userId, eq(s.fitBodyMeasurements.date, date));
+      if (rows.length === 0) throw missing('measurement', 'measurement_not_found');
+      const row = { ...wire('fit_body_measurements', rows[0]!), ...definedOnly(b) };
+      if (!hasMeasurementValue(row)) {
+        throw invalid('no_values', 'That would clear every value; delete the measurement instead');
+      }
+      return { writes: bodyWrites(rows, row), result: undefined };
+    });
     return this.bodyMeasurement(actor, date);
-  }
-
-  /** Writes the date's row and deletes any other rows of that date. */
-  private async writeBody(actor: SyncActor, rows: BodyRow[], row: Wire) {
-    await this.sync.write(actor, [
-      upsert('fit_body_measurements', row, rows.some((r) => r.id === row.id) ? 'update' : 'insert'),
-      ...rows.filter((r) => r.id !== row.id).map((r) => remove('fit_body_measurements', r.id)),
-    ]);
   }
 
   /** Deletes the date's measurement (every row of that date). */
   async deleteBodyMeasurement(actor: SyncActor, date: string): Promise<void> {
-    const rows = await this.read(actor, (tx) =>
-      this.bodyRows(tx, actor.userId, eq(s.fitBodyMeasurements.date, date)),
-    );
-    if (rows.length === 0) throw missing('measurement', 'measurement_not_found');
-    await this.sync.write(
-      actor,
-      rows.map((r) => remove('fit_body_measurements', r.id)),
-    );
+    await this.write(actor, async (tx) => {
+      const rows = await this.bodyRows(tx, actor.userId, eq(s.fitBodyMeasurements.date, date));
+      if (rows.length === 0) throw missing('measurement', 'measurement_not_found');
+      return { writes: rows.map((r) => remove('fit_body_measurements', r.id)), result: undefined };
+    });
   }
+}
+
+/** Writes the date's row and deletes any other rows of that date. */
+function bodyWrites(rows: BodyRow[], row: Wire): Write[] {
+  return [
+    upsert('fit_body_measurements', row, rows.some((r) => r.id === row.id) ? 'update' : 'insert'),
+    ...rows.filter((r) => r.id !== row.id).map((r) => remove('fit_body_measurements', r.id)),
+  ];
+}
+
+/** The first catalog field a PATCH on a catalog exercise gives a different value for. */
+function catalogFieldChanged(cat: CatalogExercise, b: UpdateExerciseBody): string | null {
+  const same = (a: readonly string[], c: readonly string[]) =>
+    a.length === c.length && [...a].sort().join('\0') === [...c].sort().join('\0');
+  if (b.title !== undefined && b.title !== cat.title) return 'title';
+  if (b.type !== undefined && b.type !== cat.type) return 'type';
+  if (b.equipment !== undefined && b.equipment !== cat.equipment) return 'equipment';
+  if (b.primary_muscle !== undefined && b.primary_muscle !== cat.primary_muscle) return 'primary_muscle';
+  if (b.secondary_muscles !== undefined && !same(b.secondary_muscles, cat.secondary_muscles)) {
+    return 'secondary_muscles';
+  }
+  return null;
 }
 
 /** The fields a PATCH body gives (undefined means "leave it"; null clears). */

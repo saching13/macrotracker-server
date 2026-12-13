@@ -818,3 +818,232 @@ describe('fitness body measurements', () => {
     expect([taken.statusCode, taken.json().error.code]).toEqual([409, 'id_conflict']);
   });
 });
+
+/** Pushes changes as a phone would. */
+async function push(headers: Headers, changes: Record<string, unknown>[]) {
+  const now = new Date().toISOString();
+  const res = await app.inject({
+    method: 'POST',
+    url: '/fitness/v1/sync/push',
+    headers,
+    payload: {
+      schema_version: FITNESS_SYNC_SCHEMA.max,
+      client_now: now,
+      changes: changes.map((c) => ({ change_id: randomUUID(), changed_at: now, ...c })),
+    },
+  });
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json<{ results: { result: string }[] }>();
+}
+
+describe('fitness writes under the sync lock', () => {
+  it('overlapping POSTs of one workout without nested ids leave one set of children', async () => {
+    const { user, headers } = await signedIn();
+    const id = randomUUID();
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () => call(headers, 'POST', '/workouts', workoutBody({ id }))),
+    );
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 200, 200, 200, 200, 201]);
+    expect((await rowsOf('fit_workouts', user.id)).live).toEqual([id]);
+    expect((await rowsOf('fit_workout_exercises', user.id)).live).toHaveLength(2);
+    expect((await rowsOf('fit_workout_sets', user.id)).live).toHaveLength(4);
+    const w = (await call(headers, 'GET', `/workouts/${id}`)).json<Workout>();
+    expect(w.exercises.map((e) => e.sets.length)).toEqual([3, 1]);
+  });
+
+  it('overlapping PUTs of a routine leave exactly one of the lists', async () => {
+    const { user, headers } = await signedIn();
+    const r = (
+      await call(headers, 'POST', '/routines', { title: 'R', exercises: [{ exercise_id: BENCH }] })
+    ).json<Routine>();
+    const lists = [
+      [BENCH, SQUAT],
+      [SQUAT],
+      ['Dumbbell_Bicep_Curl', BENCH, SQUAT],
+      [SQUAT, 'Dumbbell_Bicep_Curl'],
+    ];
+    const results = await Promise.all(
+      lists.map((ids) =>
+        call(headers, 'PUT', `/routines/${r.id}`, {
+          title: 'R',
+          exercises: ids.map((exercise_id) => ({ exercise_id, sets: [{ type: 'normal' }] })),
+        }),
+      ),
+    );
+    expect(results.map((x) => x.statusCode)).toEqual([200, 200, 200, 200]);
+    const after = (await call(headers, 'GET', `/routines/${r.id}`)).json<Routine>();
+    expect(lists).toContainEqual(after.exercises.map((e) => e.exercise_id));
+    expect((await rowsOf('fit_routine_exercises', user.id)).live.sort()).toEqual(
+      after.exercises.map((e) => e.id).sort(),
+    );
+    expect((await rowsOf('fit_routine_sets', user.id)).live).toHaveLength(after.exercises.length);
+  });
+
+  it('re-POSTing a deleted workout replaces children it left behind', async () => {
+    const { user, headers } = await signedIn();
+    const w = (await call(headers, 'POST', '/workouts', workoutBody())).json<Workout>();
+    // A phone deleted only the workout row; its children are still live.
+    await push(headers, [{ table: 'fit_workouts', id: w.id, op: 'delete' }]);
+    expect((await rowsOf('fit_workout_exercises', user.id)).live).toHaveLength(2);
+
+    const again = await call(
+      headers,
+      'POST',
+      '/workouts',
+      workoutBody({ id: w.id, exercises: [{ exercise_id: SQUAT, sets: [{ type: 'normal', reps: 3 }] }] }),
+    );
+    expect(again.statusCode, again.body).toBe(201);
+    expect(again.json<Workout>().exercises.map((e) => e.exercise_id)).toEqual([SQUAT]);
+    expect((await rowsOf('fit_workout_exercises', user.id)).live).toHaveLength(1);
+    expect((await rowsOf('fit_workout_sets', user.id)).live).toHaveLength(1);
+  });
+
+  it('a write that would be lost as stale is 409 and changes nothing', async () => {
+    const { user, headers } = await signedIn();
+    const w = (await call(headers, 'POST', '/workouts', workoutBody())).json<Workout>();
+    // A row stamped later than the server's clock (as after a clock step back).
+    await owner.query(
+      `update app.fit_workout_sets set changed_at = now() + interval '1 hour' where user_id = $1 and id = $2`,
+      [user.id, w.exercises[0]!.sets[0]!.id],
+    );
+    const res = await call(headers, 'PUT', `/workouts/${w.id}`, {
+      exercises: [{ exercise_id: SQUAT, sets: [{ type: 'normal' }] }],
+    });
+    expect([res.statusCode, res.json().error.code]).toEqual([409, 'write_conflict']);
+    expect((await call(headers, 'GET', `/workouts/${w.id}`)).json<Workout>().exercises).toEqual(w.exercises);
+  });
+});
+
+describe('fitness review rules', () => {
+  it('serves an override’s catalog fields from the catalog and keeps only its own aliases', async () => {
+    const { user, headers } = await signedIn();
+    const catalog = (await call(headers, 'GET', `/exercises/${BENCH}`)).json<FitExercise>();
+    expect(catalog.aliases.length).toBeGreaterThan(0);
+
+    // The served list sent back with one more: only the account's own is stored.
+    const patch = await call(headers, 'PATCH', `/exercises/${BENCH}`, {
+      ...catalog,
+      aliases: [...catalog.aliases, 'Flat bench'],
+      pinned_note: 'Grip on the rings',
+    });
+    expect(patch.statusCode, patch.body).toBe(200);
+    expect(patch.json<FitExercise>().aliases).toEqual([...catalog.aliases, 'Flat bench']);
+    const { rows } = await owner.query<{ aliases: string[]; title: string }>(
+      `select aliases, title from app.fit_exercises where user_id = $1 and id = $2`,
+      [user.id, BENCH],
+    );
+    expect(rows[0]!.aliases).toEqual(['Flat bench']);
+
+    // A stale copy in the row (the catalog changed since) isn't served.
+    await owner.query(
+      `update app.fit_exercises set title = 'Old name', equipment = 'cable' where user_id = $1 and id = $2`,
+      [user.id, BENCH],
+    );
+    expect((await call(headers, 'GET', `/exercises/${BENCH}`)).json<FitExercise>()).toMatchObject({
+      title: catalog.title,
+      equipment: catalog.equipment,
+      pinned_note: 'Grip on the rings',
+    });
+    const renamed = await call(headers, 'PATCH', `/exercises/${BENCH}`, { title: 'My bench' });
+    expect([renamed.statusCode, renamed.json().error.code]).toEqual([422, 'invalid_change']);
+    const muscles = await call(headers, 'PATCH', `/exercises/${BENCH}`, { primary_muscle: 'lats' });
+    expect(muscles.statusCode).toBe(422);
+
+    const many = Array.from({ length: 51 }, (_, i) => `name ${i}`);
+    const tooMany = await call(headers, 'PATCH', `/exercises/${BENCH}`, { aliases: many });
+    expect([tooMany.statusCode, tooMany.json().error.code]).toEqual([422, 'too_many_aliases']);
+    const fifty = await call(headers, 'PATCH', `/exercises/${BENCH}`, {
+      aliases: [...catalog.aliases, ...many.slice(0, 50)],
+    });
+    expect(fifty.statusCode, fifty.body).toBe(200);
+  });
+
+  it('a search of only punctuation finds nothing', async () => {
+    const { headers } = await signedIn();
+    const res = await call(headers, 'GET', '/exercises?q=--');
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ exercises: FitExercise[] }>().exercises).toEqual([]);
+  });
+
+  it('refuses a cursor with an impossible date', async () => {
+    const { headers } = await signedIn();
+    const forged = Buffer.from(JSON.stringify(['2026-02-30', '2026-02-01T00:00:00Z', 'x'])).toString(
+      'base64url',
+    );
+    const res = await call(headers, 'GET', `/workouts?cursor=${forged}`);
+    expect([res.statusCode, res.json().error.code]).toEqual([400, 'invalid_cursor']);
+    const badTime = Buffer.from(JSON.stringify(['2026-02-01', 'Feb 1 2026', 'x'])).toString('base64url');
+    expect((await call(headers, 'GET', `/workouts?cursor=${badTime}`)).statusCode).toBe(400);
+  });
+
+  it('a PATCH that clears every measurement value is 422', async () => {
+    const { headers } = await signedIn();
+    await call(headers, 'PUT', '/body-measurements/2026-11-01', { waist_cm: 82, neck_cm: 38 });
+    const res = await call(headers, 'PATCH', '/body-measurements/2026-11-01', {
+      waist_cm: null,
+      neck_cm: null,
+    });
+    expect([res.statusCode, res.json().error.code]).toEqual([422, 'no_values']);
+    expect((await call(headers, 'GET', '/body-measurements/2026-11-01')).json().waist_cm).toBe(82);
+    const one = await call(headers, 'PATCH', '/body-measurements/2026-11-01', { waist_cm: null });
+    expect(one.json()).toMatchObject({ waist_cm: null, neck_cm: 38 });
+  });
+
+  it('checks routine_id and substituted_for when REST sets them', async () => {
+    const { headers } = await signedIn();
+    const noRoutine = await call(headers, 'POST', '/workouts', workoutBody({ routine_id: randomUUID() }));
+    expect([noRoutine.statusCode, noRoutine.json().error.code]).toEqual([422, 'routine_not_found']);
+    const sub = await call(
+      headers,
+      'POST',
+      '/workouts',
+      workoutBody({ exercises: [{ exercise_id: BENCH, substituted_for: 'Nope' }] }),
+    );
+    expect([sub.statusCode, sub.json().error.code]).toEqual([422, 'exercise_not_found']);
+    const subOk = await call(
+      headers,
+      'POST',
+      '/workouts',
+      workoutBody({ exercises: [{ exercise_id: BENCH, substituted_for: SQUAT }] }),
+    );
+    expect(subOk.statusCode, subOk.body).toBe(201);
+    const subPut = await call(headers, 'PUT', `/workouts/${subOk.json<Workout>().id}`, {
+      exercises: [{ exercise_id: BENCH, substituted_for: 'Nope' }],
+    });
+    expect(subPut.statusCode).toBe(422);
+
+    const r = (await call(headers, 'POST', '/routines', { title: 'R' })).json<Routine>();
+    const w = await call(headers, 'POST', '/workouts', workoutBody({ routine_id: r.id }));
+    expect(w.statusCode, w.body).toBe(201);
+    const id = w.json<Workout>().id;
+    const badPatch = await call(headers, 'PATCH', `/workouts/${id}`, { routine_id: randomUUID() });
+    expect([badPatch.statusCode, badPatch.json().error.code]).toEqual([422, 'routine_not_found']);
+
+    // Once the routine is deleted the workout keeps pointing at it, and can still be edited.
+    expect((await call(headers, 'DELETE', `/routines/${r.id}`)).statusCode).toBe(204);
+    const edit = await call(headers, 'PATCH', `/workouts/${id}`, { title: 'Renamed', routine_id: r.id });
+    expect(edit.statusCode, edit.body).toBe(200);
+    const retry = await call(headers, 'POST', '/workouts', workoutBody({ id, routine_id: r.id }));
+    expect(retry.statusCode, retry.body).toBe(200);
+    expect((await call(headers, 'PATCH', `/workouts/${id}`, { routine_id: null })).statusCode).toBe(200);
+  });
+
+  it('bounds the nested rows of one request', async () => {
+    const { headers } = await signedIn();
+    const ex = (sets: number) => ({
+      exercise_id: BENCH,
+      sets: Array.from({ length: sets }, () => ({ type: 'normal' })),
+    });
+    const ok = await call(
+      headers,
+      'POST',
+      '/workouts',
+      workoutBody({ exercises: Array.from({ length: 30 }, () => ex(20)) }),
+    );
+    expect(ok.statusCode, ok.body).toBe(201);
+    for (const exercises of [Array.from({ length: 31 }, () => ex(1)), [ex(21)]]) {
+      expect((await call(headers, 'POST', '/workouts', workoutBody({ exercises }))).statusCode).toBe(400);
+      expect((await call(headers, 'POST', '/routines', { title: 'R', exercises })).statusCode).toBe(400);
+    }
+  });
+});

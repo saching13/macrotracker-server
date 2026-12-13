@@ -21,6 +21,14 @@ export const fitnessIdParam = z.object({ id: fitnessRowId });
 export const fitnessDateParam = z.object({ date: localDate });
 
 /** Ids repeat within one body: every nested row needs its own. */
+/**
+ * Bounds on one request's nested rows: plenty for a real session or plan, and
+ * a cap on what one write holds the account's sync lock for (a whole body is
+ * written in one transaction). Bulk history comes in through sync or an import.
+ */
+export const MAX_NESTED_EXERCISES = 30;
+export const MAX_NESTED_SETS = 20;
+
 const uniqueIds = (ids: (string | undefined)[]) => {
   const given = ids.filter((x): x is string => x !== undefined);
   return new Set(given).size === given.length;
@@ -37,6 +45,7 @@ export const fitExercise = z
     equipment: z.enum(EQUIPMENT),
     primary_muscle: z.enum(MUSCLE_GROUPS),
     secondary_muscles: z.array(z.enum(MUSCLE_GROUPS)),
+    /** For an override, the catalog's aliases followed by the account's own. */
     aliases: z.array(z.string()),
     notes: z.string().nullable(),
     pinned_note: z.string().nullable(),
@@ -108,10 +117,14 @@ export type CreateExerciseBody = z.infer<typeof createExerciseBody>;
 
 /**
  * For a catalog exercise this saves the account's override; the catalog itself never changes.
- * An override's `aliases` are the account's own, served on top of the catalog's.
+ * An override keeps only the account's own fields (notes, pinned_note, warmup_scheme, aliases,
+ * archived); title, type, equipment and muscles always come from the catalog, so giving other
+ * values for them is 422 `invalid_change`. An override's `aliases` are the account's own, served
+ * after the catalog's: the catalog's are dropped from the list given, so the served list can be
+ * sent back as it is. At most 50 of the account's own (422 `too_many_aliases`).
  */
 export const updateExerciseBody = exerciseFields
-  .extend({ archived: z.boolean() })
+  .extend({ archived: z.boolean(), aliases: z.array(rows.fit_exercises.shape.aliases.element).max(200) })
   .partial()
   .meta({ id: 'UpdateFitExercise' });
 export type UpdateExerciseBody = z.infer<typeof updateExerciseBody>;
@@ -170,7 +183,7 @@ const routineExerciseInput = rows.fit_routine_exercises
   .required({ exercise_id: true })
   .extend({
     id: fitnessRowId.optional(),
-    sets: z.array(routineSetInput).max(50).default([]),
+    sets: z.array(routineSetInput).max(MAX_NESTED_SETS).default([]),
   });
 
 const routineContent = z.object({
@@ -178,7 +191,7 @@ const routineContent = z.object({
   title: rows.fit_routines.shape.title,
   notes: rows.fit_routines.shape.notes.optional(),
   position: rows.fit_routines.shape.position.optional(),
-  exercises: z.array(routineExerciseInput).max(50).default([]),
+  exercises: z.array(routineExerciseInput).max(MAX_NESTED_EXERCISES).default([]),
 });
 const routineIdsUnique = (b: z.infer<typeof routineContent>) =>
   uniqueIds(b.exercises.map((e) => e.id)) && uniqueIds(b.exercises.flatMap((e) => e.sets.map((s) => s.id)));
@@ -276,11 +289,11 @@ const workoutExerciseInput = rows.fit_workout_exercises
     id: fitnessRowId.optional(),
     /** Snapshotted from the exercise when left out. */
     exercise_title: rows.fit_workout_exercises.shape.exercise_title.optional(),
-    sets: z.array(workoutSetInput).max(50).default([]),
+    sets: z.array(workoutSetInput).max(MAX_NESTED_SETS).default([]),
   });
 const workoutExercisesInput = z
   .array(workoutExerciseInput)
-  .max(50)
+  .max(MAX_NESTED_EXERCISES)
   .refine(
     (xs) => uniqueIds(xs.map((e) => e.id)) && uniqueIds(xs.flatMap((e) => e.sets.map((s) => s.id))),
     'nested ids repeat',
@@ -334,7 +347,8 @@ export const bodyMeasurementList = z
   .meta({ id: 'FitBodyMeasurementList' });
 
 const measurementValues = rows.fit_body_measurements.omit({ id: true, date: true });
-const anyValue = (b: Record<string, unknown>) =>
+/** Whether a measurement has any value (an empty one isn't kept: DELETE removes it). */
+export const hasMeasurementValue = (b: Record<string, unknown>) =>
   ['bf_percent', 'lean_mass_kg', ...CIRCUMFERENCES].some((k) => b[k] != null);
 
 export const bodyMeasurementQuery = z
@@ -348,10 +362,10 @@ export const putBodyMeasurementBody = measurementValues
     /** Used only when the date has no measurement yet; otherwise the existing one keeps its id. */
     id: fitnessRowId.optional(),
   })
-  .refine(anyValue, 'give at least one value')
+  .refine(hasMeasurementValue, 'give at least one value')
   .meta({ id: 'PutFitBodyMeasurement' });
 export type PutBodyMeasurementBody = z.infer<typeof putBodyMeasurementBody>;
 
-/** Changes only the values given; null clears one. */
+/** Changes only the values given; null clears one. Clearing every value is 422 `no_values` (DELETE instead). */
 export const updateBodyMeasurementBody = measurementValues.partial().meta({ id: 'UpdateFitBodyMeasurement' });
 export type UpdateBodyMeasurementBody = z.infer<typeof updateBodyMeasurementBody>;
