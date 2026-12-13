@@ -21,7 +21,7 @@ TOOLS := $(TEST) run --rm node
 
 .PHONY: help env up down logs ps admin shell install lint typecheck format \
         test test-unit test-int test-reset gen-migration gen-openapi check-openapi build \
-        gen-api gen-tokens e2e web-dev backup-now restore-drill \
+        gen-api gen-tokens golden-fitness e2e web-dev backup-now restore-drill \
         mobile-dev mobile-export mobile-doctor mobile-android-image mobile-apk-dev mobile-apk mobile-ios
 
 help:
@@ -96,6 +96,11 @@ check-openapi: gen-openapi
 # apps/web/src/tokens.css from packages/design-tokens (a unit test fails when stale).
 gen-tokens: install
 	$(TOOLS) pnpm --filter @macrotracker/design-tokens gen:css
+
+# Rewrites fixtures/fitness/stats/expected.json from input.json after a deliberate
+# change to the shared fitness statistics; review the diff and commit it with the change.
+golden-fitness: install
+	$(TEST) run --rm -e UPDATE_GOLDEN=1 node sh -c 'cd packages/shared && pnpm exec vitest run test/fitness-golden.test.ts'
 
 build: install
 	$(TOOLS) pnpm build

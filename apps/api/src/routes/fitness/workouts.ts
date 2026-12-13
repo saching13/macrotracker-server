@@ -16,7 +16,9 @@ export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   const tags = ['fitness workouts'];
   const previous =
     'Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) ' +
-    'from the last completed workout before this one that has the exercise.';
+    'from the last completed workout before this one that has the exercise. `prs` lists the records the ' +
+    'workout set against every earlier workout (by start), derived on each read, so it is also what a save ' +
+    'returns: log a workout and its new PRs come back.';
 
   app.get(
     '/workouts',
@@ -27,7 +29,8 @@ export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
         summary: 'The workout feed, newest first',
         description:
           'Ordered by local date, then start, newest first. `from` and `to` are local dates (inclusive). ' +
-          'Pages follow `next_cursor`.',
+          'Pages follow `next_cursor`. Each card has its volume (load × reps over working sets) and how many ' +
+          'records it set.',
         security,
         querystring: workoutQuery,
         response: { 200: workoutFeed, 400: errorBody, ...errors },
@@ -84,7 +87,8 @@ export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
         summary: 'Replace a workout’s exercises and sets',
         description:
           'The workout’s title, times and notes stay. Exercises and sets it no longer lists are deleted; ones ' +
-          'listed by id are kept and changed.',
+          'listed by id are kept and changed. ' +
+          previous,
         security,
         params: fitnessIdParam,
         body: replaceWorkoutExercisesBody,

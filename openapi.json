@@ -3229,6 +3229,1671 @@
           "tables"
         ]
       },
+      "FitTotalsInput": {
+        "type": "object",
+        "properties": {
+          "workouts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "duration_s": {
+            "type": "number"
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "sets": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "reps": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "workouts",
+          "duration_s",
+          "volume_kg",
+          "sets",
+          "reps"
+        ]
+      },
+      "FitWorkoutPrInput": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "heaviest",
+              "e1rm",
+              "best_set_volume",
+              "session_volume",
+              "most_reps",
+              "best_time",
+              "longest_distance"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "previous": {
+            "type": "number"
+          },
+          "set_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "exercise_id",
+          "kind",
+          "value",
+          "previous",
+          "set_id"
+        ]
+      },
+      "FitListedPrInput": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "heaviest",
+              "e1rm",
+              "best_set_volume",
+              "session_volume",
+              "most_reps",
+              "best_time",
+              "longest_distance"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "previous": {
+            "type": "number"
+          },
+          "set_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workout_id": {
+            "type": "string"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "kind",
+          "value",
+          "previous",
+          "set_id",
+          "workout_id",
+          "local_date",
+          "title"
+        ]
+      },
+      "FitBucketPointInput": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "start",
+          "value"
+        ]
+      },
+      "FitMuscleShareInput": {
+        "type": "object",
+        "properties": {
+          "muscle": {
+            "type": "string",
+            "enum": [
+              "abdominals",
+              "shoulders",
+              "biceps",
+              "triceps",
+              "forearms",
+              "quadriceps",
+              "hamstrings",
+              "calves",
+              "glutes",
+              "abductors",
+              "adductors",
+              "lats",
+              "upper_back",
+              "traps",
+              "lower_back",
+              "chest",
+              "cardio",
+              "neck",
+              "full_body",
+              "other"
+            ]
+          },
+          "sets": {
+            "type": "number"
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "workouts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "duration_s": {
+            "type": "number"
+          },
+          "share": {
+            "type": "object",
+            "properties": {
+              "sets": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "number"
+              },
+              "workouts": {
+                "type": "number"
+              },
+              "duration": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "sets",
+              "volume",
+              "workouts",
+              "duration"
+            ]
+          }
+        },
+        "required": [
+          "muscle",
+          "sets",
+          "volume_kg",
+          "workouts",
+          "duration_s",
+          "share"
+        ]
+      },
+      "FitMainExerciseInput": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "sets": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "best_e1rm_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "last_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "title",
+          "sessions",
+          "sets",
+          "volume_kg",
+          "best_e1rm_kg",
+          "last_date"
+        ]
+      },
+      "FitHistorySetInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "warmup",
+              "dropset",
+              "failure",
+              "rest_pause"
+            ]
+          },
+          "weight_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "distance_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rpe": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rir": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "e1rm_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "type",
+          "weight_kg",
+          "reps",
+          "duration_s",
+          "distance_m",
+          "rpe",
+          "rir",
+          "e1rm_kg"
+        ]
+      },
+      "FitHistorySessionInput": {
+        "type": "object",
+        "properties": {
+          "workout_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitHistorySetInput"
+            }
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "best_e1rm_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "prs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "heaviest",
+                "e1rm",
+                "best_set_volume",
+                "session_volume",
+                "most_reps",
+                "best_time",
+                "longest_distance"
+              ]
+            }
+          }
+        },
+        "required": [
+          "workout_id",
+          "title",
+          "local_date",
+          "started_at",
+          "sets",
+          "volume_kg",
+          "best_e1rm_kg",
+          "prs"
+        ]
+      },
+      "FitExerciseHistoryInput": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitHistorySessionInput"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "exercise_id",
+          "sessions",
+          "next_cursor"
+        ]
+      },
+      "FitRecordHolderInput": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "workout_id": {
+            "type": "string"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "set_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weight_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "distance_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "workout_id",
+          "local_date",
+          "set_id",
+          "weight_kg",
+          "reps",
+          "duration_s",
+          "distance_m"
+        ]
+      },
+      "FitRecordsInput": {
+        "type": "object",
+        "properties": {
+          "heaviest": {
+            "$ref": "#/components/schemas/FitRecordHolderInput"
+          },
+          "e1rm": {
+            "$ref": "#/components/schemas/FitRecordHolderInput"
+          },
+          "best_set_volume": {
+            "$ref": "#/components/schemas/FitRecordHolderInput"
+          },
+          "session_volume": {
+            "$ref": "#/components/schemas/FitRecordHolderInput"
+          },
+          "most_reps": {
+            "$ref": "#/components/schemas/FitRecordHolderInput"
+          },
+          "best_time": {
+            "$ref": "#/components/schemas/FitRecordHolderInput"
+          },
+          "longest_distance": {
+            "$ref": "#/components/schemas/FitRecordHolderInput"
+          }
+        }
+      },
+      "FitSetRecordInput": {
+        "type": "object",
+        "properties": {
+          "reps": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "weight_kg": {
+            "type": "number"
+          },
+          "workout_id": {
+            "type": "string"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "set_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reps",
+          "weight_kg",
+          "workout_id",
+          "local_date",
+          "set_id"
+        ]
+      },
+      "FitExerciseRecordsInput": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "records": {
+            "$ref": "#/components/schemas/FitRecordsInput"
+          },
+          "set_records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitSetRecordInput"
+            }
+          }
+        },
+        "required": [
+          "exercise_id",
+          "sessions",
+          "records",
+          "set_records"
+        ]
+      },
+      "FitExerciseChartInput": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "heaviest",
+              "e1rm",
+              "best_set_volume",
+              "session_volume",
+              "total_reps",
+              "most_reps",
+              "best_time",
+              "longest_distance"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workout_id": {
+                  "type": "string"
+                },
+                "local_date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "workout_id",
+                "local_date",
+                "value"
+              ]
+            }
+          }
+        },
+        "required": [
+          "exercise_id",
+          "metric",
+          "points"
+        ]
+      },
+      "FitStrengthLevelInput": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "lift": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "squat",
+                  "bench",
+                  "deadlift"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "best": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "e1rm_kg": {
+                    "type": "number"
+                  },
+                  "workout_id": {
+                    "type": "string"
+                  },
+                  "local_date": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "e1rm_kg",
+                  "workout_id",
+                  "local_date"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body_weight_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "male",
+                  "female"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ratio": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "beginner",
+                  "novice",
+                  "intermediate",
+                  "advanced",
+                  "elite"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thresholds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "beginner",
+                    "novice",
+                    "intermediate",
+                    "advanced",
+                    "elite"
+                  ]
+                },
+                "kg": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "level",
+                "kg"
+              ]
+            }
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "beginner",
+                      "novice",
+                      "intermediate",
+                      "advanced",
+                      "elite"
+                    ]
+                  },
+                  "kg": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "level",
+                  "kg"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "exercise_id",
+          "lift",
+          "best",
+          "body_weight_kg",
+          "sex",
+          "age",
+          "ratio",
+          "level",
+          "thresholds",
+          "next"
+        ]
+      },
+      "FitAllRecordsInput": {
+        "type": "object",
+        "properties": {
+          "exercises": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exercise_id": {
+                  "type": "string"
+                },
+                "sessions": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "records": {
+                  "$ref": "#/components/schemas/FitRecordsInput"
+                },
+                "set_records": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FitSetRecordInput"
+                  }
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "exercise_id",
+                "sessions",
+                "records",
+                "set_records",
+                "title"
+              ]
+            }
+          }
+        },
+        "required": [
+          "exercises"
+        ]
+      },
+      "FitStatsOverviewInput": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "total_workouts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "this_week": {
+            "$ref": "#/components/schemas/FitTotalsInput"
+          },
+          "last_7_days": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "workouts": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "is_today": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "workouts",
+                    "is_today"
+                  ]
+                }
+              },
+              "totals": {
+                "$ref": "#/components/schemas/FitTotalsInput"
+              },
+              "muscles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "muscle": {
+                      "type": "string",
+                      "enum": [
+                        "abdominals",
+                        "shoulders",
+                        "biceps",
+                        "triceps",
+                        "forearms",
+                        "quadriceps",
+                        "hamstrings",
+                        "calves",
+                        "glutes",
+                        "abductors",
+                        "adductors",
+                        "lats",
+                        "upper_back",
+                        "traps",
+                        "lower_back",
+                        "chest",
+                        "cardio",
+                        "neck",
+                        "full_body",
+                        "other"
+                      ]
+                    },
+                    "sets": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "muscle",
+                    "sets"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "days",
+              "totals",
+              "muscles"
+            ]
+          },
+          "streak_weeks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lifetime": {
+            "$ref": "#/components/schemas/FitTotalsInput"
+          }
+        },
+        "required": [
+          "today",
+          "week_start",
+          "total_workouts",
+          "this_week",
+          "last_7_days",
+          "streak_weeks",
+          "lifetime"
+        ]
+      },
+      "FitStatsTrendInput": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "workouts",
+              "duration",
+              "volume",
+              "sets",
+              "reps"
+            ]
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "year"
+            ]
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitBucketPointInput"
+            }
+          }
+        },
+        "required": [
+          "metric",
+          "bucket",
+          "from",
+          "to",
+          "points"
+        ]
+      },
+      "FitMuscleSeriesInput": {
+        "type": "object",
+        "properties": {
+          "muscle": {
+            "type": "string",
+            "enum": [
+              "abdominals",
+              "shoulders",
+              "biceps",
+              "triceps",
+              "forearms",
+              "quadriceps",
+              "hamstrings",
+              "calves",
+              "glutes",
+              "abductors",
+              "adductors",
+              "lats",
+              "upper_back",
+              "traps",
+              "lower_back",
+              "chest",
+              "cardio",
+              "neck",
+              "full_body",
+              "other"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitBucketPointInput"
+            }
+          }
+        },
+        "required": [
+          "muscle",
+          "points"
+        ]
+      },
+      "FitStatsMuscleSetsInput": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "year"
+            ]
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMuscleSeriesInput"
+            }
+          }
+        },
+        "required": [
+          "bucket",
+          "from",
+          "to",
+          "series"
+        ]
+      },
+      "FitStatsDistributionInput": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "muscles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FitMuscleShareInput"
+                }
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "muscles"
+            ]
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "muscles": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/FitMuscleShareInput"
+                    }
+                  }
+                },
+                "required": [
+                  "from",
+                  "to",
+                  "muscles"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ]
+      },
+      "FitStatsMainExercisesInput": {
+        "type": "object",
+        "properties": {
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMainExerciseInput"
+            }
+          }
+        },
+        "required": [
+          "exercises"
+        ]
+      },
+      "FitMuscleRecoveryInput": {
+        "type": "object",
+        "properties": {
+          "muscle": {
+            "type": "string",
+            "enum": [
+              "abdominals",
+              "shoulders",
+              "biceps",
+              "triceps",
+              "forearms",
+              "quadriceps",
+              "hamstrings",
+              "calves",
+              "glutes",
+              "abductors",
+              "adductors",
+              "lats",
+              "upper_back",
+              "traps",
+              "lower_back",
+              "chest",
+              "cardio",
+              "neck",
+              "full_body",
+              "other"
+            ]
+          },
+          "last_trained_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hours_since": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "recent_sets": {
+            "type": "number"
+          },
+          "load": {
+            "type": "number"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "muscle",
+          "last_trained_at",
+          "hours_since",
+          "recent_sets",
+          "load",
+          "score"
+        ]
+      },
+      "FitStatsRecoveryInput": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "muscles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMuscleRecoveryInput"
+            }
+          }
+        },
+        "required": [
+          "now",
+          "muscles"
+        ]
+      },
+      "FitStatsReportInput": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/FitTotalsInput"
+          },
+          "previous": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "totals": {
+                "$ref": "#/components/schemas/FitTotalsInput"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "totals"
+            ]
+          },
+          "muscles": {
+            "type": "object",
+            "properties": {
+              "current": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FitMuscleShareInput"
+                }
+              },
+              "previous": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FitMuscleShareInput"
+                }
+              }
+            },
+            "required": [
+              "current",
+              "previous"
+            ]
+          },
+          "prs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitListedPrInput"
+            }
+          },
+          "workout_days": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          "top_exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMainExerciseInput"
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workouts": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "duration_s": {
+                  "type": "number"
+                },
+                "volume_kg": {
+                  "type": "number"
+                },
+                "sets": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "reps": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                }
+              },
+              "required": [
+                "workouts",
+                "duration_s",
+                "volume_kg",
+                "sets",
+                "reps",
+                "start"
+              ]
+            }
+          },
+          "busiest_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longest_streak_weeks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "period",
+          "from",
+          "to",
+          "totals",
+          "previous",
+          "muscles",
+          "prs",
+          "workout_days",
+          "top_exercises",
+          "months",
+          "busiest_month",
+          "longest_streak_weeks"
+        ]
+      },
+      "FitCalendarDayInput": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "workouts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "workout_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duration_s": {
+            "type": "number"
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "sets": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "date",
+          "workouts",
+          "workout_ids",
+          "duration_s",
+          "volume_kg",
+          "sets"
+        ]
+      },
+      "FitCalendarInput": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitCalendarDayInput"
+            }
+          },
+          "streak_weeks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "days",
+          "streak_weeks"
+        ]
+      },
+      "FitNutritionAveragesInput": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "avg_kcal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avg_protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avg_protein_g_per_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "avg_kcal",
+          "avg_protein_g",
+          "avg_protein_g_per_kg"
+        ]
+      },
+      "FitSummaryInput": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "weeks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "totals": {
+            "$ref": "#/components/schemas/FitTotalsInput"
+          },
+          "streak_weeks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "muscles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMuscleShareInput"
+            }
+          },
+          "top_lifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMainExerciseInput"
+            }
+          },
+          "by_week": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workouts": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "duration_s": {
+                  "type": "number"
+                },
+                "volume_kg": {
+                  "type": "number"
+                },
+                "sets": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "reps": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "body_weight_kg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "workouts",
+                "duration_s",
+                "volume_kg",
+                "sets",
+                "reps",
+                "start",
+                "body_weight_kg"
+              ]
+            }
+          },
+          "nutrition": {
+            "type": "object",
+            "properties": {
+              "training_days": {
+                "$ref": "#/components/schemas/FitNutritionAveragesInput"
+              },
+              "rest_days": {
+                "$ref": "#/components/schemas/FitNutritionAveragesInput"
+              }
+            },
+            "required": [
+              "training_days",
+              "rest_days"
+            ]
+          },
+          "prs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitListedPrInput"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "weeks",
+          "totals",
+          "streak_weeks",
+          "muscles",
+          "top_lifts",
+          "by_week",
+          "nutrition",
+          "prs"
+        ]
+      },
       "FitExerciseInput": {
         "type": "object",
         "properties": {
@@ -5075,10 +6740,19 @@
               "null"
             ]
           },
+          "volume_kg": {
+            "type": "number"
+          },
           "exercises": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FitWorkoutExerciseInput"
+            }
+          },
+          "prs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitWorkoutPrInput"
             }
           }
         },
@@ -5092,7 +6766,9 @@
           "ended_at",
           "local_date",
           "duration_s",
-          "exercises"
+          "volume_kg",
+          "exercises",
+          "prs"
         ]
       },
       "FitWorkoutCardInput": {
@@ -5155,6 +6831,14 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "pr_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -5166,7 +6850,9 @@
           "local_date",
           "duration_s",
           "exercise_count",
-          "set_count"
+          "set_count",
+          "volume_kg",
+          "pr_count"
         ]
       },
       "FitWorkoutFeedInput": {
@@ -9689,6 +11375,1716 @@
         ],
         "additionalProperties": false
       },
+      "FitTotals": {
+        "type": "object",
+        "properties": {
+          "workouts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "duration_s": {
+            "type": "number"
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "sets": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "reps": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "workouts",
+          "duration_s",
+          "volume_kg",
+          "sets",
+          "reps"
+        ],
+        "additionalProperties": false
+      },
+      "FitWorkoutPr": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "heaviest",
+              "e1rm",
+              "best_set_volume",
+              "session_volume",
+              "most_reps",
+              "best_time",
+              "longest_distance"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "previous": {
+            "type": "number"
+          },
+          "set_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "exercise_id",
+          "kind",
+          "value",
+          "previous",
+          "set_id"
+        ],
+        "additionalProperties": false
+      },
+      "FitListedPr": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "heaviest",
+              "e1rm",
+              "best_set_volume",
+              "session_volume",
+              "most_reps",
+              "best_time",
+              "longest_distance"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "previous": {
+            "type": "number"
+          },
+          "set_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workout_id": {
+            "type": "string"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "kind",
+          "value",
+          "previous",
+          "set_id",
+          "workout_id",
+          "local_date",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "FitBucketPoint": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "start",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "FitMuscleShare": {
+        "type": "object",
+        "properties": {
+          "muscle": {
+            "type": "string",
+            "enum": [
+              "abdominals",
+              "shoulders",
+              "biceps",
+              "triceps",
+              "forearms",
+              "quadriceps",
+              "hamstrings",
+              "calves",
+              "glutes",
+              "abductors",
+              "adductors",
+              "lats",
+              "upper_back",
+              "traps",
+              "lower_back",
+              "chest",
+              "cardio",
+              "neck",
+              "full_body",
+              "other"
+            ]
+          },
+          "sets": {
+            "type": "number"
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "workouts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "duration_s": {
+            "type": "number"
+          },
+          "share": {
+            "type": "object",
+            "properties": {
+              "sets": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "number"
+              },
+              "workouts": {
+                "type": "number"
+              },
+              "duration": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "sets",
+              "volume",
+              "workouts",
+              "duration"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "muscle",
+          "sets",
+          "volume_kg",
+          "workouts",
+          "duration_s",
+          "share"
+        ],
+        "additionalProperties": false
+      },
+      "FitMainExercise": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "sets": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "best_e1rm_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "last_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "title",
+          "sessions",
+          "sets",
+          "volume_kg",
+          "best_e1rm_kg",
+          "last_date"
+        ],
+        "additionalProperties": false
+      },
+      "FitHistorySet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "warmup",
+              "dropset",
+              "failure",
+              "rest_pause"
+            ]
+          },
+          "weight_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "distance_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rpe": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rir": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "e1rm_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "type",
+          "weight_kg",
+          "reps",
+          "duration_s",
+          "distance_m",
+          "rpe",
+          "rir",
+          "e1rm_kg"
+        ],
+        "additionalProperties": false
+      },
+      "FitHistorySession": {
+        "type": "object",
+        "properties": {
+          "workout_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitHistorySet"
+            }
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "best_e1rm_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "prs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "heaviest",
+                "e1rm",
+                "best_set_volume",
+                "session_volume",
+                "most_reps",
+                "best_time",
+                "longest_distance"
+              ]
+            }
+          }
+        },
+        "required": [
+          "workout_id",
+          "title",
+          "local_date",
+          "started_at",
+          "sets",
+          "volume_kg",
+          "best_e1rm_kg",
+          "prs"
+        ],
+        "additionalProperties": false
+      },
+      "FitExerciseHistory": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitHistorySession"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "exercise_id",
+          "sessions",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "FitRecordHolder": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "workout_id": {
+            "type": "string"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "set_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weight_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "distance_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "workout_id",
+          "local_date",
+          "set_id",
+          "weight_kg",
+          "reps",
+          "duration_s",
+          "distance_m"
+        ],
+        "additionalProperties": false
+      },
+      "FitRecords": {
+        "type": "object",
+        "properties": {
+          "heaviest": {
+            "$ref": "#/components/schemas/FitRecordHolder"
+          },
+          "e1rm": {
+            "$ref": "#/components/schemas/FitRecordHolder"
+          },
+          "best_set_volume": {
+            "$ref": "#/components/schemas/FitRecordHolder"
+          },
+          "session_volume": {
+            "$ref": "#/components/schemas/FitRecordHolder"
+          },
+          "most_reps": {
+            "$ref": "#/components/schemas/FitRecordHolder"
+          },
+          "best_time": {
+            "$ref": "#/components/schemas/FitRecordHolder"
+          },
+          "longest_distance": {
+            "$ref": "#/components/schemas/FitRecordHolder"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FitSetRecord": {
+        "type": "object",
+        "properties": {
+          "reps": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "weight_kg": {
+            "type": "number"
+          },
+          "workout_id": {
+            "type": "string"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "set_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reps",
+          "weight_kg",
+          "workout_id",
+          "local_date",
+          "set_id"
+        ],
+        "additionalProperties": false
+      },
+      "FitExerciseRecords": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "records": {
+            "$ref": "#/components/schemas/FitRecords"
+          },
+          "set_records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitSetRecord"
+            }
+          }
+        },
+        "required": [
+          "exercise_id",
+          "sessions",
+          "records",
+          "set_records"
+        ],
+        "additionalProperties": false
+      },
+      "FitExerciseChart": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "heaviest",
+              "e1rm",
+              "best_set_volume",
+              "session_volume",
+              "total_reps",
+              "most_reps",
+              "best_time",
+              "longest_distance"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workout_id": {
+                  "type": "string"
+                },
+                "local_date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "workout_id",
+                "local_date",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "exercise_id",
+          "metric",
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "FitStrengthLevel": {
+        "type": "object",
+        "properties": {
+          "exercise_id": {
+            "type": "string"
+          },
+          "lift": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "squat",
+                  "bench",
+                  "deadlift"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "best": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "e1rm_kg": {
+                    "type": "number"
+                  },
+                  "workout_id": {
+                    "type": "string"
+                  },
+                  "local_date": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "e1rm_kg",
+                  "workout_id",
+                  "local_date"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body_weight_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "male",
+                  "female"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ratio": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "beginner",
+                  "novice",
+                  "intermediate",
+                  "advanced",
+                  "elite"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thresholds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "beginner",
+                    "novice",
+                    "intermediate",
+                    "advanced",
+                    "elite"
+                  ]
+                },
+                "kg": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "level",
+                "kg"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "beginner",
+                      "novice",
+                      "intermediate",
+                      "advanced",
+                      "elite"
+                    ]
+                  },
+                  "kg": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "level",
+                  "kg"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "exercise_id",
+          "lift",
+          "best",
+          "body_weight_kg",
+          "sex",
+          "age",
+          "ratio",
+          "level",
+          "thresholds",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "FitAllRecords": {
+        "type": "object",
+        "properties": {
+          "exercises": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exercise_id": {
+                  "type": "string"
+                },
+                "sessions": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "records": {
+                  "$ref": "#/components/schemas/FitRecords"
+                },
+                "set_records": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FitSetRecord"
+                  }
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "exercise_id",
+                "sessions",
+                "records",
+                "set_records",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "exercises"
+        ],
+        "additionalProperties": false
+      },
+      "FitStatsOverview": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "total_workouts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "this_week": {
+            "$ref": "#/components/schemas/FitTotals"
+          },
+          "last_7_days": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "workouts": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "is_today": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "workouts",
+                    "is_today"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "totals": {
+                "$ref": "#/components/schemas/FitTotals"
+              },
+              "muscles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "muscle": {
+                      "type": "string",
+                      "enum": [
+                        "abdominals",
+                        "shoulders",
+                        "biceps",
+                        "triceps",
+                        "forearms",
+                        "quadriceps",
+                        "hamstrings",
+                        "calves",
+                        "glutes",
+                        "abductors",
+                        "adductors",
+                        "lats",
+                        "upper_back",
+                        "traps",
+                        "lower_back",
+                        "chest",
+                        "cardio",
+                        "neck",
+                        "full_body",
+                        "other"
+                      ]
+                    },
+                    "sets": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "muscle",
+                    "sets"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "days",
+              "totals",
+              "muscles"
+            ],
+            "additionalProperties": false
+          },
+          "streak_weeks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lifetime": {
+            "$ref": "#/components/schemas/FitTotals"
+          }
+        },
+        "required": [
+          "today",
+          "week_start",
+          "total_workouts",
+          "this_week",
+          "last_7_days",
+          "streak_weeks",
+          "lifetime"
+        ],
+        "additionalProperties": false
+      },
+      "FitStatsTrend": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "workouts",
+              "duration",
+              "volume",
+              "sets",
+              "reps"
+            ]
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "year"
+            ]
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitBucketPoint"
+            }
+          }
+        },
+        "required": [
+          "metric",
+          "bucket",
+          "from",
+          "to",
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "FitMuscleSeries": {
+        "type": "object",
+        "properties": {
+          "muscle": {
+            "type": "string",
+            "enum": [
+              "abdominals",
+              "shoulders",
+              "biceps",
+              "triceps",
+              "forearms",
+              "quadriceps",
+              "hamstrings",
+              "calves",
+              "glutes",
+              "abductors",
+              "adductors",
+              "lats",
+              "upper_back",
+              "traps",
+              "lower_back",
+              "chest",
+              "cardio",
+              "neck",
+              "full_body",
+              "other"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitBucketPoint"
+            }
+          }
+        },
+        "required": [
+          "muscle",
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "FitStatsMuscleSets": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "year"
+            ]
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMuscleSeries"
+            }
+          }
+        },
+        "required": [
+          "bucket",
+          "from",
+          "to",
+          "series"
+        ],
+        "additionalProperties": false
+      },
+      "FitStatsDistribution": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "muscles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FitMuscleShare"
+                }
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "muscles"
+            ],
+            "additionalProperties": false
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "muscles": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/FitMuscleShare"
+                    }
+                  }
+                },
+                "required": [
+                  "from",
+                  "to",
+                  "muscles"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ],
+        "additionalProperties": false
+      },
+      "FitStatsMainExercises": {
+        "type": "object",
+        "properties": {
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMainExercise"
+            }
+          }
+        },
+        "required": [
+          "exercises"
+        ],
+        "additionalProperties": false
+      },
+      "FitMuscleRecovery": {
+        "type": "object",
+        "properties": {
+          "muscle": {
+            "type": "string",
+            "enum": [
+              "abdominals",
+              "shoulders",
+              "biceps",
+              "triceps",
+              "forearms",
+              "quadriceps",
+              "hamstrings",
+              "calves",
+              "glutes",
+              "abductors",
+              "adductors",
+              "lats",
+              "upper_back",
+              "traps",
+              "lower_back",
+              "chest",
+              "cardio",
+              "neck",
+              "full_body",
+              "other"
+            ]
+          },
+          "last_trained_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hours_since": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "recent_sets": {
+            "type": "number"
+          },
+          "load": {
+            "type": "number"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "muscle",
+          "last_trained_at",
+          "hours_since",
+          "recent_sets",
+          "load",
+          "score"
+        ],
+        "additionalProperties": false
+      },
+      "FitStatsRecovery": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "muscles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMuscleRecovery"
+            }
+          }
+        },
+        "required": [
+          "now",
+          "muscles"
+        ],
+        "additionalProperties": false
+      },
+      "FitStatsReport": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/FitTotals"
+          },
+          "previous": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "totals": {
+                "$ref": "#/components/schemas/FitTotals"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "totals"
+            ],
+            "additionalProperties": false
+          },
+          "muscles": {
+            "type": "object",
+            "properties": {
+              "current": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FitMuscleShare"
+                }
+              },
+              "previous": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FitMuscleShare"
+                }
+              }
+            },
+            "required": [
+              "current",
+              "previous"
+            ],
+            "additionalProperties": false
+          },
+          "prs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitListedPr"
+            }
+          },
+          "workout_days": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          "top_exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMainExercise"
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workouts": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "duration_s": {
+                  "type": "number"
+                },
+                "volume_kg": {
+                  "type": "number"
+                },
+                "sets": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "reps": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                }
+              },
+              "required": [
+                "workouts",
+                "duration_s",
+                "volume_kg",
+                "sets",
+                "reps",
+                "start"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "busiest_month": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longest_streak_weeks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "period",
+          "from",
+          "to",
+          "totals",
+          "previous",
+          "muscles",
+          "prs",
+          "workout_days",
+          "top_exercises",
+          "months",
+          "busiest_month",
+          "longest_streak_weeks"
+        ],
+        "additionalProperties": false
+      },
+      "FitCalendarDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "workouts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "workout_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duration_s": {
+            "type": "number"
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "sets": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "date",
+          "workouts",
+          "workout_ids",
+          "duration_s",
+          "volume_kg",
+          "sets"
+        ],
+        "additionalProperties": false
+      },
+      "FitCalendar": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitCalendarDay"
+            }
+          },
+          "streak_weeks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "days",
+          "streak_weeks"
+        ],
+        "additionalProperties": false
+      },
+      "FitNutritionAverages": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "avg_kcal": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avg_protein_g": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avg_protein_g_per_kg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "avg_kcal",
+          "avg_protein_g",
+          "avg_protein_g_per_kg"
+        ],
+        "additionalProperties": false
+      },
+      "FitSummary": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "weeks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "totals": {
+            "$ref": "#/components/schemas/FitTotals"
+          },
+          "streak_weeks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "muscles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMuscleShare"
+            }
+          },
+          "top_lifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitMainExercise"
+            }
+          },
+          "by_week": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workouts": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "duration_s": {
+                  "type": "number"
+                },
+                "volume_kg": {
+                  "type": "number"
+                },
+                "sets": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "reps": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "body_weight_kg": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "workouts",
+                "duration_s",
+                "volume_kg",
+                "sets",
+                "reps",
+                "start",
+                "body_weight_kg"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nutrition": {
+            "type": "object",
+            "properties": {
+              "training_days": {
+                "$ref": "#/components/schemas/FitNutritionAverages"
+              },
+              "rest_days": {
+                "$ref": "#/components/schemas/FitNutritionAverages"
+              }
+            },
+            "required": [
+              "training_days",
+              "rest_days"
+            ],
+            "additionalProperties": false
+          },
+          "prs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitListedPr"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "weeks",
+          "totals",
+          "streak_weeks",
+          "muscles",
+          "top_lifts",
+          "by_week",
+          "nutrition",
+          "prs"
+        ],
+        "additionalProperties": false
+      },
       "FitExercise": {
         "type": "object",
         "properties": {
@@ -11567,10 +14963,19 @@
               "null"
             ]
           },
+          "volume_kg": {
+            "type": "number"
+          },
           "exercises": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FitWorkoutExercise"
+            }
+          },
+          "prs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitWorkoutPr"
             }
           }
         },
@@ -11584,7 +14989,9 @@
           "ended_at",
           "local_date",
           "duration_s",
-          "exercises"
+          "volume_kg",
+          "exercises",
+          "prs"
         ],
         "additionalProperties": false
       },
@@ -11648,6 +15055,14 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "volume_kg": {
+            "type": "number"
+          },
+          "pr_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -11659,7 +15074,9 @@
           "local_date",
           "duration_s",
           "exercise_count",
-          "set_count"
+          "set_count",
+          "volume_kg",
+          "pr_count"
         ],
         "additionalProperties": false
       },
@@ -18002,7 +21419,7 @@
         "tags": [
           "fitness workouts"
         ],
-        "description": "Ordered by local date, then start, newest first. `from` and `to` are local dates (inclusive). Pages follow `next_cursor`.",
+        "description": "Ordered by local date, then start, newest first. `from` and `to` are local dates (inclusive). Pages follow `next_cursor`. Each card has its volume (load × reps over working sets) and how many records it set.",
         "parameters": [
           {
             "schema": {
@@ -18098,7 +21515,7 @@
         "tags": [
           "fitness workouts"
         ],
-        "description": "Positions follow the order of the arrays; `exercise_title` is snapshotted from the exercise when left out. The id is yours to make: sending the same id again replaces that workout (200), exercises and sets included, so a retry never duplicates it. Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise.",
+        "description": "Positions follow the order of the arrays; `exercise_title` is snapshotted from the exercise when left out. The id is yours to make: sending the same id again replaces that workout (200), exercises and sets included, so a retry never duplicates it. Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise. `prs` lists the records the workout set against every earlier workout (by start), derived on each read, so it is also what a save returns: log a workout and its new PRs come back.",
         "requestBody": {
           "required": true,
           "content": {
@@ -18194,7 +21611,7 @@
         "tags": [
           "fitness workouts"
         ],
-        "description": "Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise.",
+        "description": "Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise. `prs` lists the records the workout set against every earlier workout (by start), derived on each read, so it is also what a save returns: log a workout and its new PRs come back.",
         "parameters": [
           {
             "schema": {
@@ -18259,7 +21676,7 @@
         "tags": [
           "fitness workouts"
         ],
-        "description": "The workout’s title, times and notes stay. Exercises and sets it no longer lists are deleted; ones listed by id are kept and changed.",
+        "description": "The workout’s title, times and notes stay. Exercises and sets it no longer lists are deleted; ones listed by id are kept and changed. Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise. `prs` lists the records the workout set against every earlier workout (by start), derived on each read, so it is also what a save returns: log a workout and its new PRs come back.",
         "requestBody": {
           "required": true,
           "content": {
@@ -18885,6 +22302,1251 @@
             }
           },
           "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/exercises/{id}/history": {
+      "get": {
+        "summary": "An exercise’s sessions, newest first",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "Every workout with the exercise, its sets (warm-ups included), volume, best e1RM and the record kinds it set. `from` and `to` are local dates; pages follow `next_cursor`. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitExerciseHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/exercises/{id}/records": {
+      "get": {
+        "summary": "An exercise’s all-time records and set records",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "Heaviest weight, best e1RM, best set volume, best session volume, most reps, longest time and longest distance, each with the workout it came from (a tie stays with the earlier one); plus the heaviest weight for each rep count 1–20. Derived from the sets every time, so editing or deleting a workout changes them. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitExerciseRecords"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/exercises/{id}/chart": {
+      "get": {
+        "summary": "One metric of an exercise, one point per session",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "Oldest first; sessions without the metric are left out. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "heaviest",
+                "e1rm",
+                "best_set_volume",
+                "session_volume",
+                "total_reps",
+                "most_reps",
+                "best_time",
+                "longest_distance"
+              ]
+            },
+            "in": "query",
+            "name": "metric",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitExerciseChart"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/exercises/{id}/strength-level": {
+      "get": {
+        "summary": "Strength level against a standard (squat, bench press, deadlift)",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "The best e1RM against bodyweight multiples per level (beginner … elite), scaled by sex and, from 40, age; body weight is the weigh-in on the lift’s date and sex and birth date come from the profile. The standards are self-derived round numbers, not a ranking of other users. Other exercises answer with `lift: null`; without a weigh-in or the profile’s sex, `level` is null.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitStrengthLevel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/records": {
+      "get": {
+        "summary": "All-time records for every exercise done",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "Most-done exercises first. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitAllRecords"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/stats/overview": {
+      "get": {
+        "summary": "The profile header and the last 7 days",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "Total workouts, this week’s totals, the 7 days ending `today` (your local date) with the muscles trained (effective sets: primary 1, secondary 0.5), the weekly streak and lifetime totals. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "today",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mon",
+                "sun"
+              ]
+            },
+            "in": "query",
+            "name": "week_start",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitStatsOverview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/stats/trend": {
+      "get": {
+        "summary": "One metric per week, month or year (the profile bar chart)",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "Every bucket between `from` and `to` (default: the first and last workout days), empty ones 0. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "workouts",
+                "duration",
+                "volume",
+                "sets",
+                "reps"
+              ]
+            },
+            "in": "query",
+            "name": "metric",
+            "required": true
+          },
+          {
+            "schema": {
+              "default": "week",
+              "type": "string",
+              "enum": [
+                "week",
+                "month",
+                "year"
+              ]
+            },
+            "in": "query",
+            "name": "bucket",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mon",
+                "sun"
+              ]
+            },
+            "in": "query",
+            "name": "week_start",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitStatsTrend"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/stats/muscles/sets": {
+      "get": {
+        "summary": "Effective sets per muscle over time",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "A working set counts 1 for the primary muscle and 0.5 for each secondary one. `muscles` is a comma-separated list (default: every muscle trained in the range).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "in": "query",
+            "name": "muscles",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": "week",
+              "type": "string",
+              "enum": [
+                "week",
+                "month",
+                "year"
+              ]
+            },
+            "in": "query",
+            "name": "bucket",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mon",
+                "sun"
+              ]
+            },
+            "in": "query",
+            "name": "week_start",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitStatsMuscleSets"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/stats/muscles/distribution": {
+      "get": {
+        "summary": "Share of sets, volume, workouts and time per muscle, against the previous period",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "The previous period is the same number of days just before `from`. A workout’s duration is split across its muscles by their share of its effective sets. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "none"
+              ]
+            },
+            "in": "query",
+            "name": "compare",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitStatsDistribution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/stats/main-exercises": {
+      "get": {
+        "summary": "The most-logged exercises",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "Most sessions first, then most sets; with each one’s best e1RM in the range.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 10,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitStatsMainExercises"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/stats/muscles/recovery": {
+      "get": {
+        "summary": "A 0–100 recovery score per muscle (the body graph’s recovery mode)",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "A planning hint, not physiology. Each workout’s effective sets for a muscle decay with a 48-hour half-life (longer for big sessions, up to 96 hours) and fade out over a week; the score is 100 minus that load as a share of 10 sets. `now` is your current instant. \"Last trained\" looks back 60 days.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "in": "query",
+            "name": "now",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitStatsRecovery"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/stats/report": {
+      "get": {
+        "summary": "The monthly report or the year in review, for any month or year",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "Totals against the previous month or year, muscle distribution, PRs set, workout days, top exercises and the longest weekly streak; a year adds each month and the busiest one. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "month",
+                "year"
+              ]
+            },
+            "in": "query",
+            "name": "period",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "date",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mon",
+                "sun"
+              ]
+            },
+            "in": "query",
+            "name": "week_start",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitStatsReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/calendar": {
+      "get": {
+        "summary": "Training days (the heatmap) and the weekly streak",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "Days in `from`–`to` with a workout, oldest first, and the streak as of `to`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mon",
+                "sun"
+              ]
+            },
+            "in": "query",
+            "name": "week_start",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitCalendar"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/summary": {
+      "get": {
+        "summary": "The last few weeks of training, with the diary joined in",
+        "tags": [
+          "fitness stats"
+        ],
+        "description": "The `weeks` weeks up to `today` (the current week is one): totals, streak, volume per muscle, top lifts, PRs, weekly volume against the average weigh-in, and average calories and protein (also per kg of body weight) on training vs rest days, over fully logged diary days. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "today",
+            "required": true
+          },
+          {
+            "schema": {
+              "default": 4,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 52
+            },
+            "in": "query",
+            "name": "weeks",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mon",
+                "sun"
+              ]
+            },
+            "in": "query",
+            "name": "week_start",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {

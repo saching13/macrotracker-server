@@ -5,3 +5,7 @@ export * from './catalog.js';
 export * from './export.js';
 export * from './api.js';
 export * from './stats.js';
+export * from './dates.js';
+export * from './analytics.js';
+export * from './strength.js';
+export * from './stats-api.js';

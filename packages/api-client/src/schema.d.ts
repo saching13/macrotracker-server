@@ -4178,7 +4178,7 @@ export interface paths {
         };
         /**
          * The workout feed, newest first
-         * @description Ordered by local date, then start, newest first. `from` and `to` are local dates (inclusive). Pages follow `next_cursor`.
+         * @description Ordered by local date, then start, newest first. `from` and `to` are local dates (inclusive). Pages follow `next_cursor`. Each card has its volume (load × reps over working sets) and how many records it set.
          */
         get: {
             parameters: {
@@ -4235,7 +4235,7 @@ export interface paths {
         put?: never;
         /**
          * Log a workout, with its exercises and sets
-         * @description Positions follow the order of the arrays; `exercise_title` is snapshotted from the exercise when left out. The id is yours to make: sending the same id again replaces that workout (200), exercises and sets included, so a retry never duplicates it. Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise.
+         * @description Positions follow the order of the arrays; `exercise_title` is snapshotted from the exercise when left out. The id is yours to make: sending the same id again replaces that workout (200), exercises and sets included, so a retry never duplicates it. Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise. `prs` lists the records the workout set against every earlier workout (by start), derived on each read, so it is also what a save returns: log a workout and its new PRs come back.
          */
         post: {
             parameters: {
@@ -4330,7 +4330,7 @@ export interface paths {
         };
         /**
          * A workout with its exercises and sets
-         * @description Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise.
+         * @description Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise. `prs` lists the records the workout set against every earlier workout (by start), derived on each read, so it is also what a save returns: log a workout and its new PRs come back.
          */
         get: {
             parameters: {
@@ -4383,7 +4383,7 @@ export interface paths {
         };
         /**
          * Replace a workout’s exercises and sets
-         * @description The workout’s title, times and notes stay. Exercises and sets it no longer lists are deleted; ones listed by id are kept and changed.
+         * @description The workout’s title, times and notes stay. Exercises and sets it no longer lists are deleted; ones listed by id are kept and changed. Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise. `prs` lists the records the workout set against every earlier workout (by start), derived on each read, so it is also what a save returns: log a workout and its new PRs come back.
          */
         put: {
             parameters: {
@@ -4911,6 +4911,993 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/fitness/v1/exercises/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An exercise’s sessions, newest first
+         * @description Every workout with the exercise, its sets (warm-ups included), volume, best e1RM and the record kinds it set. `from` and `to` are local dates; pages follow `next_cursor`. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitExerciseHistory"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/exercises/{id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An exercise’s all-time records and set records
+         * @description Heaviest weight, best e1RM, best set volume, best session volume, most reps, longest time and longest distance, each with the workout it came from (a tie stays with the earlier one); plus the heaviest weight for each rep count 1–20. Derived from the sets every time, so editing or deleting a workout changes them. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitExerciseRecords"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/exercises/{id}/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One metric of an exercise, one point per session
+         * @description Oldest first; sessions without the metric are left out. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    metric: "heaviest" | "e1rm" | "best_set_volume" | "session_volume" | "total_reps" | "most_reps" | "best_time" | "longest_distance";
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitExerciseChart"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/exercises/{id}/strength-level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Strength level against a standard (squat, bench press, deadlift)
+         * @description The best e1RM against bodyweight multiples per level (beginner … elite), scaled by sex and, from 40, age; body weight is the weigh-in on the lift’s date and sex and birth date come from the profile. The standards are self-derived round numbers, not a ranking of other users. Other exercises answer with `lift: null`; without a weigh-in or the profile’s sex, `level` is null.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitStrengthLevel"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All-time records for every exercise done
+         * @description Most-done exercises first. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitAllRecords"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/stats/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile header and the last 7 days
+         * @description Total workouts, this week’s totals, the 7 days ending `today` (your local date) with the muscles trained (effective sets: primary 1, secondary 0.5), the weekly streak and lifetime totals. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    today: string;
+                    week_start?: "mon" | "sun";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitStatsOverview"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/stats/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One metric per week, month or year (the profile bar chart)
+         * @description Every bucket between `from` and `to` (default: the first and last workout days), empty ones 0. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    metric: "workouts" | "duration" | "volume" | "sets" | "reps";
+                    bucket?: "week" | "month" | "year";
+                    from?: string;
+                    to?: string;
+                    week_start?: "mon" | "sun";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitStatsTrend"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/stats/muscles/sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Effective sets per muscle over time
+         * @description A working set counts 1 for the primary muscle and 0.5 for each secondary one. `muscles` is a comma-separated list (default: every muscle trained in the range).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    muscles?: string;
+                    bucket?: "week" | "month" | "year";
+                    from?: string;
+                    to?: string;
+                    week_start?: "mon" | "sun";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitStatsMuscleSets"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/stats/muscles/distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Share of sets, volume, workouts and time per muscle, against the previous period
+         * @description The previous period is the same number of days just before `from`. A workout’s duration is split across its muscles by their share of its effective sets. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                    compare?: "previous" | "none";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitStatsDistribution"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/stats/main-exercises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The most-logged exercises
+         * @description Most sessions first, then most sets; with each one’s best e1RM in the range.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitStatsMainExercises"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/stats/muscles/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A 0–100 recovery score per muscle (the body graph’s recovery mode)
+         * @description A planning hint, not physiology. Each workout’s effective sets for a muscle decay with a 48-hour half-life (longer for big sessions, up to 96 hours) and fade out over a week; the score is 100 minus that load as a share of 10 sets. `now` is your current instant. "Last trained" looks back 60 days.
+         */
+        get: {
+            parameters: {
+                query: {
+                    now: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitStatsRecovery"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/stats/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The monthly report or the year in review, for any month or year
+         * @description Totals against the previous month or year, muscle distribution, PRs set, workout days, top exercises and the longest weekly streak; a year adds each month and the busiest one. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    period: "month" | "year";
+                    date: string;
+                    week_start?: "mon" | "sun";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitStatsReport"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Training days (the heatmap) and the weekly streak
+         * @description Days in `from`–`to` with a workout, oldest first, and the streak as of `to`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                    week_start?: "mon" | "sun";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitCalendar"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last few weeks of training, with the diary joined in
+         * @description The `weeks` weeks up to `today` (the current week is one): totals, streak, volume per muscle, top lifts, PRs, weekly volume against the average weigh-in, and average calories and protein (also per kg of body weight) on training vs rest days, over fully logged diary days. Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), plus the logged body weight for bodyweight exercises (minus the assistance for assisted ones). e1RM is Epley’s, for 1–12 reps. Days, weeks, months and years are each workout’s `local_date`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    today: string;
+                    weeks?: number;
+                    week_start?: "mon" | "sun";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitSummary"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/fitness/v1/catalog": {
@@ -5689,6 +6676,330 @@ export interface components {
                 }[];
             };
         };
+        FitTotalsInput: {
+            workouts: number;
+            duration_s: number;
+            volume_kg: number;
+            sets: number;
+            reps: number;
+        };
+        FitWorkoutPrInput: {
+            exercise_id: string;
+            /** @enum {string} */
+            kind: "heaviest" | "e1rm" | "best_set_volume" | "session_volume" | "most_reps" | "best_time" | "longest_distance";
+            value: number;
+            previous: number;
+            set_id: string | null;
+        };
+        FitListedPrInput: {
+            exercise_id: string;
+            /** @enum {string} */
+            kind: "heaviest" | "e1rm" | "best_set_volume" | "session_volume" | "most_reps" | "best_time" | "longest_distance";
+            value: number;
+            previous: number;
+            set_id: string | null;
+            workout_id: string;
+            /** Format: date */
+            local_date: string;
+            title: string;
+        };
+        FitBucketPointInput: {
+            /** Format: date */
+            start: string;
+            value: number;
+        };
+        FitMuscleShareInput: {
+            /** @enum {string} */
+            muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            sets: number;
+            volume_kg: number;
+            workouts: number;
+            duration_s: number;
+            share: {
+                sets: number;
+                volume: number;
+                workouts: number;
+                duration: number;
+            };
+        };
+        FitMainExerciseInput: {
+            exercise_id: string;
+            title: string;
+            sessions: number;
+            sets: number;
+            volume_kg: number;
+            best_e1rm_kg: number | null;
+            /** Format: date */
+            last_date: string;
+        };
+        FitHistorySetInput: {
+            id: string;
+            position: number;
+            /** @enum {string} */
+            type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+            weight_kg: number | null;
+            reps: number | null;
+            duration_s: number | null;
+            distance_m: number | null;
+            rpe: number | null;
+            rir: number | null;
+            e1rm_kg: number | null;
+        };
+        FitHistorySessionInput: {
+            workout_id: string;
+            title: string;
+            /** Format: date */
+            local_date: string;
+            started_at: string;
+            sets: components["schemas"]["FitHistorySetInput"][];
+            volume_kg: number;
+            best_e1rm_kg: number | null;
+            prs: ("heaviest" | "e1rm" | "best_set_volume" | "session_volume" | "most_reps" | "best_time" | "longest_distance")[];
+        };
+        FitExerciseHistoryInput: {
+            exercise_id: string;
+            sessions: components["schemas"]["FitHistorySessionInput"][];
+            next_cursor: string | null;
+        };
+        FitRecordHolderInput: {
+            value: number;
+            workout_id: string;
+            /** Format: date */
+            local_date: string;
+            set_id: string | null;
+            weight_kg: number | null;
+            reps: number | null;
+            duration_s: number | null;
+            distance_m: number | null;
+        };
+        FitRecordsInput: {
+            heaviest?: components["schemas"]["FitRecordHolderInput"];
+            e1rm?: components["schemas"]["FitRecordHolderInput"];
+            best_set_volume?: components["schemas"]["FitRecordHolderInput"];
+            session_volume?: components["schemas"]["FitRecordHolderInput"];
+            most_reps?: components["schemas"]["FitRecordHolderInput"];
+            best_time?: components["schemas"]["FitRecordHolderInput"];
+            longest_distance?: components["schemas"]["FitRecordHolderInput"];
+        };
+        FitSetRecordInput: {
+            reps: number;
+            weight_kg: number;
+            workout_id: string;
+            /** Format: date */
+            local_date: string;
+            set_id: string;
+        };
+        FitExerciseRecordsInput: {
+            exercise_id: string;
+            sessions: number;
+            records: components["schemas"]["FitRecordsInput"];
+            set_records: components["schemas"]["FitSetRecordInput"][];
+        };
+        FitExerciseChartInput: {
+            exercise_id: string;
+            /** @enum {string} */
+            metric: "heaviest" | "e1rm" | "best_set_volume" | "session_volume" | "total_reps" | "most_reps" | "best_time" | "longest_distance";
+            points: {
+                workout_id: string;
+                /** Format: date */
+                local_date: string;
+                value: number;
+            }[];
+        };
+        FitStrengthLevelInput: {
+            exercise_id: string;
+            lift: ("squat" | "bench" | "deadlift") | null;
+            best: {
+                e1rm_kg: number;
+                workout_id: string;
+                /** Format: date */
+                local_date: string;
+            } | null;
+            body_weight_kg: number | null;
+            sex: ("male" | "female") | null;
+            age: number | null;
+            ratio: number | null;
+            level: ("beginner" | "novice" | "intermediate" | "advanced" | "elite") | null;
+            thresholds: {
+                /** @enum {string} */
+                level: "beginner" | "novice" | "intermediate" | "advanced" | "elite";
+                kg: number;
+            }[];
+            next: {
+                /** @enum {string} */
+                level: "beginner" | "novice" | "intermediate" | "advanced" | "elite";
+                kg: number;
+            } | null;
+        };
+        FitAllRecordsInput: {
+            exercises: {
+                exercise_id: string;
+                sessions: number;
+                records: components["schemas"]["FitRecordsInput"];
+                set_records: components["schemas"]["FitSetRecordInput"][];
+                title: string;
+            }[];
+        };
+        FitStatsOverviewInput: {
+            /** Format: date */
+            today: string;
+            /** Format: date */
+            week_start: string;
+            total_workouts: number;
+            this_week: components["schemas"]["FitTotalsInput"];
+            last_7_days: {
+                days: {
+                    /** Format: date */
+                    date: string;
+                    workouts: number;
+                    is_today: boolean;
+                }[];
+                totals: components["schemas"]["FitTotalsInput"];
+                muscles: {
+                    /** @enum {string} */
+                    muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+                    sets: number;
+                }[];
+            };
+            streak_weeks: number;
+            lifetime: components["schemas"]["FitTotalsInput"];
+        };
+        FitStatsTrendInput: {
+            /** @enum {string} */
+            metric: "workouts" | "duration" | "volume" | "sets" | "reps";
+            /** @enum {string} */
+            bucket: "week" | "month" | "year";
+            from: string | null;
+            to: string | null;
+            points: components["schemas"]["FitBucketPointInput"][];
+        };
+        FitMuscleSeriesInput: {
+            /** @enum {string} */
+            muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            points: components["schemas"]["FitBucketPointInput"][];
+        };
+        FitStatsMuscleSetsInput: {
+            /** @enum {string} */
+            bucket: "week" | "month" | "year";
+            from: string | null;
+            to: string | null;
+            series: components["schemas"]["FitMuscleSeriesInput"][];
+        };
+        FitStatsDistributionInput: {
+            current: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                muscles: components["schemas"]["FitMuscleShareInput"][];
+            };
+            previous: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                muscles: components["schemas"]["FitMuscleShareInput"][];
+            } | null;
+        };
+        FitStatsMainExercisesInput: {
+            exercises: components["schemas"]["FitMainExerciseInput"][];
+        };
+        FitMuscleRecoveryInput: {
+            /** @enum {string} */
+            muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            last_trained_at: string | null;
+            hours_since: number | null;
+            recent_sets: number;
+            load: number;
+            score: number;
+        };
+        FitStatsRecoveryInput: {
+            now: string;
+            muscles: components["schemas"]["FitMuscleRecoveryInput"][];
+        };
+        FitStatsReportInput: {
+            /** @enum {string} */
+            period: "month" | "year";
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["FitTotalsInput"];
+            previous: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                totals: components["schemas"]["FitTotalsInput"];
+            };
+            muscles: {
+                current: components["schemas"]["FitMuscleShareInput"][];
+                previous: components["schemas"]["FitMuscleShareInput"][];
+            };
+            prs: components["schemas"]["FitListedPrInput"][];
+            workout_days: string[];
+            top_exercises: components["schemas"]["FitMainExerciseInput"][];
+            months: {
+                workouts: number;
+                duration_s: number;
+                volume_kg: number;
+                sets: number;
+                reps: number;
+                /** Format: date */
+                start: string;
+            }[];
+            busiest_month: string | null;
+            longest_streak_weeks: number;
+        };
+        FitCalendarDayInput: {
+            /** Format: date */
+            date: string;
+            workouts: number;
+            workout_ids: string[];
+            duration_s: number;
+            volume_kg: number;
+            sets: number;
+        };
+        FitCalendarInput: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: components["schemas"]["FitCalendarDayInput"][];
+            streak_weeks: number;
+        };
+        FitNutritionAveragesInput: {
+            days: number;
+            avg_kcal: number | null;
+            avg_protein_g: number | null;
+            avg_protein_g_per_kg: number | null;
+        };
+        FitSummaryInput: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            weeks: number;
+            totals: components["schemas"]["FitTotalsInput"];
+            streak_weeks: number;
+            muscles: components["schemas"]["FitMuscleShareInput"][];
+            top_lifts: components["schemas"]["FitMainExerciseInput"][];
+            by_week: {
+                workouts: number;
+                duration_s: number;
+                volume_kg: number;
+                sets: number;
+                reps: number;
+                /** Format: date */
+                start: string;
+                body_weight_kg: number | null;
+            }[];
+            nutrition: {
+                training_days: components["schemas"]["FitNutritionAveragesInput"];
+                rest_days: components["schemas"]["FitNutritionAveragesInput"];
+            };
+            prs: components["schemas"]["FitListedPrInput"][];
+        };
         FitExerciseInput: {
             id: string;
             title: string;
@@ -5942,7 +7253,9 @@ export interface components {
             /** Format: date */
             local_date: string;
             duration_s: number | null;
+            volume_kg: number;
             exercises: components["schemas"]["FitWorkoutExerciseInput"][];
+            prs: components["schemas"]["FitWorkoutPrInput"][];
         };
         FitWorkoutCardInput: {
             id: string;
@@ -5956,6 +7269,8 @@ export interface components {
             duration_s: number | null;
             exercise_count: number;
             set_count: number;
+            volume_kg: number;
+            pr_count: number;
         };
         FitWorkoutFeedInput: {
             workouts: components["schemas"]["FitWorkoutCardInput"][];
@@ -6672,6 +7987,330 @@ export interface components {
                 }[];
             };
         };
+        FitTotals: {
+            workouts: number;
+            duration_s: number;
+            volume_kg: number;
+            sets: number;
+            reps: number;
+        };
+        FitWorkoutPr: {
+            exercise_id: string;
+            /** @enum {string} */
+            kind: "heaviest" | "e1rm" | "best_set_volume" | "session_volume" | "most_reps" | "best_time" | "longest_distance";
+            value: number;
+            previous: number;
+            set_id: string | null;
+        };
+        FitListedPr: {
+            exercise_id: string;
+            /** @enum {string} */
+            kind: "heaviest" | "e1rm" | "best_set_volume" | "session_volume" | "most_reps" | "best_time" | "longest_distance";
+            value: number;
+            previous: number;
+            set_id: string | null;
+            workout_id: string;
+            /** Format: date */
+            local_date: string;
+            title: string;
+        };
+        FitBucketPoint: {
+            /** Format: date */
+            start: string;
+            value: number;
+        };
+        FitMuscleShare: {
+            /** @enum {string} */
+            muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            sets: number;
+            volume_kg: number;
+            workouts: number;
+            duration_s: number;
+            share: {
+                sets: number;
+                volume: number;
+                workouts: number;
+                duration: number;
+            };
+        };
+        FitMainExercise: {
+            exercise_id: string;
+            title: string;
+            sessions: number;
+            sets: number;
+            volume_kg: number;
+            best_e1rm_kg: number | null;
+            /** Format: date */
+            last_date: string;
+        };
+        FitHistorySet: {
+            id: string;
+            position: number;
+            /** @enum {string} */
+            type: "normal" | "warmup" | "dropset" | "failure" | "rest_pause";
+            weight_kg: number | null;
+            reps: number | null;
+            duration_s: number | null;
+            distance_m: number | null;
+            rpe: number | null;
+            rir: number | null;
+            e1rm_kg: number | null;
+        };
+        FitHistorySession: {
+            workout_id: string;
+            title: string;
+            /** Format: date */
+            local_date: string;
+            started_at: string;
+            sets: components["schemas"]["FitHistorySet"][];
+            volume_kg: number;
+            best_e1rm_kg: number | null;
+            prs: ("heaviest" | "e1rm" | "best_set_volume" | "session_volume" | "most_reps" | "best_time" | "longest_distance")[];
+        };
+        FitExerciseHistory: {
+            exercise_id: string;
+            sessions: components["schemas"]["FitHistorySession"][];
+            next_cursor: string | null;
+        };
+        FitRecordHolder: {
+            value: number;
+            workout_id: string;
+            /** Format: date */
+            local_date: string;
+            set_id: string | null;
+            weight_kg: number | null;
+            reps: number | null;
+            duration_s: number | null;
+            distance_m: number | null;
+        };
+        FitRecords: {
+            heaviest?: components["schemas"]["FitRecordHolder"];
+            e1rm?: components["schemas"]["FitRecordHolder"];
+            best_set_volume?: components["schemas"]["FitRecordHolder"];
+            session_volume?: components["schemas"]["FitRecordHolder"];
+            most_reps?: components["schemas"]["FitRecordHolder"];
+            best_time?: components["schemas"]["FitRecordHolder"];
+            longest_distance?: components["schemas"]["FitRecordHolder"];
+        };
+        FitSetRecord: {
+            reps: number;
+            weight_kg: number;
+            workout_id: string;
+            /** Format: date */
+            local_date: string;
+            set_id: string;
+        };
+        FitExerciseRecords: {
+            exercise_id: string;
+            sessions: number;
+            records: components["schemas"]["FitRecords"];
+            set_records: components["schemas"]["FitSetRecord"][];
+        };
+        FitExerciseChart: {
+            exercise_id: string;
+            /** @enum {string} */
+            metric: "heaviest" | "e1rm" | "best_set_volume" | "session_volume" | "total_reps" | "most_reps" | "best_time" | "longest_distance";
+            points: {
+                workout_id: string;
+                /** Format: date */
+                local_date: string;
+                value: number;
+            }[];
+        };
+        FitStrengthLevel: {
+            exercise_id: string;
+            lift: ("squat" | "bench" | "deadlift") | null;
+            best: {
+                e1rm_kg: number;
+                workout_id: string;
+                /** Format: date */
+                local_date: string;
+            } | null;
+            body_weight_kg: number | null;
+            sex: ("male" | "female") | null;
+            age: number | null;
+            ratio: number | null;
+            level: ("beginner" | "novice" | "intermediate" | "advanced" | "elite") | null;
+            thresholds: {
+                /** @enum {string} */
+                level: "beginner" | "novice" | "intermediate" | "advanced" | "elite";
+                kg: number;
+            }[];
+            next: {
+                /** @enum {string} */
+                level: "beginner" | "novice" | "intermediate" | "advanced" | "elite";
+                kg: number;
+            } | null;
+        };
+        FitAllRecords: {
+            exercises: {
+                exercise_id: string;
+                sessions: number;
+                records: components["schemas"]["FitRecords"];
+                set_records: components["schemas"]["FitSetRecord"][];
+                title: string;
+            }[];
+        };
+        FitStatsOverview: {
+            /** Format: date */
+            today: string;
+            /** Format: date */
+            week_start: string;
+            total_workouts: number;
+            this_week: components["schemas"]["FitTotals"];
+            last_7_days: {
+                days: {
+                    /** Format: date */
+                    date: string;
+                    workouts: number;
+                    is_today: boolean;
+                }[];
+                totals: components["schemas"]["FitTotals"];
+                muscles: {
+                    /** @enum {string} */
+                    muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+                    sets: number;
+                }[];
+            };
+            streak_weeks: number;
+            lifetime: components["schemas"]["FitTotals"];
+        };
+        FitStatsTrend: {
+            /** @enum {string} */
+            metric: "workouts" | "duration" | "volume" | "sets" | "reps";
+            /** @enum {string} */
+            bucket: "week" | "month" | "year";
+            from: string | null;
+            to: string | null;
+            points: components["schemas"]["FitBucketPoint"][];
+        };
+        FitMuscleSeries: {
+            /** @enum {string} */
+            muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            points: components["schemas"]["FitBucketPoint"][];
+        };
+        FitStatsMuscleSets: {
+            /** @enum {string} */
+            bucket: "week" | "month" | "year";
+            from: string | null;
+            to: string | null;
+            series: components["schemas"]["FitMuscleSeries"][];
+        };
+        FitStatsDistribution: {
+            current: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                muscles: components["schemas"]["FitMuscleShare"][];
+            };
+            previous: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                muscles: components["schemas"]["FitMuscleShare"][];
+            } | null;
+        };
+        FitStatsMainExercises: {
+            exercises: components["schemas"]["FitMainExercise"][];
+        };
+        FitMuscleRecovery: {
+            /** @enum {string} */
+            muscle: "abdominals" | "shoulders" | "biceps" | "triceps" | "forearms" | "quadriceps" | "hamstrings" | "calves" | "glutes" | "abductors" | "adductors" | "lats" | "upper_back" | "traps" | "lower_back" | "chest" | "cardio" | "neck" | "full_body" | "other";
+            last_trained_at: string | null;
+            hours_since: number | null;
+            recent_sets: number;
+            load: number;
+            score: number;
+        };
+        FitStatsRecovery: {
+            now: string;
+            muscles: components["schemas"]["FitMuscleRecovery"][];
+        };
+        FitStatsReport: {
+            /** @enum {string} */
+            period: "month" | "year";
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["FitTotals"];
+            previous: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                totals: components["schemas"]["FitTotals"];
+            };
+            muscles: {
+                current: components["schemas"]["FitMuscleShare"][];
+                previous: components["schemas"]["FitMuscleShare"][];
+            };
+            prs: components["schemas"]["FitListedPr"][];
+            workout_days: string[];
+            top_exercises: components["schemas"]["FitMainExercise"][];
+            months: {
+                workouts: number;
+                duration_s: number;
+                volume_kg: number;
+                sets: number;
+                reps: number;
+                /** Format: date */
+                start: string;
+            }[];
+            busiest_month: string | null;
+            longest_streak_weeks: number;
+        };
+        FitCalendarDay: {
+            /** Format: date */
+            date: string;
+            workouts: number;
+            workout_ids: string[];
+            duration_s: number;
+            volume_kg: number;
+            sets: number;
+        };
+        FitCalendar: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: components["schemas"]["FitCalendarDay"][];
+            streak_weeks: number;
+        };
+        FitNutritionAverages: {
+            days: number;
+            avg_kcal: number | null;
+            avg_protein_g: number | null;
+            avg_protein_g_per_kg: number | null;
+        };
+        FitSummary: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            weeks: number;
+            totals: components["schemas"]["FitTotals"];
+            streak_weeks: number;
+            muscles: components["schemas"]["FitMuscleShare"][];
+            top_lifts: components["schemas"]["FitMainExercise"][];
+            by_week: {
+                workouts: number;
+                duration_s: number;
+                volume_kg: number;
+                sets: number;
+                reps: number;
+                /** Format: date */
+                start: string;
+                body_weight_kg: number | null;
+            }[];
+            nutrition: {
+                training_days: components["schemas"]["FitNutritionAverages"];
+                rest_days: components["schemas"]["FitNutritionAverages"];
+            };
+            prs: components["schemas"]["FitListedPr"][];
+        };
         FitExercise: {
             id: string;
             title: string;
@@ -6925,7 +8564,9 @@ export interface components {
             /** Format: date */
             local_date: string;
             duration_s: number | null;
+            volume_kg: number;
             exercises: components["schemas"]["FitWorkoutExercise"][];
+            prs: components["schemas"]["FitWorkoutPr"][];
         };
         FitWorkoutCard: {
             id: string;
@@ -6939,6 +8580,8 @@ export interface components {
             duration_s: number | null;
             exercise_count: number;
             set_count: number;
+            volume_kg: number;
+            pr_count: number;
         };
         FitWorkoutFeed: {
             workouts: components["schemas"]["FitWorkoutCard"][];
