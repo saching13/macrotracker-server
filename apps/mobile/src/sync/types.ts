@@ -70,10 +70,20 @@ export interface LocalStore {
 
   /**
    * Applies edits and queues them for the server in one transaction. Rows are
-   * validated against the shared row schemas first; an invalid row throws and
-   * nothing is written.
+   * validated against the shared row schemas and the domain's rules
+   * (`fitnessRowRule`) first, so the server won't refuse them; an invalid row
+   * throws (zod's error, or InvalidRowError) and nothing is written.
+   * `accountId` (the signed-in account) tags untagged local data with it.
    */
-  write(writes: LocalWrite[]): Promise<void>;
+  write(writes: LocalWrite[], options?: { accountId?: string | null }): Promise<void>;
+
+  /**
+   * Tags the local data with the signed-in account before syncing: untagged
+   * data becomes this account's; another account's fully synced copy is
+   * forgotten. Another account's unsynced changes stay, and the answer is
+   * `mismatch` (sync must not send them to this account).
+   */
+  claim(accountId: string): Promise<'ok' | 'mismatch'>;
 
   /** Pending changes, oldest first. */
   outbox(limit: number): Promise<OutboxEntry[]>;
@@ -84,9 +94,25 @@ export interface LocalStore {
    * Settles a push in one transaction: drops the sent changes the server
    * answered (an edit made meanwhile has already replaced its entry, under a
    * new change id, and stays), records rejections, and applies each result's
-   * `current` row state unless the row has a pending change.
+   * `current` row state unless the row has a pending change. A refused change
+   * is undone: a refused new row is deleted, and otherwise the cursor moves
+   * back to before the row's last known rev, so the next pull brings the
+   * server's version back.
    */
   settlePush(sent: OutboxEntry[], results: PushResult[]): Promise<void>;
+
+  /** Records rows a bootstrap refused (shown in the rejected count, never retried). */
+  recordRejected(items: { table: FitnessTable; id: string; code: string; message: string }[]): Promise<void>;
+
+  /**
+   * The server is behind this device (restored from a backup at `serverRev`):
+   * queues every row this device received above that rev (and has no pending
+   * change for) as a change with a fresh id, at its received `changed_at`, so
+   * the versions the server lost go back instead of its older copies winning;
+   * then restarts from cursor 0 with a bootstrap. One transaction; returns how
+   * many changes were queued.
+   */
+  requeueNewer(serverRev: number): Promise<number>;
 
   /** Applies a pull page (skipping rows with pending changes) and saves `next` as the cursor, in one transaction. */
   applyPull(changes: RowState[], next: number): Promise<void>;
@@ -103,10 +129,35 @@ export interface LocalStore {
 
 /** The server's `/fitness/v1/sync/*`. Throws SyncHttpError or SyncNetworkError. */
 export interface SyncTransport {
-  status(): Promise<SyncStatus>;
-  push(body: SyncPushBody<FitnessTable>): Promise<SyncPushResponse<FitnessTable>>;
-  pull(since: number, limit: number): Promise<SyncPullResponse<FitnessTable>>;
-  bootstrap(body: SyncBootstrapBody<FitnessTable>): Promise<SyncBootstrapResponse>;
+  status(o?: CallOptions): Promise<SyncStatus>;
+  push(body: SyncPushBody<FitnessTable>, o?: CallOptions): Promise<SyncPushResponse<FitnessTable>>;
+  pull(since: number, limit: number, o?: CallOptions): Promise<SyncPullResponse<FitnessTable>>;
+  bootstrap(body: SyncBootstrapBody<FitnessTable>, o?: CallOptions): Promise<SyncBootstrapResponse>;
+}
+
+export interface CallOptions {
+  /** Aborts the request (the engine was stopped: signed out). Rejects with SyncAbortedError. */
+  signal?: AbortSignal;
+}
+
+/** The request was abandoned because its engine stopped; nothing more may be done for it. */
+export class SyncAbortedError extends Error {
+  constructor() {
+    super('Sync stopped');
+    this.name = 'SyncAbortedError';
+  }
+}
+
+/** A local edit the server's domain rules would refuse (`fitnessRowRule`). */
+export class InvalidRowError extends Error {
+  readonly code = 'invalid_row';
+  constructor(
+    readonly table: FitnessTable,
+    message: string,
+  ) {
+    super(`${table}: ${message}`);
+    this.name = 'InvalidRowError';
+  }
 }
 
 /** The server answered with an error (`{error: {code, message}}`). */

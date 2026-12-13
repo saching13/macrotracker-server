@@ -258,13 +258,18 @@ export const sync_outbox = sqliteTable(
   (t) => [uniqueIndex('sync_outbox_row_idx').on(t.tbl, t.row_id)],
 );
 
-/** The server rev of each row as last received (for `base_rev`). */
+/**
+ * The server rev and `changed_at` of each row as last received (for
+ * `base_rev`, and to send back what a server restored from a backup lost).
+ */
 export const sync_row_revs = sqliteTable(
   'sync_row_revs',
   {
     tbl: text().$type<FitnessTable>().notNull(),
     row_id: text().notNull(),
     rev: integer().notNull(),
+    /** Server-clock ISO time of that version (null: recorded before this column). */
+    changed_at: text(),
   },
   (t) => [uniqueIndex('sync_row_revs_pk').on(t.tbl, t.row_id)],
 );

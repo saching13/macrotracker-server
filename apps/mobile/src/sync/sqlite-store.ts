@@ -1,16 +1,17 @@
-import { FITNESS_TABLES, fitnessRowSchemas, type FitnessTable } from '@macrotracker/shared';
+import { FITNESS_TABLES, fitnessRowRule, fitnessRowSchemas, type FitnessTable } from '@macrotracker/shared';
 import { and, asc, count, eq, getTableColumns, gt, inArray, sql } from 'drizzle-orm';
 import type { BaseSQLiteDatabase, SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { fitTables, sync_outbox, sync_rejected, sync_row_revs, sync_state } from '../db/schema';
-import type {
-  LocalStore,
-  LocalWrite,
-  Op,
-  OutboxEntry,
-  PushResult,
-  RowState,
-  SyncMeta,
-  WireRow,
+import {
+  InvalidRowError,
+  type LocalStore,
+  type LocalWrite,
+  type Op,
+  type OutboxEntry,
+  type PushResult,
+  type RowState,
+  type SyncMeta,
+  type WireRow,
 } from './types';
 
 /*
@@ -113,15 +114,18 @@ export class SqliteStore implements LocalStore {
 
   // ── local edits ──
 
-  async write(writes: LocalWrite[]): Promise<void> {
-    // Validate everything before touching the database.
+  async write(writes: LocalWrite[], options: { accountId?: string | null } = {}): Promise<void> {
+    // Validate everything before touching the database, as the server will.
     const parsed = writes.map((w) => {
       if (w.op === 'delete') return w;
       const row = fitnessRowSchemas[w.table].parse(w.row) as WireRow;
+      const refused = fitnessRowRule(w.table, row);
+      if (refused) throw new InvalidRowError(w.table, refused);
       return { ...w, row };
     });
     this.db.transaction((tx) => {
       const meta = this.readMeta(tx);
+      if (meta.accountId === null && options.accountId) this.writeMeta(tx, { accountId: options.accountId });
       const stamp = Math.max(Math.round(this.now() + meta.clockOffsetMs), meta.lastChangeMs + 1);
       const changedAt = new Date(stamp).toISOString();
       this.writeMeta(tx, { lastChangeMs: stamp });
@@ -139,6 +143,20 @@ export class SqliteStore implements LocalStore {
           }
         }
       }
+    });
+  }
+
+  async claim(accountId: string): Promise<'ok' | 'mismatch'> {
+    return this.db.transaction((tx) => {
+      const meta = this.readMeta(tx);
+      if (meta.accountId === accountId) return 'ok';
+      if (meta.accountId !== null) {
+        if ((tx.select({ n: count() }).from(sync_outbox).get()?.n ?? 0) > 0) return 'mismatch';
+        // Another account's synced copy: nothing of it may reach this one.
+        this.clear(tx);
+      }
+      this.writeMeta(tx, { accountId });
+      return 'ok';
     });
   }
 
@@ -226,14 +244,33 @@ export class SqliteStore implements LocalStore {
     const t = tableOf(s.table);
     if (s.deleted) tx.delete(t).where(eq(t.id, s.id)).run();
     else if (s.row) this.putRow(tx, s.table, s.row);
-    this.setRev(tx, s.table, s.id, s.rev);
+    this.setRev(tx, s.table, s.id, s.rev, s.changed_at);
   }
 
-  private setRev(tx: Tx, table: FitnessTable, id: string, rev: number) {
+  private setRev(tx: Tx, table: FitnessTable, id: string, rev: number, changedAt: string) {
     tx.insert(sync_row_revs)
-      .values({ tbl: table, row_id: id, rev })
-      .onConflictDoUpdate({ target: [sync_row_revs.tbl, sync_row_revs.row_id], set: { rev } })
+      .values({ tbl: table, row_id: id, rev, changed_at: changedAt })
+      .onConflictDoUpdate({
+        target: [sync_row_revs.tbl, sync_row_revs.row_id],
+        set: { rev, changed_at: changedAt },
+      })
       .run();
+  }
+
+  /** Puts the server's version back after it refused a change (see LocalStore.settlePush). */
+  private undoRefused(tx: Tx, e: OutboxEntry): void {
+    if (this.pendingFor(tx, e.table, e.id)) return; // edited again meanwhile: that edit goes next
+    if (e.op === 'insert') {
+      const t = tableOf(e.table);
+      tx.delete(t).where(eq(t.id, e.id)).run();
+      // A new row the server never had: nothing to bring back.
+      if (e.base_rev === null) return;
+    }
+    // Pull again from just before the version this edit was made on (rows only
+    // get newer revs), or from the start if it was never received.
+    const from = Math.max(0, (e.base_rev ?? 0) - 1);
+    const meta = this.readMeta(tx);
+    if (from < meta.cursor) this.writeMeta(tx, { cursor: from });
   }
 
   async settlePush(sent: OutboxEntry[], results: PushResult[]): Promise<void> {
@@ -257,12 +294,72 @@ export class SqliteStore implements LocalStore {
             })
             .onConflictDoNothing()
             .run();
+          if (r.current) this.applyState(tx, r.current);
+          else this.undoRefused(tx, e);
+          continue;
         }
         if (r.current) this.applyState(tx, r.current);
         else if (r.result === 'applied' && r.rev != null && !this.pendingFor(tx, e.table, e.id)) {
-          this.setRev(tx, e.table, e.id, r.rev);
+          this.setRev(tx, e.table, e.id, r.rev, e.changed_at);
         }
       }
+    });
+  }
+
+  async recordRejected(
+    items: { table: FitnessTable; id: string; code: string; message: string }[],
+  ): Promise<void> {
+    if (items.length === 0) return;
+    const at = new Date(this.now()).toISOString();
+    this.db.transaction((tx) => {
+      for (const it of items) {
+        // One record per row, however many bootstraps refuse it.
+        const values = {
+          change_id: `bootstrap:${it.table}:${it.id}`,
+          tbl: it.table,
+          row_id: it.id,
+          code: it.code,
+          message: it.message,
+          at,
+        };
+        tx.insert(sync_rejected)
+          .values(values)
+          .onConflictDoUpdate({ target: sync_rejected.change_id, set: values })
+          .run();
+      }
+    });
+  }
+
+  async requeueNewer(serverRev: number): Promise<number> {
+    return this.db.transaction((tx) => {
+      const newer = tx.select().from(sync_row_revs).where(gt(sync_row_revs.rev, serverRev)).all();
+      const meta = this.readMeta(tx);
+      let queued = 0;
+      for (const r of newer) {
+        if (this.pendingFor(tx, r.tbl, r.row_id)) continue;
+        const t = tableOf(r.tbl);
+        const row = tx.select().from(t).where(eq(t.id, r.row_id)).get() as WireRow | undefined;
+        // At the version's own time, so a newer edit from another phone still wins;
+        // a stamp from before this column existed is taken as now.
+        const changedAt =
+          r.changed_at ??
+          new Date(Math.max(Math.round(this.now() + meta.clockOffsetMs), meta.lastChangeMs)).toISOString();
+        tx.insert(sync_outbox)
+          .values({
+            change_id: this.uuid(),
+            tbl: r.tbl,
+            row_id: r.row_id,
+            // An update creates a row the server lost, and doesn't revive one deleted since.
+            op: row ? 'update' : 'delete',
+            changed_at: changedAt,
+            row: row ?? null,
+            base_rev: r.rev,
+          })
+          .run();
+        queued++;
+      }
+      this.writeMeta(tx, { cursor: 0, bootstrapped: false });
+      return queued;
     });
   }
 
@@ -296,13 +393,15 @@ export class SqliteStore implements LocalStore {
   }
 
   async reset(): Promise<void> {
-    this.db.transaction((tx) => {
-      for (const table of FITNESS_TABLES) tx.delete(tableOf(table)).run();
-      tx.delete(sync_outbox).run();
-      tx.delete(sync_row_revs).run();
-      tx.delete(sync_rejected).run();
-      tx.delete(sync_state).run();
-    });
+    this.db.transaction((tx) => this.clear(tx));
+  }
+
+  private clear(tx: Tx): void {
+    for (const table of FITNESS_TABLES) tx.delete(tableOf(table)).run();
+    tx.delete(sync_outbox).run();
+    tx.delete(sync_row_revs).run();
+    tx.delete(sync_rejected).run();
+    tx.delete(sync_state).run();
   }
 
   // ── reads (UI, tests) ──

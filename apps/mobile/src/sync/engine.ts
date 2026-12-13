@@ -2,8 +2,10 @@ import { SYNC_BOOTSTRAP_MAX, SYNC_PULL_MAX, SYNC_PUSH_MAX, type FitnessTable } f
 import { backoffDelay } from './backoff';
 import {
   LOCAL_SCHEMA_VERSION,
+  SyncAbortedError,
   SyncHttpError,
   SyncNetworkError,
+  type CallOptions,
   type LocalStore,
   type OutboxEntry,
   type SyncTransport,
@@ -14,17 +16,24 @@ import {
  * packages/shared/src/api/sync.ts and apps/api/src/services/sync.ts).
  *
  * One run:
+ *  0. claim: tag the local data with the signed-in account (untagged data
+ *     becomes its); another account's unsynced changes block sync.
  *  1. status: check the schema range, measure the clock offset, and compare
  *     the account, server and rev with what this device last saw.
  *  2. bootstrap, when this device hasn't offered its rows to this server yet
  *     (first connect, a different server, or a server restored from a
  *     backup): uploads the local rows that have no pending change. The server
  *     adds the ones it lacks and keeps its own version of the rest; an empty
- *     server simply receives everything.
+ *     server simply receives everything. Rows it refuses are recorded as
+ *     rejected. A server behind this device's cursor (restored from a backup)
+ *     first gets every version it lost queued back as a change, so its older
+ *     copies don't win.
  *  3. push the outbox in batches. Applied changes leave the outbox; stale and
  *     duplicate results carry the server's row, which replaces the local one
  *     unless the row has been edited again meanwhile; rejected changes are set
- *     aside (they'd never succeed).
+ *     aside (they'd never succeed) and undone locally, so the phone ends up
+ *     with the server's row. Local writes check the same domain rules first,
+ *     so a rejection means the server's rules are newer than the app's.
  *  4. pull from the cursor, page by page, never overwriting a row with a
  *     pending change. When caught up the server's `next` jumps to the
  *     account's rev, so a later status with the same rev means nothing new.
@@ -35,7 +44,9 @@ import {
  * the server's current rows, which `__tests__/sync/convergence.test.ts` checks
  * on several devices against a fake server with the same semantics.
  *
- * Runs never overlap; a trigger during a run queues one more. Failures retry
+ * Runs never overlap; a trigger during a run queues one more. An engine
+ * belongs to one session: stop() (sign-out) aborts its requests, and it
+ * never calls the server or writes to the store after that. Failures retry
  * with exponential backoff and jitter when they might pass (no connection,
  * 5xx, 429, 401 while the session refreshes); other errors wait for the next
  * trigger. A schema mismatch or a different account blocks sync until the
@@ -66,7 +77,10 @@ export interface Timers {
 
 export interface SyncEngineOptions {
   store: LocalStore;
+  /** Bound to this engine's session: it must never send another session's token. */
   transport: SyncTransport;
+  /** The signed-in account (its user id), when known: the local data is tagged with it before syncing. */
+  accountId?: string | null;
   /** Device clock (ms). */
   now?: () => number;
   random?: () => number;
@@ -94,6 +108,9 @@ class Blocked extends Error {
   }
 }
 
+const ACCOUNT_MISMATCH =
+  "This phone has unsynced changes from another account; sign in to that account to send them, or reset this phone's sync data";
+
 const BLOCKING_CODES = new Set(['app_update_required', 'server_update_required']);
 /** Runs one sync can make in a row (more queued edits, cursor_ahead) before yielding. */
 const MAX_ROUNDS = 20;
@@ -106,6 +123,7 @@ const realTimers: Timers = {
 export class SyncEngine {
   private readonly store: LocalStore;
   private readonly transport: SyncTransport;
+  private readonly accountId: string | null;
   private readonly now: () => number;
   private readonly random: () => number;
   private readonly timers: Timers;
@@ -134,10 +152,13 @@ export class SyncEngine {
   private debounceTimer: unknown = null;
   private debounceStartedAt: number | null = null;
   private stopped = false;
+  /** Aborted by stop(): in-flight requests are dropped and nothing more is written. */
+  private readonly abort = new AbortController();
 
   constructor(o: SyncEngineOptions) {
     this.store = o.store;
     this.transport = o.transport;
+    this.accountId = o.accountId ?? null;
     this.now = o.now ?? Date.now;
     this.random = o.random ?? Math.random;
     this.timers = o.timers ?? realTimers;
@@ -202,10 +223,27 @@ export class SyncEngine {
     void this.sync();
   }
 
-  /** Stops timers and ignores further triggers (signed out). A run in progress finishes. */
+  /**
+   * Stops timers, aborts the run in progress (its requests and any writes it
+   * had left) and ignores further triggers: signed out.
+   */
   stop(): void {
     this.stopped = true;
     this.clearTimers();
+    this.abort.abort();
+  }
+
+  /** Throws once stopped: checked before every request and every store write. */
+  private live(): void {
+    if (this.abort.signal.aborted) throw new SyncAbortedError();
+  }
+
+  /** A request on this engine's session; its answer is dropped if the engine stopped meanwhile. */
+  private async call<T>(send: (o: CallOptions) => Promise<T>): Promise<T> {
+    this.live();
+    const res = await send({ signal: this.abort.signal });
+    this.live();
+    return res;
   }
 
   private clearTimers() {
@@ -228,6 +266,10 @@ export class SyncEngine {
           if (this.snap.retryAt !== null) this.set({ retryAt: null });
           if (!(await this.attempt())) break;
         }
+        // A sync asked for during the run (or more rounds needed) that nothing will start: start it.
+        if (this.again && !this.stopped && this.retryTimer === null && this.snap.phase !== 'blocked') {
+          this.followUp();
+        }
         return this.snap;
       } finally {
         this.running = null;
@@ -236,11 +278,20 @@ export class SyncEngine {
     return this.running;
   }
 
+  private followUp() {
+    if (this.debounceTimer !== null) return; // a local edit's sync is already on its way
+    this.debounceTimer = this.timers.setTimeout(() => {
+      this.debounceTimer = null;
+      void this.sync();
+    }, 0);
+  }
+
   /** One run with its error handling; false if it failed. */
   private async attempt(): Promise<boolean> {
     this.set({ phase: 'syncing' });
     try {
       await this.run();
+      this.live();
       this.failures = 0;
       const pending = await this.store.pendingCount();
       this.set({
@@ -250,11 +301,14 @@ export class SyncEngine {
         rejected: await this.store.rejectedCount(),
         lastSyncedAt: new Date(this.now()).toISOString(),
       });
+      this.live();
       await this.store.setMeta({ lastSyncedAt: this.snap.lastSyncedAt });
       // Edits made during the run's last push: go again.
       if (pending > 0) this.again = true;
       return true;
     } catch (e) {
+      // Stopped (signed out): this engine is done; leave everything as it is.
+      if (e instanceof SyncAbortedError || this.stopped) return false;
       await this.refreshCounts().catch(() => undefined);
       this.fail(e);
       return false;
@@ -298,15 +352,16 @@ export class SyncEngine {
   // ── the protocol ──
 
   private async run(): Promise<void> {
+    let behind = false;
     for (let round = 0; round < MAX_ROUNDS; round++) {
       try {
-        await this.round();
+        await this.round(behind);
         return;
       } catch (e) {
-        // The server is behind this device (restored from a backup): start over from 0
-        // and offer it our rows again.
+        // The server is behind this device (restored from a backup): give it back
+        // what it lost, then start over from 0.
         if (e instanceof SyncHttpError && e.code === 'cursor_ahead') {
-          await this.store.setMeta({ cursor: 0, bootstrapped: false });
+          behind = true;
           continue;
         }
         throw e;
@@ -314,9 +369,15 @@ export class SyncEngine {
     }
   }
 
-  private async round(): Promise<void> {
+  private async round(behind: boolean): Promise<void> {
+    if (this.accountId !== null) {
+      this.live();
+      if ((await this.store.claim(this.accountId)) === 'mismatch') {
+        throw new Blocked('account_mismatch', ACCOUNT_MISMATCH);
+      }
+    }
     const sentAt = this.now();
-    const status = await this.transport.status();
+    const status = await this.call((o) => this.transport.status(o));
     // The server read its clock somewhere between sending and receiving: assume halfway.
     const offset = Date.parse(status.server_now) - (sentAt + this.now()) / 2;
     const v = this.schemaVersion;
@@ -326,16 +387,15 @@ export class SyncEngine {
     if (v > status.schema.max) {
       throw new Blocked('server_update_required', 'This server is older than the app; update the server');
     }
+    if (this.accountId !== null && status.account_id !== this.accountId) {
+      throw new Blocked('account_mismatch', 'The server answered for another account; sign in again');
+    }
 
     let meta = await this.store.meta();
     if (meta.accountId !== null && meta.accountId !== status.account_id) {
-      if ((await this.store.pendingCount()) > 0) {
-        throw new Blocked(
-          'account_mismatch',
-          "This phone has unsynced changes from another account; sign in to that account to send them, or reset this phone's data",
-        );
-      }
+      if ((await this.store.pendingCount()) > 0) throw new Blocked('account_mismatch', ACCOUNT_MISMATCH);
       // Another account's synced copy: nothing of it may reach this one.
+      this.live();
       await this.store.reset();
       meta = await this.store.meta();
     }
@@ -348,35 +408,52 @@ export class SyncEngine {
         cursor: 0,
         bootstrapped: false,
       });
-    } else if (status.rev < meta.cursor) {
-      Object.assign(patch, { cursor: 0, bootstrapped: false });
+    } else if (behind || status.rev < meta.cursor) {
+      // Restored from a backup: the versions it lost go back as changes, ahead of its older copies.
+      this.live();
+      await this.store.requeueNewer(status.rev);
     }
+    this.live();
     await this.store.setMeta(patch);
     meta = await this.store.meta();
 
+    let latest = status.rev;
     if (!meta.bootstrapped) {
-      await this.bootstrap();
+      latest = Math.max(latest, await this.bootstrap());
+      this.live();
       await this.store.setMeta({ bootstrapped: true });
     }
     const pushed = await this.pushAll(offset);
-    if (pushed || status.rev !== meta.cursor) await this.pullAll(meta.cursor);
+    // A refused change may have moved the cursor back to bring the server's row again.
+    const { cursor } = await this.store.meta();
+    if (pushed || latest !== cursor) await this.pullAll(cursor);
   }
 
-  private async bootstrap(): Promise<void> {
+  /** Offers the local rows; returns the server's rev after the last batch (-1 if nothing was sent). */
+  private async bootstrap(): Promise<number> {
     let after: { table: FitnessTable; id: string } | null = null;
+    let rev = -1;
     for (;;) {
       const rows = await this.store.bootstrapRows(after, this.bootstrapBatch);
-      if (rows.length === 0) return;
-      const res = await this.transport.bootstrap({
-        schema_version: this.schemaVersion,
-        rows: rows.map(({ table, row }) => ({ table, row })),
+      if (rows.length === 0) return rev;
+      const res = await this.call((o) =>
+        this.transport.bootstrap(
+          { schema_version: this.schemaVersion, rows: rows.map(({ table, row }) => ({ table, row })) },
+          o,
+        ),
+      );
+      rev = res.rev;
+      const refused = res.rejected.flatMap((r) => {
+        const row = rows[r.index];
+        return row ? [{ table: row.table, id: row.id, code: r.code, message: r.message }] : [];
       });
-      if (res.rejected.length > 0) {
-        this.onError(new Error(`bootstrap: the server refused ${res.rejected.length} rows`));
+      if (refused.length > 0) {
+        this.live();
+        await this.store.recordRejected(refused);
       }
       const last = rows.at(-1)!;
       after = { table: last.table, id: last.id };
-      if (rows.length < this.bootstrapBatch) return;
+      if (rows.length < this.bootstrapBatch) return rev;
     }
   }
 
@@ -386,12 +463,18 @@ export class SyncEngine {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const batch = await this.store.outbox(this.pushBatch);
       if (batch.length === 0) break;
-      const res = await this.transport.push({
-        schema_version: this.schemaVersion,
-        client_now: new Date(this.now() + offset).toISOString(),
-        changes: batch.map(toChange),
-      });
+      const res = await this.call((o) =>
+        this.transport.push(
+          {
+            schema_version: this.schemaVersion,
+            client_now: new Date(this.now() + offset).toISOString(),
+            changes: batch.map(toChange),
+          },
+          o,
+        ),
+      );
       sent = true;
+      this.live();
       await this.store.settlePush(batch, res.results);
       if (batch.length < this.pushBatch) break;
     }
@@ -401,7 +484,8 @@ export class SyncEngine {
   private async pullAll(since: number): Promise<void> {
     let cursor = since;
     for (;;) {
-      const page = await this.transport.pull(cursor, this.pullLimit);
+      const page = await this.call((o) => this.transport.pull(cursor, this.pullLimit, o));
+      this.live();
       await this.store.applyPull(page.changes, page.next);
       cursor = page.next;
       if (!page.has_more) return;

@@ -1,6 +1,7 @@
+import { SyncEngine } from '../../src/sync/engine';
 import { SyncHttpError } from '../../src/sync/types';
 import { device } from '../../test/device';
-import { FakeServer } from '../../test/fake-server';
+import { FakeServer, FakeTransport } from '../../test/fake-server';
 import { sampleRow } from '../../test/rows';
 import { ManualClock, settle } from '../../test/timers';
 
@@ -127,16 +128,54 @@ describe('push results', () => {
     expect(server.snapshot()[`fit_workouts/${String(w.id)}`]!.notes).toBe('second');
   });
 
-  it('sets refused changes aside instead of retrying them', async () => {
+  it('a refused new row is set aside and deleted locally, not retried', async () => {
     const { clock, server } = await setup();
+    // A server whose rules are newer than this app's.
+    server.extraRules.push((table, row) => (table === 'fit_workouts' && row.title === 'bad' ? 'no' : null));
     const a = await device(server, { clock });
-    // Valid by the row schema, refused by the server's domain rule.
-    const bad = sampleRow('fit_routine_sets', { reps_min: 12, reps_max: 8 });
-    await a.store.write([{ table: 'fit_routine_sets', op: 'upsert', row: bad }]);
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: workout({ title: 'bad' }) }]);
     expect(await a.engine.sync()).toMatchObject({ phase: 'idle', pending: 0, rejected: 1 });
     expect(server.results.rejected).toBe(1);
+    expect(await a.snapshot()).toStrictEqual(server.snapshot());
+    expect(server.snapshot()).toStrictEqual({});
     await a.engine.sync();
     expect(server.results.rejected).toBe(1);
+  });
+
+  it('a refused edit gives way to the server’s row', async () => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock });
+    const b = await device(server, { clock });
+    const w = workout({ title: 'fine' });
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: w }]);
+    await a.engine.sync();
+    // Other rows move the account's rev on, so a's cursor is well past w's rev.
+    await b.store.write([{ table: 'fit_workouts', op: 'upsert', row: workout() }]);
+    await b.engine.sync();
+    await a.engine.sync();
+    server.extraRules.push((table, row) => (table === 'fit_workouts' && row.title === 'bad' ? 'no' : null));
+    clock.t += 1000;
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: { ...w, title: 'bad' } }]);
+    expect(await a.engine.sync()).toMatchObject({ phase: 'idle', pending: 0, rejected: 1 });
+    expect((await a.store.rows('fit_workouts')).find((x) => x.id === w.id)!.title).toBe('fine');
+    expect(await a.snapshot()).toStrictEqual(server.snapshot());
+    expect((await a.store.meta()).cursor).toBe(server.rev);
+  });
+
+  it('a refused re-created row (undo) gets the server’s tombstone back', async () => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock });
+    const w = workout({ title: 'fine' });
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: w }]);
+    await a.engine.sync();
+    clock.t += 1000;
+    await a.store.write([{ table: 'fit_workouts', op: 'delete', id: String(w.id) }]);
+    await a.engine.sync();
+    server.extraRules.push((table) => (table === 'fit_workouts' ? 'no' : null));
+    clock.t += 1000;
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: w }]);
+    expect(await a.engine.sync()).toMatchObject({ phase: 'idle', pending: 0, rejected: 1 });
+    expect(await a.snapshot()).toStrictEqual({});
   });
 
   it('a deleted row only comes back through an insert (undo)', async () => {
@@ -164,6 +203,40 @@ describe('push results', () => {
     await b.engine.sync();
     expect(await b.snapshot()).toStrictEqual(server.snapshot());
     expect(Object.keys(server.snapshot())).toHaveLength(1);
+  });
+});
+
+describe('local writes', () => {
+  it.each([
+    ['fit_routine_sets', { reps_min: 12, reps_max: 8 }, 'reps_min is more than reps_max'],
+    ['fit_workouts', { ended_at: '2026-10-30T06:00:00.000Z' }, 'ended_at is before started_at'],
+    ['fit_settings', { goal_weight_min_kg: 80, goal_weight_max_kg: 70 }, 'goal_weight_min_kg'],
+    ['fit_schedule_moves', { from_date: '2026-12-01', to_date: '2026-12-01' }, 'same day'],
+    ['fit_schedule', { mode: 'weekly', slots: [{ slot: 8, routine_id: null }] }, 'ISO weekdays'],
+  ] as const)('refuse what the server would: %s', async (table, overrides, message) => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock });
+    const ok = workout();
+    const bad = sampleRow(table, overrides);
+    await expect(
+      a.store.write([
+        { table: 'fit_workouts', op: 'upsert', row: ok },
+        { table, op: 'upsert', row: bad },
+      ]),
+    ).rejects.toThrow(new RegExp(message));
+    // Nothing written, not even the valid row in the same batch.
+    expect(await a.store.pendingCount()).toBe(0);
+    expect(await a.snapshot()).toStrictEqual({});
+  });
+
+  it('tag untagged data with the signed-in account', async () => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock });
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: workout() }], { accountId: 'acct-1' });
+    expect((await a.store.meta()).accountId).toBe('acct-1');
+    // Already tagged: a later write doesn't retag.
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: workout() }], { accountId: 'acct-2' });
+    expect((await a.store.meta()).accountId).toBe('acct-1');
   });
 });
 
@@ -211,6 +284,67 @@ describe('the server changed', () => {
     expect((await a.store.meta()).cursor).toBe(server.rev);
   });
 
+  it('a server restored from a backup gets back the versions it lost, not its older copies', async () => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock });
+    const b = await device(server, { clock });
+    const edited = workout({ notes: 'v1' });
+    const deleted = workout({ notes: 'doomed' });
+    const untouched = workout({ notes: 'same' });
+    await a.store.write(
+      [edited, deleted, untouched].map((row) => ({
+        table: 'fit_workouts' as const,
+        op: 'upsert' as const,
+        row,
+      })),
+    );
+    await a.engine.sync();
+    const backup = server.backup();
+    clock.t += 1000;
+    await a.store.write([
+      { table: 'fit_workouts', op: 'upsert', row: { ...edited, notes: 'v2 (after the backup)' } },
+      { table: 'fit_workouts', op: 'delete', id: String(deleted.id) },
+    ]);
+    await a.engine.sync();
+    const expected = await a.snapshot();
+
+    server.restore(backup);
+    clock.t += 1000;
+    expect(await a.engine.sync()).toMatchObject({ phase: 'idle', pending: 0, rejected: 0 });
+    expect(server.snapshot()).toStrictEqual(expected);
+    expect(await a.snapshot()).toStrictEqual(expected);
+    expect((await a.store.meta()).cursor).toBe(server.rev);
+    // Another phone hears the restored versions too.
+    await b.engine.sync();
+    expect(await b.snapshot()).toStrictEqual(expected);
+  });
+
+  it('a version sent back after a restore keeps its own time, so a newer edit still wins', async () => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock });
+    const b = await device(server, { clock });
+    const w = workout({ notes: 'v1' });
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: w }]);
+    await a.engine.sync();
+    await b.engine.sync();
+    const backup = server.backup();
+    clock.t += 1000;
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: { ...w, notes: 'a (older)' } }]);
+    await a.engine.sync();
+    server.restore(backup);
+    clock.t += 1000;
+    // b edits later than a did, offline; a then sends its lost version back before b syncs.
+    await b.store.write([{ table: 'fit_workouts', op: 'upsert', row: { ...w, notes: 'b (newer)' } }]);
+    clock.t += 1000;
+    await a.engine.sync();
+    expect(server.snapshot()[`fit_workouts/${String(w.id)}`]!.notes).toBe('a (older)');
+    await b.engine.sync();
+    await a.engine.sync();
+    expect(server.snapshot()[`fit_workouts/${String(w.id)}`]!.notes).toBe('b (newer)');
+    expect(await a.snapshot()).toStrictEqual(server.snapshot());
+    expect(await b.snapshot()).toStrictEqual(server.snapshot());
+  });
+
   it('a pull answering cursor_ahead starts over from 0', async () => {
     const { clock, server } = await setup();
     const a = await device(server, { clock });
@@ -240,6 +374,28 @@ describe('the server changed', () => {
     a.transport.server = rebuilt;
     await a.engine.sync();
     expect(rebuilt.snapshot()).toStrictEqual(await a.snapshot());
+    // The bootstrap moved the rev: pulled up to it in the same run, nothing left for the next.
+    expect((await a.store.meta()).cursor).toBe(rebuilt.rev);
+    const pulls = rebuilt.calls.pull;
+    await a.engine.sync();
+    expect(rebuilt.calls.pull).toBe(pulls);
+  });
+
+  it('rows a bootstrap refuses are counted as rejected, once', async () => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock });
+    await a.store.write([
+      { table: 'fit_workouts', op: 'upsert', row: workout({ title: 'bad' }) },
+      { table: 'fit_workouts', op: 'upsert', row: workout({ title: 'good' }) },
+    ]);
+    await a.engine.sync();
+    const rebuilt = new FakeServer({ now: clock.now, serverId: '00000000-0000-4000-8000-0000000000bb' });
+    rebuilt.extraRules.push((table, row) => (table === 'fit_workouts' && row.title === 'bad' ? 'no' : null));
+    a.transport.server = rebuilt;
+    expect(await a.engine.sync()).toMatchObject({ phase: 'idle', rejected: 1 });
+    expect(Object.keys(rebuilt.snapshot())).toHaveLength(1);
+    await a.store.setMeta({ bootstrapped: false });
+    expect(await a.engine.sync()).toMatchObject({ rejected: 1 });
   });
 
   it('another account: a synced copy is replaced, never uploaded', async () => {
@@ -256,6 +412,64 @@ describe('the server changed', () => {
     expect(await a.engine.sync()).toMatchObject({ phase: 'idle' });
     expect(await a.snapshot()).toStrictEqual(other.snapshot());
     expect(Object.keys(other.snapshot())).toHaveLength(1);
+  });
+
+  it('untagged changes are tagged at engine start and never reach another account', async () => {
+    const { clock, server } = await setup();
+    const first = '00000000-0000-4000-8000-000000000001';
+    // Signed in as the first account, but offline: no status ever succeeds.
+    const a = await device(server, { clock, accountId: first });
+    a.transport.fault = () => 'offline';
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: workout() }]);
+    await a.engine.sync();
+    expect((await a.store.meta()).accountId).toBe(first);
+    a.engine.stop();
+
+    // Signed out; someone else signs in on this phone.
+    const other = new FakeServer({ now: clock.now, accountId: '00000000-0000-4000-8000-000000000002' });
+    const transport = new FakeTransport(other);
+    const engine = new SyncEngine({
+      store: a.store,
+      transport,
+      accountId: other.accountId,
+      now: clock.now,
+      timers: clock,
+    });
+    expect(await engine.sync()).toMatchObject({ phase: 'blocked', error: { code: 'account_mismatch' } });
+    expect(transport.sent).toBe(0);
+    expect(other.snapshot()).toStrictEqual({});
+  });
+
+  it('another account’s synced copy is forgotten at engine start', async () => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock, accountId: server.accountId });
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: workout() }]);
+    await a.engine.sync();
+    a.engine.stop();
+    const other = new FakeServer({ now: clock.now, accountId: '00000000-0000-4000-8000-000000000002' });
+    const engine = new SyncEngine({
+      store: a.store,
+      transport: new FakeTransport(other),
+      accountId: other.accountId,
+      now: clock.now,
+      timers: clock,
+    });
+    expect(await engine.sync()).toMatchObject({ phase: 'idle', pending: 0 });
+    expect(await a.snapshot()).toStrictEqual({});
+    expect(other.snapshot()).toStrictEqual({});
+  });
+
+  it('reset clears an account mismatch', async () => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock });
+    await a.engine.sync();
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: workout() }]);
+    const other = new FakeServer({ now: clock.now, accountId: '00000000-0000-4000-8000-000000000002' });
+    a.transport.server = other;
+    expect(await a.engine.sync()).toMatchObject({ phase: 'blocked' });
+    await a.store.reset();
+    expect(await a.engine.sync()).toMatchObject({ phase: 'idle', pending: 0, error: null });
+    expect(other.snapshot()).toStrictEqual({});
   });
 
   it('another account with unsynced changes: blocked, nothing uploaded', async () => {
@@ -407,6 +621,45 @@ describe('retries and triggers', () => {
     const pulls = server.calls.pull;
     await a.engine.sync();
     expect(server.calls.pull).toBe(pulls);
+  });
+
+  it('a sync asked for during a run that fails without a retry still runs', async () => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock });
+    const status = a.transport.status.bind(a.transport);
+    let calls = 0;
+    a.transport.status = async (o) => {
+      if (++calls === 1) {
+        a.engine.trigger('manual'); // the user taps "Sync now" while the first run is out
+        throw new SyncHttpError(404, 'not_found', 'Fitness is off on this server');
+      }
+      return status(o);
+    };
+    expect(await a.engine.sync()).toMatchObject({ phase: 'error', retryAt: null });
+    clock.advance(0);
+    await settle();
+    expect(calls).toBe(2);
+    expect(a.engine.getSnapshot()).toMatchObject({ phase: 'idle', error: null });
+  });
+
+  it('stop() during a run aborts it: no more requests, nothing written', async () => {
+    const { clock, server } = await setup();
+    const a = await device(server, { clock });
+    await a.engine.sync();
+    await a.store.write([{ table: 'fit_workouts', op: 'upsert', row: workout() }]);
+    const before = await a.store.meta();
+    a.transport.during = async () => {
+      if (server.calls.push > 0) a.engine.stop(); // signed out while the push is on the wire
+    };
+    const sent = a.transport.sent;
+    await a.engine.sync();
+    expect(a.transport.sent - sent).toBe(2); // status, push; no pull
+    // The push's answer was never applied: the change is still pending, the cursor unmoved.
+    expect(await a.store.pendingCount()).toBe(1);
+    expect(await a.store.meta()).toStrictEqual(before);
+    a.engine.trigger('manual');
+    await settle();
+    expect(a.transport.sent - sent).toBe(2);
   });
 
   it('stop() cancels timers and ignores triggers', async () => {

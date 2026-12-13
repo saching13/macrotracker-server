@@ -21,9 +21,12 @@ import type { LocalWrite } from './types';
  * Wires the sync engine into the app: one local database for the app's
  * lifetime, and an engine per signed-in session that syncs at start, when the
  * app comes to the foreground, a quiet moment after local edits, and on
- * "Sync now". Signing out stops the engine and keeps the local data (it's
- * tagged with its account; another account's sign-in replaces a fully synced
- * copy and refuses one with unsynced changes).
+ * "Sync now". Signing out stops the engine (aborting its requests) and keeps
+ * the local data (it's tagged with its account, at the first write or sync
+ * while signed in; another account's sign-in replaces a fully synced copy and
+ * refuses one with unsynced changes, until "Reset this phone's sync data").
+ * Each engine's transport uses its own session's client, which stops sending
+ * a token once that session ends.
  */
 
 let dbOnce: ReturnType<typeof openFitnessDb> | null = null;
@@ -32,14 +35,16 @@ const database = () => (dbOnce ??= openFitnessDb());
 interface SyncContext {
   store: SqliteStore | null;
   engine: SyncEngine | null;
+  /** The signed-in account, to tag local writes with. */
+  accountId: string | null;
   /** The local database couldn't be opened (e.g. a development build without expo-sqlite). */
   dbError: string | null;
 }
 
-const Ctx = createContext<SyncContext>({ store: null, engine: null, dbError: null });
+const Ctx = createContext<SyncContext>({ store: null, engine: null, accountId: null, dbError: null });
 
 export function SyncProvider({ children }: { children: ReactNode }) {
-  const { signedIn, api } = useSession();
+  const { signedIn, api, userId } = useSession();
   const [store, setStore] = useState<SqliteStore | null>(null);
   const [dbError, setDbError] = useState<string | null>(null);
   const [engine, setEngine] = useState<SyncEngine | null>(null);
@@ -57,13 +62,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!store || !signedIn || !api) return;
-    const e = new SyncEngine({
-      store,
-      transport: apiTransport(api),
-      onError: (err) => console.warn('sync:', err instanceof Error ? err.message : err),
-    });
+    const onError = (err: unknown) => console.warn('sync:', err instanceof Error ? err.message : err);
+    const e = new SyncEngine({ store, transport: apiTransport(api), accountId: userId, onError });
     setEngine(e);
-    void e.refreshCounts().then(() => e.trigger('start'));
+    void e
+      .refreshCounts()
+      .catch(onError)
+      .finally(() => e.trigger('start'));
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') e.trigger('foreground');
     });
@@ -72,9 +77,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       e.stop();
       setEngine(null);
     };
-  }, [store, signedIn, api]);
+  }, [store, signedIn, api, userId]);
 
-  const value = useMemo(() => ({ store, engine, dbError }), [store, engine, dbError]);
+  const accountId = signedIn ? userId : null;
+  const value = useMemo(() => ({ store, engine, accountId, dbError }), [store, engine, accountId, dbError]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -93,11 +99,19 @@ export function useSyncStatus(): SyncSnapshot & {
   available: boolean;
   dbError: string | null;
   syncNow: () => void;
+  /** Forgets this phone's fitness data and sync state, then syncs (the account_mismatch way out). */
+  resetLocal: () => Promise<void>;
 } {
-  const { engine, dbError } = useContext(Ctx);
+  const { engine, store, dbError } = useContext(Ctx);
   const snap = useSyncExternalStore(engine?.subscribe ?? noop, engine?.getSnapshot ?? (() => IDLE));
   const syncNow = useCallback(() => engine?.trigger('manual'), [engine]);
-  return { ...snap, available: engine !== null, dbError, syncNow };
+  const resetLocal = useCallback(async () => {
+    if (!store) return;
+    await store.reset();
+    await engine?.refreshCounts();
+    engine?.trigger('manual');
+  }, [store, engine]);
+  return { ...snap, available: engine !== null, dbError, syncNow, resetLocal };
 }
 
 /**
@@ -105,15 +119,15 @@ export function useSyncStatus(): SyncSnapshot & {
  * transaction, then synced after a quiet moment. Null until the database is open.
  */
 export function useLocalWrite(): ((writes: LocalWrite[]) => Promise<void>) | null {
-  const { store, engine } = useContext(Ctx);
+  const { store, engine, accountId } = useContext(Ctx);
   return useMemo(
     () =>
       store
         ? async (writes: LocalWrite[]) => {
-            await store.write(writes);
+            await store.write(writes, { accountId });
             engine?.trigger('local-write');
           }
         : null,
-    [store, engine],
+    [store, engine, accountId],
   );
 }

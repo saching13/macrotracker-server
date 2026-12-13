@@ -1,6 +1,7 @@
 import {
   FITNESS_SYNC,
   FITNESS_SYNC_SCHEMA,
+  fitnessRowRule,
   fitnessRowSchemas,
   syncBootstrapResponse,
   syncStatus,
@@ -13,8 +14,10 @@ import {
   type SyncStatus,
 } from '@macrotracker/shared';
 import {
+  SyncAbortedError,
   SyncHttpError,
   SyncNetworkError,
+  type CallOptions,
   type PushResult,
   type RowState,
   type SyncTransport,
@@ -44,36 +47,6 @@ interface Stored {
 
 const k = (table: string, id: string) => `${table}/${id}`;
 
-/** Domain rules beyond the row schema (FITNESS_DOMAIN's check). */
-function check(table: string, row: Record<string, unknown>): string | null {
-  const ordered = (lo: unknown, hi: unknown) => typeof lo !== 'number' || typeof hi !== 'number' || lo <= hi;
-  if (table === 'fit_routine_sets' && !ordered(row.reps_min, row.reps_max))
-    return 'reps_min is more than reps_max';
-  if (table === 'fit_settings' && !ordered(row.goal_weight_min_kg, row.goal_weight_max_kg)) {
-    return 'goal_weight_min_kg is more than goal_weight_max_kg';
-  }
-  if (
-    table === 'fit_workouts' &&
-    typeof row.started_at === 'string' &&
-    typeof row.ended_at === 'string' &&
-    Date.parse(row.ended_at) < Date.parse(row.started_at)
-  ) {
-    return 'ended_at is before started_at';
-  }
-  if (table === 'fit_schedule_moves' && row.from_date === row.to_date) {
-    return 'from_date and to_date are the same day';
-  }
-  if (
-    table === 'fit_schedule' &&
-    row.mode === 'weekly' &&
-    Array.isArray(row.slots) &&
-    row.slots.some((x: { slot?: unknown }) => typeof x.slot !== 'number' || x.slot < 1 || x.slot > 7)
-  ) {
-    return 'weekly slots are ISO weekdays, 1 (Monday) to 7';
-  }
-  return null;
-}
-
 export interface FakeServerOptions {
   /** The server's clock (ms). */
   now: () => number;
@@ -81,6 +54,9 @@ export interface FakeServerOptions {
   serverId?: string;
   schema?: { min: number; max: number };
 }
+
+/** An extra row rule (a server whose rules are newer than the app's): the refusal message, or null. */
+export type ExtraRule = (table: FitnessTable, row: Record<string, unknown>) => string | null;
 
 export class FakeServer {
   rev = 0;
@@ -90,6 +66,8 @@ export class FakeServer {
   serverId: string;
   schema: { min: number; max: number };
   readonly now: () => number;
+  /** Rules the app doesn't know yet (beyond fitnessRowRule). */
+  extraRules: ExtraRule[] = [];
   /** Requests served, by endpoint. */
   calls = { status: 0, push: 0, pull: 0, bootstrap: 0 };
   /** Push results by kind, across all requests. */
@@ -124,7 +102,8 @@ export class FakeServer {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
       return { error: { code: 'invalid_row', message: 'row must be an object' } };
     }
-    const rule = check(table, raw as Record<string, unknown>);
+    const row = raw as Record<string, unknown>;
+    const rule = fitnessRowRule(table, row) ?? this.extraRules.map((r) => r(table, row)).find(Boolean);
     if (rule) return { error: { code: 'invalid_row', message: rule } };
     const parsed = fitnessRowSchemas[table].safeParse(raw);
     if (!parsed.success) {
@@ -330,30 +309,36 @@ export type Fault = 'ok' | 'offline' | 'lost-reply' | 'server-error';
 export class FakeTransport implements SyncTransport {
   fault: () => Fault = () => 'ok';
   during: (() => Promise<void>) | null = null;
+  /** Requests started (whether or not they reached the server). */
+  sent = 0;
 
   constructor(public server: FakeServer) {}
 
-  private async serve<T>(handler: () => T): Promise<T> {
+  private async serve<T>(handler: () => T, o?: CallOptions): Promise<T> {
+    if (o?.signal?.aborted) throw new SyncAbortedError();
+    this.sent++;
     // A copy each way, like JSON over HTTP.
     const fate = this.fault();
     if (fate === 'offline') throw new SyncNetworkError('offline');
     if (fate === 'server-error') throw new SyncHttpError(503, 'unavailable', 'Service unavailable');
     const result = JSON.parse(JSON.stringify(handler())) as T;
     if (this.during) await this.during();
+    // Aborted while in flight: served, but the answer is dropped (like fetch's AbortError).
+    if (o?.signal?.aborted) throw new SyncAbortedError();
     if (fate === 'lost-reply') throw new SyncNetworkError('connection dropped');
     return result;
   }
 
-  status() {
-    return this.serve(() => this.server.status());
+  status(o?: CallOptions) {
+    return this.serve(() => this.server.status(), o);
   }
-  push(body: SyncPushBody<FitnessTable>) {
-    return this.serve(() => this.server.push(JSON.parse(JSON.stringify(body))));
+  push(body: SyncPushBody<FitnessTable>, o?: CallOptions) {
+    return this.serve(() => this.server.push(JSON.parse(JSON.stringify(body))), o);
   }
-  pull(since: number, limit: number) {
-    return this.serve(() => this.server.pull(since, limit));
+  pull(since: number, limit: number, o?: CallOptions) {
+    return this.serve(() => this.server.pull(since, limit), o);
   }
-  bootstrap(body: SyncBootstrapBody<FitnessTable>) {
-    return this.serve(() => this.server.bootstrap(JSON.parse(JSON.stringify(body))));
+  bootstrap(body: SyncBootstrapBody<FitnessTable>, o?: CallOptions) {
+    return this.serve(() => this.server.bootstrap(JSON.parse(JSON.stringify(body))), o);
   }
 }

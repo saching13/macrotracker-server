@@ -18,6 +18,10 @@ import { Platform } from 'react-native';
  * secure storage (Keychain / Keystore), never in plain app storage. The
  * access token is short-lived; the refresh token (sent in the body, as apps
  * do) gets a new one a minute before it expires.
+ *
+ * `api` belongs to one sign-in: signing out or in makes a new client, and
+ * the old one stops sending a token (and drops its refreshes), so anything
+ * still holding it (a sync run) can't act with the next account's session.
  */
 
 const KEY_SERVER = 'mt.server_url';
@@ -29,6 +33,8 @@ interface Stored {
   /** Unix seconds. */
   expiresAt: number;
   email: string;
+  /** The account (user id); absent in sessions saved by older builds. */
+  userId?: string;
 }
 
 export interface SessionState {
@@ -36,6 +42,8 @@ export interface SessionState {
   ready: boolean;
   serverUrl: string | null;
   email: string | null;
+  /** The signed-in account's user id, when known. */
+  userId: string | null;
   signedIn: boolean;
   api: ApiClient | null;
   signIn: (serverUrl: string, email: string, password: string) => Promise<void>;
@@ -56,6 +64,7 @@ function stored(s: Session, email: string, previousRefreshToken = ''): Stored {
     refreshToken: s.refresh_token ?? previousRefreshToken,
     expiresAt: s.expires_at,
     email,
+    userId: s.user.id,
   };
 }
 
@@ -71,12 +80,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // The latest session for the client's token callback (it outlives renders).
   const current = useRef<Stored | null>(null);
   const refreshing = useRef<Promise<string | null> | null>(null);
+  // Bumped on every sign-in and sign-out (not on refresh): which session a client belongs to.
+  const generation = useRef(0);
+  const [gen, setGen] = useState(0);
 
   const apply = useCallback(async (s: Stored | null) => {
     current.current = s;
     setSession(s);
     await save(s);
   }, []);
+  /** A different session from now on (sign-in, sign-out, or the refresh token refused). */
+  const switchTo = useCallback(
+    async (s: Stored | null) => {
+      generation.current += 1;
+      refreshing.current = null;
+      setGen(generation.current);
+      await apply(s);
+    },
+    [apply],
+  );
 
   useEffect(() => {
     void (async () => {
@@ -97,6 +119,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo(() => {
     if (!serverUrl) return null;
+    const mine = gen;
+    const ours = () => generation.current === mine;
     // A client without a token, for the refresh call itself.
     const anon = createApiClient({ baseUrl: serverUrl, getAccessToken: () => null });
     const refresh = (s: Stored): Promise<string | null> =>
@@ -107,32 +131,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           const next = await unwrap(
             anon.POST('/v1/auth/refresh', { body: { refresh_token: s.refreshToken } }),
           );
+          // Signed out (or in as someone else) meanwhile: this session is over.
+          if (!ours()) return null;
           const n = stored(next, s.email, s.refreshToken);
           await apply(n);
           return n.accessToken;
         } catch (e) {
           // A rejected refresh token means signed out; a network error keeps the session.
-          if (e instanceof ApiError && e.status === 401) await apply(null);
+          if (ours() && e instanceof ApiError && e.status === 401) await switchTo(null);
           return null;
         } finally {
-          refreshing.current = null;
+          if (ours()) refreshing.current = null;
         }
       })());
     return createApiClient({
       baseUrl: serverUrl,
       getAccessToken: async () => {
         const s = current.current;
-        if (!s) return null;
+        if (!s || !ours()) return null;
         if (Date.now() / 1000 < s.expiresAt - 60) return s.accessToken;
         return refresh(s);
       },
       // Revoked or expired early: refresh now (reads are retried once).
       onUnauthorized: async () => {
         const s = current.current;
-        return s ? refresh(s) : null;
+        return s && ours() ? refresh(s) : null;
       },
     });
-  }, [serverUrl, apply]);
+  }, [serverUrl, gen, apply, switchTo]);
 
   const signIn = useCallback(
     async (url: string, email: string, password: string) => {
@@ -152,22 +178,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       );
       await SecureStore.setItemAsync(KEY_SERVER, url);
       setServerUrl(url);
-      await apply(stored(s, email));
+      await switchTo(stored(s, email));
     },
-    [apply],
+    [switchTo],
   );
 
   const signOut = useCallback(async () => {
     // Best effort: revoke this device on the server, then forget the tokens.
     await api?.POST('/v1/auth/logout').catch(() => undefined);
-    await apply(null);
-  }, [api, apply]);
+    await switchTo(null);
+  }, [api, switchTo]);
 
   const value = useMemo<SessionState>(
     () => ({
       ready,
       serverUrl,
       email: session?.email ?? null,
+      userId: session?.userId ?? null,
       signedIn: session !== null,
       api,
       signIn,
