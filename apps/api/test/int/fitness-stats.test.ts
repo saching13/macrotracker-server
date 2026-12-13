@@ -3,7 +3,7 @@ import { SYNC_SCHEMA, type Workout, type WorkoutFeed } from '@macrotracker/share
 import type { FastifyInstance } from 'fastify';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { sampleRow } from '../fixtures/sync-rows.js';
-import { bearer, createUser, session, testApp } from './helpers.js';
+import { bearer, createUser, owner, session, testApp } from './helpers.js';
 
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -334,5 +334,134 @@ describe('statistics endpoints', () => {
       (await get<{ lifetime: { workouts: number } }>(other.headers, '/stats/overview?today=2026-10-08'))
         .lifetime.workouts,
     ).toBe(0);
+  });
+});
+
+describe('statistics edge cases', () => {
+  it('rejects dates outside 1900–9998 and ranges too long for the bucket, instead of hanging', async () => {
+    const { headers } = await signedIn();
+    for (const url of [
+      '/stats/trend?metric=volume&bucket=year&to=9999-12-31',
+      '/stats/muscles/sets?bucket=month&from=9999-11-01&to=9999-12-31',
+      '/stats/report?period=year&date=9999-06-01',
+      '/stats/report?period=month&date=0000-01-01',
+      '/stats/overview?today=9999-12-31',
+      '/summary?today=0000-01-01',
+      '/calendar?from=0000-01-01&to=0000-12-31',
+      '/stats/muscles/distribution?from=0001-01-01&to=0001-12-31',
+      '/stats/muscles/distribution?from=1900-01-01&to=9998-12-31',
+      '/stats/muscles/recovery?now=9999-12-31T23:59:59-14:00',
+      '/stats/trend?metric=volume&bucket=week&from=2000-01-01&to=2026-12-31',
+      '/stats/muscles/sets?bucket=week&from=2000-01-01&to=2026-12-31',
+      '/stats/trend?metric=volume&bucket=month&from=1900-01-01&to=2026-12-31',
+    ]) {
+      const r = await call(headers, 'GET', url);
+      expect(r.statusCode, url).toBe(400);
+      expect(r.json<{ error: { code: string } }>().error.code, url).toBe('validation_error');
+    }
+    // The bounds themselves are fine.
+    const last = await get<{ from: string; to: string; points: unknown[] }>(
+      headers,
+      '/stats/trend?metric=volume&bucket=year&from=9998-01-01&to=9998-12-31',
+    );
+    expect(last.points).toEqual([{ start: '9998-01-01', value: 0 }]);
+    expect((await call(headers, 'GET', '/stats/report?period=year&date=9998-06-01')).statusCode).toBe(200);
+  });
+
+  it('with one side of the range and no workouts, buckets the given side', async () => {
+    const { headers } = await signedIn();
+    const trend = await get(headers, '/stats/trend?metric=volume&bucket=month&from=2026-10-15');
+    expect(trend).toMatchObject({
+      from: '2026-10-15',
+      to: '2026-10-15',
+      points: [{ start: '2026-10-01', value: 0 }],
+    });
+    const sets = await get(headers, '/stats/muscles/sets?bucket=week&to=2026-10-15&muscles=chest');
+    expect(sets).toMatchObject({
+      from: '2026-10-15',
+      to: '2026-10-15',
+      series: [{ muscle: 'chest', points: [{ start: '2026-10-12', value: 0 }] }],
+    });
+    expect(await get(headers, '/stats/trend?metric=volume')).toMatchObject({
+      from: null,
+      to: null,
+      points: [],
+    });
+  });
+
+  it('cuts a range taken from the data to the bucket span', async () => {
+    const { headers } = await signedIn();
+    await log(headers, '1950-03-01', [[BENCH, [{ weight_kg: 50, reps: 5 }]]]);
+    await log(headers, '2026-10-01', [[BENCH, [{ weight_kg: 60, reps: 5 }]]]);
+    const weeks = await get<{ from: string; to: string; points: unknown[] }>(
+      headers,
+      '/stats/trend?metric=workouts&bucket=week',
+    );
+    expect(weeks.to).toBe('2026-10-01');
+    expect(weeks.from).toBe('2016-10-01');
+    expect(weeks.points.length).toBeLessThanOrEqual(523);
+    const fromGiven = await get<{ from: string; to: string }>(
+      headers,
+      '/stats/trend?metric=workouts&bucket=week&from=1950-01-01',
+    );
+    expect(fromGiven).toMatchObject({ from: '1950-01-01', to: '1960-01-01' });
+    const years = await get<{ from: string; points: unknown[] }>(
+      headers,
+      '/stats/trend?metric=workouts&bucket=year',
+    );
+    expect(years.from).toBe('1950-03-01');
+    expect(years.points).toHaveLength(77);
+  });
+
+  it('overview and lifetime leave out workouts dated after today', async () => {
+    const { headers } = await signedIn();
+    await log(headers, '2026-10-01', [[BENCH, [{ weight_kg: 100, reps: 5 }]]]);
+    await log(headers, '2026-10-20', [[BENCH, [{ weight_kg: 100, reps: 5 }]]]);
+    const o = await get<{ total_workouts: number; lifetime: { workouts: number; volume_kg: number } }>(
+      headers,
+      '/stats/overview?today=2026-10-08',
+    );
+    expect(o.total_workouts).toBe(1);
+    expect(o.lifetime).toMatchObject({ workouts: 1, volume_kg: 500 });
+  });
+
+  it('serves an exercise that was logged but is no longer in the library', async () => {
+    const { user, headers } = await signedIn();
+    const r = await call(headers, 'POST', '/exercises', {
+      title: 'Old Press',
+      type: 'weight_reps',
+      equipment: 'barbell',
+      primary_muscle: 'shoulders',
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    const id = r.json<{ id: string }>().id;
+    await log(headers, '2026-10-01', [[id, [{ weight_kg: 40, reps: 8 }]]]);
+    await log(headers, '2026-10-03', [[id, [{ weight_kg: 45, reps: 8 }]]]);
+    // Tombstoned (deleted on the phone), and a dropped catalog id.
+    await owner.query('update app.fit_exercises set deleted_at = now() where user_id = $1 and id = $2', [
+      user.id,
+      id,
+    ]);
+    await owner.query(
+      `update app.fit_workout_exercises set exercise_id = 'Dropped_Catalog_Lift' where user_id = $1 and exercise_id = $2
+       and workout_id = (select id from app.fit_workouts where user_id = $1 and local_date = '2026-10-01')`,
+      [user.id, id],
+    );
+    const all = await get<{ exercises: { exercise_id: string; title: string }[] }>(headers, '/records');
+    expect(all.exercises.map((e) => e.exercise_id).sort()).toEqual(['Dropped_Catalog_Lift', id].sort());
+    for (const x of [id, 'Dropped_Catalog_Lift']) {
+      for (const path of ['records', 'history', 'chart?metric=heaviest', 'strength-level']) {
+        expect((await call(headers, 'GET', `/exercises/${x}/${path}`)).statusCode, `${x} ${path}`).toBe(200);
+      }
+    }
+    const records = await get<{ sessions: number; records: { heaviest: { value: number } } }>(
+      headers,
+      `/exercises/${id}/records`,
+    );
+    expect(records).toMatchObject({ sessions: 1, records: { heaviest: { value: 45 } } });
+    expect((await call(headers, 'GET', '/exercises/never-logged/records')).statusCode).toBe(404);
+    // A workout that's been deleted doesn't keep the id alive.
+    await owner.query('update app.fit_workouts set deleted_at = now() where user_id = $1', [user.id]);
+    expect((await call(headers, 'GET', `/exercises/${id}/records`)).statusCode).toBe(404);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  boundedBucketRange,
   dataRange,
   epley,
   exerciseChart,
@@ -34,11 +35,42 @@ import {
   type TrendMetric,
   type WeekStart,
 } from '@macrotracker/shared';
+import { and, eq } from 'drizzle-orm';
+import * as s from '../db/schema.js';
 import { AppError } from '../errors.js';
+import { live } from './engine.js';
 import type { Tx } from '../db/client.js';
 import { decodeCursor, encodeCursor, type FitnessDataService } from './fitness-data.js';
 import { bodyWeights, loadLoggedWorkouts, workoutDates, type LoadOptions } from './fitness-load.js';
 import type { SyncActor } from './sync.js';
+
+/**
+ * The range of a bucketed series: `dataRange`, then, with a side taken
+ * from the data, kept within the accepted dates and the bucket's longest
+ * span (from the given side; the latest part with neither given). Explicit
+ * ranges are checked by the query schema.
+ */
+function bucketRange(
+  workouts: readonly LoggedWorkout[],
+  q: { bucket: StatBucket; from?: string; to?: string },
+) {
+  const r = dataRange(workouts, q);
+  if (!r || (q.from && q.to)) return r;
+  return boundedBucketRange(r, q.bucket, q.from ? 'from' : 'to');
+}
+
+/** Whether a live workout holds the exercise. */
+async function isLogged(tx: Tx, userId: string, exerciseId: string): Promise<boolean> {
+  const we = s.fitWorkoutExercises;
+  const w = s.fitWorkouts;
+  const [row] = await tx
+    .select({ id: we.id })
+    .from(we)
+    .innerJoin(w, and(eq(w.userId, we.userId), eq(w.id, we.workoutId)))
+    .where(and(live(we, userId), live(w, userId), eq(we.exerciseId, exerciseId)))
+    .limit(1);
+  return row !== undefined;
+}
 
 const exerciseMissing = () => new AppError(404, 'exercise_not_found', 'No such exercise');
 
@@ -84,10 +116,17 @@ export class FitnessStatsService {
     });
   }
 
-  /** Loads one exercise's sessions; 404 unless it's in the library. */
+  /**
+   * Loads one exercise's sessions; 404 unless it's in the library or in a
+   * logged workout (a deleted custom exercise or a dropped catalog id keeps
+   * its history and records, as `GET /records` lists them).
+   */
   private async loadExercise<T>(actor: SyncActor, exerciseId: string, fn: (l: Loaded) => T): Promise<T> {
-    const exists = await this.data.read(actor, async (tx) =>
-      (await this.data.library(tx, actor.userId, [exerciseId])).has(exerciseId),
+    const exists = await this.data.read(
+      actor,
+      async (tx) =>
+        (await this.data.library(tx, actor.userId, [exerciseId])).has(exerciseId) ||
+        (await isLogged(tx, actor.userId, exerciseId)),
     );
     if (!exists) throw exerciseMissing();
     return this.load(actor, { exerciseIds: [exerciseId] }, undefined, fn);
@@ -202,7 +241,10 @@ export class FitnessStatsService {
   // ── stats/* ──
 
   async overview(actor: SyncActor, q: { today: string; week_start?: WeekStart }) {
-    return this.load(actor, {}, q.week_start, ({ workouts, ctx }) => statsOverview(workouts, ctx, q.today));
+    // Nothing dated after today counts (as in statsOverview).
+    return this.load(actor, { to: q.today }, q.week_start, ({ workouts, ctx }) =>
+      statsOverview(workouts, ctx, q.today),
+    );
   }
 
   async trend(
@@ -210,7 +252,7 @@ export class FitnessStatsService {
     q: { metric: TrendMetric; bucket: StatBucket; from?: string; to?: string; week_start?: WeekStart },
   ) {
     return this.load(actor, { from: q.from, to: q.to }, q.week_start, ({ workouts, ctx }) => {
-      const r = dataRange(workouts, q);
+      const r = bucketRange(workouts, q);
       return {
         metric: q.metric,
         bucket: q.bucket,
@@ -226,7 +268,7 @@ export class FitnessStatsService {
     q: { muscles?: MuscleGroup[]; bucket: StatBucket; from?: string; to?: string; week_start?: WeekStart },
   ) {
     return this.load(actor, { from: q.from, to: q.to }, q.week_start, ({ workouts, ctx }) => {
-      const r = dataRange(workouts, q);
+      const r = bucketRange(workouts, q);
       return {
         bucket: q.bucket,
         from: r?.from ?? null,

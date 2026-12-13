@@ -11,6 +11,7 @@ import {
   type BodyMeasurement,
   type BodyWeight,
   type LoggedWorkout,
+  type WorkoutPr,
   type StatsContext,
   type WeekStart,
   type CatalogExercise,
@@ -62,7 +63,12 @@ import { AppError, badRequest, conflict } from '../errors.js';
 import { DataService } from './data.js';
 import { live } from './engine.js';
 import type { FitnessCatalog } from './fitness-catalog.js';
-import { bodyWeights, loadLoggedWorkouts, scheduleWeekStart } from './fitness-load.js';
+import {
+  bodyWeightsAround,
+  loadLoggedWorkouts,
+  priorRecordBests,
+  scheduleWeekStart,
+} from './fitness-load.js';
 import { FITNESS_DOMAIN, SyncService, wireRow, type ServerWrite, type SyncActor } from './sync.js';
 
 /** The most aliases an exercise keeps of its own (the synced row's limit). */
@@ -107,6 +113,13 @@ const normalize = (x: string) =>
 
 /** A timestamp column compared as an instant (they're stored as ISO text, offsets kept). */
 const instant = (col: PgColumn) => sql`(${col})::timestamptz`;
+
+/** Start-instant order, then id (the order records are set in, as `chronological`). */
+const startsBefore = (a: { startedAt: string; id: string }, b: { startedAt: string; id: string }) => {
+  const ta = Date.parse(a.startedAt);
+  const tb = Date.parse(b.startedAt);
+  return ta !== tb ? ta < tb : a.id < b.id;
+};
 
 export function encodeCursor(w: Pick<WorkoutRow, 'localDate' | 'startedAt' | 'id'>): string {
   return Buffer.from(JSON.stringify([w.localDate, w.startedAt, w.id])).toString('base64url');
@@ -194,6 +207,36 @@ export class FitnessDataService {
         week_start: weekStart ?? (await scheduleWeekStart(tx, userId)),
       }),
     };
+  }
+
+  /**
+   * The PRs and statistics context for a window of workouts (a feed page,
+   * one workout): `window` holds every workout from `first` (by start
+   * instant, then id) on with the exercises asked about, and everything
+   * before `first` comes in as one aggregate per exercise, so neither the
+   * exercise histories nor every weigh-in are loaded. Same records as
+   * walking the full history (`personalRecords` over every earlier workout).
+   */
+  private async windowRecords(
+    tx: Tx,
+    userId: string,
+    window: readonly LoggedWorkout[],
+    first: { startedAt: string; id: string } | null,
+  ): Promise<{ ctx: StatsContext; prs: Map<string, WorkoutPr[]> }> {
+    if (window.length === 0 || first === null) {
+      return { ctx: statsContext({ exercises: new Map() }), prs: new Map() };
+    }
+    const dates = window.map((w) => w.local_date).sort();
+    const weights = await bodyWeightsAround(tx, userId, dates[0]!, dates.at(-1)!);
+    const { ctx } = await this.statsContextFor(tx, userId, window, weights, 'mon');
+    const ids = [...new Set(window.flatMap((w) => w.exercises.map((e) => e.exercise_id)))];
+    const prior = await priorRecordBests(
+      tx,
+      userId,
+      new Map(ids.map((id) => [id, ctx.info(id).type])),
+      first,
+    );
+    return { ctx, prs: personalRecords(window, ctx, prior) };
   }
 
   /** Every live fitness row, by table, in wire form; one snapshot. */
@@ -798,7 +841,6 @@ export class FitnessDataService {
   async workouts(actor: SyncActor, q: WorkoutQuery): Promise<WorkoutFeed> {
     const after = q.cursor ? decodeCursor(q.cursor) : null;
     const w = s.fitWorkouts;
-    const weights = await bodyWeights(this.macro, actor);
     return this.read(actor, async (tx) => {
       const rows = await tx
         .select()
@@ -848,21 +890,28 @@ export class FitnessDataService {
               .groupBy(s.fitWorkoutSets.workoutExerciseId);
       const setsOf = new Map(setCounts.map((c) => [c.exerciseId, c.n]));
 
-      // Volume and PRs: the page's workouts plus every earlier one with their exercises.
+      // Volume and PRs: every workout with the page's exercises from the page's
+      // first start to its last, judged against the bests of all before it.
+      const first = page.reduce<(typeof page)[number] | null>(
+        (m, r) => (m === null || startsBefore(r, m) ? r : m),
+        null,
+      );
       const latest = page.reduce<string | null>(
         (m, r) => (m === null || Date.parse(r.startedAt) > Date.parse(m) ? r.startedAt : m),
         null,
       );
-      const history =
-        latest === null
+      const window =
+        first === null || latest === null
           ? []
-          : await loadLoggedWorkouts(tx, actor.userId, {
-              exerciseIds: [...new Set(exercises.map((e) => e.exerciseId))],
-              until: latest,
-            });
-      const { ctx } = await this.statsContextFor(tx, actor.userId, history, weights);
-      const prs = personalRecords(history, ctx);
-      const logged = new Map(history.map((h) => [h.id, h]));
+          : (
+              await loadLoggedWorkouts(tx, actor.userId, {
+                exerciseIds: [...new Set(exercises.map((e) => e.exerciseId))],
+                since: first.startedAt,
+                until: latest,
+              })
+            ).filter((h) => !startsBefore({ startedAt: h.started_at, id: h.id }, first));
+      const { ctx, prs } = await this.windowRecords(tx, actor.userId, window, first);
+      const logged = new Map(window.map((h) => [h.id, h]));
       return {
         workouts: page.map((r) => {
           const mine = exercises.filter((e) => e.workoutId === r.id);
@@ -957,7 +1006,6 @@ export class FitnessDataService {
 
   async workout(actor: SyncActor, id: string): Promise<Workout> {
     const userId = actor.userId;
-    const weights = await bodyWeights(this.macro, actor);
     const out = await this.read(actor, async (tx) => {
       const w = await this.workoutRow(tx, userId, id);
       if (!w) return null;
@@ -998,16 +1046,16 @@ export class FitnessDataService {
       const current = this.statWorkout(w, exercises, sets);
       const previous = previousSets(current, history);
 
-      // Records: this workout against every earlier one with its exercises (derived, never stored).
-      const logged = await loadLoggedWorkouts(tx, userId, { exerciseIds: exIds, until: w.startedAt });
-      const { ctx } = await this.statsContextFor(tx, userId, logged, weights);
+      // Records: this workout against the bests of every earlier one (derived, never stored).
+      const logged = await loadLoggedWorkouts(tx, userId, { workoutIds: [id] });
+      const { ctx, prs } = await this.windowRecords(tx, userId, logged, w);
       const self = logged.find((l) => l.id === id);
 
       return {
         ...(wire('fit_workouts', w) as Omit<Workout, 'exercises' | 'duration_s' | 'volume_kg' | 'prs'>),
         duration_s: durationOf(w),
         volume_kg: self ? workoutTotals(self, ctx).volume_kg : 0,
-        prs: personalRecords(logged, ctx).get(id) ?? [],
+        prs: prs.get(id) ?? [],
         exercises: current.rows.map((e, i) => ({
           ...(without(wire('fit_workout_exercises', e), 'workout_id') as Omit<
             Workout['exercises'][number],

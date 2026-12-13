@@ -114,7 +114,10 @@ describe('statistics on five years of workouts', () => {
     '/exercises/Barbell_Squat/chart?metric=e1rm',
     '/exercises/Barbell_Squat/strength-level',
     '/workouts',
+    '/workouts?limit=50',
+    '/workouts?to=2023-06-30',
     '/workouts/w20261211',
+    '/workouts/w20220103',
   ];
 
   it.each(urls)('GET %s stays within budget', async (url) => {
@@ -137,5 +140,31 @@ describe('statistics on five years of workouts', () => {
     expect(ms).toBeLessThan(BUDGET_MS);
     const feed = (await timed('GET', '/workouts?limit=1')).body as WorkoutFeed;
     expect(feed.workouts[0]!.pr_count).toBeGreaterThan(0);
+  });
+
+  it('a six-exercise save and the next feed page stay within budget', async () => {
+    const { ms } = await timed('POST', '/workouts', {
+      title: 'Full body',
+      started_at: '2026-12-13T19:00:00Z',
+      ended_at: '2026-12-13T20:00:00Z',
+      local_date: '2026-12-13',
+      exercises: EXERCISES.slice(0, 6).map((exercise_id) => ({
+        exercise_id,
+        sets: [
+          { type: 'warmup', weight_kg: 40, reps: 10 },
+          { type: 'normal', weight_kg: 100, reps: 5 },
+          { type: 'normal', weight_kg: 100, reps: 5 },
+        ],
+      })),
+    });
+    process.stdout.write(`[perf] POST /workouts (6 exercises): ${ms.toFixed(0)} ms\n`);
+    expect(ms).toBeLessThan(BUDGET_MS);
+    const first = (await timed('GET', '/workouts')).body as WorkoutFeed;
+    const url = `/workouts?cursor=${encodeURIComponent(first.next_cursor!)}`;
+    await timed('GET', url);
+    const next = await timed('GET', url);
+    process.stdout.write(`[perf] GET /workouts (page 2): ${next.ms.toFixed(0)} ms\n`);
+    expect((next.body as WorkoutFeed).workouts).toHaveLength(20);
+    expect(next.ms).toBeLessThan(BUDGET_MS);
   });
 });
