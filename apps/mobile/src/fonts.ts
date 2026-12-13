@@ -1,5 +1,6 @@
 import { fontFamily } from '@macrotracker/design-tokens';
 import { type FontFamilyDefinition, useFonts } from 'expo-font';
+import { Platform } from 'react-native';
 
 /*
  * Figtree (SIL Open Font License, assets/fonts/OFL.txt), bundled so the app
@@ -18,8 +19,19 @@ const figtree: FontFamilyDefinition = {
   ],
 };
 
-/** True once Figtree is loaded, or failed to (text then uses the system font). */
+/**
+ * Android 9 and older (API < 29) load only a family's regular face, which
+ * would flatten every weight to 400. There the family stays unregistered and
+ * Android draws the unknown family with the system font at the right weight.
+ */
+const SUPPORTED = Platform.OS !== 'android' || Number(Platform.Version) >= 29;
+
+/**
+ * True once Figtree is loaded, or failed to. On failure, Android falls back
+ * to the system font quietly; iOS also falls back, but a development build
+ * logs "Unrecognized font family" for each style naming it.
+ */
 export function useAppFonts(): boolean {
-  const [loaded, error] = useFonts([figtree]);
-  return loaded || error !== null;
+  const [loaded, error] = useFonts(SUPPORTED ? [figtree] : []);
+  return !SUPPORTED || loaded || error !== null;
 }
