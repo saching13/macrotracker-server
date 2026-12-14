@@ -126,5 +126,17 @@
     "slot": 1,
     "routine_id": "B",
     "moved_from": "2026-12-08"
+  },
+  "rotation: an overdue session moved from its past due day": {
+    "date": "2026-12-15",
+    "slot": 3,
+    "routine_id": "C",
+    "moved_from": "2026-12-10"
+  },
+  "rotation: an overdue session moved from today, where it shows": {
+    "date": "2026-12-14",
+    "slot": 3,
+    "routine_id": "C",
+    "moved_from": "2026-12-13"
   }
 }

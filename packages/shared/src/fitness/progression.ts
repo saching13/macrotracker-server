@@ -22,14 +22,19 @@ import { roundToStep, stepIn, type RoundingStep } from './warmup.js';
  * - A session's goal for a set is the target it carried (`target_weight_kg`,
  *   `target_reps`, stored when the session was planned); without one, the
  *   rule's default: the top of the rep range (`linear`, `greyskull`), the
- *   bottom (`double`, `triple`), and for `time` the routine's duration, else
- *   what the same set lasted the session before. A session hits when every
- *   planned working set was done and reached its goal; otherwise it's a miss.
- *   Missed reps never add weight.
+ *   bottom (`double`, `triple`). A session hits when every planned working
+ *   set was done and reached its goal; otherwise it's a miss. Missed reps
+ *   never add weight.
+ * - `time` stores no target duration, so the engine replays the exercise's
+ *   sessions, oldest first, to find the duration each one was planned with:
+ *   the first, the routine's duration (no goal without one); each later one,
+ *   the target this engine gave after the session before it. A deloaded
+ *   duration is then the goal, so holding it is a hit.
  * - Stalls are the misses in a row, newest first, at the weight last used
- *   (the heaviest working set): a deload or any other change of weight starts
- *   the count again. At `stall_limit` stalls the weight (`time`: the duration)
- *   drops by `deload_percent`.
+ *   (the heaviest working set) and, for `time`, the same planned durations: a
+ *   deload or any other change of weight or duration starts the count again.
+ *   At `stall_limit` stalls the weight (`time`: the duration) drops by
+ *   `deload_percent`.
  * - Weights move in the user's unit: the increment keeps its own unit (+5 lb
  *   stays +5 lb for a lb user; a kg increment is converted through units.ts),
  *   the result rounds to the user's step, and a success always moves at least
@@ -46,8 +51,9 @@ import { roundToStep, stepIn, type RoundingStep } from './warmup.js';
  *   bottom of the range.
  * - `triple`: `double`, set by set: a set that reaches the top moves up on its
  *   own while the others keep building reps.
- * - `time`: hit → +increment seconds on every working set; stalled → deload
- *   the duration. Weights stay as last time.
+ * - `time`: hit → what was held +increment seconds on every working set;
+ *   miss → the same planned duration; stalled → the planned duration less
+ *   `deload_percent`. Weights stay as last time.
  */
 
 /** The reason a target taken straight from the routine carries (the mobile app's `ROUTINE_TARGET_REASON`). */
@@ -171,23 +177,11 @@ function defaultRepGoal(rule: Rule, plan: PlannedSet): number | null {
   return plan.reps_max ?? plan.reps_min;
 }
 
-/**
- * Whether `session` (with `older`, the one before it, for timed goals) hit
- * every planned working set's goal.
- */
-function hit(
-  rule: Rule,
-  plan: readonly PlannedSet[],
-  session: readonly ProgressionSet[],
-  older: readonly ProgressionSet[] | undefined,
-): boolean {
+/** Whether `session` hit every planned working set's goal (not `time`: see `timeTrack`). */
+function hit(rule: Rule, plan: readonly PlannedSet[], session: readonly ProgressionSet[]): boolean {
   return plan.every((p, n) => {
     const s = session[n];
     if (!s) return false;
-    if (rule === 'time') {
-      const goal = p.duration_s ?? older?.[n]?.duration_s ?? null;
-      return goal === null || (s.duration_s ?? 0) >= goal - EPS;
-    }
     const goalWeight = s.target_weight_kg ?? null;
     if (goalWeight !== null && (s.weight_kg ?? 0) < goalWeight - EPS) return false;
     const goalReps = s.target_reps ?? defaultRepGoal(rule, p);
@@ -195,17 +189,72 @@ function hit(
   });
 }
 
-/** Misses in a row, newest first, at the newest session's weight. */
+/** The `time` rule over the newest session: the durations it was planned with, how it went, what comes next. */
+interface TimeTrack {
+  /** Per working set: the duration the newest session was planned with (null: no goal). */
+  goals: (number | null)[];
+  success: boolean;
+  /** Misses in a row up to the newest session, at the same weight and planned durations. */
+  stalls: number;
+  deload: boolean;
+  /** Per working set: the next target duration. */
+  next: (number | null)[];
+}
+
+/**
+ * Replays the `time` rule over `sessions` (newest first), oldest first, so
+ * each session is judged against the duration it was planned with.
+ */
+function timeTrack(
+  rule: Pick<Progression, 'increment' | 'stall_limit' | 'deload_percent'>,
+  working: readonly PlannedSet[],
+  sessions: readonly (readonly ProgressionSet[])[],
+): TimeTrack {
+  let goals: (number | null)[] = working.map((p) => p.duration_s);
+  let track: TimeTrack = { goals, success: true, stalls: 0, deload: false, next: goals };
+  let prev: { goals: (number | null)[]; weight: number | null } | null = null;
+  for (const s of [...sessions].reverse()) {
+    const success = working.every((_, n) => {
+      const set = s[n];
+      const goal = goals[n] ?? null;
+      return set !== undefined && (goal === null || (set.duration_s ?? 0) >= goal - EPS);
+    });
+    const weight = topWeight(s);
+    const same =
+      prev !== null &&
+      sameWeight(prev.weight, weight) &&
+      prev.goals.every((g, n) => (g === null ? goals[n] === null : sameWeight(g, goals[n] ?? null)));
+    const stalls = success ? 0 : same ? track.stalls + 1 : 1;
+    const deload = !success && stalls >= rule.stall_limit;
+    const next = working.map((_, n) => {
+      const held = matching(s, n)?.duration_s ?? null;
+      const goal = goals[n] ?? null;
+      if (success) return held === null ? goal : held + rule.increment;
+      const base = goal ?? held;
+      if (base === null) return null;
+      return deload ? Math.max(0, Math.round(base * (1 - rule.deload_percent / 100))) : base;
+    });
+    track = { goals, success, stalls, deload, next };
+    prev = { goals, weight };
+    // A deload changes the planned durations, which starts the count again.
+    goals = next;
+  }
+  return track;
+}
+
+/** Misses in a row, newest first, at the newest session's weight (`time`: and planned durations). */
 export function stallCount(
-  rule: Rule,
+  progression: Progression,
   plan: readonly PlannedSet[],
   sessions: readonly (readonly ProgressionSet[])[],
 ): number {
   const working = plan.filter(isWorking);
+  if (progression.rule === 'time') return timeTrack(progression, working, sessions).stalls;
+  const rule = progression.rule;
   const weight = sessions[0] ? topWeight(sessions[0]) : null;
   let n = 0;
-  for (const [i, s] of sessions.entries()) {
-    if (hit(rule, working, s, sessions[i + 1])) break;
+  for (const s of sessions) {
+    if (hit(rule, working, s)) break;
     if (!sameWeight(topWeight(s), weight)) break;
     n++;
   }
@@ -286,9 +335,10 @@ export function progressionTargets(input: TargetInput): SetTarget[] {
   }
 
   const w = weights(prefs);
-  const success = hit(rule.rule, working, last, sessions[1]);
-  const stalls = success ? 0 : stallCount(rule.rule, plan, sessions);
-  const deload = !success && stalls >= rule.stall_limit;
+  const timed = rule.rule === 'time' ? timeTrack(rule, working, sessions) : null;
+  const success = timed ? timed.success : hit(rule.rule, working, last);
+  const stalls = timed ? timed.stalls : success ? 0 : stallCount(rule, plan, sessions);
+  const deload = timed ? timed.deload : !success && stalls >= rule.stall_limit;
   const deloadReason = `deload −${num(rule.deload_percent)}%: stalled ${stalls}×`;
   const missReason = (goal: string) =>
     `same ${rule.rule === 'time' ? 'time' : 'weight'}: missed ${goal} last time (stall ${stalls} of ${rule.stall_limit})`;
@@ -313,28 +363,16 @@ export function progressionTargets(input: TargetInput): SetTarget[] {
 
     switch (rule.rule) {
       case 'time': {
-        const d = prev?.duration_s ?? p.duration_s;
+        // Seconds, whatever unit the increment was saved with.
+        const d = timed!.next[n] ?? null;
         const held = secondsSummary(last.map((s) => s.duration_s));
         if (d === null) return { ...routineTarget(p, p.reps_max ?? p.reps_min), weight_kg: from };
         const reps = p.reps_max ?? p.reps_min;
-        if (deload) {
-          const next = Math.max(0, Math.round(d * (1 - rule.deload_percent / 100)));
-          return { weight_kg: from, reps, duration_s: next, reason: deloadReason };
-        }
+        if (deload) return { weight_kg: from, reps, duration_s: d, reason: deloadReason };
         if (!success) {
-          const goal = secondsSummary(
-            working.map((q, i) => q.duration_s ?? sessions[1]?.[i]?.duration_s ?? null),
-          );
-          return { weight_kg: from, reps, duration_s: d, reason: missReason(goal) };
+          return { weight_kg: from, reps, duration_s: d, reason: missReason(secondsSummary(timed!.goals)) };
         }
-        // Seconds, whatever unit the increment was saved with.
-        const inc = rule.increment;
-        return {
-          weight_kg: from,
-          reps,
-          duration_s: d + inc,
-          reason: `+${num(inc)} s: held ${held} last time`,
-        };
+        return { weight_kg: from, reps, duration_s: d, reason: `+${num(rule.increment)} s: held ${held} last time` };
       }
 
       case 'linear':
@@ -380,10 +418,14 @@ export function progressionTargets(input: TargetInput): SetTarget[] {
             reason: deloadReason,
           };
         }
-        const atTop = (s: ProgressionSet | undefined) =>
-          max !== null && s !== undefined && (s.reps ?? 0) >= max;
+        // Each working set against the top of its own range.
+        const atTop = (q: PlannedSet, s: ProgressionSet | undefined) => {
+          const top = q.reps_max ?? q.reps_min;
+          return top !== null && s !== undefined && (s.reps ?? 0) >= top;
+        };
         // Double: the whole exercise moves up once every set reaches the top; triple: each set on its own.
-        const moveUp = rule.rule === 'double' ? working.every((_, i) => atTop(last[i])) : atTop(last[n]);
+        const moveUp =
+          rule.rule === 'double' ? working.every((q, i) => atTop(q, last[i])) : atTop(p, last[n]);
         if (moveUp) {
           const t = weightTarget(from, 'up');
           const did =

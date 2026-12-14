@@ -601,7 +601,7 @@
     {
       "weight_kg": null,
       "reps": null,
-      "duration_s": 50,
+      "duration_s": 60,
       "reason": "same time: missed 2×60 s last time (stall 1 of 2)"
     }
   ],
@@ -623,14 +623,82 @@
     {
       "weight_kg": null,
       "reps": null,
-      "duration_s": 44,
+      "duration_s": 48,
       "reason": "deload −20%: stalled 2×"
     },
     {
       "weight_kg": null,
       "reps": null,
-      "duration_s": 32,
+      "duration_s": 48,
       "reason": "deload −20%: stalled 2×"
+    }
+  ],
+  "time: holding the deloaded time is a hit, no second deload": [
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 53,
+      "reason": "+5 s: held 2×48 s last time"
+    },
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 53,
+      "reason": "+5 s: held 2×48 s last time"
+    }
+  ],
+  "time: missing the deloaded time starts the stall count again": [
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 48,
+      "reason": "same time: missed 2×48 s last time (stall 1 of 2)"
+    },
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 48,
+      "reason": "same time: missed 2×48 s last time (stall 1 of 2)"
+    }
+  ],
+  "double: each set at the top of its own range moves up": [
+    {
+      "weight_kg": 62.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 12/12/10 last time; back to 8 reps"
+    },
+    {
+      "weight_kg": 62.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 12/12/10 last time; back to 8 reps"
+    },
+    {
+      "weight_kg": 62.5,
+      "reps": 6,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 12/12/10 last time; back to 6 reps"
+    }
+  ],
+  "double: one set short of its own top holds every set": [
+    {
+      "weight_kg": 60,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "12 reps at 60 kg (8–12)"
+    },
+    {
+      "weight_kg": 60,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "+1 rep: did 11 at 60 kg last time (8–12)"
+    },
+    {
+      "weight_kg": 60,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "10 reps at 60 kg (6–10)"
     }
   ],
   "no rule: the routine's weight": [

@@ -68,7 +68,12 @@
       { "max": 10, "w": 50 },
       { "max": 10, "w": 50 }
     ],
-    "curl_open": [{ "max": 10 }, { "max": 10 }]
+    "curl_open": [{ "max": 10 }, { "max": 10 }],
+    "mixed_range": [
+      { "min": 8, "max": 12 },
+      { "min": 8, "max": 12 },
+      { "min": 6, "max": 10 }
+    ]
   },
   "cases": [
     { "name": "first time: the routine's values", "rule": "linear", "plan": "5x3_100", "sessions": [] },
@@ -446,6 +451,50 @@
       "sessions": [
         [{ "d": 60 }, { "d": 40 }],
         [{ "d": 55 }, { "d": 40 }]
+      ]
+    },
+    {
+      "name": "time: holding the deloaded time is a hit, no second deload",
+      "rule": "time",
+      "plan": "plank",
+      "sessions": [
+        [{ "d": 40 }, { "d": 40 }],
+        [{ "d": 40 }, { "d": 40 }],
+        [{ "d": 48 }, { "d": 48 }]
+      ]
+    },
+    {
+      "name": "time: missing the deloaded time starts the stall count again",
+      "rule": "time",
+      "plan": "plank",
+      "sessions": [
+        [{ "d": 40 }, { "d": 40 }],
+        [{ "d": 40 }, { "d": 40 }],
+        [{ "d": 45 }, { "d": 48 }]
+      ]
+    },
+    {
+      "name": "double: each set at the top of its own range moves up",
+      "rule": "double",
+      "plan": "mixed_range",
+      "sessions": [
+        [
+          { "w": 60, "r": 12 },
+          { "w": 60, "r": 12 },
+          { "w": 60, "r": 10 }
+        ]
+      ]
+    },
+    {
+      "name": "double: one set short of its own top holds every set",
+      "rule": "double",
+      "plan": "mixed_range",
+      "sessions": [
+        [
+          { "w": 60, "r": 12 },
+          { "w": 60, "r": 11 },
+          { "w": 60, "r": 10 }
+        ]
       ]
     },
     {

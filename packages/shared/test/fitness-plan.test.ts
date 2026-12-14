@@ -136,8 +136,80 @@ describe('progression engine', () => {
       { type: 'normal' as const, position: 0, weight_kg: w, reps: r, duration_s: null, distance_m: null },
     ];
     // Newest first: a miss at 90 after misses at 100 is one stall.
-    expect(stallCount('linear', plan, [s(90, 7), s(100, 7), s(100, 7)])).toBe(1);
-    expect(stallCount('linear', plan, [s(100, 7), s(100, 7), s(100, 8), s(100, 7)])).toBe(2);
+    expect(stallCount(linear, plan, [s(90, 7), s(100, 7), s(100, 7)])).toBe(1);
+    expect(stallCount(linear, plan, [s(100, 7), s(100, 7), s(100, 8), s(100, 7)])).toBe(2);
+  });
+
+  it('judges a timed set against the duration it was planned with, so one deload doesn’t cascade', () => {
+    const time: Progression = {
+      rule: 'time',
+      increment: 5,
+      increment_unit: 's',
+      stall_limit: 2,
+      deload_percent: 20,
+    };
+    const plank: PlannedSet[] = [{ type: 'normal', reps_min: null, reps_max: null, weight_kg: null, duration_s: 60 }];
+    const held = (id: string, day: number, d: number): ProgressionWorkout => ({
+      id,
+      started_at: new Date(Date.UTC(2026, 10, day, 17)).toISOString(),
+      ended_at: new Date(Date.UTC(2026, 10, day, 18)).toISOString(),
+      exercises: [
+        {
+          exercise_id: 'plank',
+          position: 0,
+          sets: [{ type: 'normal', position: 0, weight_kg: null, reps: null, duration_s: d, distance_m: null }],
+        },
+      ],
+    });
+    const plan = (history: ProgressionWorkout[]) =>
+      progressionTargets({
+        routineExercise: { exercise_id: 'plank', progression: time },
+        routineSets: plank,
+        history,
+        prefs: kg,
+      })[0]!;
+    const stalled = [held('a', 1, 40), held('b', 2, 40)];
+    expect(plan(stalled)).toMatchObject({ duration_s: 48, reason: 'deload −20%: stalled 2×' });
+    // Held the deloaded 48 s: a hit, not a third stall at 60 s.
+    expect(plan([...stalled, held('c', 3, 48)])).toMatchObject({ duration_s: 53 });
+    // Missed the 48 s: the count starts again at the new duration.
+    expect(plan([...stalled, held('c', 3, 45)])).toMatchObject({
+      duration_s: 48,
+      reason: 'same time: missed 1×48 s last time (stall 1 of 2)',
+    });
+    const sets = (d: number) => [
+      { type: 'normal' as const, position: 0, weight_kg: null, reps: null, duration_s: d, distance_m: null },
+    ];
+    expect(stallCount(time, plank, [sets(45), sets(40), sets(40)])).toBe(1);
+  });
+
+  it('moves a double progression up only when each set reaches the top of its own range', () => {
+    const double: Progression = { ...linear, rule: 'double' };
+    const range = (min: number, max: number): PlannedSet => ({
+      type: 'normal',
+      reps_min: min,
+      reps_max: max,
+      weight_kg: null,
+      duration_s: null,
+    });
+    const plan = [range(8, 12), range(8, 12), range(6, 10)];
+    const run = (reps: number[]) =>
+      progressionTargets({
+        routineExercise: { exercise_id: 'bench', progression: double },
+        routineSets: plan,
+        history: [session('a', 1, reps.map((r) => [60, r]))],
+        prefs: kg,
+      }).map((t) => [t.weight_kg, t.reps]);
+    expect(run([12, 12, 10])).toEqual([
+      [62.5, 8],
+      [62.5, 8],
+      [62.5, 6],
+    ]);
+    expect(run([12, 11, 10])).toEqual([
+      [60, 12],
+      [60, 12],
+      [60, 10],
+    ]);
   });
 
   it('keeps the routine’s values the first time', () => {

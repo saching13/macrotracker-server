@@ -19,7 +19,8 @@ import type { ScheduleSlot } from '../sync/fitness-rows.js';
  *   to another, and nothing else: the plan doesn't change. Each `from_date`
  *   counts once (the last move given for it wins). Weekly: a session moved
  *   to a day before today is gone (done early, say). Rotation: the due day
- *   is moved; a move to before today is ignored.
+ *   is moved (an overdue session's past due day, else today, where it shows);
+ *   a move to before today is ignored.
  */
 
 export interface ScheduleInput {
@@ -133,21 +134,26 @@ function nextInRotation(input: ScheduleInput): ScheduledSession | null {
   }
 
   let idx: number;
-  let day: number;
+  let due: number;
   if (lastIdx < 0) {
     idx = order.findIndex((s) => s.routine_id !== null);
-    day = today;
+    due = today;
   } else {
     let k = 1;
     while (order[(lastIdx + k) % order.length]!.routine_id === null) k++;
     idx = (lastIdx + k) % order.length;
-    day = Math.max(today, lastDay + k);
+    due = lastDay + k;
   }
   const s = order[idx]!;
-  const date = fromDay(day);
-  const to = movesByDay(input.moves).get(date);
-  if (to !== undefined && toDay(to) >= today) {
-    return { date: to, slot: s.slot, routine_id: s.routine_id!, moved_from: date };
+  // A move is keyed by the day the session was due, which may be past (overdue);
+  // shown on today, it may also have been moved from today.
+  const moves = movesByDay(input.moves);
+  const date = fromDay(Math.max(today, due));
+  for (const from of new Set([fromDay(due), date])) {
+    const to = moves.get(from);
+    if (to !== undefined && toDay(to) >= today) {
+      return { date: to, slot: s.slot, routine_id: s.routine_id!, moved_from: from };
+    }
   }
   return { date, slot: s.slot, routine_id: s.routine_id!, moved_from: null };
 }

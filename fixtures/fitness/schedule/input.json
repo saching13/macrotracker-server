@@ -161,6 +161,26 @@
       "today": "2026-12-07",
       "workouts": [{ "local_date": "2026-12-07", "routine_id": "A" }],
       "moves": [{ "from_date": "2026-12-08", "to_date": "2026-12-09" }]
+    },
+    {
+      "name": "rotation: an overdue session moved from its past due day",
+      "schedule": "rotation",
+      "today": "2026-12-13",
+      "workouts": [
+        { "local_date": "2026-12-07", "routine_id": "A" },
+        { "local_date": "2026-12-08", "routine_id": "B" }
+      ],
+      "moves": [{ "from_date": "2026-12-10", "to_date": "2026-12-15" }]
+    },
+    {
+      "name": "rotation: an overdue session moved from today, where it shows",
+      "schedule": "rotation",
+      "today": "2026-12-13",
+      "workouts": [
+        { "local_date": "2026-12-07", "routine_id": "A" },
+        { "local_date": "2026-12-08", "routine_id": "B" }
+      ],
+      "moves": [{ "from_date": "2026-12-13", "to_date": "2026-12-14" }]
     }
   ]
 }
