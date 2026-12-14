@@ -11,3 +11,6 @@ export * from './strength.js';
 export * from './stats-api.js';
 export * from './warmup.js';
 export * from './import.js';
+export * from './progression.js';
+export * from './schedule.js';
+export * from './plan-api.js';

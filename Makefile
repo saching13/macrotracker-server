@@ -97,10 +97,10 @@ check-openapi: gen-openapi
 gen-tokens: install
 	$(TOOLS) pnpm --filter @macrotracker/design-tokens gen:css
 
-# Rewrites fixtures/fitness/stats/expected.json from input.json after a deliberate
-# change to the shared fitness statistics; review the diff and commit it with the change.
+# Rewrites fixtures/fitness/{stats,progression,schedule}/expected.json from input.json after a deliberate
+# change to the shared fitness statistics, progression or schedule; review the diff and commit it with the change.
 golden-fitness: install
-	$(TEST) run --rm -e UPDATE_GOLDEN=1 node sh -c 'cd packages/shared && pnpm exec vitest run test/fitness-golden.test.ts'
+	$(TEST) run --rm -e UPDATE_GOLDEN=1 node sh -c 'cd packages/shared && pnpm exec vitest run test/fitness-golden.test.ts test/fitness-plan-golden.test.ts'
 
 build: install
 	$(TOOLS) pnpm build

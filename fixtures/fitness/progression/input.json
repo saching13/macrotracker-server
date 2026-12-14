@@ -1,0 +1,480 @@
+{
+  "about": "Progression engine cases (packages/shared/src/fitness/progression.ts). Sets are short: t type (normal when left out), w weight_kg, r reps, d duration_s, tw target_weight_kg, tr target_reps. Plan sets: t, min reps_min, max reps_max, w weight_kg, d duration_s. Sessions are oldest first, one day apart; `live` adds a newer unfinished workout, which must not count.",
+  "prefs": {
+    "kg": { "unit": "kg", "step": { "step": 2.5, "stepUnit": "kg" } },
+    "lb": { "unit": "lb", "step": { "step": 5, "stepUnit": "lb" } }
+  },
+  "rules": {
+    "linear": {
+      "rule": "linear",
+      "increment": 2.5,
+      "increment_unit": "kg",
+      "stall_limit": 3,
+      "deload_percent": 10
+    },
+    "linear_1kg": {
+      "rule": "linear",
+      "increment": 1,
+      "increment_unit": "kg",
+      "stall_limit": 3,
+      "deload_percent": 10
+    },
+    "linear_5lb": {
+      "rule": "linear",
+      "increment": 5,
+      "increment_unit": "lb",
+      "stall_limit": 3,
+      "deload_percent": 10
+    },
+    "greyskull": {
+      "rule": "greyskull",
+      "increment": 2.5,
+      "increment_unit": "kg",
+      "stall_limit": 2,
+      "deload_percent": 10
+    },
+    "double": {
+      "rule": "double",
+      "increment": 2.5,
+      "increment_unit": "kg",
+      "stall_limit": 3,
+      "deload_percent": 10
+    },
+    "triple": {
+      "rule": "triple",
+      "increment": 2.5,
+      "increment_unit": "kg",
+      "stall_limit": 3,
+      "deload_percent": 10
+    },
+    "time": { "rule": "time", "increment": 5, "increment_unit": "s", "stall_limit": 2, "deload_percent": 20 }
+  },
+  "plans": {
+    "5x3": [{ "t": "warmup", "max": 10, "w": 20 }, { "max": 5 }, { "max": 5 }, { "max": 5 }],
+    "5x3_100": [
+      { "max": 5, "w": 100 },
+      { "max": 5, "w": 100 },
+      { "max": 5, "w": 100 }
+    ],
+    "8x3": [{ "max": 8 }, { "max": 8 }, { "max": 8 }],
+    "8to12x3": [
+      { "min": 8, "max": 12 },
+      { "min": 8, "max": 12 },
+      { "min": 8, "max": 12 }
+    ],
+    "plank": [{ "d": 60 }, { "d": 60 }],
+    "plank_open": [{}, {}],
+    "curl_50": [
+      { "max": 10, "w": 50 },
+      { "max": 10, "w": 50 }
+    ],
+    "curl_open": [{ "max": 10 }, { "max": 10 }]
+  },
+  "cases": [
+    { "name": "first time: the routine's values", "rule": "linear", "plan": "5x3_100", "sessions": [] },
+    {
+      "name": "first time, double: the bottom of the range",
+      "rule": "double",
+      "plan": "8to12x3",
+      "sessions": []
+    },
+    {
+      "name": "linear: hit, +2.5 kg (warm-up untouched)",
+      "rule": "linear",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "t": "warmup", "w": 20, "r": 10 },
+          { "w": 100, "r": 5, "tw": 100, "tr": 5 },
+          { "w": 100, "r": 5, "tw": 100, "tr": 5 },
+          { "w": 100, "r": 6, "tw": 100, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "linear: hit without stored targets",
+      "rule": "linear",
+      "plan": "8x3",
+      "sessions": [
+        [
+          { "w": 60, "r": 8 },
+          { "w": 60, "r": 8 },
+          { "w": 60, "r": 8 }
+        ]
+      ]
+    },
+    {
+      "name": "linear: a missed rep, same weight",
+      "rule": "linear",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "linear: under the target weight is a miss",
+      "rule": "linear",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 5, "tw": 102.5, "tr": 5 },
+          { "w": 100, "r": 5, "tw": 102.5, "tr": 5 },
+          { "w": 100, "r": 5, "tw": 102.5, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "linear: a set left out is a miss",
+      "rule": "linear",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "linear: stalled 3×, deload −10%",
+      "rule": "linear",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 }
+        ],
+        [
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 }
+        ],
+        [
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 },
+          { "w": 100, "r": 3, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "linear: a miss after a deload starts the count again",
+      "rule": "linear",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 4, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 }
+        ],
+        [
+          { "w": 100, "r": 4, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 }
+        ],
+        [
+          { "w": 100, "r": 4, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 }
+        ],
+        [
+          { "w": 90, "r": 5, "tr": 5 },
+          { "w": 90, "r": 5, "tr": 5 },
+          { "w": 90, "r": 4, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "linear: a hit in between resets the stalls",
+      "rule": "linear",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 4, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 },
+          { "w": 100, "r": 4, "tr": 5 }
+        ],
+        [
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 }
+        ],
+        [
+          { "w": 102.5, "r": 4, "tr": 5 },
+          { "w": 102.5, "r": 4, "tr": 5 },
+          { "w": 102.5, "r": 4, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "linear: an unfinished newer workout doesn't count",
+      "rule": "linear",
+      "plan": "5x3",
+      "live": true,
+      "sessions": [
+        [
+          { "w": 100, "r": 5 },
+          { "w": 100, "r": 5 },
+          { "w": 100, "r": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "linear, lb user: +5 lb from 172.18 lb rounds to 175 lb",
+      "rule": "linear_5lb",
+      "prefs": "lb",
+      "plan": "8x3",
+      "sessions": [
+        [
+          { "w": 78.09962714662845, "r": 8 },
+          { "w": 78.09962714662845, "r": 8 },
+          { "w": 78.09962714662845, "r": 8 }
+        ]
+      ]
+    },
+    {
+      "name": "linear, lb user with a kg increment: +2.5 kg is +5 lb after rounding",
+      "rule": "linear",
+      "prefs": "lb",
+      "plan": "8x3",
+      "sessions": [
+        [
+          { "w": 77.11079460405875, "r": 8 },
+          { "w": 77.11079460405875, "r": 8 },
+          { "w": 77.11079460405875, "r": 8 }
+        ]
+      ]
+    },
+    {
+      "name": "linear, lb user: deload rounds in lb",
+      "rule": "linear_5lb",
+      "prefs": "lb",
+      "plan": "8x3",
+      "sessions": [
+        [
+          { "w": 102.05840462301894, "r": 6, "tr": 8 },
+          { "w": 102.05840462301894, "r": 6, "tr": 8 },
+          { "w": 102.05840462301894, "r": 6, "tr": 8 }
+        ],
+        [
+          { "w": 102.05840462301894, "r": 6, "tr": 8 },
+          { "w": 102.05840462301894, "r": 6, "tr": 8 },
+          { "w": 102.05840462301894, "r": 6, "tr": 8 }
+        ],
+        [
+          { "w": 102.05840462301894, "r": 6, "tr": 8 },
+          { "w": 102.05840462301894, "r": 6, "tr": 8 },
+          { "w": 102.05840462301894, "r": 6, "tr": 8 }
+        ]
+      ]
+    },
+    {
+      "name": "linear: an increment under the step still moves one step",
+      "rule": "linear_1kg",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 5 },
+          { "w": 100, "r": 5 },
+          { "w": 100, "r": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "linear: back-off sets move from their own weight",
+      "rule": "linear",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 5 },
+          { "w": 90, "r": 5 },
+          { "w": 80, "r": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "greyskull: hit, last set as many reps as possible",
+      "rule": "greyskull",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 60, "r": 5 },
+          { "w": 60, "r": 5 },
+          { "w": 60, "r": 7 }
+        ]
+      ]
+    },
+    {
+      "name": "greyskull: twice the reps on the last set doubles the jump",
+      "rule": "greyskull",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 60, "r": 5 },
+          { "w": 60, "r": 5 },
+          { "w": 60, "r": 10 }
+        ]
+      ]
+    },
+    {
+      "name": "greyskull: stalled 2×, deload",
+      "rule": "greyskull",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 60, "r": 5 },
+          { "w": 60, "r": 5 },
+          { "w": 60, "r": 4 }
+        ],
+        [
+          { "w": 60, "r": 5 },
+          { "w": 60, "r": 4 },
+          { "w": 60, "r": 3 }
+        ]
+      ]
+    },
+    {
+      "name": "double: building reps, one more per set",
+      "rule": "double",
+      "plan": "8to12x3",
+      "sessions": [
+        [
+          { "w": 80, "r": 9 },
+          { "w": 80, "r": 9 },
+          { "w": 80, "r": 8 }
+        ]
+      ]
+    },
+    {
+      "name": "double: one set short of the top, no weight yet",
+      "rule": "double",
+      "plan": "8to12x3",
+      "sessions": [
+        [
+          { "w": 80, "r": 12 },
+          { "w": 80, "r": 12 },
+          { "w": 80, "r": 11 }
+        ]
+      ]
+    },
+    {
+      "name": "double: every set at the top, +2.5 kg and back to 8",
+      "rule": "double",
+      "plan": "8to12x3",
+      "sessions": [
+        [
+          { "w": 80, "r": 12 },
+          { "w": 80, "r": 12 },
+          { "w": 80, "r": 12 }
+        ]
+      ]
+    },
+    {
+      "name": "double: missed the targets, the same goal again",
+      "rule": "double",
+      "plan": "8to12x3",
+      "sessions": [
+        [
+          { "w": 80, "r": 10, "tr": 10 },
+          { "w": 80, "r": 9, "tr": 10 },
+          { "w": 80, "r": 9, "tr": 10 }
+        ]
+      ]
+    },
+    {
+      "name": "double: stalled 3×, deload and back to 8",
+      "rule": "double",
+      "plan": "8to12x3",
+      "sessions": [
+        [
+          { "w": 80, "r": 9, "tr": 10 },
+          { "w": 80, "r": 9, "tr": 10 },
+          { "w": 80, "r": 9, "tr": 10 }
+        ],
+        [
+          { "w": 80, "r": 9, "tr": 10 },
+          { "w": 80, "r": 9, "tr": 10 },
+          { "w": 80, "r": 9, "tr": 10 }
+        ],
+        [
+          { "w": 80, "r": 9, "tr": 10 },
+          { "w": 80, "r": 9, "tr": 10 },
+          { "w": 80, "r": 9, "tr": 10 }
+        ]
+      ]
+    },
+    {
+      "name": "triple: each set moves on its own",
+      "rule": "triple",
+      "plan": "8to12x3",
+      "sessions": [
+        [
+          { "w": 80, "r": 12 },
+          { "w": 80, "r": 11 },
+          { "w": 80, "r": 10 }
+        ]
+      ]
+    },
+    {
+      "name": "time: held every set, +5 s",
+      "rule": "time",
+      "plan": "plank",
+      "sessions": [[{ "d": 60 }, { "d": 62 }]]
+    },
+    {
+      "name": "time: short of the routine's time, same time",
+      "rule": "time",
+      "plan": "plank",
+      "sessions": [[{ "d": 60 }, { "d": 50 }]]
+    },
+    {
+      "name": "time: with no routine time, last time's is the goal",
+      "rule": "time",
+      "plan": "plank_open",
+      "sessions": [
+        [{ "d": 45 }, { "d": 45 }],
+        [{ "d": 50 }, { "d": 50 }]
+      ]
+    },
+    {
+      "name": "time: stalled 2×, deload −20%",
+      "rule": "time",
+      "plan": "plank",
+      "sessions": [
+        [{ "d": 60 }, { "d": 40 }],
+        [{ "d": 55 }, { "d": 40 }]
+      ]
+    },
+    {
+      "name": "no rule: the routine's weight",
+      "rule": null,
+      "plan": "curl_50",
+      "sessions": [
+        [
+          { "w": 40, "r": 10 },
+          { "w": 40, "r": 10 }
+        ]
+      ]
+    },
+    {
+      "name": "no rule and no routine weight: last time's",
+      "rule": null,
+      "plan": "curl_open",
+      "sessions": [
+        [
+          { "w": 40, "r": 10 },
+          { "w": 37.5, "r": 9 }
+        ]
+      ]
+    },
+    {
+      "name": "bodyweight with no load: reps only",
+      "rule": "linear",
+      "plan": "8x3",
+      "sessions": [[{ "r": 8 }, { "r": 8 }, { "r": 8 }]]
+    }
+  ]
+}

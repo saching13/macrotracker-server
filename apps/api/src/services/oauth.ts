@@ -15,6 +15,8 @@ const CODE_TTL_MS = 10 * 60 * 1000;
 
 /** What a client gets when it asks for nothing in particular. */
 export const DEFAULT_SCOPES: Scope[] = ['mcp:read', 'mcp:write'];
+/** The same for a client signing in to the fitness MCP server (`resource` names it). */
+export const FITNESS_DEFAULT_SCOPES: Scope[] = ['fitness:read', 'fitness:write'];
 
 /** An OAuth error, sent as `{error, error_description}` (RFC 6749 §5.2). */
 export class OAuthError extends Error {
@@ -29,9 +31,25 @@ export class OAuthError extends Error {
 
 const token = (prefix: string) => prefix + randomBytes(32).toString('base64url');
 
-/** Scopes from a space-separated `scope` parameter; unknown ones are an error. */
-export function parseScopes(scope: string | undefined): Scope[] {
-  if (!scope?.trim()) return DEFAULT_SCOPES;
+/** A `resource` URL's path without a trailing slash; '' when there's none or it isn't a URL. */
+function resourcePath(resource: string | undefined): string {
+  if (!resource) return '';
+  try {
+    return new URL(resource).pathname.replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Scopes from a space-separated `scope` parameter; unknown ones are an error.
+ * Without one, the defaults for the resource asked for (RFC 8707): the
+ * fitness MCP server's when `resource` is it, else the macro diary's.
+ */
+export function parseScopes(scope: string | undefined, resource?: string): Scope[] {
+  if (!scope?.trim()) {
+    return resourcePath(resource) === '/fitness/mcp' ? FITNESS_DEFAULT_SCOPES : DEFAULT_SCOPES;
+  }
   const asked = [...new Set(scope.trim().split(/\s+/))];
   const unknown = asked.filter((x) => !(SCOPES as readonly string[]).includes(x));
   if (unknown.length > 0) throw new OAuthError('invalid_scope', `Unknown scope: ${unknown.join(' ')}`);

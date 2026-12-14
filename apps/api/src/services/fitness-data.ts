@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
+  DEFAULT_FITNESS_SETTINGS,
   FITNESS_SYNC_SCHEMA,
   FITNESS_TABLES,
+  SCHEDULE_HORIZON_DAYS,
+  addDays,
   fitnessRowId,
+  nextSession,
+  progressionTargets,
   hasMeasurementValue,
   personalRecords,
   previousSets,
@@ -39,6 +44,19 @@ import {
   type Workout,
   type WorkoutFeed,
   type WorkoutQuery,
+  type CreateScheduleMoveBody,
+  type FitnessRow,
+  type FitnessSettings,
+  type Progression,
+  type PutScheduleBody,
+  type Schedule,
+  type ScheduledSessionOut,
+  type ScheduleMove,
+  type ScheduleView,
+  type SetTarget,
+  type StartRoutineBody,
+  type UpdateFitnessSettingsBody,
+  type WeightUnit,
 } from '@macrotracker/shared';
 import {
   and,
@@ -84,6 +102,8 @@ type WorkoutExerciseRow = typeof s.fitWorkoutExercises.$inferSelect;
 type WorkoutSetRow = typeof s.fitWorkoutSets.$inferSelect;
 type RoutineRow = typeof s.fitRoutines.$inferSelect;
 type BodyRow = typeof s.fitBodyMeasurements.$inferSelect;
+type SettingsRow = typeof s.fitSettings.$inferSelect;
+type ScheduleRow = typeof s.fitSchedule.$inferSelect;
 
 const missing = (what: string, code: string) => new AppError(404, code, `No such ${what}`);
 const invalid = (code: string, message: string) => new AppError(422, code, message);
@@ -147,7 +167,7 @@ const durationOf = (w: Pick<WorkoutRow, 'startedAt' | 'endedAt'>) =>
   w.endedAt === null ? null : (Date.parse(w.endedAt) - Date.parse(w.startedAt)) / 1000;
 
 /**
- * Fitness data for the web app, the mobile app's online paths and (F5) MCP.
+ * Fitness data for the web app, the mobile app's online paths and MCP (`/fitness/mcp`).
  * Reads see live rows only and run in one snapshot; every write goes through
  * `SyncService.writeWith` with FITNESS_DOMAIN, reading what it depends on
  * under the account's sync lock, so it takes the account's next rev and
@@ -1125,105 +1145,113 @@ export class FitnessDataService {
     meta: (existing: WorkoutRow | null) => Wire | null,
     exercisesIn: CreateWorkoutBody['exercises'],
   ): Promise<boolean> {
-    const userId = actor.userId;
-    return this.write(actor, async (tx) => {
-      const existing = await this.workoutRow(tx, userId, id);
-      const row = meta(existing);
-      if (row) await this.checkRoutine(tx, userId, row.routine_id as string | null, existing);
-      const library = await this.checkExercises(
-        tx,
-        userId,
-        exercisesIn.flatMap((e) => [e.exercise_id, ...(e.substituted_for ? [e.substituted_for] : [])]),
+    return this.write(actor, (tx) => this.workoutWrites(tx, actor.userId, id, meta, exercisesIn));
+  }
+
+  /** The writes for a workout's row (when `meta` returns one) and its children, read under the lock. */
+  private async workoutWrites(
+    tx: Tx,
+    userId: string,
+    id: string,
+    meta: (existing: WorkoutRow | null) => Wire | null,
+    exercisesIn: CreateWorkoutBody['exercises'],
+  ): Promise<{ writes: Write[]; result: boolean }> {
+    const existing = await this.workoutRow(tx, userId, id);
+    const row = meta(existing);
+    if (row) await this.checkRoutine(tx, userId, row.routine_id as string | null, existing);
+    const library = await this.checkExercises(
+      tx,
+      userId,
+      exercisesIn.flatMap((e) => [e.exercise_id, ...(e.substituted_for ? [e.substituted_for] : [])]),
+    );
+    // Every live child of this id, even when the workout itself is new or
+    // was deleted: children a phone pushed without (or after) their parent
+    // are replaced too, never adopted.
+    const old = await this.children(tx, userId, [id]);
+    const oldExIds = old.exercises.map((e) => e.id);
+
+    const givenEx = exercisesIn.flatMap((e) => (e.id ? [e.id] : []));
+    const givenSets = exercisesIn.flatMap((e) => e.sets.flatMap((x) => (x.id ? [x.id] : [])));
+    if (
+      givenEx.length > 0 &&
+      (
+        await tx
+          .select({ id: s.fitWorkoutExercises.id })
+          .from(s.fitWorkoutExercises)
+          .where(
+            and(
+              live(s.fitWorkoutExercises, userId),
+              inArray(s.fitWorkoutExercises.id, givenEx),
+              ne(s.fitWorkoutExercises.workoutId, id),
+            ),
+          )
+      ).length > 0
+    ) {
+      throw idTaken('workout exercise');
+    }
+    if (
+      givenSets.length > 0 &&
+      (
+        await tx
+          .select({ id: s.fitWorkoutSets.id })
+          .from(s.fitWorkoutSets)
+          .where(
+            and(
+              live(s.fitWorkoutSets, userId),
+              inArray(s.fitWorkoutSets.id, givenSets),
+              oldExIds.length > 0 ? notInArray(s.fitWorkoutSets.workoutExerciseId, oldExIds) : undefined,
+            ),
+          )
+      ).length > 0
+    ) {
+      throw idTaken('workout set');
+    }
+
+    const out: Write[] = row ? [upsert('fit_workouts', row, existing ? 'update' : 'insert')] : [];
+    const keepEx = new Set<string>();
+    const keepSets = new Set<string>();
+    for (const [i, e] of exercisesIn.entries()) {
+      const eid = e.id ?? randomUUID();
+      keepEx.add(eid);
+      out.push(
+        upsert('fit_workout_exercises', {
+          id: eid,
+          workout_id: id,
+          exercise_id: e.exercise_id,
+          exercise_title: e.exercise_title ?? library.get(e.exercise_id)!.title,
+          substituted_for: e.substituted_for ?? null,
+          position: i,
+          superset_group: e.superset_group ?? null,
+          notes: e.notes ?? null,
+        }),
       );
-      // Every live child of this id, even when the workout itself is new or
-      // was deleted: children a phone pushed without (or after) their parent
-      // are replaced too, never adopted.
-      const old = await this.children(tx, userId, [id]);
-      const oldExIds = old.exercises.map((e) => e.id);
-
-      const givenEx = exercisesIn.flatMap((e) => (e.id ? [e.id] : []));
-      const givenSets = exercisesIn.flatMap((e) => e.sets.flatMap((x) => (x.id ? [x.id] : [])));
-      if (
-        givenEx.length > 0 &&
-        (
-          await tx
-            .select({ id: s.fitWorkoutExercises.id })
-            .from(s.fitWorkoutExercises)
-            .where(
-              and(
-                live(s.fitWorkoutExercises, userId),
-                inArray(s.fitWorkoutExercises.id, givenEx),
-                ne(s.fitWorkoutExercises.workoutId, id),
-              ),
-            )
-        ).length > 0
-      ) {
-        throw idTaken('workout exercise');
-      }
-      if (
-        givenSets.length > 0 &&
-        (
-          await tx
-            .select({ id: s.fitWorkoutSets.id })
-            .from(s.fitWorkoutSets)
-            .where(
-              and(
-                live(s.fitWorkoutSets, userId),
-                inArray(s.fitWorkoutSets.id, givenSets),
-                oldExIds.length > 0 ? notInArray(s.fitWorkoutSets.workoutExerciseId, oldExIds) : undefined,
-              ),
-            )
-        ).length > 0
-      ) {
-        throw idTaken('workout set');
-      }
-
-      const out: Write[] = row ? [upsert('fit_workouts', row, existing ? 'update' : 'insert')] : [];
-      const keepEx = new Set<string>();
-      const keepSets = new Set<string>();
-      for (const [i, e] of exercisesIn.entries()) {
-        const eid = e.id ?? randomUUID();
-        keepEx.add(eid);
+      for (const [j, x] of e.sets.entries()) {
+        const sid = x.id ?? randomUUID();
+        keepSets.add(sid);
         out.push(
-          upsert('fit_workout_exercises', {
-            id: eid,
-            workout_id: id,
-            exercise_id: e.exercise_id,
-            exercise_title: e.exercise_title ?? library.get(e.exercise_id)!.title,
-            substituted_for: e.substituted_for ?? null,
-            position: i,
-            superset_group: e.superset_group ?? null,
-            notes: e.notes ?? null,
+          upsert('fit_workout_sets', {
+            id: sid,
+            workout_exercise_id: eid,
+            position: j,
+            type: x.type,
+            weight_kg: x.weight_kg ?? null,
+            reps: x.reps ?? null,
+            duration_s: x.duration_s ?? null,
+            distance_m: x.distance_m ?? null,
+            rpe: x.rpe ?? null,
+            rir: x.rir ?? null,
+            custom_metric: x.custom_metric ?? null,
+            completed_at: x.completed_at ?? null,
+            target_weight_kg: x.target_weight_kg ?? null,
+            target_reps: x.target_reps ?? null,
+            target_reason: x.target_reason ?? null,
           }),
         );
-        for (const [j, x] of e.sets.entries()) {
-          const sid = x.id ?? randomUUID();
-          keepSets.add(sid);
-          out.push(
-            upsert('fit_workout_sets', {
-              id: sid,
-              workout_exercise_id: eid,
-              position: j,
-              type: x.type,
-              weight_kg: x.weight_kg ?? null,
-              reps: x.reps ?? null,
-              duration_s: x.duration_s ?? null,
-              distance_m: x.distance_m ?? null,
-              rpe: x.rpe ?? null,
-              rir: x.rir ?? null,
-              custom_metric: x.custom_metric ?? null,
-              completed_at: x.completed_at ?? null,
-              target_weight_kg: x.target_weight_kg ?? null,
-              target_reps: x.target_reps ?? null,
-              target_reason: x.target_reason ?? null,
-            }),
-          );
-        }
       }
-      for (const x of old.sets) if (!keepSets.has(x.id)) out.push(remove('fit_workout_sets', x.id));
-      for (const e of oldExIds) if (!keepEx.has(e)) out.push(remove('fit_workout_exercises', e));
-      return { writes: out, result: !existing };
-    });
+    }
+    for (const x of old.sets) if (!keepSets.has(x.id)) out.push(remove('fit_workout_sets', x.id));
+    for (const e of oldExIds) if (!keepEx.has(e)) out.push(remove('fit_workout_exercises', e));
+    return { writes: out, result: !existing };
   }
 
   /**
@@ -1603,6 +1631,437 @@ export class FitnessDataService {
       return { writes: rows.map((r) => remove('fit_body_measurements', r.id)), result: undefined };
     });
   }
+
+  // ── Settings ──
+  //
+  // One row per account (id `me`); an account without one has the defaults.
+
+  private async settingsRow(tx: Tx, userId: string): Promise<SettingsRow | null> {
+    const [row] = await tx
+      .select()
+      .from(s.fitSettings)
+      .where(and(live(s.fitSettings, userId), eq(s.fitSettings.id, 'me')));
+    return row ?? null;
+  }
+
+  /** The settings with the defaults filled in; every known module listed. */
+  private settingsOut(row: SettingsRow | null): FitnessSettings {
+    const defaults = { ...DEFAULT_FITNESS_SETTINGS, modules: { ...DEFAULT_FITNESS_SETTINGS.modules } };
+    if (!row) return defaults;
+    const { id: _, ...rest } = wire('fit_settings', row) as FitnessRow<'fit_settings'>;
+    return { ...rest, modules: { ...defaults.modules, ...rest.modules } };
+  }
+
+  async settings(actor: SyncActor): Promise<FitnessSettings> {
+    return this.settingsOut(await this.read(actor, (tx) => this.settingsRow(tx, actor.userId)));
+  }
+
+  /** Changes the settings given; `modules` merges (the modules named change, the rest stay). */
+  async updateSettings(actor: SyncActor, b: UpdateFitnessSettingsBody): Promise<FitnessSettings> {
+    await this.write(actor, async (tx) => {
+      const row = await this.settingsRow(tx, actor.userId);
+      const base = this.settingsOut(row);
+      const next = {
+        ...base,
+        ...definedOnly(b),
+        modules: { ...base.modules, ...b.modules },
+        id: 'me',
+      } as FitnessRow<'fit_settings'>;
+      if (
+        next.goal_weight_min_kg !== null &&
+        next.goal_weight_max_kg !== null &&
+        next.goal_weight_min_kg > next.goal_weight_max_kg
+      ) {
+        throw invalid('invalid_change', 'goal_weight_min_kg is more than goal_weight_max_kg');
+      }
+      return { writes: [upsert('fit_settings', next, row ? 'update' : 'insert')], result: undefined };
+    });
+    return this.settings(actor);
+  }
+
+  // ── Schedule ──
+  //
+  // The active schedule (a weekly or rotation plan) and its moves. Sync can
+  // leave more than one row active (two offline phones); the most recently
+  // changed one counts, and a REST PUT deactivates the others.
+
+  private async activeSchedules(tx: Tx, userId: string): Promise<ScheduleRow[]> {
+    const t = s.fitSchedule;
+    return tx
+      .select()
+      .from(t)
+      .where(and(live(t, userId), eq(t.active, true)))
+      .orderBy(desc(t.changedAt), sql`${t.id} collate "C" desc`);
+  }
+
+  /** Every live move, by from_date, then oldest change first (so the last one for a day wins). */
+  private async moveRows(tx: Tx, userId: string) {
+    const m = s.fitScheduleMoves;
+    return tx
+      .select()
+      .from(m)
+      .where(live(m, userId))
+      .orderBy(asc(m.fromDate), asc(m.changedAt), sql`${m.id} collate "C"`);
+  }
+
+  async schedule(actor: SyncActor): Promise<ScheduleView> {
+    return this.read(actor, async (tx) => {
+      const [active] = await this.activeSchedules(tx, actor.userId);
+      return {
+        schedule: active ? (wire('fit_schedule', active) as Schedule) : null,
+        moves: (await this.moveRows(tx, actor.userId)).map(
+          (m) => wire('fit_schedule_moves', m) as ScheduleMove,
+        ),
+      };
+    });
+  }
+
+  /** Replaces the active schedule; its routines must be the account's live routines. */
+  async putSchedule(actor: SyncActor, b: PutScheduleBody): Promise<ScheduleView> {
+    const userId = actor.userId;
+    await this.write(actor, async (tx) => {
+      const active = await this.activeSchedules(tx, userId);
+      const routineIds = [...new Set(b.slots.flatMap((x) => (x.routine_id ? [x.routine_id] : [])))];
+      if (routineIds.length > 0) {
+        const found = new Set(
+          (
+            await tx
+              .select({ id: s.fitRoutines.id })
+              .from(s.fitRoutines)
+              .where(and(live(s.fitRoutines, userId), inArray(s.fitRoutines.id, routineIds)))
+          ).map((r) => r.id),
+        );
+        const unknown = routineIds.find((id) => !found.has(id));
+        if (unknown) throw invalid('routine_not_found', `No routine ${unknown}`);
+      }
+      const id = b.id ?? active[0]?.id ?? randomUUID();
+      const [existing] = await tx
+        .select({ id: s.fitSchedule.id })
+        .from(s.fitSchedule)
+        .where(and(live(s.fitSchedule, userId), eq(s.fitSchedule.id, id)));
+      const slots = [...b.slots].sort((x, y) => x.slot - y.slot);
+      return {
+        writes: [
+          upsert(
+            'fit_schedule',
+            { id, mode: b.mode, week_start: b.week_start, slots, active: true },
+            existing ? 'update' : 'insert',
+          ),
+          ...active
+            .filter((r) => r.id !== id)
+            .map((r) => upsert('fit_schedule', { ...wire('fit_schedule', r), active: false }, 'update')),
+        ],
+        result: undefined,
+      };
+    });
+    return this.schedule(actor);
+  }
+
+  /** Moves one day's session to another day; the same id again replaces that move. */
+  async createMove(
+    actor: SyncActor,
+    b: CreateScheduleMoveBody,
+  ): Promise<{ move: ScheduleMove; created: boolean }> {
+    const id = b.id ?? randomUUID();
+    const move = { id, from_date: b.from_date, to_date: b.to_date };
+    const created = await this.write(actor, async (tx) => {
+      const [existing] = await tx
+        .select({ id: s.fitScheduleMoves.id })
+        .from(s.fitScheduleMoves)
+        .where(and(live(s.fitScheduleMoves, actor.userId), eq(s.fitScheduleMoves.id, id)));
+      return {
+        writes: [upsert('fit_schedule_moves', move, existing ? 'update' : 'insert')],
+        result: !existing,
+      };
+    });
+    return { move, created };
+  }
+
+  async deleteMove(actor: SyncActor, id: string): Promise<void> {
+    await this.write(actor, async (tx) => {
+      const [existing] = await tx
+        .select({ id: s.fitScheduleMoves.id })
+        .from(s.fitScheduleMoves)
+        .where(and(live(s.fitScheduleMoves, actor.userId), eq(s.fitScheduleMoves.id, id)));
+      if (!existing) throw missing('move', 'move_not_found');
+      return { writes: [remove('fit_schedule_moves', id)], result: undefined };
+    });
+  }
+
+  /**
+   * The next scheduled session from `today` (the caller's local date), moves
+   * applied (`schedule.ts`). A slot whose routine was deleted counts as a
+   * rest day.
+   */
+  async nextSession(actor: SyncActor, today: string): Promise<ScheduledSessionOut | null> {
+    const userId = actor.userId;
+    return this.read(actor, async (tx) => {
+      const [active] = await this.activeSchedules(tx, userId);
+      if (!active) return null;
+      const ids = [...new Set(active.slots.flatMap((x) => (x.routine_id ? [x.routine_id] : [])))];
+      const titles = new Map(
+        ids.length === 0
+          ? []
+          : (
+              await tx
+                .select({ id: s.fitRoutines.id, title: s.fitRoutines.title })
+                .from(s.fitRoutines)
+                .where(and(live(s.fitRoutines, userId), inArray(s.fitRoutines.id, ids)))
+            ).map((r) => [r.id, r.title] as const),
+      );
+      const w = s.fitWorkouts;
+      const workouts =
+        titles.size === 0
+          ? []
+          : await tx
+              .select({
+                local_date: w.localDate,
+                started_at: w.startedAt,
+                routine_id: w.routineId,
+                schedule_slot: w.scheduleSlot,
+              })
+              .from(w)
+              .where(
+                and(
+                  live(w, userId),
+                  inArray(w.routineId, [...titles.keys()]),
+                  lte(w.localDate, addDays(today, SCHEDULE_HORIZON_DAYS)),
+                ),
+              )
+              .orderBy(desc(w.localDate), desc(instant(w.startedAt)))
+              .limit(SCHEDULE_WORKOUTS);
+      const moves = await this.moveRows(tx, userId);
+      const next = nextSession({
+        schedule: {
+          mode: active.mode as Schedule['mode'],
+          slots: active.slots.map((x) => ({
+            slot: x.slot,
+            routine_id: x.routine_id && titles.has(x.routine_id) ? x.routine_id : null,
+          })),
+        },
+        moves: moves.map((m) => ({ from_date: m.fromDate, to_date: m.toDate })),
+        workouts,
+        today,
+      });
+      return next ? { ...next, routine_title: titles.get(next.routine_id)! } : null;
+    });
+  }
+
+  // ── Starting a routine ──
+
+  /**
+   * A routine's session plan: its exercises and sets, each set with a target
+   * and its reason from the progression engine (`progression.ts`), from the
+   * exercises' recent completed sessions before `before` and the account's
+   * units and rounding step.
+   */
+  private async planFor(
+    tx: Tx,
+    userId: string,
+    routine: Routine,
+    before?: { id: string; started_at: string },
+  ): Promise<SessionPlan> {
+    const settings = this.settingsOut(await this.settingsRow(tx, userId));
+    const prefs = {
+      unit: settings.unit_weight,
+      step: { step: settings.weight_step, stepUnit: settings.weight_step_unit },
+    };
+    const exIds = [...new Set(routine.exercises.map((e) => e.exercise_id))];
+    const library = await this.library(tx, userId, exIds);
+    const recent =
+      exIds.length === 0
+        ? []
+        : (
+            await tx.execute<{ id: string }>(sql`
+              select distinct r.workout_id as id from (
+                select w.id as workout_id, row_number() over (
+                  partition by we.exercise_id
+                  order by w.started_at::timestamptz desc, w.id collate "C" desc
+                ) as n
+                from ${s.fitWorkouts} w
+                join ${s.fitWorkoutExercises} we
+                  on we.user_id = w.user_id and we.workout_id = w.id and we.deleted_at is null
+                where w.user_id = ${userId} and w.deleted_at is null and w.ended_at is not null
+                  and we.exercise_id = any(${sql.param(exIds)}::text[])
+                  ${
+                    before
+                      ? sql`and (w.started_at::timestamptz, w.id collate "C") < (${before.started_at}::timestamptz, ${before.id} collate "C")`
+                      : sql``
+                  }
+              ) r where r.n <= ${PROGRESSION_LOOKBACK}
+            `)
+          ).rows.map((r) => r.id);
+    const history = await loadLoggedWorkouts(tx, userId, {
+      workoutIds: recent,
+      exerciseIds: exIds,
+      targets: true,
+    });
+    return {
+      routine_id: routine.id,
+      title: routine.title,
+      unit: prefs.unit,
+      exercises: routine.exercises.map((e) => {
+        const targets = progressionTargets({
+          routineExercise: e,
+          routineSets: e.sets,
+          history,
+          prefs,
+          before,
+        });
+        return {
+          exercise_id: e.exercise_id,
+          exercise_title: library.get(e.exercise_id)?.title ?? null,
+          superset_group: e.superset_group,
+          rest_seconds: e.rest_seconds,
+          notes: e.notes,
+          progression: e.progression,
+          sets: e.sets.map((x, j) => ({ type: x.type, ...targets[j]! })),
+        };
+      }),
+    };
+  }
+
+  /** The session plan for a routine as of now, without starting it (for MCP and previews). */
+  async sessionPlan(actor: SyncActor, routineId: string): Promise<SessionPlan> {
+    return this.read(actor, async (tx) => {
+      const row = await this.routineRow(tx, actor.userId, routineId);
+      if (!row) throw missing('routine', 'routine_not_found');
+      const [routine] = await this.routinesOut(tx, actor.userId, [row]);
+      return this.planFor(tx, actor.userId, routine!);
+    });
+  }
+
+  /**
+   * Starts a live workout from a routine: its exercises and sets, each set
+   * empty with its target and reason, so the phone (or the web) fills them
+   * in. Idempotent by the client's workout id: starting again with it
+   * returns that workout as it now is (200), never a second one.
+   */
+  async startRoutine(
+    actor: SyncActor,
+    routineId: string,
+    b: StartRoutineBody,
+  ): Promise<{ workout: Workout; created: boolean }> {
+    const userId = actor.userId;
+    const startedAt = b.started_at ?? this.clock().toISOString();
+    const created = await this.write(actor, async (tx) => {
+      const existing = await this.workoutRow(tx, userId, b.id);
+      if (existing) {
+        if (existing.routineId !== routineId) throw idTaken('workout');
+        return { writes: [], result: false };
+      }
+      const row = await this.routineRow(tx, userId, routineId);
+      if (!row) throw missing('routine', 'routine_not_found');
+      const [routine] = await this.routinesOut(tx, userId, [row]);
+      const plan = await this.planFor(tx, userId, routine!, { id: b.id, started_at: startedAt });
+      const exercises: CreateWorkoutBody['exercises'] = plan.exercises.map((e) => ({
+        exercise_id: e.exercise_id,
+        superset_group: e.superset_group,
+        notes: e.notes,
+        sets:
+          e.sets.length === 0
+            ? [{ type: 'normal' as const }]
+            : e.sets.map((x) => ({
+                type: x.type,
+                target_weight_kg: x.weight_kg,
+                target_reps: x.reps,
+                target_reason: x.reason,
+              })),
+      }));
+      return this.workoutWrites(
+        tx,
+        userId,
+        b.id,
+        () => ({
+          id: b.id,
+          routine_id: routineId,
+          schedule_slot: b.schedule_slot ?? null,
+          title: b.title ?? routine!.title,
+          notes: null,
+          started_at: startedAt,
+          ended_at: null,
+          local_date: b.local_date,
+        }),
+        exercises,
+      );
+    });
+    return { workout: await this.workout(actor, b.id), created };
+  }
+
+  /**
+   * What logging a workout would do, without saving it: its volume and the
+   * records it would set against every workout before it (by start), and
+   * whether its id is already taken (saving would then replace that workout).
+   */
+  async previewWorkout(
+    actor: SyncActor,
+    b: CreateWorkoutBody,
+  ): Promise<{ id: string; replaces: boolean; volume_kg: number; prs: WorkoutPr[] }> {
+    const id = b.id ?? randomUUID();
+    const userId = actor.userId;
+    return this.read(actor, async (tx) => {
+      const library = await this.checkExercises(
+        tx,
+        userId,
+        b.exercises.flatMap((e) => [e.exercise_id, ...(e.substituted_for ? [e.substituted_for] : [])]),
+      );
+      const replaces = (await this.workoutRow(tx, userId, id)) !== null;
+      const hypothetical: LoggedWorkout = {
+        id,
+        title: b.title,
+        started_at: b.started_at,
+        ended_at: b.ended_at ?? null,
+        local_date: b.local_date,
+        exercises: b.exercises.map((e, i) => ({
+          exercise_id: e.exercise_id,
+          title: e.exercise_title ?? library.get(e.exercise_id)!.title,
+          position: i,
+          sets: e.sets.map((x, j) => ({
+            id: x.id ?? `preview-${i}-${j}`,
+            position: j,
+            type: x.type,
+            weight_kg: x.weight_kg ?? null,
+            reps: x.reps ?? null,
+            duration_s: x.duration_s ?? null,
+            distance_m: x.distance_m ?? null,
+          })),
+        })),
+      };
+      const { ctx, prs } = await this.windowRecords(tx, userId, [hypothetical], {
+        startedAt: b.started_at,
+        id,
+      });
+      return {
+        id,
+        replaces,
+        volume_kg: workoutTotals(hypothetical, ctx).volume_kg,
+        prs: prs.get(id) ?? [],
+      };
+    });
+  }
+}
+
+/** How many completed sessions per exercise the progression engine looks back on (stall limits go up to 20). */
+const PROGRESSION_LOOKBACK = 21;
+/** The most workouts `nextSession` reads (rotations only need the latest). */
+const SCHEDULE_WORKOUTS = 500;
+
+/** A routine's session plan: targets with reasons, nothing saved. */
+export interface SessionPlan {
+  routine_id: string;
+  title: string;
+  /** The account's weight unit, which the reasons use. */
+  unit: WeightUnit;
+  exercises: {
+    exercise_id: string;
+    /** Null when the exercise is no longer in the library. */
+    exercise_title: string | null;
+    superset_group: number | null;
+    rest_seconds: number | null;
+    notes: string | null;
+    progression: Progression | null;
+    sets: ({ type: SetType } & SetTarget)[];
+  }[];
 }
 
 /** Writes the date's row and deletes any other rows of that date. */

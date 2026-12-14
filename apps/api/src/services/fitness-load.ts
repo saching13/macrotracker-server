@@ -37,6 +37,8 @@ export interface LoadOptions {
   since?: string;
   /** Only these workouts. */
   workoutIds?: string[];
+  /** Also each set's planned target (`target_weight_kg`, `target_reps`), for the progression engine. */
+  targets?: boolean;
 }
 
 const instant = (col: typeof s.fitWorkouts.startedAt) => sql`(${col})::timestamptz`;
@@ -85,6 +87,8 @@ export async function loadLoggedWorkouts(
       distanceM: ws.distanceM,
       rpe: ws.rpe,
       rir: ws.rir,
+      targetWeightKg: ws.targetWeightKg,
+      targetReps: ws.targetReps,
     })
     .from(w);
   const joined = opts.exerciseIds ? base.innerJoin(we, exerciseJoin) : base.leftJoin(we, exerciseJoin);
@@ -126,6 +130,7 @@ export async function loadLoggedWorkouts(
       distance_m: r.distanceM,
       rpe: r.rpe,
       rir: r.rir,
+      ...(opts.targets ? { target_weight_kg: r.targetWeightKg, target_reps: r.targetReps } : {}),
     });
   }
   return [...workouts.values()];

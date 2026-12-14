@@ -117,11 +117,11 @@ All settings come from the environment (`.env`); the API refuses to start if any
 
 ### Signing in
 
-| Client           | How                                                                                                                                                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **App**          | `POST /v1/auth/login` with `client: "app"` returns an access token (15 min) and a refresh token. Refresh with `POST /v1/auth/refresh {refresh_token}`.                                                                 |
-| **Browser**      | `client: "web"` puts the refresh token in an httpOnly, SameSite=Strict cookie scoped to `/v1/auth`. Refresh sends `x-csrf-token` equal to the `mt_csrf` cookie.                                                        |
-| **Agents / MCP** | A personal access token (`mt_pat_…`) from `POST /v1/tokens`, with scopes `mcp:read`, `mcp:write`, `mcp:destroy`. Shown once, stored as a SHA-256 hash, revocable. Tokens can't manage the account or mint more tokens. |
+| Client           | How                                                                                                                                                                                                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **App**          | `POST /v1/auth/login` with `client: "app"` returns an access token (15 min) and a refresh token. Refresh with `POST /v1/auth/refresh {refresh_token}`.                                                                                                                                               |
+| **Browser**      | `client: "web"` puts the refresh token in an httpOnly, SameSite=Strict cookie scoped to `/v1/auth`. Refresh sends `x-csrf-token` equal to the `mt_csrf` cookie.                                                                                                                                      |
+| **Agents / MCP** | A personal access token (`mt_pat_…`) from `POST /v1/tokens`, with scopes `mcp:read`, `mcp:write`, `mcp:destroy` (the diary) and `fitness:read`, `fitness:write`, `fitness:destroy` (workouts). Shown once, stored as a SHA-256 hash, revocable. Tokens can't manage the account or mint more tokens. |
 
 Every login is a **device** (`GET /v1/devices`). Signing a device out (`DELETE /v1/devices/{id}`) stops its access
 token immediately and refuses its refresh token. A password change or reset signs out every other device.
@@ -189,6 +189,13 @@ The workout app's backend (`/fitness/v1`; off with `FITNESS_ENABLED=false`). The
   `unchanged: true` while it still matches.
 - **Export**: `GET /fitness/v1/export`, every fitness row as JSON (signed-in sessions only). Deleting an account
   removes its fitness data too.
+- **Planning**: `settings` (units, rounding step, rest time, `modules` on or off), the weekly or rotation `schedule`
+  with `schedule/moves` and `schedule/next?today=`, and `routines/:id/start`: a live workout from a routine, every set
+  with a target and its reason from the progression engine (`packages/shared/src/fitness/progression.ts`: `linear`,
+  `greyskull`, `double`, `triple`, `time`; "+2.5 kg: hit 3×8 last time", "deload −10%: stalled 3×"), in the account's
+  unit and rounding step. Idempotent by the client's workout id.
+- **Tokens**: the data routes take personal access and OAuth tokens with `fitness:read` (reads), `fitness:write`
+  (changes) and `fitness:destroy` (deletes); sync, export and imports need a password session.
 - **Statistics**: exercise history, records and charts (`exercises/:id/{history,records,chart,strength-level}`),
   `records`, `stats/{overview,trend,muscles/sets,muscles/distribution,main-exercises,muscles/recovery,report}`,
   `calendar` and `summary` (training joined with the diary). Workouts come back with the PRs they set, and feed cards
@@ -197,10 +204,11 @@ The workout app's backend (`/fitness/v1`; off with `FITNESS_ENABLED=false`). The
   offline. Warm-ups never count; volume is load × reps (body weight added for bodyweight exercises); e1RM is Epley's,
   for 1–12 reps; days, weeks, months and years are each workout's local date.
 
-#### Fitness statistics fixtures
+#### Fitness fixtures
 
 `fixtures/fitness/stats/input.json` is a hand-made history; `expected.json` holds the statistics' outputs for it,
-pinned by `packages/shared/test/fitness-golden.test.ts`. After a deliberate change to the statistics, regenerate the
+pinned by `packages/shared/test/fitness-golden.test.ts`. `fixtures/fitness/{progression,schedule}` do the same for
+the progression engine and the schedule (`fitness-plan-golden.test.ts`). After a deliberate change, regenerate the
 outputs and commit the reviewed diff with the change:
 
 ```bash
@@ -240,6 +248,23 @@ claude mcp add --transport http macrotracker https://your-server/macro/mcp --hea
 - Tools take a local date; without one, "today" is in `DEFAULT_TIMEZONE`.
 - Everything goes through the same data layer as the web app: macros are snapshotted, writes get a rev, and the phones
   see them on their next sync.
+
+`POST /fitness/mcp` is the same for workouts (with `FITNESS_ENABLED`), with its own scopes:
+
+```bash
+claude mcp add --transport http fitness https://your-server/fitness/mcp --header "Authorization: Bearer mt_pat_…"
+```
+
+| Tools                                                                                                                                                                                                               | Needs                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `search_exercises`, `get_exercise`, `list_workouts`, `get_workout`, `get_exercise_history`, `get_records`, `get_training_summary`, `get_training_nutrition`, `list_routines`, `get_routine`, `suggest_next_session` | `fitness:read`                                            |
+| `log_workout`, `update_workout`, `create_exercise`, `create_routine`, `update_routine`, `log_body_measurement`, `move_session`                                                                                      | `fitness:write`, `MCP_WRITE_ENABLED`                      |
+| `delete_workout`                                                                                                                                                                                                    | `fitness:destroy`, `MCP_DESTROY_ENABLED` (off by default) |
+
+- Every change needs `confirm: true`. `log_workout` without it is a preview (exercises matched by name, weights
+  converted to kg, the PRs it would set) and saves nothing; the confirming call reuses the preview's `id`, so a retry
+  never logs the workout twice.
+- OAuth connectors that name `resource=…/fitness/mcp` and ask for no scope get `fitness:read fitness:write`.
 
 ## Develop
 

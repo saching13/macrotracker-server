@@ -1,16 +1,16 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { engine, type Scope } from '@macrotracker/shared';
 import { displayToKg } from '@macrotracker/shared/units';
-import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { AppError } from '../errors.js';
-import { type AuthContext, authOf } from '../plugins/auth.js';
+import type { AuthContext } from '../plugins/auth.js';
 import { DataService } from '../services/data.js';
 import { LibraryService } from '../services/library.js';
 import type { SyncActor } from '../services/sync.js';
 import { version } from '../version.js';
+import { mountMcp, run } from './mcp-common.js';
 
 /** Body measurements the app stores, with their units. */
 export const BODY_METRICS: Record<string, string> = {
@@ -54,25 +54,6 @@ function allowed(auth: AuthContext, config: Config) {
     write: config.MCP_WRITE_ENABLED && has('mcp:write'),
     destroy: config.MCP_DESTROY_ENABLED && has('mcp:destroy'),
   };
-}
-
-const json = (value: unknown) => ({
-  content: [{ type: 'text' as const, text: JSON.stringify(value, null, 1) }],
-});
-
-/**
- * Runs a tool body; errors become tool errors the agent can read (not
- * protocol failures).
- */
-async function run(fn: () => Promise<unknown>) {
-  try {
-    return json(await fn());
-  } catch (err) {
-    if (err instanceof AppError) {
-      return { isError: true, content: [{ type: 'text' as const, text: `${err.code}: ${err.message}` }] };
-    }
-    throw err;
-  }
 }
 
 function buildServer(
@@ -485,56 +466,19 @@ export const LEGACY_MCP_PATH = '/mcp';
 
 export const mcpRoutes: FastifyPluginAsync<{ config: Config }> = async (app, { config }) => {
   if (!config.MCP_ENABLED) return;
-  // Tells connectors where to sign in (MCP authorization spec, RFC 9728).
-  app.addHook('onSend', async (req, reply) => {
-    if (reply.statusCode === 401) {
-      const path = req.url.startsWith(LEGACY_MCP_PATH) ? LEGACY_MCP_PATH : MCP_PATH;
-      reply.header(
-        'www-authenticate',
-        `Bearer resource_metadata="${config.PUBLIC_URL}/.well-known/oauth-protected-resource${path}"`,
-      );
-    }
-  });
   const data = new DataService(app.deps.db);
   const library = new LibraryService(app.deps.db);
-
-  const handle = async (req: FastifyRequest, reply: FastifyReply) => {
-    const auth = authOf(req);
-    const can = allowed(auth, config);
-    if (!can.read && !can.write) {
-      throw new AppError(403, 'insufficient_scope', 'This token has no mcp scopes');
-    }
-    const actor = { userId: auth.userId, deviceId: auth.deviceId ?? null };
-    const server = buildServer(data, library, actor, can, config.DEFAULT_TIMEZONE, auth.email);
-    const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-      enableJsonResponse: true,
-    });
-    reply.hijack();
-    reply.raw.on('close', () => {
-      void transport.close();
-      void server.close();
-    });
-    await server.connect(transport);
-    await transport.handleRequest(req.raw, reply.raw, req.body);
-  };
-  for (const url of [MCP_PATH, LEGACY_MCP_PATH]) {
-    app.post(url, { preHandler: app.requireAuth(), schema: { hide: true } }, handle);
-  }
-
-  // Stateless: no server-initiated streams and no sessions to end.
-  const notAllowed = { error: { code: 'method_not_allowed', message: 'Use POST', request_id: '' } };
-  for (const method of ['GET', 'DELETE'] as const) {
-    for (const url of [MCP_PATH, LEGACY_MCP_PATH])
-      app.route({
-        method,
-        url,
-        schema: { hide: true },
-        handler: async (req, reply) =>
-          reply
-            .status(405)
-            .header('allow', 'POST')
-            .send({ error: { ...notAllowed.error, request_id: req.id } }),
-      });
-  }
+  mountMcp(app, {
+    config,
+    paths: [MCP_PATH, LEGACY_MCP_PATH],
+    pathOf: (req) => (req.url.startsWith(LEGACY_MCP_PATH) ? LEGACY_MCP_PATH : MCP_PATH),
+    build: (auth) => {
+      const can = allowed(auth, config);
+      if (!can.read && !can.write) {
+        throw new AppError(403, 'insufficient_scope', 'This token has no mcp scopes');
+      }
+      const actor = { userId: auth.userId, deviceId: auth.deviceId ?? null };
+      return buildServer(data, library, actor, can, config.DEFAULT_TIMEZONE, auth.email);
+    },
+  });
 };

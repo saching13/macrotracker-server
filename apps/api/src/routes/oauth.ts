@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { errorBody, SCOPES } from '@macrotracker/shared';
+import { errorBody, FITNESS_SCOPES, MACRO_SCOPES, SCOPES } from '@macrotracker/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { AppError } from '../errors.js';
 import { audit } from '../services/audit.js';
 import { OAuthError, OAuthService, parseScopes } from '../services/oauth.js';
+import { FITNESS_MCP_PATH } from './fitness-mcp.js';
 import { LEGACY_MCP_PATH, MCP_PATH } from './mcp.js';
 import { publicDir } from './pages.js';
 
@@ -14,6 +15,9 @@ export const SCOPE_TEXT: Record<string, string> = {
   'mcp:read': 'See your diary, weight, targets, foods and recipes',
   'mcp:write': 'Log food and weight, create foods, share recipes, and edit entries',
   'mcp:destroy': 'Delete diary entries and weigh-ins',
+  'fitness:read': 'See your workouts, routines, exercises, schedule, records and training statistics',
+  'fitness:write': 'Log and edit workouts, create exercises and routines, change your schedule and settings',
+  'fitness:destroy': 'Delete workouts, routines and body measurements',
 };
 
 const authorizeQuery = z.object({
@@ -24,7 +28,7 @@ const authorizeQuery = z.object({
   code_challenge_method: z.literal('S256'),
   state: z.string().max(2000).optional(),
   scope: z.string().max(200).optional(),
-  /** RFC 8707; this server has one resource, so it's informational. */
+  /** RFC 8707: which MCP server the token is for; picks the default scopes when `scope` is left out. */
   resource: z.string().max(2000).optional(),
 });
 
@@ -93,7 +97,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   const resourceMetadata = {
     resource: `${base}${MCP_PATH}`,
     authorization_servers: [base],
-    scopes_supported: [...SCOPES],
+    scopes_supported: [...MACRO_SCOPES],
     bearer_methods_supported: ['header'],
     resource_name: 'MacroTracker',
   };
@@ -112,6 +116,19 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
       resource: `${base}${LEGACY_MCP_PATH}`,
     }),
   );
+  // The fitness MCP server is its own resource, with its own scopes.
+  if (config.FITNESS_ENABLED) {
+    app.get(
+      `/.well-known/oauth-protected-resource${FITNESS_MCP_PATH}`,
+      { schema: { hide: true } },
+      async () => ({
+        ...resourceMetadata,
+        resource: `${base}${FITNESS_MCP_PATH}`,
+        scopes_supported: [...FITNESS_SCOPES],
+        resource_name: 'MacroTracker Fitness',
+      }),
+    );
+  }
   app.get('/.well-known/oauth-authorization-server', { schema: { hide: true } }, async () => ({
     issuer: base,
     authorization_endpoint: `${base}/oauth/authorize`,
@@ -163,7 +180,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
     try {
       const q = authorizeQuery.parse(req.query);
       const client = await oauth.checkRequest(q);
-      const scopes = parseScopes(q.scope);
+      const scopes = parseScopes(q.scope, q.resource);
       return {
         client_name: client.name,
         redirect_host: new URL(q.redirect_uri).host,
@@ -189,7 +206,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
           .parse(req.body);
         const q = body.query;
         const client = await oauth.checkRequest(q);
-        const scopes = parseScopes(q.scope);
+        const scopes = parseScopes(q.scope, q.resource);
         const back = new URL(q.redirect_uri);
         if (q.state !== undefined) back.searchParams.set('state', q.state);
         back.searchParams.set('iss', base);
