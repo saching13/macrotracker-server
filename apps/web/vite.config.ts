@@ -13,6 +13,9 @@ export default defineConfig({
     proxy: {
       '/v1': process.env.API_URL ?? 'http://localhost:8080',
       '/macro': process.env.API_URL ?? 'http://localhost:8080',
+      // Only the API: /fitness/* pages are the web app's.
+      '/fitness/v1': process.env.API_URL ?? 'http://localhost:8080',
+      '/fitness/mcp': process.env.API_URL ?? 'http://localhost:8080',
       '/oauth': process.env.API_URL ?? 'http://localhost:8080',
       '/accept-invite': process.env.API_URL ?? 'http://localhost:8080',
       '/reset-password': process.env.API_URL ?? 'http://localhost:8080',

@@ -86,6 +86,7 @@ const paths: Record<string, string> = {
   back: 'M15 5l-7 7 7 7',
   forward: 'M9 5l7 7-7 7',
   add: 'M12 5v14M5 12h14',
+  fitness: 'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',
 };
 
 export function Icon({ name }: { name: keyof typeof paths | string }) {
