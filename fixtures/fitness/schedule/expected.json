@@ -3,67 +3,78 @@
     "date": "2026-12-07",
     "slot": 1,
     "routine_id": "A",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-07"
   },
   "weekly: today's done, so Wednesday": {
     "date": "2026-12-09",
     "slot": 3,
     "routine_id": "B",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-09"
   },
   "weekly: another routine done today doesn't count": {
     "date": "2026-12-07",
     "slot": 1,
     "routine_id": "A",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-07"
   },
   "weekly: Tuesday, so Wednesday": {
     "date": "2026-12-09",
     "slot": 3,
     "routine_id": "B",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-09"
   },
   "weekly: Wednesday moved to Thursday": {
     "date": "2026-12-10",
     "slot": 3,
     "routine_id": "B",
-    "moved_from": "2026-12-09"
+    "moved_from": "2026-12-09",
+    "due": "2026-12-09"
   },
   "weekly: today's session moved to tomorrow": {
     "date": "2026-12-08",
     "slot": 1,
     "routine_id": "A",
-    "moved_from": "2026-12-07"
+    "moved_from": "2026-12-07",
+    "due": "2026-12-07"
   },
   "weekly: Saturday, so next Monday": {
     "date": "2026-12-14",
     "slot": 1,
     "routine_id": "A",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-14"
   },
   "weekly: a missed Friday moved onto Saturday": {
     "date": "2026-12-12",
     "slot": 5,
     "routine_id": "C",
-    "moved_from": "2026-12-11"
+    "moved_from": "2026-12-11",
+    "due": "2026-12-11"
   },
   "weekly: the last move for a day wins": {
     "date": "2026-12-11",
     "slot": 3,
     "routine_id": "B",
-    "moved_from": "2026-12-09"
+    "moved_from": "2026-12-09",
+    "due": "2026-12-09"
   },
   "weekly: a moved session done on its new day": {
     "date": "2026-12-11",
     "slot": 5,
     "routine_id": "C",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-11"
   },
   "weekly: a session moved into the past is gone": {
     "date": "2026-12-11",
     "slot": 5,
     "routine_id": "C",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-11"
   },
   "weekly: only rest days": null,
   "no schedule": null,
@@ -71,72 +82,98 @@
     "date": "2026-12-07",
     "slot": 0,
     "routine_id": "A",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-07"
   },
   "rotation: A done today, B tomorrow": {
     "date": "2026-12-08",
     "slot": 1,
     "routine_id": "B",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-08"
   },
   "rotation: B done, a rest day, then C": {
     "date": "2026-12-10",
     "slot": 3,
     "routine_id": "C",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-10"
   },
   "rotation: C overdue is due today": {
     "date": "2026-12-13",
     "slot": 3,
     "routine_id": "C",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-10"
   },
   "rotation: wraps around after C": {
     "date": "2026-12-11",
     "slot": 0,
     "routine_id": "A",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-11"
   },
   "rotation: two on one day, the later start counts": {
     "date": "2026-12-09",
     "slot": 3,
     "routine_id": "C",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-09"
   },
   "rotation: a repeated routine placed by schedule_slot": {
     "date": "2026-12-10",
     "slot": 3,
     "routine_id": "C",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-10"
   },
   "rotation: a repeated routine without its slot is the first": {
     "date": "2026-12-10",
     "slot": 1,
     "routine_id": "B",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-10"
   },
   "rotation: routines outside the rotation and future workouts don't count": {
     "date": "2026-12-07",
     "slot": 1,
     "routine_id": "B",
-    "moved_from": null
+    "moved_from": null,
+    "due": "2026-12-07"
   },
   "rotation: the due day moved": {
     "date": "2026-12-09",
     "slot": 1,
     "routine_id": "B",
-    "moved_from": "2026-12-08"
+    "moved_from": "2026-12-08",
+    "due": "2026-12-08"
   },
   "rotation: an overdue session moved from its past due day": {
     "date": "2026-12-15",
     "slot": 3,
     "routine_id": "C",
-    "moved_from": "2026-12-10"
+    "moved_from": "2026-12-10",
+    "due": "2026-12-10"
   },
   "rotation: an overdue session moved from today, where it shows": {
     "date": "2026-12-14",
     "slot": 3,
     "routine_id": "C",
-    "moved_from": "2026-12-13"
+    "moved_from": "2026-12-13",
+    "due": "2026-12-10"
+  },
+  "rotation: overdue since Monday, moved on Wednesday to Friday (keyed by its due day)": {
+    "date": "2026-12-11",
+    "slot": 1,
+    "routine_id": "B",
+    "moved_from": "2026-12-07",
+    "due": "2026-12-07"
+  },
+  "rotation: that move still holds on Thursday": {
+    "date": "2026-12-11",
+    "slot": 1,
+    "routine_id": "B",
+    "moved_from": "2026-12-07",
+    "due": "2026-12-07"
   }
 }

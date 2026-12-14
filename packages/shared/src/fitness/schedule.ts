@@ -20,7 +20,8 @@ import type { ScheduleSlot } from '../sync/fitness-rows.js';
  *   counts once (the last move given for it wins). Weekly: a session moved
  *   to a day before today is gone (done early, say). Rotation: the due day
  *   is moved (an overdue session's past due day, else today, where it shows);
- *   a move to before today is ignored.
+ *   a move to before today is ignored. Each session carries its `due` day,
+ *   the key a new move should use.
  */
 
 export interface ScheduleInput {
@@ -45,6 +46,12 @@ export interface ScheduledSession {
   routine_id: string;
   /** The day it was planned for, when a move put it on `date`. */
   moved_from: string | null;
+  /**
+   * The day it's due by the plan, before any move and not clamped to today
+   * (an overdue rotation session's past due day). A move of this session is
+   * keyed by it (`from_date`), so it holds on the days after.
+   */
+  due: string;
 }
 
 /** How far ahead a weekly schedule is searched (moves can push a session out). */
@@ -72,14 +79,14 @@ export function weeklySessions(input: ScheduleInput, days = SCHEDULE_HORIZON_DAY
     const date = fromDay(d);
     // Its own session, unless it was moved away.
     const own = moved.has(date) ? null : routineOn(date);
-    if (own) out.push({ date, ...own, moved_from: null });
+    if (own) out.push({ date, ...own, moved_from: null, due: date });
   }
   // Sessions moved onto a day in range (from any day, earlier ones included).
   for (const [from, to] of moved) {
     const d = toDay(to);
     if (d < start || d >= start + days) continue;
     const s = routineOn(from);
-    if (s) out.push({ date: to, ...s, moved_from: from });
+    if (s) out.push({ date: to, ...s, moved_from: from, due: from });
   }
   // By date; on one date, the session planned for the earlier day first.
   const planned = (x: ScheduledSession) => x.moved_from ?? x.date;
@@ -152,10 +159,10 @@ function nextInRotation(input: ScheduleInput): ScheduledSession | null {
   for (const from of new Set([fromDay(due), date])) {
     const to = moves.get(from);
     if (to !== undefined && toDay(to) >= today) {
-      return { date: to, slot: s.slot, routine_id: s.routine_id!, moved_from: from };
+      return { date: to, slot: s.slot, routine_id: s.routine_id!, moved_from: from, due: fromDay(due) };
     }
   }
-  return { date, slot: s.slot, routine_id: s.routine_id!, moved_from: null };
+  return { date, slot: s.slot, routine_id: s.routine_id!, moved_from: null, due: fromDay(due) };
 }
 
 /** The next session from today, or null (no schedule, or nothing planned within the horizon). */
