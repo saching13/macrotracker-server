@@ -28,6 +28,8 @@ export interface ChartBar {
 /**
  * Vertical bars, oldest first; tapping a bar reads out its value (the newest
  * is selected at first). The first, middle and last labels go under the axis.
+ * For screen readers the chart is its name and the selected bar, then each
+ * bar as its own button ("Nov 30: 2 h").
  */
 export function BarChart({
   bars,
@@ -55,46 +57,62 @@ export function BarChart({
   const ticks =
     bars.length > 2 ? [0, Math.floor((bars.length - 1) / 2), bars.length - 1] : bars.map((_, i) => i);
   return (
-    <View
-      onLayout={onLayout}
-      accessible
-      accessibilityLabel={`${label}. ${selected ? `${selected.label}: ${selected.text}` : 'No data'}`}
-    >
-      <Text style={[typography.footnote, { color: colors.secondaryLabel }]} testID="bar-selected">
+    <View onLayout={onLayout}>
+      <Text
+        style={[typography.footnote, { color: colors.secondaryLabel }]}
+        testID="bar-selected"
+        accessibilityLabel={`${label}. ${selected ? `${selected.label}: ${selected.text}` : 'No data'}`}
+      >
         {selected ? `${selected.label} · ${selected.text}` : ' '}
       </Text>
       <View style={{ height, marginTop: space.s }}>
         {width > 0 ? (
-          <Svg width={width} height={height}>
-            <Line
-              x1={0}
-              x2={width}
-              y1={height - 0.5}
-              y2={height - 0.5}
-              stroke={colors.separator}
-              strokeWidth={1}
-            />
-            {bars.map((b, i) => {
-              const h = max > 0 ? Math.max(b.value > 0 ? 2 : 0, (b.value / max) * (height - 4)) : 0;
-              return (
-                <Rect
-                  key={b.key}
-                  testID={`bar-${b.key}`}
-                  x={i * slot + gap / 2}
-                  y={height - h}
-                  width={Math.max(1, slot - gap)}
-                  height={h}
-                  rx={Math.min(4, (slot - gap) / 2)}
-                  fill={fill}
-                  opacity={selected?.key === b.key ? 1 : 0.55}
-                  onPress={() => setPicked(b.key)}
-                />
-              );
-            })}
-          </Svg>
+          <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <Svg width={width} height={height}>
+              <Line
+                x1={0}
+                x2={width}
+                y1={height - 0.5}
+                y2={height - 0.5}
+                stroke={colors.separator}
+                strokeWidth={1}
+              />
+              {bars.map((b, i) => {
+                const h = max > 0 ? Math.max(b.value > 0 ? 2 : 0, (b.value / max) * (height - 4)) : 0;
+                return (
+                  <Rect
+                    key={b.key}
+                    testID={`bar-${b.key}`}
+                    x={i * slot + gap / 2}
+                    y={height - h}
+                    width={Math.max(1, slot - gap)}
+                    height={h}
+                    rx={Math.min(4, (slot - gap) / 2)}
+                    fill={fill}
+                    opacity={selected?.key === b.key ? 1 : 0.55}
+                  />
+                );
+              })}
+            </Svg>
+          </View>
         ) : null}
+        <View style={StyleSheet.absoluteFill}>
+          <View style={styles.hits}>
+            {bars.map((b) => (
+              <Pressable
+                key={b.key}
+                testID={`bar-hit-${b.key}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${b.label}: ${b.text}`}
+                accessibilityState={{ selected: selected?.key === b.key }}
+                onPress={() => setPicked(b.key)}
+                style={styles.hit}
+              />
+            ))}
+          </View>
+        </View>
       </View>
-      <View style={styles.ticks}>
+      <View style={styles.ticks} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {ticks.map((i) => (
           <Text key={bars[i]!.key} style={[typography.caption, { color: colors.secondaryLabel }]}>
             {bars[i]!.label}
@@ -273,6 +291,8 @@ export function FilterChips<T extends string>({
 
 const styles = StyleSheet.create({
   ticks: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.xs },
+  hits: { flex: 1, flexDirection: 'row' },
+  hit: { flex: 1 },
   hbar: { paddingVertical: space.s, gap: space.xs },
   hbarHead: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   track: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },

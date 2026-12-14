@@ -20,19 +20,27 @@ export const useStatsSources = () => useContext(SourcesCtx);
  * The statistics' data from the live workout's snapshot, built again only when
  * the workouts, the library, the sources or the week start change. While the
  * screen isn't focused (`active` false) it keeps the last data, so a tab left
- * mounted doesn't recompute on every set of a live workout.
+ * mounted doesn't recompute on every set of a live workout. With no loaded
+ * snapshot (signed out, or another account's still loading) it's null and the
+ * last data is dropped: a screen shows its loading state, never the previous
+ * account's statistics.
  */
 export function useStatsData(snap: LiveSnapshot | null, active = true): StatsData | null {
   const sources = useStatsSources();
+  const loaded = snap?.loaded ?? false;
   const past = snap?.past;
   const session = snap?.session ?? null;
   const exercises = snap?.exercises;
   const weekStart = weekStartOf(snap?.schedule ?? null);
   const last = useRef<StatsData | null>(null);
   const fresh = useMemo(() => {
-    if (!active || !past || !exercises || !snap?.loaded) return null;
+    if (!active || !loaded || !past || !exercises) return null;
     return statsData(localRows(past, session), exercises, sources, weekStart);
-  }, [active, past, session, exercises, sources, weekStart, snap?.loaded]);
+  }, [active, loaded, past, session, exercises, sources, weekStart]);
+  if (!loaded || !past || !exercises) {
+    last.current = null;
+    return null;
+  }
   if (fresh) last.current = fresh;
-  return fresh ?? last.current;
+  return active ? fresh : last.current;
 }

@@ -116,7 +116,7 @@ describe('Exercises', () => {
 describe('Statistics and reports', () => {
   it('shows sets per muscle, distribution and main exercises for a range', async () => {
     await show(<StatisticsScreen />);
-    expect(screen.getAllByLabelText(/^Quadriceps: \d/)).toHaveLength(2);
+    expect(screen.getAllByLabelText(/^Quadriceps: \d[^.]*$/)).toHaveLength(2);
     await fireEvent.press(screen.getByLabelText('Range: Year'));
     expect(screen.getAllByLabelText(/^Bench Press \(Barbell\), \d+ sessions/).length).toBe(1);
   });
@@ -133,6 +133,26 @@ describe('Statistics and reports', () => {
     await fireEvent.press(screen.getByLabelText('Next month'));
     expect(screen.getByText('December 2026')).toBeTruthy();
     expect(screen.getByLabelText('Next month').props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it('a record set in the live workout opens the workout screen, not the history', async () => {
+    // The golden history's w08 (Nov 20) is still going: it's the phone's live session.
+    const session = p.live.getSnapshot().session!;
+    expect(session.workout.id).toBe('w08');
+    await p.live.updateSet('s37', { weight_kg: 200, reps: 5 });
+    await p.live.toggleSet('s37');
+    await show(<ReportScreen period="month" date="2026-11-01" />);
+    await fireEvent.press(
+      screen.getByLabelText(/^Bench Press \(Barbell\), Heaviest weight 200 kg · Nov 20$/),
+    );
+    expect(mockPush).toHaveBeenLastCalledWith('/workout');
+    // A finished workout's record still opens its detail.
+    const finished = screen.getAllByLabelText(/, (Heaviest weight|Best 1RM|Most reps) .* · Nov [12]$/);
+    await fireEvent.press(finished[0]!);
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/workouts/[id]',
+      params: { id: expect.stringMatching(/^w0[67]$/) },
+    });
   });
 
   it('a year in review has the months', async () => {

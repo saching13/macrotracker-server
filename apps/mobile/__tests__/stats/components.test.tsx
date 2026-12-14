@@ -19,15 +19,30 @@ describe('BarChart', () => {
 
   it('scales bars to the tallest, reads out the newest, and a tap picks another', async () => {
     await render(<BarChart bars={bars} width={300} height={100} label="Duration per week" />);
-    const height = (key: string) => Number(screen.getByTestId(`bar-${key}`).props.height);
+    const height = (key: string) =>
+      Number(screen.getByTestId(`bar-${key}`, { includeHiddenElements: true }).props.height);
     expect(height('b')).toBeCloseTo(96);
     expect(height('a')).toBeCloseTo(48);
     expect(height('c')).toBe(0);
     expect(screen.getByTestId('bar-selected')).toHaveTextContent('Dec 7 · 0 min');
-    expect(screen.getByText('Nov 23')).toBeTruthy();
-    expect(screen.getByText('Dec 7')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('bar-b'));
+    // The axis labels are for the eye; screen readers get each bar's own label.
+    expect(screen.getByText('Nov 23', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Dec 7', { includeHiddenElements: true })).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Nov 30: 2 h'));
     expect(screen.getByTestId('bar-selected')).toHaveTextContent('Nov 30 · 2 h');
+    expect(screen.getByLabelText('Duration per week. Nov 30: 2 h')).toBeTruthy();
+  });
+
+  it('makes every bar its own labeled button for screen readers', async () => {
+    await render(<BarChart bars={bars} width={300} height={100} label="Duration per week" />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.props.accessibilityLabel)).toEqual([
+      'Nov 23: 1 h',
+      'Nov 30: 2 h',
+      'Dec 7: 0 min',
+    ]);
+    expect(screen.getByLabelText('Dec 7: 0 min').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByLabelText('Nov 23: 1 h').props.accessibilityState).toMatchObject({ selected: false });
   });
 
   it('draws nothing to scale with no data', async () => {
@@ -87,6 +102,36 @@ describe('BodyMap', () => {
       />,
     );
     expect(screen.getByText('Cardio (not on the figure): 3 sets')).toBeTruthy();
+  });
+
+  it('always lists muscles off the figure, capping only the drawn ones', async () => {
+    const drawn = [
+      'chest',
+      'shoulders',
+      'triceps',
+      'biceps',
+      'lats',
+      'upper_back',
+      'quadriceps',
+      'hamstrings',
+      'glutes',
+      'calves',
+    ] as const;
+    const shades: Shade[] = [
+      ...drawn.map((muscle) => ({ muscle, intensity: 1, tone: 'load' as const, text: '5 sets' })),
+      { muscle: 'cardio', intensity: 0.2, tone: 'load', text: '1 set' },
+      { muscle: 'full_body', intensity: 0.1, tone: 'load', text: '1 set' },
+    ];
+    await render(<BodyGraph shades={shades} empty="Nothing" />);
+    expect(screen.getByText('Hamstrings: 5 sets')).toBeTruthy();
+    expect(screen.queryByText('Glutes: 5 sets')).toBeNull();
+    expect(screen.getByText('Cardio (not on the figure): 1 set')).toBeTruthy();
+    expect(screen.getByText('Full body (not on the figure): 1 set')).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        /Hamstrings: 5 sets\. Cardio \(not on the figure\): 1 set\. Full body \(not on the figure\): 1 set$/,
+      ),
+    ).toBeTruthy();
   });
 
   it('says so when nothing is shaded', async () => {

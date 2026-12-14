@@ -16,8 +16,10 @@ import {
   filterLibrary,
   frequencyShades,
   hoursThisWeek,
+  isCalendarDate,
   periodLabel,
   rangeOf,
+  reportDateParam,
   recordCards,
   recoveryShades,
   setCountRows,
@@ -440,6 +442,22 @@ describe('advanced and reports', () => {
     expect(rangeOf('30d', '2026-12-10', null)).toEqual({ from: '2026-11-11', to: '2026-12-10' });
     expect(rangeOf('all', '2026-12-10', '2025-03-02')).toEqual({ from: '2025-03-02', to: '2026-12-10' });
     expect(rangeOf('all', '2026-12-10', null)).toEqual({ from: '2026-12-10', to: '2026-12-10' });
+  });
+
+  it('a report link opens on a real date, never past the current period', () => {
+    const today = '2026-12-10';
+    expect(reportDateParam('month', undefined, today)).toBeUndefined();
+    expect(reportDateParam('month', '', today)).toBeUndefined();
+    expect(reportDateParam('month', '2026-11-01', today)).toBe('2026-11-01');
+    expect(reportDateParam('month', '2026-12-31', today)).toBe('2026-12-31');
+    expect(reportDateParam('month', '2027-01-01', today)).toBe('2026-12-01');
+    expect(reportDateParam('year', '2027-06-01', today)).toBe('2026-01-01');
+    expect(reportDateParam('month', '2026-02-30', today)).toBe('2026-12-01');
+    expect(reportDateParam('month', '2026-13-01', today)).toBe('2026-12-01');
+    expect(reportDateParam('year', 'soon', today)).toBe('2026-01-01');
+    expect(isCalendarDate('2024-02-29')).toBe(true);
+    expect(isCalendarDate('2025-02-29')).toBe(false);
+    expect(isCalendarDate('2026-1-01')).toBe(false);
   });
 
   it('reports open on last month or year and step back to the first workout, never past now', () => {

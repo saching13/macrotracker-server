@@ -434,6 +434,31 @@ export function defaultReportDate(period: ReportPeriod, today: string): string {
 }
 
 /**
+ * The date a report link opens on: none given, the default (undefined);
+ * anything that isn't a real calendar date, or one past the current month or
+ * year, the current one.
+ */
+export function reportDateParam(
+  period: ReportPeriod,
+  raw: string | undefined,
+  today: string,
+): string | undefined {
+  if (raw === undefined || raw === '') return undefined;
+  const current = bucketStart(today, period, 'mon');
+  if (!isCalendarDate(raw)) return current;
+  return bucketStart(raw, period, 'mon') > current ? current : raw;
+}
+
+/** `YYYY-MM-DD` naming a day that exists (no 2026-02-30). */
+export function isCalendarDate(s: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
+
+/**
  * The month or year before (-1) or after (+1) the one holding `date`, or
  * null past the bounds: nothing after the current one, nothing before the
  * one holding the first workout.

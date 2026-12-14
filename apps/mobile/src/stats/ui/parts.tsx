@@ -71,10 +71,22 @@ export function Figure({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Front and back figures, and the shaded muscles as a list (the ones a figure can't show too). */
+/** How many drawn muscles the legend lists; the figures show the rest. */
+const LEGEND_DRAWN = 8;
+
+const onFigure = (s: Shade) => DRAWN.front.has(s.muscle) || DRAWN.back.has(s.muscle);
+
+/**
+ * Front and back figures, and the shaded muscles as a list: the top drawn
+ * ones, and every one a figure can't show (cardio, full body, other), which
+ * the screen reader hears too.
+ */
 export function BodyGraph({ shades, empty }: { shades: readonly Shade[]; empty: string }) {
   const { colors } = useTheme();
-  const offFigure = shades.filter((s) => !DRAWN.front.has(s.muscle) && !DRAWN.back.has(s.muscle));
+  const offFigure = shades.filter((s) => !onFigure(s));
+  const legend = [...shades.filter(onFigure).slice(0, LEGEND_DRAWN), ...offFigure];
+  const line = (s: Shade) =>
+    `${enumLabel(s.muscle)}${offFigure.includes(s) ? ' (not on the figure)' : ''}: ${s.text}`;
   return (
     <View>
       <View style={styles.figures}>
@@ -86,11 +98,10 @@ export function BodyGraph({ shades, empty }: { shades: readonly Shade[]; empty: 
           {empty}
         </Text>
       ) : (
-        <View style={styles.legend}>
-          {shades.slice(0, 8).map((s) => (
+        <View style={styles.legend} accessible accessibilityLabel={legend.map(line).join('. ')}>
+          {legend.map((s) => (
             <Text key={s.muscle} style={[typography.footnote, { color: colors.secondaryLabel }]}>
-              {enumLabel(s.muscle)}
-              {offFigure.includes(s) ? ' (not on the figure)' : ''}: {s.text}
+              {line(s)}
             </Text>
           ))}
         </View>

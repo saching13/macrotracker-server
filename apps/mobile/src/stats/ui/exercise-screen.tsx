@@ -1,5 +1,4 @@
 import { radius, space, typography } from '@macrotracker/design-tokens';
-import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dayLabel, shortDate } from '../../history/feed';
@@ -14,6 +13,7 @@ import { chart, exerciseHistory, records, strength } from '../compute';
 import { useStatsData } from '../use-stats';
 import { CHART_OF, enumLabel, recordCards, setRecordRows, strengthView } from '../view';
 import { LineChart } from './charts';
+import { useOpenWorkout } from './open-workout';
 import { Divider } from './parts';
 
 const HISTORY_PAGE = 20;
@@ -26,7 +26,7 @@ const HISTORY_PAGE = 20;
 export function ExerciseScreen({ id }: { id: string }) {
   const { snap } = useLiveWorkout();
   const data = useStatsData(snap);
-  const router = useRouter();
+  const openWorkout = useOpenWorkout();
   const { colors } = useTheme();
   const [shown, setShown] = useState(HISTORY_PAGE);
   const today = localDateOf(Date.now());
@@ -57,10 +57,6 @@ export function ExerciseScreen({ id }: { id: string }) {
     ex?.title ||
     data.workouts.flatMap((w) => w.exercises).find((e) => e.exercise_id === id)?.title ||
     'Exercise';
-  const openWorkout = (workoutId: string) =>
-    workoutId === snap.session?.workout.id
-      ? router.push('/workout')
-      : router.push({ pathname: '/workouts/[id]', params: { id: workoutId } });
 
   return (
     <StackPage title={title}>

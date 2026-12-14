@@ -25,6 +25,7 @@ import {
 } from '../view';
 import { RECORD_LABEL } from '../../workout/derive';
 import { BarChart, HBar } from './charts';
+import { useOpenWorkout } from './open-workout';
 import { Divider, Figure, LinkRow } from './parts';
 
 /** The monthly report or the year in review, for any month or year back to the first workout. */
@@ -32,6 +33,7 @@ export function ReportScreen({ period, date: initial }: { period: ReportPeriod; 
   const { snap } = useLiveWorkout();
   const data = useStatsData(snap);
   const router = useRouter();
+  const openWorkout = useOpenWorkout();
   const { colors } = useTheme();
   const today = localDateOf(Date.now());
   const [date, setDate] = useState(initial ?? defaultReportDate(period, today));
@@ -176,7 +178,7 @@ export function ReportScreen({ period, date: initial }: { period: ReportPeriod; 
               <LinkRow
                 title={p.title}
                 detail={`${RECORD_LABEL[p.kind]} ${recordValueText(p.kind, p.value, typeOf(p.exercise_id), unit, distance)} · ${shortDate(p.local_date, today)}`}
-                onPress={() => router.push({ pathname: '/workouts/[id]', params: { id: p.workout_id } })}
+                onPress={() => openWorkout(p.workout_id)}
               />
             </View>
           ))
