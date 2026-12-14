@@ -23,7 +23,17 @@ import {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any schema, any run result
 export type SyncDb = BaseSQLiteDatabase<'sync', any, any>;
-type Tx = Parameters<Parameters<SyncDb['transaction']>[0]>[0];
+export type Tx = Parameters<Parameters<SyncDb['transaction']>[0]>[0];
+
+/**
+ * Unsynced work kept outside the synced tables, in the same database (the
+ * photo upload queue): it counts as unsynced changes when another account
+ * claims the data, and a reset forgets it with the rows.
+ */
+export interface HeldWork {
+  count(tx: Tx): number;
+  clear(tx: Tx): void;
+}
 
 type DataTable = SQLiteTable & { id: SQLiteColumn };
 const tableOf = (t: FitnessTable) => fitTables[t] as unknown as DataTable;
@@ -57,11 +67,13 @@ export interface SqliteStoreOptions {
   uuid: () => string;
   /** The device clock (ms). */
   now?: () => number;
+  held?: HeldWork;
 }
 
 export class SqliteStore implements LocalStore {
   private readonly uuid: () => string;
   private readonly now: () => number;
+  private readonly held: HeldWork | null;
   /** Rows a pull or push result didn't overwrite because of a pending change (for tests). */
   readonly stats = { skippedPending: 0 };
 
@@ -71,6 +83,7 @@ export class SqliteStore implements LocalStore {
   ) {
     this.uuid = options.uuid;
     this.now = options.now ?? Date.now;
+    this.held = options.held ?? null;
   }
 
   // ── sync state ──
@@ -151,7 +164,8 @@ export class SqliteStore implements LocalStore {
       const meta = this.readMeta(tx);
       if (meta.accountId === accountId) return 'ok';
       if (meta.accountId !== null) {
-        if ((tx.select({ n: count() }).from(sync_outbox).get()?.n ?? 0) > 0) return 'mismatch';
+        const pending = tx.select({ n: count() }).from(sync_outbox).get()?.n ?? 0;
+        if (pending > 0 || (this.held?.count(tx) ?? 0) > 0) return 'mismatch';
         // Another account's synced copy: nothing of it may reach this one.
         this.clear(tx);
       }
@@ -402,6 +416,7 @@ export class SqliteStore implements LocalStore {
     tx.delete(sync_row_revs).run();
     tx.delete(sync_rejected).run();
     tx.delete(sync_state).run();
+    this.held?.clear(tx);
   }
 
   // ── reads (UI, tests) ──

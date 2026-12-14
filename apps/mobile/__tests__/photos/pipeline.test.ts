@@ -110,8 +110,64 @@ describe('addPhoto', () => {
       log.push('row');
       throw new Error('disk full');
     };
+    deps.exists = async () => false;
     await expect(addPhoto(deps, picked, input)).rejects.toThrow('disk full');
     expect(log).toEqual([`resize ${picked.uri}`, 'hash', 'store', 'row', 'remove file']);
     expect(files.map.size).toBe(0);
+  });
+
+  it('keeps the file and queues it when the row was written but reading it back failed', async () => {
+    const { deps, log, files, queued } = setup(jpeg());
+    const stored: string[] = [];
+    const errors: string[] = [];
+    deps.write = async (w) => {
+      log.push('row');
+      const first = w[0];
+      if (first?.op === 'upsert') stored.push(String(first.row.id));
+      throw new Error('reload failed');
+    };
+    deps.exists = async (id) => stored.includes(id);
+    deps.onError = (m) => errors.push(m);
+    const row = await addPhoto(deps, picked, input);
+    expect(row.id).toBe('photo-1');
+    expect(log).toEqual([`resize ${picked.uri}`, 'hash', 'store', 'row', 'queue']);
+    expect(files.map.has(row.blob_sha256)).toBe(true);
+    expect(queued).toEqual([[row.blob_sha256, 'image/jpeg']]);
+    expect(errors).toEqual(['the photo was saved, but reading it back failed']);
+  });
+
+  it('keeps the file when it can’t tell whether the row was written', async () => {
+    const { deps, files } = setup(jpeg());
+    deps.write = async () => {
+      throw new Error('disk full');
+    };
+    deps.exists = async () => {
+      throw new Error('database closed');
+    };
+    await expect(addPhoto(deps, picked, input)).rejects.toThrow('disk full');
+    expect(files.map.size).toBe(1);
+  });
+
+  it('counts the photo as saved when only queueing its upload fails, so saving again makes no second row', async () => {
+    const { deps, writes, files } = setup(jpeg());
+    const errors: string[] = [];
+    deps.enqueue = async () => {
+      throw new Error('database is locked');
+    };
+    deps.onError = (m) => errors.push(m);
+    const row = await addPhoto(deps, picked, input);
+    expect(writes).toHaveLength(1);
+    expect(files.map.has(row.blob_sha256)).toBe(true);
+    expect(errors).toEqual(['the photo was saved, but its upload couldn’t be queued']);
+  });
+
+  it('holds the image against pruning from hashing until it’s queued', async () => {
+    const { deps, log } = setup(jpeg());
+    deps.hold = (sha) => {
+      log.push(`hold ${sha.slice(0, 4)}`);
+      return () => log.push('release');
+    };
+    const row = await addPhoto(deps, picked, input);
+    expect(log.slice(2)).toEqual([`hold ${row.blob_sha256.slice(0, 4)}`, 'store', 'row', 'queue', 'release']);
   });
 });

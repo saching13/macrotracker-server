@@ -45,7 +45,7 @@ export function PhotosSection({
       setNote('Allow camera access in Settings to take progress photos.');
       return;
     }
-    if (r.kind === 'cancelled') return;
+    if (r.kind === 'canceled') return;
     router.push({
       pathname: '/photos/add',
       params: { uri: r.photo.uri, width: String(r.photo.width), height: String(r.photo.height) },

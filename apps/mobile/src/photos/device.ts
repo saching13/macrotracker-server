@@ -9,7 +9,7 @@ import { JPEG_QUALITY, resizeTarget } from './photos';
  * of the pipeline so Jest runs it without them.
  */
 
-export type PickResult = { kind: 'picked'; photo: Picked } | { kind: 'cancelled' } | { kind: 'denied' };
+export type PickResult = { kind: 'picked'; photo: Picked } | { kind: 'canceled' } | { kind: 'denied' };
 
 /** Takes a photo with the camera or picks one from the library. */
 export async function pickPhoto(source: 'camera' | 'library'): Promise<PickResult> {
@@ -30,7 +30,7 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<PickResul
     result = await ImagePicker.launchImageLibraryAsync(options);
   }
   const asset = result.canceled ? undefined : result.assets[0];
-  if (!asset) return { kind: 'cancelled' };
+  if (!asset) return { kind: 'canceled' };
   return { kind: 'picked', photo: { uri: asset.uri, width: asset.width, height: asset.height } };
 }
 

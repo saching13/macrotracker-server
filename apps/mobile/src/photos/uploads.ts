@@ -1,6 +1,9 @@
 import type { PhotoContentType } from '@macrotracker/shared';
+import { eq } from 'drizzle-orm';
+import { device_kv } from '../db/schema';
 import { backoffDelay } from '../sync/backoff';
 import type { Timers } from '../sync/engine';
+import type { HeldWork, Tx } from '../sync/sqlite-store';
 import type { KeyValue } from '../workout/kv';
 import type { PhotoFiles } from './files';
 import { PhotoHttpError, PhotoNetworkError, type PhotoTransport } from './transport';
@@ -19,6 +22,14 @@ import { PhotoHttpError, PhotoNetworkError, type PhotoTransport } from './transp
  * - 404 means the server has photos switched off (`PHOTOS_ENABLED=false`, no
  *   route): uploads pause until resumed (the next session, or "Try again").
  * - Anything else (offline, 429, 5xx, an expired token) retries with backoff.
+ * - The queue belongs to the account the local data is tagged with: uploads
+ *   hold until that tag is the signed-in account's (`owner`), so another
+ *   account's image never goes up under this session. Queued images count as
+ *   unsynced work (`photoUploadsHeld`), so signing in to another account
+ *   doesn't forget the rows that name them.
+ *
+ * The persisted queue is the truth: every change and every run reads it
+ * again first (a reset of the local data clears it underneath).
  */
 
 export const UPLOADS_KEY = 'photos.uploads';
@@ -65,6 +76,11 @@ export interface PhotoUploadsOptions {
    * is dropped, never uploaded.
    */
   named?: (sha256: string) => boolean | null;
+  /**
+   * The account the local data is tagged with (the sync store's claim). With
+   * it, uploads go only while it is the transport's account.
+   */
+  owner?: () => Promise<string | null>;
 }
 
 const PERMANENT: Record<string, string> = {
@@ -82,6 +98,8 @@ export class PhotoUploads {
   private state: Persisted = { items: [], paused: false };
   private loaded: Promise<void> | null = null;
   private transport: PhotoTransport | null = null;
+  /** The transport's account (the session's user id). */
+  private account: string | null = null;
   private enabled = true;
   private running: Promise<void> | null = null;
   private again = false;
@@ -132,24 +150,48 @@ export class PhotoUploads {
 
   // ── state ──
 
+  /** Reads the saved queue (once; again after a failure). */
   load(): Promise<void> {
-    return (this.loaded ??= (async () => {
-      const saved = await this.o.kv.get<Persisted>(UPLOADS_KEY);
-      if (saved && Array.isArray(saved.items)) this.state = { items: saved.items, paused: !!saved.paused };
-      this.emit();
-    })());
+    if (!this.loaded) {
+      const p = this.reread();
+      this.loaded = p;
+      p.catch(() => {
+        if (this.loaded === p) this.loaded = null;
+      });
+    }
+    return this.loaded;
   }
 
-  /** Applies a change to the queue and saves it, one change at a time. */
+  /** Reads the saved queue again, in turn with changes. */
+  private reread(): Promise<void> {
+    return this.serial(async () => {
+      await this.read();
+      this.emit();
+    });
+  }
+
+  private async read(): Promise<void> {
+    const saved = await this.o.kv.get<Persisted>(UPLOADS_KEY);
+    this.state =
+      saved && Array.isArray(saved.items)
+        ? { items: saved.items, paused: !!saved.paused }
+        : { items: [], paused: false };
+  }
+
+  private serial(fn: () => Promise<void>): Promise<void> {
+    const next = this.chain.then(fn);
+    this.chain = next.catch(() => undefined);
+    return next;
+  }
+
+  /** Applies a change to the queue (as saved) and saves it, one change at a time. */
   private change(fn: (s: Persisted) => Persisted): Promise<void> {
-    const next = this.chain.then(async () => {
-      await this.load();
+    return this.serial(async () => {
+      await this.read();
       this.state = fn(this.state);
       await this.o.kv.set(UPLOADS_KEY, this.state);
       this.emit();
     });
-    this.chain = next.catch(() => undefined);
-    return next;
   }
 
   /** Queues an image for upload (again, if it was there) and starts uploading. */
@@ -169,6 +211,15 @@ export class PhotoUploads {
     await this.change((s) => ({ ...s, items: s.items.filter((i) => i.sha256 !== sha256) }));
   }
 
+  /**
+   * Forgets the images `keep` says no longer matter (false: no photo row
+   * names it). Decided inside the change, so an image queued meanwhile is
+   * judged as it stands then.
+   */
+  async prune(keep: (sha256: string) => boolean): Promise<void> {
+    await this.change((s) => ({ ...s, items: s.items.filter((i) => keep(i.sha256)) }));
+  }
+
   /** Unpauses, retries failed and waiting items now, and starts uploading. */
   async retryAll(): Promise<void> {
     await this.change((s) => ({
@@ -184,9 +235,14 @@ export class PhotoUploads {
     this.kick();
   }
 
-  /** Where uploads go (null: signed out, or not a password session). */
-  setTransport(t: PhotoTransport | null): void {
+  /**
+   * Where uploads go (null: signed out, or not a password session), and
+   * whose session it is (with `owner`, uploads wait for the local data to be
+   * that account's).
+   */
+  setTransport(t: PhotoTransport | null, account: string | null = null): void {
     this.transport = t;
+    this.account = account;
     this.kick();
   }
 
@@ -232,8 +288,15 @@ export class PhotoUploads {
     } while (this.again && !this.stopped);
   }
 
+  /** Whether the local data (and so the queue) is the transport's account's. */
+  private async owned(): Promise<boolean> {
+    if (!this.o.owner) return true;
+    const account = this.account;
+    return account !== null && (await this.o.owner()) === account;
+  }
+
   private async run(): Promise<void> {
-    await this.load();
+    await this.reread();
     if (this.timer !== null) this.timers.clearTimeout(this.timer);
     this.timer = null;
     for (;;) {
@@ -242,6 +305,9 @@ export class PhotoUploads {
       const now = this.now();
       const item = this.state.items.find((i) => !i.error && i.next_at <= now);
       if (!item) break;
+      // Another account's data (sync hasn't claimed it, or refused to): kicked again after a sync.
+      if (!(await this.owned())) return;
+      if (transport !== this.transport) continue;
       const named = this.o.named ? this.o.named(item.sha256) : true;
       if (named === null) return; // the rows aren't read yet: kicked again once they are
       if (!named) {
@@ -320,3 +386,24 @@ export class PhotoUploads {
     }, ms);
   }
 }
+
+// ── the queue as unsynced work, for the sync store ──
+
+function savedItems(tx: Tx): number {
+  const row = tx.select().from(device_kv).where(eq(device_kv.key, UPLOADS_KEY)).get();
+  const items = (row?.value as Partial<Persisted> | undefined)?.items;
+  return Array.isArray(items) ? items.length : 0;
+}
+
+/**
+ * Queued images (waiting or failed) are unsynced work of the account the
+ * local data belongs to: another account's sign-in must not forget the rows
+ * that name them (`SqliteStore.claim`), and a reset of the local data
+ * forgets them with the rows.
+ */
+export const photoUploadsHeld: HeldWork = {
+  count: savedItems,
+  clear: (tx) => {
+    tx.delete(device_kv).where(eq(device_kv.key, UPLOADS_KEY)).run();
+  },
+};

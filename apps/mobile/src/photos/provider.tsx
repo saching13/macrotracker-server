@@ -11,16 +11,17 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { useSession } from '../session';
-import { useLocalData } from '../sync/provider';
+import { useLocalData, useSyncStatus } from '../sync/provider';
 import { DeviceKv } from '../workout/kv';
 import { useLiveWorkout } from '../workout/provider';
 import { moduleOn, type ProgressPhotoRow } from '../workout/types';
 import { type ImageState, PhotoCache } from './cache';
 import { resizeForUpload } from './device';
-import { type PhotoFiles, type Sha256, orphanFiles } from './files';
+import type { PhotoFiles, Sha256 } from './files';
 import { deviceFiles, deviceSha256 } from './files.device';
 import { type PhotoInput, deletePlan, editWrites } from './photos';
 import { type Picked, addPhoto } from './pipeline';
+import { photoPruner } from './prune';
 import { apiPhotoTransport } from './transport';
 import { PhotoUploads, type UploadsSnapshot } from './uploads';
 
@@ -28,7 +29,8 @@ import { PhotoUploads, type UploadsSnapshot } from './uploads';
  * Progress photos for the screens: the upload queue and download cache for
  * the app's lifetime, on the local database and the app's photo files. Uploads
  * and downloads use the signed-in session's API client (and stop with it),
- * and uploads hold while the `photos` module is off.
+ * and uploads hold while the `photos` module is off, and while the local data
+ * isn't (yet) the signed-in account's.
  */
 
 export interface Photos {
@@ -57,26 +59,40 @@ export function PhotosProvider({
   sha256 = deviceSha256,
   resize = resizeForUpload,
 }: PhotosProviderProps) {
-  const { db } = useLocalData();
-  const { signedIn, api } = useSession();
+  const { db, store } = useLocalData();
+  const { signedIn, api, userId } = useSession();
   const { live, snap } = useLiveWorkout();
-  // The uploads (made once per database) read the current rows through this.
+  const sync = useSyncStatus();
+  // The uploads (made once per database) read the current rows and store through these.
   const liveRef = useRef(live);
+  const storeRef = useRef(store);
   useEffect(() => {
     liveRef.current = live;
-  }, [live]);
-  const [parts, setParts] = useState<{ uploads: PhotoUploads; cache: PhotoCache } | null>(null);
+    storeRef.current = store;
+  }, [live, store]);
+  // Images being added: not pruned until their row and upload are in.
+  const [adding] = useState(() => new Map<string, number>());
+  const [parts, setParts] = useState<{
+    uploads: PhotoUploads;
+    cache: PhotoCache;
+    prune: () => Promise<void>;
+  } | null>(null);
   const [wired, setWired] = useState<object | null>(null);
 
   useEffect(() => {
     if (!db) return;
+    const rows = () => {
+      const now = liveRef.current?.getSnapshot();
+      return now?.loaded ? now.photos : null;
+    };
     const uploads = new PhotoUploads({
       kv: new DeviceKv(db),
       files,
       onError: (m) => console.warn('photo uploads:', m),
-      named: (sha) => {
-        const now = liveRef.current?.getSnapshot();
-        return now?.loaded ? now.photos.some((r) => r.blob_sha256 === sha) : null;
+      named: (sha) => rows()?.some((r) => r.blob_sha256 === sha) ?? null,
+      owner: async () => {
+        const s = storeRef.current;
+        return s ? (await s.meta()).accountId : null;
       },
     });
     const cache = new PhotoCache({
@@ -85,14 +101,21 @@ export function PhotosProvider({
       reupload: (sha, type) => uploads.enqueue(sha, type),
       queued: (sha) => uploads.getSnapshot().queued.has(sha),
     });
-    void uploads.load();
-    setParts({ uploads, cache });
+    const pruner = photoPruner({
+      uploads,
+      files,
+      rows,
+      adding,
+      onError: (m) => console.warn('photo pruning:', m),
+    });
+    uploads.load().catch((e: unknown) => console.warn('photo uploads:', e instanceof Error ? e.message : e));
+    setParts({ uploads, cache, prune: pruner.run });
     return () => {
       uploads.stop();
       setParts(null);
       setWired(null);
     };
-  }, [db, files, sha256]);
+  }, [db, files, sha256, adding]);
 
   // A new session: uploads resume (the server may have photos on now). The
   // screens get the photos only once the transport is set (their effects run
@@ -101,31 +124,27 @@ export function PhotosProvider({
     if (!parts) return;
     const transport = signedIn && api ? apiPhotoTransport(api) : null;
     parts.cache.setTransport(transport);
-    parts.uploads.setTransport(transport);
-    if (transport) void parts.uploads.resume();
+    parts.uploads.setTransport(transport, transport ? userId : null);
+    if (transport) void parts.uploads.resume().catch(() => undefined);
     setWired({});
-  }, [parts, signedIn, api]);
+  }, [parts, signedIn, api, userId]);
+
+  // A sync may have claimed the local data for this account (or reset it): uploads look again.
+  useEffect(() => {
+    parts?.uploads.kick();
+  }, [parts, sync.phase, sync.lastSyncedAt]);
 
   const enabled = snap?.loaded ? moduleOn(snap.prefs, 'photos') : false;
   useEffect(() => {
     parts?.uploads.setEnabled(enabled);
   }, [parts, enabled]);
 
-  // Once the rows are read: forget images and uploads of photos deleted meanwhile (here or elsewhere).
-  const swept = useRef(false);
+  // Whenever the rows change (read at start, edited, or synced): forget images
+  // and uploads of photos deleted meanwhile, here or elsewhere.
   const rows = snap?.loaded ? snap.photos : null;
   useEffect(() => {
-    if (!parts || !rows || swept.current) return;
-    swept.current = true;
-    void (async () => {
-      await parts.uploads.load();
-      const named = new Set(rows.map((r) => r.blob_sha256));
-      for (const sha of parts.uploads.getSnapshot().queued)
-        if (!named.has(sha)) await parts.uploads.remove(sha);
-      for (const sha of orphanFiles(files.list(), rows, parts.uploads.getSnapshot().queued))
-        files.remove(sha);
-    })().catch(() => undefined);
-  }, [parts, rows, files]);
+    if (parts && rows) void parts.prune();
+  }, [parts, rows]);
 
   const add = useCallback(
     async (picked: Picked, input: PhotoInput) => {
@@ -138,12 +157,24 @@ export function PhotosProvider({
           write: (w) => live.save(w),
           enqueue: (sha, type) => parts.uploads.enqueue(sha, type),
           uuid: randomUUID,
+          exists: store
+            ? async (id) => (await store.rows('fit_progress_photos')).some((r) => r.id === id)
+            : undefined,
+          hold: (sha) => {
+            adding.set(sha, (adding.get(sha) ?? 0) + 1);
+            return () => {
+              const n = (adding.get(sha) ?? 1) - 1;
+              if (n > 0) adding.set(sha, n);
+              else adding.delete(sha);
+            };
+          },
+          onError: (m) => console.warn('photos:', m),
         },
         picked,
         input,
       );
     },
-    [live, parts, resize, sha256, files],
+    [live, parts, resize, sha256, files, store, adding],
   );
 
   const edit = useCallback(
@@ -159,12 +190,13 @@ export function PhotosProvider({
       if (!live || !parts) throw new Error('The local database is not open');
       const { writes, orphaned } = deletePlan(live.getSnapshot().photos, id);
       await live.save(writes);
-      if (orphaned) {
+      // The same image being added again keeps its file.
+      if (orphaned && !adding.has(orphaned)) {
         await parts.uploads.remove(orphaned);
         files.remove(orphaned);
       }
     },
-    [live, parts, files],
+    [live, parts, files, adding],
   );
 
   const value = useMemo(

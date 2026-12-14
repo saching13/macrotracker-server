@@ -12,7 +12,8 @@ export interface SlideImage {
 }
 
 /**
- * Before and after in one frame: "before" shows left of the divider and
+ * Before and after in one frame (sized from "before"; each photo is fitted
+ * into it whole, so one of another shape is letterboxed, never cropped): "before" shows left of the divider and
  * "after" right of it; drag anywhere to move the divider. With a screen
  * reader it's an adjustable control (swipe up or down to move it by 10%).
  */
@@ -69,9 +70,10 @@ export function CompareSlider({
       {...pan.panHandlers}
     >
       <Image
+        testID="compare-after-image"
         source={{ uri: after.uri }}
         style={[StyleSheet.absoluteFill, { width: frame.width, height: frame.height }]}
-        resizeMode="cover"
+        resizeMode="contain"
         pointerEvents="none"
       />
       <View
@@ -80,9 +82,10 @@ export function CompareSlider({
         style={[styles.clip, { width: at, height: frame.height }]}
       >
         <Image
+          testID="compare-before-image"
           source={{ uri: before.uri }}
           style={{ width: frame.width, height: frame.height }}
-          resizeMode="cover"
+          resizeMode="contain"
         />
       </View>
       <View

@@ -50,8 +50,13 @@ jest.mock('../../src/workout/provider', () => {
   };
 });
 let mockDb: unknown = null;
-jest.mock('../../src/sync/provider', () => ({ useLocalData: () => ({ db: mockDb, store: null }) }));
-const mockSession = { signedIn: true, api: {} };
+let mockStore: unknown = null;
+const mockSyncStatus = { phase: 'idle', lastSyncedAt: null as number | null };
+jest.mock('../../src/sync/provider', () => ({
+  useLocalData: () => ({ db: mockDb, store: mockStore }),
+  useSyncStatus: () => mockSyncStatus,
+}));
+const mockSession = { signedIn: true, api: {}, userId: 'user-1' };
 jest.mock('../../src/session', () => ({ useSession: () => mockSession }));
 let mockServer: FakePhotoServer;
 jest.mock('../../src/photos/transport', () => ({
@@ -70,6 +75,9 @@ let files: MemoryFiles;
 const encoded = jpeg({ exif: true, width: 1536, height: 2048 });
 const clean = jpeg({ width: 1536, height: 2048 });
 const resize = jest.fn(async (_uri: string) => encoded);
+
+/** Something under the provider (it runs without any screen). */
+const PhotosSectionProbe = () => null;
 
 const show = (ui: ReactNode) =>
   render(
@@ -110,6 +118,9 @@ beforeEach(async () => {
   p = await workoutPhone(new ManualClock(), { localDate: TUE });
   mockLive = p.live;
   mockDb = p.db;
+  mockStore = p.store;
+  // The local data is the signed-in account's (sync claimed it).
+  await p.store.claim('user-1');
   files = new MemoryFiles();
   mockServer = new FakePhotoServer();
 });
@@ -155,6 +166,13 @@ describe('CompareSlider', () => {
       await fireEvent(slider, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
     }
     expect(clipWidth()).toBe(0);
+  });
+
+  it('fits both photos into the frame whole, whatever their shapes', async () => {
+    const wide = { uri: 'file:///w', width: 2000, height: 1000, label: TUE };
+    await show(<CompareSlider before={before} after={wide} width={300} maxHeight={600} />);
+    expect(screen.getByTestId('compare-before-image').props.resizeMode).toBe('contain');
+    expect(screen.getByTestId('compare-after-image').props.resizeMode).toBe('contain');
   });
 
   it('follows a drag across the frame, clamped to its edges', async () => {
@@ -302,6 +320,78 @@ describe('the comparison screen', () => {
     await fireEvent.press(screen.getAllByLabelText('Side photo, 2026-10-01')[0]!);
     await flush();
     expect(screen.getByText('BEFORE · Side, 2026-10-01')).toBeTruthy();
+  });
+});
+
+describe('the comparison screen, picked the other way round', () => {
+  it('shows the older photo as before', async () => {
+    const imgs = [jpeg({ seed: 7 }), jpeg({ seed: 8 }), jpeg({ seed: 13 })];
+    for (const i of imgs) await files.write(sha256Sync(i), i);
+    await seedPhotos([
+      photoRow('old', '2026-09-01', 'front', sha256Sync(imgs[0]!)),
+      photoRow('mid', '2026-10-01', 'front', sha256Sync(imgs[1]!)),
+      photoRow('new', TUE, 'front', sha256Sync(imgs[2]!)),
+    ]);
+    await p.live.load();
+    await show(<CompareScreen before="new" after="mid" />);
+    await flush();
+    expect(screen.getByTestId('compare-slider').props.accessibilityLabel).toBe(
+      `Before 2026-10-01, after ${TUE}`,
+    );
+    expect(screen.getByText('BEFORE · Front, 2026-10-01')).toBeTruthy();
+    expect(screen.getByText(`AFTER · Front, ${TUE}`)).toBeTruthy();
+    // Picking an "after" older than "before" swaps them.
+    await fireEvent.press(screen.getAllByLabelText('Front photo, 2026-09-01')[1]!);
+    await flush();
+    expect(screen.getByTestId('compare-slider').props.accessibilityLabel).toBe(
+      'Before 2026-09-01, after 2026-10-01',
+    );
+    expect(screen.getByText('BEFORE · Front, 2026-09-01')).toBeTruthy();
+    expect(screen.getByText('AFTER · Front, 2026-10-01')).toBeTruthy();
+  });
+});
+
+describe('the photo files and queue over time', () => {
+  it('forgets the file of a photo deleted on another device once sync applies it', async () => {
+    const img = jpeg({ seed: 11 });
+    const sha = sha256Sync(img);
+    await files.write(sha, img);
+    await seedPhotos([photoRow('ph', TUE, 'front', sha)]);
+    await p.live.load();
+    await show(<PhotosSectionProbe />);
+    await flush();
+    expect(files.map.has(sha)).toBe(true);
+
+    await p.seed([{ table: 'fit_progress_photos', op: 'delete', id: 'ph' }]);
+    await act(async () => {
+      await p.live.load();
+    });
+    await flush();
+    expect(files.map.has(sha)).toBe(false);
+  });
+
+  it('holds another account’s queued image until the local data is this account’s', async () => {
+    const img = jpeg({ seed: 12 });
+    const sha = sha256Sync(img);
+    await files.write(sha, img);
+    await p.store.reset();
+    await p.store.write(
+      [{ table: 'fit_progress_photos', op: 'upsert', row: { ...photoRow('ph', TUE, 'front', sha) } }],
+      {
+        accountId: 'user-2',
+      },
+    );
+    await p.kv.set(UPLOADS_KEY, {
+      items: [{ sha256: sha, content_type: 'image/jpeg', attempts: 0, next_at: 0, error: null }],
+      paused: false,
+    });
+    await p.live.load();
+    await show(<PhotosSectionProbe />);
+    await flush();
+    expect(mockServer.calls).toEqual([]);
+    // The image and its queue entry stay for the other account.
+    expect(files.map.has(sha)).toBe(true);
+    expect(await p.kv.get(UPLOADS_KEY)).toMatchObject({ items: [{ sha256: sha }] });
   });
 });
 

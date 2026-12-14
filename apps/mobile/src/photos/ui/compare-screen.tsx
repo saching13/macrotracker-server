@@ -6,7 +6,7 @@ import { useTheme } from '../../theme';
 import { Body } from '../../ui';
 import { useLiveWorkout } from '../../workout/provider';
 import type { ProgressPhotoRow } from '../../workout/types';
-import { POSE_LABEL, compareChoices, frameSize } from '../photos';
+import { POSE_LABEL, compareChoices, frameSize, ordered } from '../photos';
 import { usePhotoImage } from '../provider';
 import { CompareSlider } from './compare-slider';
 import { ImagePlaceholder, PhotoThumb } from './photo-image';
@@ -14,21 +14,23 @@ import { ImagePlaceholder, PhotoThumb } from './photo-image';
 /**
  * Before and after: a slider between two photos (by default the oldest and
  * the newest of the same pose), and a row of photos under each side to
- * compare others (the same pose first).
+ * compare others (the same pose first). Whichever of the two was taken first
+ * is "before".
  */
 export function CompareScreen({ before, after }: { before: string; after: string }) {
   const { snap } = useLiveWorkout();
   const [ids, setIds] = useState({ before, after });
   if (!snap?.loaded) return <Loading title="Compare" />;
-  const b = snap.photos.find((p) => p.id === ids.before);
-  const a = snap.photos.find((p) => p.id === ids.after);
-  if (!b || !a) {
+  const first = snap.photos.find((p) => p.id === ids.before);
+  const second = snap.photos.find((p) => p.id === ids.after);
+  if (!first || !second) {
     return (
       <StackPage title="Compare">
         <Body secondary>One of these photos was deleted.</Body>
       </StackPage>
     );
   }
+  const { before: b, after: a } = ordered(first, second);
   return (
     <StackPage title="Compare">
       <Slider before={b} after={a} />
@@ -36,13 +38,13 @@ export function CompareScreen({ before, after }: { before: string; after: string
         title="Before"
         rows={compareChoices(snap.photos, b.pose)}
         value={b.id}
-        onPick={(id) => setIds((x) => ({ ...x, before: id }))}
+        onPick={(id) => setIds({ before: id, after: a.id })}
       />
       <Chooser
         title="After"
         rows={compareChoices(snap.photos, a.pose)}
         value={a.id}
-        onPick={(id) => setIds((x) => ({ ...x, after: id }))}
+        onPick={(id) => setIds({ before: b.id, after: id })}
       />
     </StackPage>
   );

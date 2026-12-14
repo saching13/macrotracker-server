@@ -200,4 +200,40 @@ describe('PhotoUploads', () => {
     expect(server.calls).toEqual([]);
     expect(uploads.getSnapshot().queued.size).toBe(0);
   });
+
+  it('reads the saved queue again after a failed read', async () => {
+    const { kv, make } = await setup({ transport: false });
+    await kv.set(UPLOADS_KEY, {
+      items: [{ sha256: sha1, content_type: 'image/jpeg', attempts: 0, next_at: 0, error: null }],
+      paused: false,
+    });
+    const get = jest.spyOn(kv, 'get').mockRejectedValueOnce(new Error('database is locked'));
+    const uploads = make();
+    await expect(uploads.load()).rejects.toThrow('database is locked');
+    await uploads.load();
+    expect(uploads.getSnapshot().pending).toBe(1);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('prunes against the queue as it stands when the change runs', async () => {
+    const { uploads } = await setup({ transport: false });
+    await uploads.enqueue(sha1, 'image/jpeg');
+    const keep = new Set<string>();
+    // Queued (and named) while the prune waits its turn.
+    const queued = uploads.enqueue(sha2, 'image/jpeg');
+    keep.add(sha2);
+    await Promise.all([queued, uploads.prune((s) => keep.has(s))]);
+    expect([...uploads.getSnapshot().queued]).toEqual([sha2]);
+  });
+
+  it('follows the saved queue when it’s cleared underneath (a reset)', async () => {
+    const { uploads, kv, server, run } = await setup({ transport: false });
+    await uploads.enqueue(sha1, 'image/jpeg');
+    await uploads.idle();
+    await kv.delete(UPLOADS_KEY);
+    uploads.setTransport(server);
+    await run();
+    expect(server.calls).toEqual([]);
+    expect(uploads.getSnapshot().pending).toBe(0);
+  });
 });
