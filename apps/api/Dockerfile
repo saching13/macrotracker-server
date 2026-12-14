@@ -27,6 +27,8 @@ FROM node:26-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
+# Progress photos (PHOTOS_DIR): a fresh volume mounted here takes this ownership.
+RUN mkdir -p /data/fitness-photos && chown node:node /data/fitness-photos
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \

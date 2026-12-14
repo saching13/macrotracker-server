@@ -75,7 +75,7 @@ export type ExerciseSource = (typeof EXERCISE_SOURCES)[number];
 
 export const PHOTO_POSES = ['front', 'side', 'back', 'other'] as const;
 export type PhotoPose = (typeof PHOTO_POSES)[number];
-/** Progress photos are re-encoded to one of these on upload. */
+/** Progress photo formats (checked by magic bytes on upload; see photo.ts). */
 export const PHOTO_CONTENT_TYPES = ['image/jpeg', 'image/webp'] as const;
 
 export const SCHEDULE_MODES = ['weekly', 'rotation'] as const;

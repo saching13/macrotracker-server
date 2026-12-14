@@ -124,8 +124,7 @@ Keep one per-account `rev` counter and lock, so cross-domain server writes stay 
   body-measurements, body-measurements/:date   CRUD
   body/chart                               GET ?metric=weight|bf_percent|lean_mass|<circumference>&range: one series; weight comes from the macro weights table
   body/history                             GET ?metric&cursor: newest-first list ("Weight History")
-  photos                                   GET ?cursor | POST (multipart; EXIF stripped, re-encoded to JPEG/WebP, thumbnail made)
-  photos/:id, photos/:id/image, photos/:id/thumb   GET | PATCH | DELETE
+  photos/:sha256                           PUT (raw JPEG/WebP body, metadata already stripped) | GET (F6b; rows go through sync)
   import/hevy                              POST {api_key, timezone?}: 202, reads Hevy in the background (`fetching` → `ready`)
   import/hevy-csv, import/strong, import/fitnotes   POST {csv, timezone?, weight_unit?, distance_unit?}: 201 `ready`
   import/:job                              GET: status, preview (counts, matched and unmatched exercises), progress, result
@@ -356,11 +355,16 @@ This follows DESIGN.md: glass only on the nav bar and tab bar, solid cards for c
 
 ## Progress photos (F6b)
 
-- **Storage:** a local Docker volume (`/data/fitness-photos`), with files named by `sha256` under each user's folder. It's free and self-hostable, and backups include the volume.
+- **Storage:** a local Docker volume (`fitness-photos` at `/data/fitness-photos`, `PHOTOS_DIR`), with files named by `sha256` under each user's folder (`<user_id>/<sha256>`). It's free and self-hostable, and backups include the volume (`macrotracker-photos-<stamp>.tar` next to each dump; `scripts/restore.sh` restores both).
+- **Endpoints (as built):** `PUT /fitness/v1/photos/{sha256}` takes the raw image (`image/jpeg` or `image/webp`, the row's `content_type` values), checks the body's hash against the path (`422 hash_mismatch`) and the format by magic bytes (`422 invalid_image`), and is idempotent (`201` new, `200` already stored). `GET` on the same path returns the bytes with their content type. Password sessions only, so personal access and OAuth tokens (agents, MCP connectors) never reach photos.
 - **Privacy:**
-  - Photos are only served through authenticated API routes, with `cache-control: private` and a `user_id` check on every request; there's no public URL.
-  - GPS and other EXIF data is stripped on upload, then the image is re-encoded.
+  - Photos are only served through authenticated API routes, with `cache-control: private`; the path is built from the caller's own user id, so there's no way to name another account's file and no public URL.
+  - **EXIF:** the stored bytes are what the row's `blob_sha256` names, so the server never changes them. The client strips metadata first (`stripPhotoMetadata` in `packages/shared/src/fitness/photo.ts`, or a re-encode) and hashes the result; the server runs the same function and refuses an image it would change (`422 photo_metadata`, listing what it found). JPEG keeps only JFIF, the ICC profile and Adobe color segments (EXIF/GPS, XMP, MPF, IPTC, comments and trailing data are metadata); WebP keeps only image chunks and ICCP. A small hand-written segment walker rather than a library: the pure-JS EXIF strippers are unmaintained or JPEG-only, and native ones (sharp/libvips) re-encode, which breaks content addressing; the walker also runs unchanged on the phone and the web.
+  - No thumbnails or re-encoding on the server: the apps resize before upload.
   - Photos never reach MCP or logs.
-  - Deleting a photo removes the file once its tombstone syncs.
-- **Sync:** `fit_progress_photos` rows sync like any other table. The app uploads the bytes first (`POST /fitness/v1/photos`, idempotent by `id` and `sha256`), then the row. Other devices fetch `photos/:id/thumb` lazily.
-- **Limits:** a configurable maximum size per photo (`PHOTO_MAX_BYTES`), and image formats checked by magic bytes rather than file name.
+  - Deleting a photo removes its file as soon as the tombstone syncs (a sweep of the account after any push or bootstrap with a photo row; the file stays if it was uploaded again since). An hourly sweep of every account removes files no live row names a week (`PHOTO_GC_GRACE_MS`) after their last upload or the last sync of a row naming them, since bytes may arrive before their row. Uploads, downloads and sweeps of one account run one at a time (an in-process lock), so a sweep never removes a file an upload has just reported stored; a sweep that fails for one account is logged (account id and error code only) and the rest go on.
+- **Sync:** `fit_progress_photos` rows sync like any other table; a row whose image isn't uploaded yet is fine (`GET` is `404 photo_not_found` until it is). Other devices fetch the image lazily by `blob_sha256`.
+- **Client contract:** the device that took a photo pushes its row and uploads the bytes (either order; `PUT` is idempotent). Syncing the row restarts the file's clean-up clock, but bytes uploaded more than a week before their row may be gone: whenever a `GET` for a row it holds the image of is 404, that device uploads it again.
+- **Limits:** `PHOTO_MAX_BYTES` (default 15 MiB) and `PHOTO_RATE_LIMIT_MAX` uploads per minute (default 60), separate from the JSON limits.
+- **Flag:** `PHOTOS_ENABLED=false` registers no photo routes; rows still sync (rejecting them would fail the phones' pushes), files are still swept and removed with the account, and the export lists no photos.
+- **Export:** `GET /fitness/v1/export` (JSON) has the rows as usual plus `photos`: each stored image a live row names, with its size and download URL (same session). Images aren't inlined.

@@ -106,6 +106,9 @@ All settings come from the environment (`.env`); the API refuses to start if any
 | `LOG_LEVEL`            | `info` by default. Logs are JSON, carry `request_id`, and never include tokens or cookies. |
 | `SIGNUP`               | `invite` (default): admins invite people. `open`: anyone can create an account on the web. |
 | `FITNESS_ENABLED`      | `true` (default): serve the fitness API (`/fitness/v1`). `false`: no `/fitness` routes.    |
+| `PHOTOS_ENABLED`       | `true` (default): progress photo uploads and downloads. `false`: no photo routes.          |
+| `PHOTO_MAX_BYTES`      | The largest photo upload (default 15 MiB), separate from the JSON body limit.              |
+| `PHOTO_RATE_LIMIT_MAX` | Photo uploads per client per minute (default 60).                                          |
 
 ## API
 
@@ -187,8 +190,18 @@ The workout app's backend (`/fitness/v1`; off with `FITNESS_ENABLED=false`). The
   [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain) with Hevy's exercise types, equipment
   and muscle groups, plus aliases (Hevy's titles among them). Cache it by its `version`: `?version=` returns
   `unchanged: true` while it still matches.
-- **Export**: `GET /fitness/v1/export`, every fitness row as JSON (signed-in sessions only). Deleting an account
-  removes its fitness data too.
+- **Export**: `GET /fitness/v1/export`, every fitness row as JSON (signed-in sessions only), plus `photos`: each
+  stored progress photo with its size and download URL. Deleting an account removes its fitness data and photo files
+  too.
+- **Progress photos** (`PHOTOS_ENABLED`): the synced `fit_progress_photos` row names its image by `blob_sha256`; the
+  bytes go through `PUT /fitness/v1/photos/{sha256}` (raw `image/jpeg` or `image/webp`, at most `PHOTO_MAX_BYTES`,
+  its own rate limit) and come back from `GET` on the same path (`cache-control: private`). Password sessions only:
+  tokens and MCP never reach photos. Files are stored as uploaded, under `PHOTOS_DIR/<user_id>/<sha256>` (the
+  `fitness-photos` volume), so the server refuses an image that still carries metadata (`422 photo_metadata`: EXIF and
+  its GPS, XMP, MPF, IPTC, comments) instead of changing it under a new hash; clients strip with
+  `stripPhotoMetadata` from `@macrotracker/shared` (or re-encode), then hash. Upload before or after syncing the row.
+  Images no live row names are removed a day after their last upload (after a photo row's deletion syncs, and
+  hourly). With photos off, the rows still sync.
 - **Planning**: `settings` (units, rounding step, rest time, `modules` on or off), the weekly or rotation `schedule`
   with `schedule/moves` and `schedule/next?today=`, and `routines/:id/start`: a live workout from a routine, every set
   with a target and its reason from the progression engine (`packages/shared/src/fitness/progression.ts`: `linear`,
@@ -337,12 +350,13 @@ names. Other plain-HTTP hostnames need `MT_HTTP_HOSTS=host.one,host.two` set whe
 
 The `backup` service dumps the database every day at `BACKUP_HOUR` (UTC, default 3) into `BACKUP_DIR` (default
 `./backups`), keeping `BACKUP_KEEP_DAYS` (default 14) days. A dump holds every account and all their data (the `app`
-and `auth` schemas); copy them somewhere else now and then.
+and `auth` schemas); next to it, `macrotracker-photos-<same stamp>.tar` holds the progress photo files (the
+`fitness-photos` volume). Restoring a dump restores the photo archive with it. Copy both somewhere else now and then.
 
 ```bash
 make backup-now                                        # one more, now
 scripts/restore.sh backups/macrotracker-<stamp>.dump   # replaces everything with that dump
-make restore-drill                                     # practice on a throwaway stack (CI runs it too)
+make restore-drill                                     # practice on a throwaway stack (CI runs it too): checks a photo's sha256
 ```
 
 Set `BACKUP_UID`/`BACKUP_GID` to your user's ids so the files are yours (they're written with mode 600), and create

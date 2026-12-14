@@ -14,3 +14,4 @@ export * from './import.js';
 export * from './progression.js';
 export * from './schedule.js';
 export * from './plan-api.js';
+export * from './photo.js';

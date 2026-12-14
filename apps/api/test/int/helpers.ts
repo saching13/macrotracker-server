@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Session } from '@macrotracker/shared';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
@@ -13,6 +16,9 @@ function env(name: string): string {
   return v;
 }
 
+/** Progress photo files for this test file's apps (PHOTOS_DIR). */
+export const photosDir = mkdtempSync(join(tmpdir(), 'mt-photos-'));
+
 export function testConfig(overrides: Record<string, string> = {}): Config {
   return loadConfig({
     NODE_ENV: 'test',
@@ -24,6 +30,7 @@ export function testConfig(overrides: Record<string, string> = {}): Config {
     WEB_ORIGINS: 'http://localhost:5173',
     RATE_LIMIT_MAX: '100000',
     AUTH_RATE_LIMIT_MAX: '100000',
+    PHOTOS_DIR: photosDir,
     ...overrides,
   });
 }

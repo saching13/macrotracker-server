@@ -27,11 +27,12 @@ import { fitnessMcpRoutes } from './routes/fitness-mcp.js';
 import { fitnessRoutes } from './routes/fitness/index.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { oauthRoutes } from './routes/oauth.js';
-import { syncRoutes } from './routes/sync.js';
+import { syncRoutes, type SyncedChange } from './routes/sync.js';
 import { webRoutes } from './routes/web.js';
 import { systemRoutes } from './routes/system.js';
 import type { HevyOptions } from './services/fitness-import/hevy.js';
 import { GoTrue } from './services/gotrue.js';
+import { fsErrorFields, PhotoStore } from './services/photos.js';
 import { FITNESS_DOMAIN, SYNC_DOMAINS } from './services/sync.js';
 import { version } from './version.js';
 
@@ -39,6 +40,8 @@ export interface Deps {
   config: Config;
   db: Db;
   gotrue: GoTrue;
+  /** Progress photo files (PHOTOS_DIR); account deletion and sync clean them up even with PHOTOS_ENABLED off. */
+  photos: PhotoStore;
 }
 
 declare module 'fastify' {
@@ -99,6 +102,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     config,
     db: database.db,
     gotrue: opts.gotrue ?? new GoTrue(config.GOTRUE_URL, config.JWT_SECRET, config.JWT_ISSUER),
+    photos: new PhotoStore(database.db, config.PHOTOS_DIR),
   });
 
   app.setValidatorCompiler(validatorCompiler);
@@ -170,7 +174,11 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(adminRoutes, { prefix: '/v1/admin' });
   for (const domain of SYNC_DOMAINS) {
     if (domain === FITNESS_DOMAIN && !config.FITNESS_ENABLED) continue;
-    await app.register(syncRoutes, { prefix: `/${domain.def.name}/v1/sync`, domain });
+    await app.register(syncRoutes, {
+      prefix: `/${domain.def.name}/v1/sync`,
+      domain,
+      ...(domain === FITNESS_DOMAIN ? { afterWrite: photoUpkeep(app) } : {}),
+    });
   }
   await app.register(dataRoutes, { prefix: '/macro/v1' });
   await app.register(libraryRoutes, { prefix: '/macro/v1/library' });
@@ -186,4 +194,27 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   app.get('/v1/openapi.json', { schema: { hide: true } }, async () => app.swagger());
 
   return app;
+}
+
+/**
+ * After a push or bootstrap that touches a progress photo row: restarts the
+ * grace period of the files the synced rows name (so bytes uploaded long
+ * before their row aren't swept now that it's here), then, in the background,
+ * sweeps the account: files of rows this push deleted go at once, other
+ * files no live row names once past their grace. Never fails the push.
+ */
+function photoUpkeep(app: FastifyInstance) {
+  const { photos } = app.deps;
+  return async (userId: string, changes: readonly SyncedChange[], startedAt: number) => {
+    const rows = changes.filter((c) => c.table === 'fit_progress_photos');
+    if (rows.length === 0) return;
+    const named = rows.flatMap((c) => (typeof c.row?.blob_sha256 === 'string' ? [c.row.blob_sha256] : []));
+    await photos
+      .touch(userId, named)
+      .catch((err: unknown) => app.log.error({ userId, err: fsErrorFields(err) }, 'photo touch failed'));
+    const deleted = { rowIds: rows.filter((c) => c.op === 'delete').map((c) => c.id), at: startedAt };
+    photos
+      .sweepUser(userId, deleted)
+      .catch((err: unknown) => app.log.error({ userId, err: fsErrorFields(err) }, 'photo sweep failed'));
+  };
 }

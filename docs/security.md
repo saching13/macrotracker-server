@@ -10,17 +10,18 @@ someone on the internet, another account on the same server, a leaked token, and
 
 ## Ways in
 
-| Path                                                     | Who                                    | Controls                                                                                                                                                                                    |
-| -------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/v1/auth/*`                                             | anyone                                 | Invite-only accounts; GoTrue password hashing; 20 tries/min per address here plus GoTrue's own limits; refresh tokens rotate with reuse detection; generic errors (no account enumeration). |
-| `/v1/me`, `/v1/devices`, `/v1/tokens`, `/v1/connections` | signed-in sessions                     | The account itself. Changes (`PATCH /v1/me`, devices, tokens, connections) need a password session (`sessionOnly`); tokens can only read `GET /v1/me`.                                      |
-| `/macro/v1/*` data, sync, library                        | signed-in sessions, tokens with scopes | Access tokens verified locally against GoTrue's JWKS (ES256); devices can be signed out at once; tokens are scoped (`mcp:read` / `mcp:write` / `mcp:destroy`) and can't manage the account. |
-| `/v1/admin/*`                                            | admins                                 | Admin role and a password session (no tokens); every action audited. Reachable wherever the server is (see _Choices_).                                                                      |
-| `/macro/mcp`                                             | tokens (or sessions)                   | Same scopes, plus `MCP_*_ENABLED`; tools that change or delete need `confirm: true`.                                                                                                        |
-| `/fitness/v1/*` data                                     | signed-in sessions, tokens with scopes | `fitness:read` / `fitness:write` / `fitness:destroy` (the diary's `mcp:*` scopes don't reach it); sync, export and imports need a password session. Off with `FITNESS_ENABLED=false`.       |
-| `/fitness/mcp`                                           | tokens (or sessions)                   | `fitness:*` scopes, plus `MCP_*_ENABLED` and `FITNESS_ENABLED`; every change needs `confirm: true`; photos never reach it.                                                                  |
-| `/oauth/*`                                               | anyone (MCP connectors)                | OAuth 2.1 authorization server shared by every MCP server: PKCE (S256) only; people approve on the consent page with their password; rate-limited like sign-in.                             |
-| Web app, invite pages                                    | anyone                                 | Static files only (no wildcard routes); CSP `'self'`, frame-ancestors none; HSTS over HTTPS.                                                                                                |
+| Path                                                     | Who                                    | Controls                                                                                                                                                                                                       |
+| -------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/v1/auth/*`                                             | anyone                                 | Invite-only accounts; GoTrue password hashing; 20 tries/min per address here plus GoTrue's own limits; refresh tokens rotate with reuse detection; generic errors (no account enumeration).                    |
+| `/v1/me`, `/v1/devices`, `/v1/tokens`, `/v1/connections` | signed-in sessions                     | The account itself. Changes (`PATCH /v1/me`, devices, tokens, connections) need a password session (`sessionOnly`); tokens can only read `GET /v1/me`.                                                         |
+| `/macro/v1/*` data, sync, library                        | signed-in sessions, tokens with scopes | Access tokens verified locally against GoTrue's JWKS (ES256); devices can be signed out at once; tokens are scoped (`mcp:read` / `mcp:write` / `mcp:destroy`) and can't manage the account.                    |
+| `/v1/admin/*`                                            | admins                                 | Admin role and a password session (no tokens); every action audited. Reachable wherever the server is (see _Choices_).                                                                                         |
+| `/macro/mcp`                                             | tokens (or sessions)                   | Same scopes, plus `MCP_*_ENABLED`; tools that change or delete need `confirm: true`.                                                                                                                           |
+| `/fitness/v1/*` data                                     | signed-in sessions, tokens with scopes | `fitness:read` / `fitness:write` / `fitness:destroy` (the diary's `mcp:*` scopes don't reach it); sync, export and imports need a password session. Off with `FITNESS_ENABLED=false`.                          |
+| `/fitness/v1/photos/*`                                   | password sessions                      | Each account's own files only (the path is built from the caller's id and a validated hash); no tokens, so agents never get photos; `PHOTO_MAX_BYTES` and its own rate limit; off with `PHOTOS_ENABLED=false`. |
+| `/fitness/mcp`                                           | tokens (or sessions)                   | `fitness:*` scopes, plus `MCP_*_ENABLED` and `FITNESS_ENABLED`; every change needs `confirm: true`; photos never reach it.                                                                                     |
+| `/oauth/*`                                               | anyone (MCP connectors)                | OAuth 2.1 authorization server shared by every MCP server: PKCE (S256) only; people approve on the consent page with their password; rate-limited like sign-in.                                                |
+| Web app, invite pages                                    | anyone                                 | Static files only (no wildcard routes); CSP `'self'`, frame-ancestors none; HSTS over HTTPS.                                                                                                                   |
 
 ## Isolation between accounts
 
@@ -37,7 +38,13 @@ someone on the internet, another account on the same server, a leaked token, and
   authorization headers and cookies and never include bodies.
 - The browser keeps its access token in memory only; the refresh token is an httpOnly, SameSite=Strict cookie (Secure
   over HTTPS) scoped to `/v1/auth`, with a double-submit CSRF token.
-- Backups (`backups/`) contain every account; files are mode 600. Keep copies somewhere equally private.
+- Backups (`backups/`) contain every account, progress photos included; files are mode 600. Keep copies somewhere
+  equally private.
+- Progress photos are files on the `fitness-photos` volume (`<user_id>/<sha256>`), served only to their owner with
+  `cache-control: private`, never to tokens, MCP or logs. Uploads carrying metadata (EXIF with GPS, XMP, MPF, IPTC,
+  comments, trailing data) are refused, so stored images have none; the format is checked by magic bytes. Photo
+  routes authenticate before reading the body. A deleted photo's file goes when its tombstone syncs; other files no
+  live row names are swept a week after their last upload; deleting an account removes its folder at once.
 - The server makes no outbound requests except to GoTrue (no SSRF surface until a food-lookup proxy exists; when it
   does, it needs the SSRF guard in plan-11).
 - INDB data never reaches the server, so it can't be redistributed through it.
