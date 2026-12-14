@@ -42,6 +42,7 @@ import {
 } from '@macrotracker/shared';
 import {
   and,
+  arrayOverlaps,
   asc,
   count,
   desc,
@@ -52,6 +53,7 @@ import {
   lte,
   ne,
   notInArray,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -1315,7 +1317,17 @@ export class FitnessDataService {
             ).map((r) => [r.id, r]),
       );
       for (const x of batch.exercises ?? []) {
-        if (existing.has(String(x.id)) || catalog.has(String(x.id))) continue;
+        const had = existing.get(String(x.id));
+        if (catalog.has(String(x.id))) continue;
+        if (had) {
+          // The import wants it again (no longer mapped away, say): it comes back, edits kept.
+          if (had.archived) {
+            out.push(upsert('fit_exercises', { ...wire('fit_exercises', had), archived: false }, 'update'));
+            existing.set(had.id, { ...had, archived: false });
+            result.exercises++;
+          }
+          continue;
+        }
         out.push(upsert('fit_exercises', x));
         result.exercises++;
       }
@@ -1438,6 +1450,59 @@ export class FitnessDataService {
         }
       }
       return { writes: out, result };
+    });
+  }
+
+  /**
+   * After an import mapped its exercises elsewhere: archives the custom
+   * exercises an earlier import made for them (`source` other than `custom`)
+   * that no live workout or routine uses any more, so the next import
+   * doesn't match them by id. Returns how many it archived.
+   */
+  async archiveUnusedImported(actor: SyncActor, ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const userId = actor.userId;
+    const { byId: catalog } = await this.catalog.get(userId);
+    return this.write(actor, async (tx) => {
+      const rows = (
+        await tx
+          .select()
+          .from(s.fitExercises)
+          .where(and(live(s.fitExercises, userId), inArray(s.fitExercises.id, ids)))
+      ).filter((r) => !catalog.has(r.id) && !r.archived && r.source !== 'custom');
+      if (rows.length === 0) return { writes: [], result: 0 };
+      const candidates = rows.map((r) => r.id);
+      const we = s.fitWorkoutExercises;
+      const re = s.fitRoutineExercises;
+      const used = new Set<string>();
+      for (const r of await tx
+        .select({ a: we.exerciseId, b: we.substitutedFor })
+        .from(we)
+        .where(
+          and(
+            live(we, userId),
+            or(inArray(we.exerciseId, candidates), inArray(we.substitutedFor, candidates)),
+          ),
+        )) {
+        used.add(r.a);
+        if (r.b) used.add(r.b);
+      }
+      for (const r of await tx
+        .select({ a: re.exerciseId, alternates: re.alternates })
+        .from(re)
+        .where(
+          and(
+            live(re, userId),
+            or(inArray(re.exerciseId, candidates), arrayOverlaps(re.alternates, candidates)),
+          ),
+        )) {
+        used.add(r.a);
+        for (const a of r.alternates) used.add(a);
+      }
+      const writes = rows
+        .filter((r) => !used.has(r.id))
+        .map((r) => upsert('fit_exercises', { ...wire('fit_exercises', r), archived: true }, 'update'));
+      return { writes, result: writes.length };
     });
   }
 

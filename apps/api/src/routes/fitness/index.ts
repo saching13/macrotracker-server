@@ -31,8 +31,8 @@ export const fitnessRoutes: FastifyPluginAsyncZod<{ hevy?: HevyOptions }> = asyn
     log: app.log,
     ...(opts.hevy ? { hevy: opts.hevy } : {}),
   });
-  // Background imports finish (or fail) before the database closes.
-  app.addHook('onClose', () => imports.idle());
+  // On close, Hevy fetches abort and commits stop after their batch, before the database closes.
+  app.addHook('onClose', () => imports.close());
   const security = [{ bearer: [] }];
 
   exerciseRoutes(app, { data });

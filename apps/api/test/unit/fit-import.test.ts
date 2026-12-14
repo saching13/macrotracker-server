@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalog, type SourceExercise } from '../../scripts/fit-catalog.js';
 import {
   Matcher,
+  csvRecords,
   exactKey,
   formatCsv,
   parseCsv,
@@ -46,6 +47,29 @@ describe('import CSV reading', () => {
       ['a', 'b'],
       ['1', '2'],
     ]);
+  });
+
+  it('guards text against spreadsheet formulas, and the Hevy CSV reader takes the guard off', () => {
+    const values = ['=SUM(A1)', '+1', '-5 kg drop', '@home', '\tx', "'=already", "'plain", 'ok'];
+    const text = formatCsv(
+      ['v', 'n'],
+      values.map((v) => ({ v, n: -5 })),
+    );
+    const raw = parseCsv(text).slice(1);
+    expect(raw.map((r) => r[0])).toEqual([
+      "'=SUM(A1)",
+      "'+1",
+      "'-5 kg drop",
+      "'@home",
+      "'\tx",
+      "''=already",
+      "'plain",
+      'ok',
+    ]);
+    // Numbers aren't text a spreadsheet would run.
+    expect(raw.every((r) => r[1] === '-5')).toBe(true);
+    const back = csvRecords(text, { unescapeFormulas: true }).rows.map((r) => r.v);
+    expect(back).toEqual(values);
   });
 
   it('writes what it reads', () => {
@@ -145,6 +169,25 @@ describe('exercise matching', () => {
     });
     expect(m.match({ ids: ['my-db-bench'], title: 'Anything', equipment: null })?.how).toBe('id');
   });
+
+  it('skips archived exercises: custom ones by id and name, catalog ones by name', () => {
+    const gone: FitExercise = {
+      ...library.find((x) => x.id === 'Dumbbell_Bench_Press')!,
+      id: 'old-import',
+      title: 'Landmine Twist',
+      aliases: [],
+      is_custom: true,
+      source: 'hevy',
+      catalog_id: null,
+      archived: true,
+    };
+    const archivedPullups = { ...library.find((x) => x.id === 'Pullups')!, archived: true };
+    const m = new Matcher([...library.filter((x) => x.id !== 'Pullups'), archivedPullups, gone]);
+    expect(m.match({ ids: ['old-import'], title: 'Landmine Twist', equipment: null })).toBeNull();
+    expect(m.match({ ids: [], title: 'Pull Up', equipment: null })).toBeNull();
+    // Our export's catalog ids still match, archived or not.
+    expect(m.match({ ids: ['Pullups'], title: 'Pull Up', equipment: null })?.how).toBe('id');
+  });
 });
 
 describe('import parsers', () => {
@@ -212,6 +255,62 @@ describe('import parsers', () => {
       distance_m: 2500.5,
       duration_s: 900,
     });
+  });
+
+  it('reads a Hevy CSV row without an exercise or a set as no exercise or set, and decimal commas', () => {
+    const csv = [
+      'title,start_time,exercise_title,set_index,set_type,weight_kg,weight_lbs,reps,distance_km,distance_miles,set_id',
+      'Empty,2026-01-05 10:00,,,,,,,,,',
+      'No sets,2026-01-06 10:00,Plank,,,,,,,,',
+      'Commas,2026-01-07 10:00,Curl,0,normal,,"22,5",10,,,',
+      'Commas,2026-01-07 10:00,Run,0,normal,,,,"2,5",,',
+      'Commas,2026-01-07 10:00,Walk,0,normal,,,,,"1,5",',
+    ].join('\n');
+    const data = fromHevyCsv(csv, 'UTC');
+    expect(data.warnings).toEqual([]);
+    expect(data.workouts.map((w) => [w.title, w.exercises.length])).toEqual([
+      ['Empty', 0],
+      ['No sets', 1],
+      ['Commas', 3],
+    ]);
+    expect(data.workouts[1]!.exercises[0]!.sets).toEqual([]);
+    const [curl, run, walk] = data.workouts[2]!.exercises.map((e) => e.sets[0]!);
+    expect(curl!.weight_kg).toBeCloseTo(22.5 * 0.45359237, 6);
+    expect(run!.distance_m).toBe(2500);
+    expect(walk!.distance_m).toBeCloseTo(1.5 * 1609.344, 6);
+    expect(data.exercises.map((x) => x.title)).toEqual(['Plank', 'Curl', 'Run', 'Walk']);
+  });
+
+  it('reads distances in feet and yards, and leaves out units it does not know', () => {
+    const csv = [
+      'Date;Workout Name;Exercise Name;Set Order;Weight;Weight Unit;Reps;RPE;Distance;Distance Unit;Seconds;Notes;Workout Notes;Workout Duration',
+      '2026-01-06 07:30:00;Carry;Sled Push;1;100;kg;0;;100;ft;0;;;30m',
+      '2026-01-06 07:30:00;Carry;Farmer Walk;1;40;kg;0;;50;yards;0;;;30m',
+      '2026-01-06 07:30:00;Carry;Rowing;1;0;kg;0;;3;furlongs;600;;;30m',
+    ].join('\n');
+    const data = fromStrong(csv, 'UTC', { weightUnit: 'kg', distanceUnit: 'km' });
+    const sets = data.workouts[0]!.exercises.map((e) => e.sets[0]!);
+    expect(sets[0]!.distance_m).toBeCloseTo(30.48, 6);
+    expect(sets[1]!.distance_m).toBeCloseTo(45.72, 6);
+    expect(sets[2]).toMatchObject({ distance_m: null, duration_s: 600 });
+    expect(data.warnings).toEqual([
+      'line 4: distance unit "furlongs" isn\'t km, mi, m, yd or ft; distance left out',
+    ]);
+  });
+
+  it('leaves out rows their table would not take, with a warning each, and archives replaced imports last', () => {
+    const data = fromHevyApi(dump, 'UTC');
+    data.body.push({ date: '2024-02-30', weight_kg: 80, bf_percent: null, lean_mass_kg: null });
+    data.workouts[0]!.local_date = '2024-02-30';
+    const twist = data.exercises.find((x) => x.title === 'Landmine Twist')!;
+    const warnings: string[] = [];
+    const plan = planBatches(data, resolve(data, matcher, { [twist.key]: 'Russian_Twist' }), warnings);
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toMatch(/^workout .* on 2024-02-30: local_date: .*; left out$/);
+    expect(warnings[1]).toMatch(/^weight on 2024-02-30: local_date: .*; left out$/);
+    expect(plan.find((b) => b.step === 'workouts')!.batch.workouts).toHaveLength(11);
+    expect(plan.find((b) => b.step === 'weights')!.weights).toHaveLength(3);
+    expect(plan.at(-1)).toMatchObject({ step: 'archive', archive: [twist.custom_id] });
   });
 
   it('reads a Strong CSV in pounds, skipping rest timers', () => {

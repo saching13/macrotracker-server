@@ -8,7 +8,6 @@ import type { SetType } from '@macrotracker/shared';
 import {
   ExerciseSet,
   LB_KG,
-  MI_M,
   csvRecords,
   importId,
   int,
@@ -19,6 +18,7 @@ import {
   rpe,
   text,
   title,
+  toMeters,
   warn,
   type ImportData,
   type SrcWorkout,
@@ -36,13 +36,6 @@ export const toKg = (v: unknown, unit: string) => {
   const n = num(v);
   if (n === null) return null;
   return qty(/^lb/i.test(unit) ? n * LB_KG : n);
-};
-
-export const toMeters = (v: unknown, unit: string) => {
-  const n = num(v);
-  if (n === null) return null;
-  const u = unit.toLowerCase();
-  return qty(u.startsWith('mi') ? n * MI_M : u === 'm' || u.startsWith('meter') ? n : n * 1000);
 };
 
 export function fromStrong(csv: string, timeZone: string, units: UnitOptions): ImportData {
@@ -117,7 +110,7 @@ export function fromStrong(csv: string, timeZone: string, units: UnitOptions): I
       type: STRONG_SET_TYPES[order.toLowerCase()] ?? 'normal',
       weight_kg: toKg(r.weight, r['weight unit'] || units.weightUnit),
       reps: int(r.reps, 10_000),
-      distance_m: toMeters(r.distance, r['distance unit'] || units.distanceUnit),
+      distance_m: toMeters(data, line, r.distance, r['distance unit'] || units.distanceUnit),
       duration_s: qty(r.seconds),
       rpe: rpe(r.rpe),
       rir: null,

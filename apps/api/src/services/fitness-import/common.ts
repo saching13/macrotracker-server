@@ -180,20 +180,38 @@ function detectDelimiter(text: string): string {
   return count(';') > count(',') ? ';' : ',';
 }
 
-/** Rows as objects keyed by the header's names (lower case, trimmed). */
-export function csvRecords(text: string): { header: string[]; rows: Record<string, string>[] } {
+/**
+ * Rows as objects keyed by the header's names (lower case, trimmed).
+ * `unescapeFormulas` undoes `formatCsv`'s formula guard (for our own export).
+ */
+export function csvRecords(
+  text: string,
+  opts: { unescapeFormulas?: boolean } = {},
+): { header: string[]; rows: Record<string, string>[] } {
   const [head, ...body] = parseCsv(text);
   if (!head) return { header: [], rows: [] };
   const header = head.map((h) => h.trim().toLowerCase());
+  const clean = opts.unescapeFormulas ? (v: string) => unguardFormula(v.trim()) : (v: string) => v.trim();
   return {
     header,
-    rows: body.map((r) => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? '').trim()]))),
+    rows: body.map((r) => Object.fromEntries(header.map((h, i) => [h, clean(r[i] ?? '')]))),
   };
 }
 
+/**
+ * Text a spreadsheet would run as a formula (`=`, `+`, `-`, `@`, or a tab or
+ * carriage return first) gets a `'` in front, which spreadsheets show as
+ * text (OWASP's CSV injection advice). Text that already starts with `'`s
+ * before one of those gets one more, so `unguardFormula` (one `'` off) gives
+ * back exactly what was written. Numbers are written as they are.
+ */
+const FORMULA = /^'*[=+\-@\t\r]/;
+const guardFormula = (s: string) => (FORMULA.test(s) ? `'${s}` : s);
+export const unguardFormula = (s: string) => (s.startsWith("'") && FORMULA.test(s) ? s.slice(1) : s);
+
 const csvField = (v: unknown): string => {
   if (v === null || v === undefined) return '';
-  const s = typeof v === 'number' ? String(v) : String(v);
+  const s = typeof v === 'number' ? String(v) : guardFormula(String(v));
   return /[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 };
 
@@ -240,6 +258,63 @@ export function rir(v: unknown): number | null {
 
 export const LB_KG = 0.45359237;
 export const MI_M = 1609.344;
+
+/** `v` times `factor`, as a measurement (decimal commas read too), or null. */
+export function scaled(v: unknown, factor: number, max?: number): number | null {
+  const n = num(v);
+  return n === null ? null : qty(n * factor, max);
+}
+
+const DISTANCE_UNITS: Record<string, number> = {
+  m: 1,
+  meter: 1,
+  meters: 1,
+  metre: 1,
+  metres: 1,
+  km: 1000,
+  kms: 1000,
+  kilometer: 1000,
+  kilometers: 1000,
+  kilometre: 1000,
+  kilometres: 1000,
+  mi: MI_M,
+  mile: MI_M,
+  miles: MI_M,
+  ft: 0.3048,
+  feet: 0.3048,
+  foot: 0.3048,
+  yd: 0.9144,
+  yds: 0.9144,
+  yard: 0.9144,
+  yards: 0.9144,
+};
+
+/** Meters per one of the unit, or null for a unit this import doesn't know. */
+export const metersPer = (unit: string): number | null =>
+  DISTANCE_UNITS[unit.trim().toLowerCase().replace(/\.$/, '')] ?? null;
+
+/**
+ * A distance in meters from a value and its unit name. A unit this import
+ * doesn't know leaves the distance out, with a warning, rather than guessing.
+ */
+export function toMeters(
+  data: Pick<ImportData, 'warnings'>,
+  line: number,
+  v: unknown,
+  unit: string,
+): number | null {
+  const n = num(v);
+  if (n === null) return null;
+  const per = metersPer(unit);
+  if (per === null) {
+    warn(
+      data,
+      `line ${line}: distance unit "${unit.slice(0, 20)}" isn't km, mi, m, yd or ft; distance left out`,
+    );
+    return null;
+  }
+  return qty(n * per);
+}
 
 export function text(v: unknown, max: number): string | null {
   if (typeof v !== 'string') return null;
@@ -524,7 +599,8 @@ export class Matcher {
     // Own exercises first, so the account's names win over the catalog's.
     const ordered = [...all.filter((x) => x.is_custom), ...all.filter((x) => !x.is_custom)];
     for (const x of ordered) {
-      if (x.archived && x.is_custom) continue;
+      // Archived exercises (custom ones, and catalog ones the account archived) aren't matched by name.
+      if (x.archived) continue;
       for (const name of [x.title, ...x.aliases]) {
         add(this.exact, exactKey(name), x);
         add(this.loose, looseKey(name), x);
@@ -539,7 +615,9 @@ export class Matcher {
   match(x: Pick<SrcExercise, 'ids' | 'title' | 'equipment'>): Match | null {
     for (const id of x.ids) {
       const found = this.byId.get(id);
-      if (found) return { id: found.id, title: found.title, how: 'id' };
+      // An archived custom exercise was given up (or replaced by a mapping): match by name instead.
+      if (found && !(found.archived && found.is_custom))
+        return { id: found.id, title: found.title, how: 'id' };
     }
     const equipment = x.equipment ?? equipmentOf(x.title);
     for (const [map, how, key] of [

@@ -15,9 +15,12 @@ const KEY = 'hevy-test-key-0f3a9c1d-do-not-log';
 /** A fake api.hevyapp.com serving the fixture 10 items a page; answers 429 once to exercise the backoff. */
 const hevyCalls: { path: string; pageSize: number; key: string | null }[] = [];
 let throttleOnce = true;
+/** While set, requests wait for it (to hold a fetch open). */
+let hevyGate: Promise<void> | null = null;
 const hevyFetch: typeof fetch = async (input, init) => {
   const url = new URL(String(input));
   const key = new Headers(init?.headers).get('api-key');
+  if (hevyGate) await hevyGate;
   const pageSize = Number(url.searchParams.get('pageSize'));
   hevyCalls.push({ path: url.pathname, pageSize, key });
   if (key !== KEY) return Response.json({ error: 'Invalid api key' }, { status: 401 });
@@ -196,6 +199,9 @@ describe('Hevy import (API)', () => {
         weights: 2,
       },
       kept: { body_measurements: 0, weights: 1 },
+      archived_exercises: 0,
+      warnings: [],
+      more_warnings: 0,
     });
     const after = await counts(user.id);
     expect(after).toMatchObject({
@@ -497,5 +503,169 @@ describe('CSV imports', () => {
       { date: '2026-01-02', weight_kg: '81.25', bf_percent: '17.5', waist_cm: '85', neck_cm: '' },
       { date: '2026-01-03', weight_kg: '', neck_cm: '40' },
     ]);
+  });
+});
+
+describe('import review fixes', () => {
+  it('round-trips a workout with no exercises, an exercise with no sets and formula-like text', async () => {
+    const { headers } = await signedIn();
+    const made = await Promise.all([
+      call(headers, 'POST', '/workouts', {
+        title: '=HYPERLINK("http://example.com")',
+        notes: '-5 kg drop',
+        started_at: '2026-02-01T10:00:00.000Z',
+        local_date: '2026-02-01',
+        exercises: [],
+      }),
+      call(headers, 'POST', '/workouts', {
+        title: 'Partial',
+        started_at: '2026-02-02T10:00:00.000Z',
+        ended_at: '2026-02-02T11:00:00.000Z',
+        local_date: '2026-02-02',
+        exercises: [
+          { exercise_id: 'Pullups', notes: '@home', sets: [] },
+          { exercise_id: 'Plank', sets: [{ type: 'normal', duration_s: 60, custom_metric: -2 }] },
+        ],
+      }),
+    ]);
+    for (const r of made) expect(r.statusCode, r.body).toBe(201);
+    const before = await exportJson(headers);
+    const csv = (await call(headers, 'GET', '/export?format=csv')).body;
+    const [, ...rows] = parseCsv(csv);
+    expect(rows).toHaveLength(3);
+    // Spreadsheets show these as text.
+    expect(rows[0]![0]).toBe(`'=HYPERLINK("http://example.com")`);
+    expect(rows[0]![3]).toBe("'-5 kg drop");
+
+    const back = await stageCsv(headers, 'hevy-csv', { csv });
+    expect(back.preview!.counts).toMatchObject({ workouts: 2, sets: 1 });
+    await commit(headers, back.id);
+    expect((await exportJson(headers)).tables).toEqual(before.tables);
+    expect((await call(headers, 'GET', '/export?format=csv')).body).toBe(csv);
+  });
+
+  it('archives the custom exercise a remapped import made, so the next import takes the mapping', async () => {
+    const { headers } = await signedIn();
+    const csv = { csv: fixture('strong.csv'), weight_unit: 'lb', timezone: 'UTC' };
+    const first = await stageCsv(headers, 'strong', csv);
+    await commit(headers, first.id);
+    const custom = (await call(headers, 'GET', '/exercises?custom=true')).json<{ exercises: FitExercise[] }>()
+      .exercises;
+    expect(custom.map((x) => x.title)).toEqual(['Hanging Knee Raise Twisty']);
+    const twistyId = custom[0]!.id;
+
+    const second = await stageCsv(headers, 'strong', csv);
+    const key = keyOf(second, 'Hanging Knee Raise Twisty');
+    expect(second.preview!.exercises.find((x) => x.key === key)).toMatchObject({
+      exercise_id: twistyId,
+      matched_by: 'id',
+    });
+    const remapped = await commit(headers, second.id, [{ key, exercise_id: 'Hanging_Leg_Raise' }]);
+    expect(remapped.result!.archived_exercises).toBe(1);
+    expect((await call(headers, 'GET', `/exercises/${twistyId}`)).json<FitExercise>().archived).toBe(true);
+
+    const third = await stageCsv(headers, 'strong', csv);
+    expect(third.preview!.exercises.find((x) => x.key === key)).toMatchObject({
+      exercise_id: 'Hanging_Leg_Raise',
+      matched_by: 'title',
+    });
+    const done = await commit(headers, third.id);
+    expect(done.result!.archived_exercises).toBe(0);
+    const feed = (await call(headers, 'GET', '/workouts')).json<WorkoutFeed>();
+    const upper = (
+      await call(headers, 'GET', `/workouts/${feed.workouts.find((w) => w.title === 'Upper A')!.id}`)
+    ).json<Workout>();
+    expect(upper.exercises.at(-1)!.exercise_id).toBe('Hanging_Leg_Raise');
+
+    // Mapping it back to a new custom exercise brings the archived one back.
+    const fourth = await stageCsv(headers, 'strong', csv);
+    await commit(headers, fourth.id, [{ key, exercise_id: null }]);
+    expect((await call(headers, 'GET', `/exercises/${twistyId}`)).json<FitExercise>().archived).toBe(false);
+  });
+
+  it('shows rows a table would not take in the preview, and in the commit result', async () => {
+    const { user, headers } = await signedIn();
+    const csv = [
+      'title,start_time,exercise_title,set_index,set_type,weight_kg,reps,local_date',
+      'Bad day,2024-03-01 10:00,Plank,0,normal,,1,2024-02-30',
+      'Good day,2024-03-02 10:00,Plank,0,normal,,1,2024-03-02',
+    ].join('\n');
+    const job = await stageCsv(headers, 'hevy-csv', { csv, timezone: 'UTC' });
+    expect(job.preview!.warnings).toEqual([
+      expect.stringMatching(/^workout Bad day on 2024-02-30: local_date: /),
+    ]);
+    const done = await commit(headers, job.id);
+    expect(done.result!.written.workouts).toBe(1);
+    expect(done.result!.warnings).toEqual(job.preview!.warnings);
+    expect(done.result!.more_warnings).toBe(0);
+    expect((await counts(user.id)).fit_workouts).toBe(1);
+  });
+
+  it('starts one Hevy fetch at a time, even when two arrive together', async () => {
+    const { headers } = await signedIn();
+    let open!: () => void;
+    hevyGate = new Promise((r) => (open = r));
+    // Holding off writes to the jobs table lines both requests up between their check and their insert.
+    const blocker = await owner.connect();
+    try {
+      await blocker.query('begin');
+      await blocker.query('lock table app.fit_import_jobs in share row exclusive mode');
+      const both = Promise.all([
+        call(headers, 'POST', '/import/hevy', { api_key: KEY }),
+        call(headers, 'POST', '/import/hevy', { api_key: KEY }),
+      ]);
+      for (let i = 0; ; i++) {
+        const { rows } = await blocker.query<{ n: string }>(
+          'select count(distinct pid) as n from pg_locks where not granted',
+        );
+        if (Number(rows[0]!.n) >= 2) break;
+        if (i > 200) throw new Error('the requests never queued');
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      await blocker.query('commit');
+      const res = await both;
+      expect(res.map((r) => r.statusCode).sort()).toEqual([202, 409]);
+      const started = res.find((r) => r.statusCode === 202)!.json<ImportJob>();
+      open();
+      expect((await settle(headers, started.id)).status).toBe('ready');
+    } finally {
+      await blocker.query('rollback').catch(() => {});
+      blocker.release();
+      hevyGate = null;
+      open();
+    }
+  });
+
+  it('aborts a running Hevy fetch on shutdown, leaving it interrupted', async () => {
+    let requested!: () => void;
+    const reached = new Promise<void>((r) => (requested = r));
+    const hang: typeof fetch = (_input, init) =>
+      new Promise((_, reject) => {
+        requested();
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    const other = await buildApp({
+      config: testConfig(),
+      logger: false,
+      hevy: { baseUrl: 'http://hevy.test', fetch: hang, sleep: async () => {}, pauseMs: 0 },
+    });
+    const user = await createUser();
+    const h = bearer((await session(other, user)).access_token);
+    const res = await other.inject({
+      method: 'POST',
+      url: '/fitness/v1/import/hevy',
+      headers: h,
+      payload: { api_key: KEY },
+    });
+    expect(res.statusCode, res.body).toBe(202);
+    await reached;
+    const t0 = Date.now();
+    await other.close();
+    expect(Date.now() - t0).toBeLessThan(5000);
+    const { rows } = await owner.query<{ status: string; error: { code: string } }>(
+      'select status, error from app.fit_import_jobs where id = $1',
+      [res.json<ImportJob>().id],
+    );
+    expect(rows[0]).toMatchObject({ status: 'failed', error: { code: 'interrupted' } });
   });
 });

@@ -15,12 +15,13 @@ import {
   qty,
   text,
   title,
+  toMeters,
   warn,
   type ImportData,
   type SrcWorkout,
 } from './common.js';
 import { notThisFormat } from './hevy.js';
-import { toKg, toMeters } from './strong.js';
+import { toKg } from './strong.js';
 
 const CATEGORIES: Record<string, MuscleGroup> = {
   abs: 'abdominals',
@@ -98,7 +99,7 @@ export function fromFitNotes(csv: string, timeZone: string): ImportData {
     const position = block.sets.length;
     const weight = weightColumn ? toKg(r[weightColumn], weightUnit) : null;
     const reps = int(r.reps, 10_000);
-    const distance = toMeters(r.distance, r['distance unit'] || 'km');
+    const distance = toMeters(data, line, r.distance, r['distance unit'] || 'km');
     const time = parseDuration(r.time ?? '');
     block.sets.push({
       id: importId('fitnotes', 'set', date, exName, position),

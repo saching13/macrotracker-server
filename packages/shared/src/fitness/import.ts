@@ -149,7 +149,10 @@ export const importJob = z
         matched: z.number().int(),
         unmatched: z.number().int(),
         exercises: z.array(importExercise),
-        /** Rows the source had that couldn't be read (a bad date, say), with why; at most 50. */
+        /**
+         * Rows that couldn't be read (a bad date, say), or that a table
+         * wouldn't take and the commit will leave out, with why; at most 50.
+         */
         warnings: z.array(z.string()),
       })
       .nullable(),
@@ -164,6 +167,16 @@ export const importJob = z
          * account already has its own for.
          */
         kept: z.object({ body_measurements: z.number().int(), weights: z.number().int() }),
+        /**
+         * Custom exercises an earlier import made that this commit mapped
+         * elsewhere and nothing uses any more: archived, so the next import
+         * doesn't match them by id.
+         */
+        archived_exercises: z.number().int(),
+        /** Rows the commit left out because their table wouldn't take them, with why; at most 200. */
+        warnings: z.array(z.string()),
+        /** How many more were left out than `warnings` lists. */
+        more_warnings: z.number().int(),
       })
       .nullable(),
     error: z.object({ code: z.string(), message: z.string() }).nullable(),

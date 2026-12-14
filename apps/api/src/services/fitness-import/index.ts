@@ -5,6 +5,7 @@
 import {
   CIRCUMFERENCES,
   fitnessRowSchemas,
+  syncRowSchemas,
   type CsvImportBody,
   type FitnessTable,
   type HevyImportBody,
@@ -18,7 +19,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { withContext, type Db, type Tx } from '../../db/client.js';
 import { fitImportJobs } from '../../db/schema.js';
 import { AppError, conflict } from '../../errors.js';
-import type { DataService } from '../data.js';
+import { importWeightRow, type DataService } from '../data.js';
 import type { FitnessDataService, ImportBatch, ImportNested } from '../fitness-data.js';
 import type { SyncActor } from '../sync.js';
 import {
@@ -26,8 +27,8 @@ import {
   countsOf,
   hasBodyValue,
   importId,
+  MAX_WARNINGS,
   resolve,
-  warn,
   type ImportData,
   type Resolved,
 } from './common.js';
@@ -41,6 +42,9 @@ const JOB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const STALE_MS = 10 * 60 * 1000;
 /** Jobs an account keeps; staging another drops the oldest. */
 const MAX_JOBS = 10;
+
+/** Commit-time warnings a job's result keeps (the rest are counted). */
+const MAX_RESULT_WARNINGS = 200;
 
 /** Batch bounds: each batch is one transaction under the account's sync lock. */
 const BATCH_ROWS = 1000;
@@ -66,6 +70,8 @@ interface Progress {
 }
 
 const notFound = () => new AppError(404, 'import_not_found', 'No such import (they expire after 7 days)');
+const interrupted = (again: string) =>
+  new AppError(503, 'interrupted', `The server shut down while this ran; ${again}`);
 
 export interface ImportServiceOptions {
   defaultTimezone: string;
@@ -77,6 +83,8 @@ export interface ImportServiceOptions {
 export class ImportService {
   private readonly running = new Map<string, Promise<void>>();
   private readonly clock: () => Date;
+  /** Fired on close: Hevy fetches stop at once, commits after the batch they're writing. */
+  private readonly stopping = new AbortController();
 
   constructor(
     private readonly db: Db,
@@ -87,9 +95,19 @@ export class ImportService {
     this.clock = opts.clock ?? (() => new Date());
   }
 
-  /** Resolves once no fetch or commit is running (the app waits for it on close). */
+  /** Resolves once no fetch or commit is running. */
   async idle(): Promise<void> {
     while (this.running.size > 0) await Promise.allSettled([...this.running.values()]);
+  }
+
+  /**
+   * On shutdown: running Hevy fetches abort and commits stop after their
+   * current batch (each job is left `failed`, `interrupted`, and can be
+   * started or committed again); resolves once they have.
+   */
+  async close(): Promise<void> {
+    this.stopping.abort();
+    await this.idle();
   }
 
   private tx<T>(actor: SyncActor, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -107,6 +125,10 @@ export class ImportService {
   async startHevy(actor: SyncActor, body: HevyImportBody, audit: Audit): Promise<ImportJob> {
     const timeZone = body.timezone ?? this.opts.defaultTimezone;
     const row = await this.tx(actor, async (tx) => {
+      // One fetch at a time per account: concurrent starts queue here, and each sees the others' jobs.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`fit_import_fetch:${actor.userId}`}, 0))`,
+      );
       const busy = await tx
         .select({ id: fitImportJobs.id, updatedAt: fitImportJobs.updatedAt })
         .from(fitImportJobs)
@@ -117,11 +139,12 @@ export class ImportService {
       return this.insert(tx, actor, 'hevy', 'fetching', null, null);
     });
     // The key lives only in this closure, for as long as the fetch runs.
-    const client = new HevyClient(body.api_key, this.opts.hevy);
+    const client = new HevyClient(body.api_key, { ...this.opts.hevy, signal: this.stopping.signal });
     this.run(row.id, async () => {
       try {
         let last = 0;
         const dump = await client.fetchAll((step, done, total) => {
+          if (this.stopping.signal.aborted) return;
           const now = Date.now();
           if (now - last < 1000) return;
           last = now;
@@ -220,14 +243,18 @@ export class ImportService {
     mappings: Readonly<Record<string, string | null>>,
   ): Promise<Preview> {
     const matcher = new Matcher(await this.fitness.libraryAll(actor));
-    const { exercises } = resolve(data, matcher, mappings);
+    const resolved = resolve(data, matcher, mappings);
+    const { exercises } = resolved;
     const matched = exercises.filter((x) => x.exercise_id !== null).length;
+    // The rows a commit would leave out show up here already.
+    const left: string[] = [];
+    planBatches(data, resolved, left);
     return {
       counts: countsOf(data),
       matched,
       unmatched: exercises.length - matched,
       exercises,
-      warnings: data.warnings,
+      warnings: [...data.warnings, ...left].slice(0, MAX_WARNINGS),
     };
   }
 
@@ -257,7 +284,15 @@ export class ImportService {
       committed_at: row.committedAt?.toISOString() ?? null,
       preview: (row.preview as Preview | null) ?? null,
       progress: interrupted ? null : ((row.progress as Progress | null) ?? null),
-      result: (row.result as ImportJob['result']) ?? null,
+      // Results saved before a field existed read with its default.
+      result: row.result
+        ? ({
+            archived_exercises: 0,
+            warnings: [],
+            more_warnings: 0,
+            ...(row.result as Partial<NonNullable<ImportJob['result']>>),
+          } as NonNullable<ImportJob['result']>)
+        : null,
       error: interrupted
         ? { code: 'interrupted', message: 'The server restarted while this ran; start it again' }
         : (row.error ?? null),
@@ -361,7 +396,8 @@ export class ImportService {
     const merged = mappings ? await this.merge(actor, row, mappings) : row.mappings;
     const data = row.data as ImportData;
     const resolved = resolve(data, new Matcher(await this.fitness.libraryAll(actor)), merged);
-    const plan = planBatches(data, resolved);
+    const left: string[] = [];
+    const plan = planBatches(data, resolved, left);
     const [started] = await this.tx(actor, (tx) =>
       tx
         .update(fitImportJobs)
@@ -394,9 +430,13 @@ export class ImportService {
         weights: 0,
       };
       const kept = { body_measurements: 0, weights: 0 };
+      let archived = 0;
       try {
         for (const [i, b] of plan.entries()) {
-          if (b.weights) {
+          if (this.stopping.signal.aborted) throw interrupted('commit it again');
+          if (b.archive) {
+            archived += await this.fitness.archiveUnusedImported(actor, b.archive);
+          } else if (b.weights) {
             const r = await this.macro.importWeights(actor, b.weights);
             written.weights += r.written;
             kept.weights += r.kept;
@@ -425,14 +465,27 @@ export class ImportService {
             .update(fitImportJobs)
             .set({
               status: 'committed',
-              result: { written, kept },
+              result: {
+                written,
+                kept,
+                archived_exercises: archived,
+                warnings: left.slice(0, MAX_RESULT_WARNINGS),
+                more_warnings: Math.max(0, left.length - MAX_RESULT_WARNINGS),
+              },
               progress: null,
               committedAt: now,
               updatedAt: now,
             })
             .where(and(eq(fitImportJobs.userId, actor.userId), eq(fitImportJobs.id, id))),
         );
-        await audit('fitness.import.commit', { job: id, source: row.source, written, kept });
+        await audit('fitness.import.commit', {
+          job: id,
+          source: row.source,
+          written,
+          kept,
+          archived_exercises: archived,
+          left_out: left.length,
+        });
       } catch (err) {
         await this.fail(actor, id, err);
         await audit('fitness.import.failed', { job: id, source: row.source, written });
@@ -480,9 +533,11 @@ export class ImportService {
 // ── Commit plan ──
 
 interface PlannedBatch {
-  step: 'exercises' | 'routines' | 'workouts' | 'body' | 'weights';
+  step: 'exercises' | 'routines' | 'workouts' | 'body' | 'weights' | 'archive';
   batch: ImportBatch;
   weights?: { id: string; date: string; weight_kg: number }[];
+  /** Custom exercise ids to archive if nothing uses them any more (`archiveUnusedImported`). */
+  archive?: string[];
 }
 
 const SOURCE_OF: Record<ImportSource, string> = {
@@ -492,17 +547,18 @@ const SOURCE_OF: Record<ImportSource, string> = {
   fitnotes: 'fitnotes',
 };
 
-/** A row the synced table would take, or null (and a warning) if it wouldn't. */
-function valid(data: ImportData, table: FitnessTable, row: Wire, what: string): Wire | null {
-  const parsed = fitnessRowSchemas[table].safeParse(row);
-  if (parsed.success) return row;
-  const issue = parsed.error.issues[0]!;
-  warn(data, `${what}: ${issue.path.join('.')}: ${issue.message}; left out`);
-  return null;
-}
-
-/** The writes an import makes, in batches small enough to hold the sync lock briefly. */
-export function planBatches(data: ImportData, resolved: Resolved): PlannedBatch[] {
+/** The writes an import makes, in batches small enough to hold the sync lock briefly. Rows a table wouldn't take are left out, each with a line in `warnings`. */
+export function planBatches(data: ImportData, resolved: Resolved, warnings: string[] = []): PlannedBatch[] {
+  /** A row the synced table would take, or null (and a warning) if it wouldn't. */
+  const valid = (table: FitnessTable | 'weight_entries', row: Wire, what: string): Wire | null => {
+    const parsed = (
+      table === 'weight_entries' ? syncRowSchemas.weight_entries : fitnessRowSchemas[table]
+    ).safeParse(row);
+    if (parsed.success) return row;
+    const issue = parsed.error.issues[0]!;
+    warnings.push(`${what}: ${issue.path.join('.')}: ${issue.message}; left out`);
+    return null;
+  };
   const source = SOURCE_OF[data.source];
   const ids = new Map(data.exercises.map((x) => [x.key, resolved.target.get(x.key)?.id ?? x.custom_id]));
   const exerciseId = (key: string) => ids.get(key)!;
@@ -538,7 +594,6 @@ export function planBatches(data: ImportData, resolved: Resolved): PlannedBatch[
       continue;
     }
     const row = valid(
-      data,
       'fit_exercises',
       {
         id: x.custom_id,
@@ -573,7 +628,6 @@ export function planBatches(data: ImportData, resolved: Resolved): PlannedBatch[
   // Folders and routines.
   const folders = data.folders.flatMap((f) => {
     const row = valid(
-      data,
       'fit_routine_folders',
       { id: f.id, title: f.title, position: f.position },
       `folder ${f.title}`,
@@ -583,7 +637,6 @@ export function planBatches(data: ImportData, resolved: Resolved): PlannedBatch[
   const routines: ImportNested[] = [];
   for (const r of data.routines) {
     const row = valid(
-      data,
       'fit_routines',
       { id: r.id, folder_id: r.folder_id, title: r.title, notes: r.notes, position: r.position },
       `routine ${r.title}`,
@@ -605,7 +658,6 @@ export function planBatches(data: ImportData, resolved: Resolved): PlannedBatch[
         },
         sets: e.sets.flatMap((x, k) => {
           const set = valid(
-            data,
             'fit_routine_sets',
             { ...x, routine_exercise_id: e.id, position: k, rpe_target: null, rir_target: null },
             `routine ${r.title} set`,
@@ -623,7 +675,6 @@ export function planBatches(data: ImportData, resolved: Resolved): PlannedBatch[
   const workouts: ImportNested[] = [];
   for (const w of data.workouts) {
     const row = valid(
-      data,
       'fit_workouts',
       {
         id: w.id,
@@ -653,7 +704,6 @@ export function planBatches(data: ImportData, resolved: Resolved): PlannedBatch[
         },
         sets: e.sets.flatMap((x, k) => {
           const set = valid(
-            data,
             'fit_workout_sets',
             {
               ...x,
@@ -682,7 +732,7 @@ export function planBatches(data: ImportData, resolved: Resolved): PlannedBatch[
       lean_mass_kg: b.lean_mass_kg,
     };
     for (const c of CIRCUMFERENCES) row[c] = b[c] ?? null;
-    const ok = valid(data, 'fit_body_measurements', row, `body measurement on ${b.date}`);
+    const ok = valid('fit_body_measurements', row, `body measurement on ${b.date}`);
     return ok ? [ok] : [];
   });
   chunk(
@@ -691,13 +741,21 @@ export function planBatches(data: ImportData, resolved: Resolved): PlannedBatch[
     'body',
     (xs) => ({ body: xs }),
   );
-  const weights = data.body.flatMap((b) =>
-    b.weight_kg != null && b.weight_kg > 0
-      ? [{ id: importId(source, 'weight', b.date), date: b.date, weight_kg: b.weight_kg }]
-      : [],
-  );
+  const weights = data.body.flatMap((b) => {
+    if (b.weight_kg == null || b.weight_kg <= 0) return [];
+    const entry = { id: importId(source, 'weight', b.date), date: b.date, weight_kg: b.weight_kg };
+    return valid('weight_entries', importWeightRow(entry), `weight on ${b.date}`) ? [entry] : [];
+  });
   for (let i = 0; i < weights.length; i += BATCH_ROWS) {
     plan.push({ step: 'weights', batch: {}, weights: weights.slice(i, i + BATCH_ROWS) });
   }
+
+  // Last, once workouts and routines point at their new exercises: the
+  // custom exercises earlier imports made for exercises now mapped elsewhere.
+  const archive = data.exercises.flatMap((x) => {
+    const to = resolved.target.get(x.key);
+    return to?.how === 'mapping' && to.id !== x.custom_id ? [x.custom_id] : [];
+  });
+  if (archive.length > 0) plan.push({ step: 'archive', batch: {}, archive });
   return plan;
 }

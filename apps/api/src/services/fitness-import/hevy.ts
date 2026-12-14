@@ -24,6 +24,7 @@ import {
   rir,
   rowIdOr,
   rpe,
+  scaled,
   setType,
   text,
   title,
@@ -45,12 +46,25 @@ export interface HevyOptions {
   /** Tests only: a recorded-fixture server instead of api.hevyapp.com. */
   baseUrl?: string;
   fetch?: typeof fetch;
-  sleep?: (ms: number) => Promise<void>;
+  /** Waits `ms`, or less once `signal` aborts. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /** Milliseconds between requests (plus up to as much again of jitter). Default 200. */
   pauseMs?: number;
+  /** Aborts the reading (the server is shutting down): requests and pauses stop, and it throws `interrupted`. */
+  signal?: AbortSignal;
 }
 
-const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const defaultSleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done, { once: true });
+  });
 
 type Json = Record<string, unknown>;
 
@@ -60,6 +74,8 @@ const keyRejected = () =>
     'hevy_key_rejected',
     'Hevy refused the API key (it needs Hevy Pro; check Settings → Developer)',
   );
+const interrupted = () =>
+  new AppError(503, 'interrupted', 'The server shut down while this ran; start it again');
 const unavailable = (status: number | string) =>
   new AppError(502, 'hevy_unavailable', `Hevy's API didn't answer properly (${status}); try again later`);
 
@@ -67,8 +83,9 @@ const unavailable = (status: number | string) =>
 export class HevyClient {
   private readonly base: string;
   private readonly fetch: typeof fetch;
-  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly sleepFor: (ms: number, signal?: AbortSignal) => Promise<void>;
   private readonly pause: number;
+  private readonly signal: AbortSignal | undefined;
 
   constructor(
     private readonly apiKey: string,
@@ -76,19 +93,33 @@ export class HevyClient {
   ) {
     this.base = (opts.baseUrl ?? HEVY_API_URL).replace(/\/+$/, '');
     this.fetch = opts.fetch ?? fetch;
-    this.sleep = opts.sleep ?? defaultSleep;
+    this.sleepFor = opts.sleep ?? defaultSleep;
     this.pause = opts.pauseMs ?? 200;
+    this.signal = opts.signal;
+  }
+
+  private stopIfAborted(): void {
+    if (this.signal?.aborted) throw interrupted();
+  }
+
+  private async sleep(ms: number): Promise<void> {
+    this.stopIfAborted();
+    await this.sleepFor(ms, this.signal);
+    this.stopIfAborted();
   }
 
   private async get(path: string): Promise<Json> {
     for (let attempt = 1; ; attempt++) {
+      this.stopIfAborted();
+      const timeout = AbortSignal.timeout(30_000);
       let res: Response;
       try {
         res = await this.fetch(`${this.base}${path}`, {
           headers: { 'api-key': this.apiKey, accept: 'application/json' },
-          signal: AbortSignal.timeout(30_000),
+          signal: this.signal ? AbortSignal.any([timeout, this.signal]) : timeout,
         });
       } catch {
+        this.stopIfAborted();
         if (attempt >= MAX_ATTEMPTS) throw unavailable('no response');
         await this.backoff(attempt, null);
         continue;
@@ -103,6 +134,7 @@ export class HevyClient {
       try {
         return (await res.json()) as Json;
       } catch {
+        this.stopIfAborted();
         throw unavailable('not JSON');
       }
     }
@@ -337,7 +369,8 @@ export function fromHevyCsv(csv: string, timeZone: string): ImportData {
     body: [],
     warnings: [],
   };
-  const { header, rows } = csvRecords(csv);
+  // Our export guards text against spreadsheet formulas; reading it back takes the guard off.
+  const { header, rows } = csvRecords(csv, { unescapeFormulas: true });
   for (const need of ['title', 'start_time', 'exercise_title']) {
     if (!header.includes(need)) throw notThisFormat('a Hevy CSV export', need);
   }
@@ -372,6 +405,8 @@ export function fromHevyCsv(csv: string, timeZone: string): ImportData {
       };
       workouts.set(wKey, w);
     }
+    // Our export writes a workout with no exercises as one row without an exercise.
+    if (!r.exercise_title) continue;
     const exName = title(r.exercise_title, 'Exercise');
     const last = lastExercise.get(wKey);
     let block =
@@ -398,19 +433,15 @@ export function fromHevyCsv(csv: string, timeZone: string): ImportData {
       w.exercises.push(block);
       lastExercise.set(wKey, { name: exName, block });
     }
+    // ... and an exercise with no sets as one row without a set.
+    if (SET_COLUMNS.every((c) => !r[c])) continue;
     const index = int(r.set_index, 10_000) ?? block.sets.length;
-    const weight =
-      r.weight_kg !== undefined && r.weight_kg !== ''
-        ? qty(r.weight_kg)
-        : r.weight_lbs
-          ? qty(Number(r.weight_lbs) * LB_KG)
-          : null;
-    const distance =
-      r.distance_km !== undefined && r.distance_km !== ''
-        ? qty(Number(r.distance_km) * 1000)
-        : r.distance_miles
-          ? qty(Number(r.distance_miles) * MI_M)
-          : qty(r.distance_meters);
+    const weight = r.weight_kg ? qty(r.weight_kg) : scaled(r.weight_lbs, LB_KG);
+    const distance = r.distance_km
+      ? scaled(r.distance_km, 1000)
+      : r.distance_miles
+        ? scaled(r.distance_miles, MI_M)
+        : qty(r.distance_meters);
     block.sets.push({
       id: rowIdOr(r.set_id, importId('hevy', 'csv', 'set', block.id, index, block.sets.length)),
       type: setType(r.set_type),
@@ -427,6 +458,23 @@ export function fromHevyCsv(csv: string, timeZone: string): ImportData {
   data.exercises = exercises.finish(data.workouts);
   return data;
 }
+
+/** The columns of a set; a row with none of them is a workout or exercise without sets. */
+const SET_COLUMNS = [
+  'set_id',
+  'set_index',
+  'set_type',
+  'weight_kg',
+  'weight_lbs',
+  'reps',
+  'distance_km',
+  'distance_miles',
+  'distance_meters',
+  'duration_seconds',
+  'rpe',
+  'rir',
+  'custom_metric',
+] as const;
 
 export const notThisFormat = (what: string, column: string) =>
   new AppError(422, 'unrecognized_csv', `This doesn't look like ${what}: there's no "${column}" column`);
