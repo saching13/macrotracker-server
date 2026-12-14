@@ -22,3 +22,14 @@ describe('distance conversions', () => {
     expect([units.distanceLabel('km'), units.distanceLabel('mi')]).toEqual(['km', 'mi']);
   });
 });
+
+describe('body measurement lengths', () => {
+  it('cm ↔ inches by the length unit, cm by default', () => {
+    expect(units.cmToLengthUnit(2.54, 'in')).toBe(1);
+    expect(units.cmToLengthUnit(81.5, 'cm')).toBe(81.5);
+    expect(units.lengthUnitToCm(32, 'in')).toBeCloseTo(81.28, 10);
+    expect(units.lengthUnitToCm(40, 'anything')).toBe(40);
+    expect(units.cmToLengthUnit(units.lengthUnitToCm(15.75, 'in'), 'in')).toBeCloseTo(15.75, 10);
+    expect([units.lengthUnitLabel('cm'), units.lengthUnitLabel('in')]).toEqual(['cm', 'in']);
+  });
+});

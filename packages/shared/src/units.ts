@@ -107,3 +107,9 @@ export const metersToDisplayDistance = (m: number, unit: string) =>
 export const displayDistanceToMeters = (value: number, unit: string) =>
   unit === 'mi' ? milesToMeters(value) : kmToMeters(value);
 export const distanceLabel = (unit: string) => (unit === 'mi' ? 'mi' : 'km');
+
+// Body measurements (fitness): stored in cm; shown in the user's length unit
+// (fit_settings.unit_length, 'cm' | 'in').
+export const cmToLengthUnit = (cm: number, unit: string) => (unit === 'in' ? cm / CM_PER_INCH : cm);
+export const lengthUnitToCm = (value: number, unit: string) => (unit === 'in' ? value * CM_PER_INCH : value);
+export const lengthUnitLabel = (unit: string) => (unit === 'in' ? 'in' : 'cm');
