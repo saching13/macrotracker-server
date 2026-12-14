@@ -1,9 +1,5 @@
-import { Placeholder } from '../../src/placeholder';
+import { ProgressScreen } from '../../src/stats/ui/progress-screen';
 
 export default function Progress() {
-  return (
-    <Placeholder title="Progress" comingIn="M4">
-      Statistics, records and the body graph, computed on the phone.
-    </Placeholder>
-  );
+  return <ProgressScreen />;
 }
