@@ -18,7 +18,8 @@ export interface HistoryData {
 /** The history's derived data, worked out again only when the history or library changes. */
 export function useHistory(snap: LiveSnapshot | null): HistoryData | null {
   const history = snap?.history;
-  const library = snap?.library;
+  // Archived exercises too: their past sets still count as the server counts them.
+  const library = snap?.exercises;
   const schedule = snap?.schedule ?? null;
   const today = localDateOf(Date.now());
   return useMemo(() => {
