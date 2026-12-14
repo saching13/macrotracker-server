@@ -411,4 +411,28 @@ export class SqliteStore implements LocalStore {
     const t = tableOf(table);
     return this.db.select().from(t).orderBy(asc(t.id)).all() as WireRow[];
   }
+
+  /**
+   * When each row of a table last changed, by id (server-clock ISO time): its
+   * pending edit's stamp, else the version last received. Rows with neither
+   * (none in practice) are left out. Readers that take "the most recently
+   * changed row" (a date's body measurement, the active schedule) use it, as
+   * the server does with its `changed_at`.
+   */
+  async changedAt(table: FitnessTable): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    const revs = this.db
+      .select({ id: sync_row_revs.row_id, at: sync_row_revs.changed_at })
+      .from(sync_row_revs)
+      .where(eq(sync_row_revs.tbl, table))
+      .all();
+    for (const r of revs) if (r.at) out.set(r.id, r.at);
+    const pending = this.db
+      .select({ id: sync_outbox.row_id, at: sync_outbox.changed_at })
+      .from(sync_outbox)
+      .where(eq(sync_outbox.tbl, table))
+      .all();
+    for (const r of pending) out.set(r.id, r.at);
+    return out;
+  }
 }

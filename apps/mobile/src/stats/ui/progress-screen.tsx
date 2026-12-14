@@ -7,6 +7,7 @@ import { useTheme } from '../../theme';
 import { Card, Orb, Screen, SectionHeader } from '../../ui';
 import { localDateOf } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
+import { moduleOn } from '../../workout/types';
 import { useNow } from '../../workout/ui/use-now';
 import { overview, recovery, trainedDays, trend } from '../compute';
 import { useStatsData } from '../use-stats';
@@ -145,6 +146,17 @@ export function ProgressScreen() {
           onPress={() => router.push('/statistics')}
         />
         <Divider />
+        {snap && moduleOn(snap.prefs, 'body') ? (
+          <>
+            <LinkRow
+              icon="body-outline"
+              title="Measures"
+              detail="Body fat, lean mass, circumferences"
+              onPress={() => router.push('/measures')}
+            />
+            <Divider />
+          </>
+        ) : null}
         <LinkRow
           icon="calendar-outline"
           title="Monthly report"

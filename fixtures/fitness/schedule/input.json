@@ -181,6 +181,20 @@
         { "local_date": "2026-12-08", "routine_id": "B" }
       ],
       "moves": [{ "from_date": "2026-12-13", "to_date": "2026-12-14" }]
+    },
+    {
+      "name": "rotation: overdue since Monday, moved on Wednesday to Friday (keyed by its due day)",
+      "schedule": "rotation",
+      "today": "2026-12-09",
+      "workouts": [{ "local_date": "2026-12-06", "routine_id": "A" }],
+      "moves": [{ "from_date": "2026-12-07", "to_date": "2026-12-11" }]
+    },
+    {
+      "name": "rotation: that move still holds on Thursday",
+      "schedule": "rotation",
+      "today": "2026-12-10",
+      "workouts": [{ "local_date": "2026-12-06", "routine_id": "A" }],
+      "moves": [{ "from_date": "2026-12-07", "to_date": "2026-12-11" }]
     }
   ]
 }

@@ -62,7 +62,16 @@ export function RoutinesScreen() {
         {
           label: 'Start workout',
           disabled: !!snap.session,
-          onPress: () => void live.startRoutine(routineMenu.id).then(() => router.navigate('/workout')),
+          onPress: () => {
+            setError(null);
+            live
+              .startRoutine(routineMenu.id)
+              .then((started) => {
+                if (started) router.navigate('/workout');
+                else setError(live.getSnapshot().error ?? 'Couldn’t start the workout.');
+              })
+              .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+          },
         },
         { label: 'Edit', onPress: () => open(routineMenu.id) },
         {
@@ -238,16 +247,22 @@ export function RoutinesScreen() {
           {snap.schedule ? (
             <>
               <Body>{snap.schedule.mode === 'weekly' ? 'Weekly' : 'Rotation'}</Body>
-              {describeSchedule(snap.schedule, routines).map((line) => (
-                <Body key={line} secondary>
+              {describeSchedule(snap.schedule, routines).map((line, i) => (
+                <Body key={`${i}-${line}`} secondary>
                   {line}
                 </Body>
               ))}
             </>
           ) : (
-            <Body secondary>No schedule yet.</Body>
+            <Body secondary>No schedule in use.</Body>
           )}
-          <Body secondary>Planning a weekly schedule or a rotation comes with the next update.</Body>
+          <View style={{ marginTop: space.s }}>
+            <Button
+              title={snap.schedule ? 'Edit schedule' : 'Plan a schedule'}
+              tone="tonal"
+              onPress={() => router.push('/schedule')}
+            />
+          </View>
         </View>
       </Card>
 

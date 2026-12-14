@@ -10,6 +10,7 @@ import { Body, Button } from '../../ui';
 import { SET_TYPE_NAME } from '../../workout/fields';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
+import { pickable } from '../../workout/types';
 import { ExercisePicker } from '../../workout/ui/exercise-picker';
 import { type PendingEdits, ScreenEdits, flushEdits } from '../../workout/ui/number-cell';
 import { ActionSheet, type SheetAction } from '../../workout/ui/sheet';
@@ -354,7 +355,7 @@ function Editor({
                 ? 'Backup exercise'
                 : 'Add exercise'
           }
-          library={snap.library}
+          library={pickable(snap.library, snap.prefs)}
           catalogMissing={snap.catalogVersion === null}
           onClose={() => setPicker(null)}
           onCreate={(e) => live.createCustomExercise(e)}

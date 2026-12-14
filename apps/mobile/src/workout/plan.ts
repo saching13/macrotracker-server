@@ -1,27 +1,33 @@
-import type { LoggedWorkout } from '@macrotracker/shared';
+import {
+  type LoggedWorkout,
+  ROUTINE_TARGET_REASON,
+  type SetType,
+  progressionTargets,
+} from '@macrotracker/shared';
 import type { LocalWrite } from '../sync/types';
 import { byPosition, emptySet, newWorkoutRow } from './session';
-import type {
-  LibraryExercise,
-  OpContext,
-  Prefs,
-  RoutineExerciseRow,
-  RoutineRow,
-  RoutineSetRow,
-  Session,
-  WorkoutExerciseRow,
-  WorkoutSetRow,
+import {
+  type LibraryExercise,
+  type OpContext,
+  type Prefs,
+  type RoutineExerciseRow,
+  type RoutineRow,
+  type RoutineSetRow,
+  type Session,
+  type WorkoutExerciseRow,
+  type WorkoutSetRow,
+  moduleOn,
 } from './types';
 
 /*
  * Starting a workout from a routine: its exercises and sets become the
  * session's rows, each set with a target and the reason for it.
  *
- * The targets come from a TargetFn. Until the progression engine
- * (packages/shared/src/fitness/progression.ts, server phase F5) exists, it's
- * `routineTargets`: the routine's own weights and reps. The engine plugs in
- * here with the same inputs (the exercise's history, the user's units and
- * rounding step) and nothing else changes.
+ * The targets come from a TargetFn: the progression engine
+ * (packages/shared/src/fitness/progression.ts, the same function the
+ * server's `routines/:id/start` and MCP use) over the local history, in the
+ * user's unit and rounding step. With the `progression` module switched off
+ * they're the routine's own weights and reps (`routineTargets`).
  */
 
 export interface SetTarget {
@@ -35,15 +41,31 @@ export interface TargetInput {
   /** In position order. */
   routineSets: readonly RoutineSetRow[];
   exercise: LibraryExercise | undefined;
-  /** Every local workout (finished ones are the history). */
+  /** Every local workout (finished ones are the history), sets with the targets they were planned with. */
   history: readonly LoggedWorkout[];
   prefs: Prefs;
+  /** The session being planned: only workouts that started before it count. */
+  before?: { id: string; started_at: string };
 }
 
 /** One target per routine set, in the same order. */
 export type TargetFn = (input: TargetInput) => SetTarget[];
 
-export const ROUTINE_TARGET_REASON = 'Routine target';
+export { ROUTINE_TARGET_REASON };
+
+/** The progression engine as a TargetFn (no target duration column: the reason says it). */
+export const progressionTargetFn: TargetFn = ({ routineExercise, routineSets, history, prefs, before }) =>
+  progressionTargets({
+    routineExercise,
+    routineSets,
+    history,
+    prefs: { unit: prefs.unit, step: prefs.step },
+    ...(before ? { before } : {}),
+  }).map((t) => ({ weight_kg: t.weight_kg, reps: t.reps, reason: t.reason }));
+
+/** The targets the settings ask for: the engine, or the routine's own with progression off. */
+export const defaultTargets = (prefs: Pick<Prefs, 'modules'>): TargetFn =>
+  moduleOn(prefs, 'progression') ? progressionTargetFn : routineTargets;
 
 /**
  * The title of an exercise the library doesn't know yet (a catalog exercise
@@ -82,20 +104,26 @@ export interface RoutinePlanInput {
   startedAt: number;
   localDate: string;
   targets?: TargetFn;
+  /** The schedule slot this session fills (`fit_workouts.schedule_slot`, stored as text). */
+  scheduleSlot?: number | null;
 }
 
 export function startFromRoutine(
   input: RoutinePlanInput,
   ctx: OpContext,
 ): { session: Session; writes: LocalWrite[] } {
-  const targets = input.targets ?? routineTargets;
-  const workout = newWorkoutRow({
-    id: ctx.uuid(),
-    title: input.routine.title,
-    startedAt: input.startedAt,
-    localDate: input.localDate,
-    routineId: input.routine.id,
-  });
+  const targets = input.targets ?? defaultTargets(input.prefs);
+  const workout = {
+    ...newWorkoutRow({
+      id: ctx.uuid(),
+      title: input.routine.title,
+      startedAt: input.startedAt,
+      localDate: input.localDate,
+      routineId: input.routine.id,
+    }),
+    schedule_slot: input.scheduleSlot == null ? null : String(input.scheduleSlot),
+  };
+  const before = { id: workout.id, started_at: workout.started_at };
   const exercises: WorkoutExerciseRow[] = [];
   const sets: WorkoutSetRow[] = [];
   const mine = byPosition(input.routineExercises.filter((e) => e.routine_id === input.routine.id));
@@ -119,6 +147,7 @@ export function startFromRoutine(
       exercise: lib,
       history: input.history,
       prefs: input.prefs,
+      before,
     });
     rs.forEach((r, j) => {
       const target = t[j];
@@ -141,6 +170,45 @@ export function startFromRoutine(
     ...sets.map((row): LocalWrite => ({ table: 'fit_workout_sets', op: 'upsert', row: { ...row } })),
   ];
   return { session: { workout, exercises, sets }, writes };
+}
+
+/** One exercise of a routine's next session, each set with its target. */
+export interface PlannedExercise {
+  exerciseId: string;
+  title: string;
+  sets: (SetTarget & { type: SetType })[];
+}
+
+/**
+ * The routine's next session as its targets stand now (the finish summary's
+ * "Next time"): the same targets Start would give, from every finished
+ * workout in `history`.
+ */
+export function routinePlan(
+  input: Omit<RoutinePlanInput, 'startedAt' | 'localDate' | 'scheduleSlot'>,
+): PlannedExercise[] {
+  const targets = input.targets ?? defaultTargets(input.prefs);
+  return byPosition(input.routineExercises.filter((e) => e.routine_id === input.routine.id)).map((re) => {
+    const lib = input.library.get(re.exercise_id);
+    const rs = byPosition(input.routineSets.filter((s) => s.routine_exercise_id === re.id));
+    const t = targets({
+      routineExercise: re,
+      routineSets: rs,
+      exercise: lib,
+      history: input.history,
+      prefs: input.prefs,
+    });
+    return {
+      exerciseId: re.exercise_id,
+      title: lib?.title ?? loggedTitle(input.history, re.exercise_id) ?? PLACEHOLDER_TITLE,
+      sets: rs.map((r, j) => ({
+        type: r.type,
+        weight_kg: t[j]?.weight_kg ?? null,
+        reps: t[j]?.reps ?? null,
+        reason: t[j]?.reason ?? null,
+      })),
+    };
+  });
 }
 
 /**

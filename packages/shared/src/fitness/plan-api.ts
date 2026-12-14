@@ -111,6 +111,8 @@ export const scheduledSession = z
     routine_title: z.string(),
     /** The day it was planned for, when a move put it on `date`. */
     moved_from: z.iso.date().nullable(),
+    /** The day the plan had it due, before moves and before an overdue session is brought to today. Key `schedule/moves` by this `from_date`. */
+    due: z.iso.date().optional(),
   })
   .meta({ id: 'FitScheduledSession' });
 export type ScheduledSessionOut = z.infer<typeof scheduledSession>;

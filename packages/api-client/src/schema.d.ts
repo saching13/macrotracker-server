@@ -8758,6 +8758,8 @@ export interface components {
             routine_id: string;
             routine_title: string;
             moved_from: string | null;
+            /** Format: date */
+            due?: string;
         };
         /** @description Looks 28 days ahead. */
         FitScheduleNextInput: {
@@ -10263,6 +10265,8 @@ export interface components {
             routine_id: string;
             routine_title: string;
             moved_from: string | null;
+            /** Format: date */
+            due?: string;
         };
         /** @description Looks 28 days ahead. */
         FitScheduleNext: {

@@ -277,6 +277,7 @@ describe('fitness schedule', () => {
       routine_id: pull,
       routine_title: 'Pull',
       moved_from: null,
+      due: '2026-12-10',
     });
 
     const moveId = randomUUID();
@@ -286,7 +287,11 @@ describe('fitness schedule', () => {
       to_date: '2026-12-11',
     });
     expect(move.statusCode, move.body).toBe(201);
-    expect(await next('2026-12-08')).toMatchObject({ date: '2026-12-11', moved_from: '2026-12-10' });
+    expect(await next('2026-12-08')).toMatchObject({
+      date: '2026-12-11',
+      moved_from: '2026-12-10',
+      due: '2026-12-10',
+    });
     // The same id again replaces that move.
     const moved = await call(headers, 'POST', '/schedule/moves', {
       id: moveId,

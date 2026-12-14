@@ -55,6 +55,9 @@ export function toLogged(
         distance_m: s.distance_m,
         rpe: s.rpe,
         rir: s.rir,
+        // What it was planned with: the progression engine judges a session against these.
+        target_weight_kg: s.target_weight_kg,
+        target_reps: s.target_reps,
       })),
     })),
   };
