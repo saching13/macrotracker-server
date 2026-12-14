@@ -86,7 +86,7 @@ service (`make mobile-dev`).
 - **Fitness units:** stored metric (`weight_kg`, `distance_m`, `duration_s`, `*_cm`). Weights are totals as entered (no
   per-hand or per-side doubling). Conversions go through `units.ts` (mass units are `kg` / `lb`, as there). Stats
   bucket by the workout's `local_date`, never UTC; `started_at` / `ended_at` are for duration and recovery.
-- **Progress photos never reach logs or MCP**, and EXIF is always stripped on upload.
+- **Progress photos never reach logs or MCP**, and EXIF is always stripped by the client before upload: the server never changes the bytes (the row's `blob_sha256` must match the file) and refuses an image that still carries metadata (`stripPhotoMetadata` in `packages/shared/src/fitness/photo.ts`). Photo routes are password-session only.
 - Free and self-hostable only: no paid services, no SMTP requirement.
 
 ## Testing
