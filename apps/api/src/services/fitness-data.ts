@@ -42,6 +42,7 @@ import {
 } from '@macrotracker/shared';
 import {
   and,
+  arrayOverlaps,
   asc,
   count,
   desc,
@@ -52,6 +53,7 @@ import {
   lte,
   ne,
   notInArray,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -1266,6 +1268,244 @@ export class FitnessDataService {
     });
   }
 
+  // ── Imports ──
+
+  /** The whole library (catalog and the account's own, archived included), for import matching. */
+  async libraryAll(actor: SyncActor): Promise<FitExercise[]> {
+    return [...(await this.read(actor, (tx) => this.library(tx, actor.userId))).values()];
+  }
+
+  /**
+   * One batch of an import, in one transaction under the account's sync lock
+   * (the importer keeps batches small, so the lock is held briefly). Rows
+   * are full synced rows whose ids the import derived, so writing a batch
+   * again adds nothing: routines and workouts replace their children
+   * (children they no longer list are deleted), custom exercises are added
+   * only when missing (the account's edits to one stay), aliases are added
+   * once, and a body measurement stays out of a date that already has one of
+   * the account's own.
+   */
+  async importBatch(actor: SyncActor, batch: ImportBatch): Promise<ImportBatchResult> {
+    const userId = actor.userId;
+    const { byId: catalog } = await this.catalog.get(userId);
+    return this.write(actor, async (tx) => {
+      const out: Write[] = [];
+      const result: ImportBatchResult = {
+        exercises: 0,
+        aliases: 0,
+        folders: 0,
+        routines: 0,
+        workouts: 0,
+        body: 0,
+        kept_body: 0,
+      };
+
+      const exerciseIds = [
+        ...new Set([
+          ...(batch.exercises ?? []).map((x) => String(x.id)),
+          ...(batch.aliases ?? []).map((a) => a.id),
+        ]),
+      ];
+      const existing = new Map(
+        exerciseIds.length === 0
+          ? []
+          : (
+              await tx
+                .select()
+                .from(s.fitExercises)
+                .where(and(live(s.fitExercises, userId), inArray(s.fitExercises.id, exerciseIds)))
+            ).map((r) => [r.id, r]),
+      );
+      for (const x of batch.exercises ?? []) {
+        const had = existing.get(String(x.id));
+        if (catalog.has(String(x.id))) continue;
+        if (had) {
+          // The import wants it again (no longer mapped away, say): it comes back, edits kept.
+          if (had.archived) {
+            out.push(upsert('fit_exercises', { ...wire('fit_exercises', had), archived: false }, 'update'));
+            existing.set(had.id, { ...had, archived: false });
+            result.exercises++;
+          }
+          continue;
+        }
+        out.push(upsert('fit_exercises', x));
+        result.exercises++;
+      }
+      const wanted = new Map<string, string[]>();
+      for (const a of batch.aliases ?? []) wanted.set(a.id, [...(wanted.get(a.id) ?? []), a.alias]);
+      for (const [id, aliases] of wanted) {
+        const cat = catalog.get(id) ?? null;
+        const row = existing.get(id) ?? null;
+        if (!cat && !row) continue;
+        const own = row?.aliases ?? [];
+        const known = new Set([...(cat?.aliases ?? []), ...own, cat?.title ?? row!.title].map(normalize));
+        const added: string[] = [];
+        for (const a of aliases) {
+          if (known.has(normalize(a))) continue;
+          known.add(normalize(a));
+          added.push(a);
+        }
+        if (added.length === 0 || own.length + added.length > MAX_OWN_ALIASES) continue;
+        const base: Wire = row
+          ? wire('fit_exercises', row)
+          : { id, notes: null, pinned_note: null, warmup_scheme: null, source: 'custom', archived: false };
+        const next: Wire = { ...base, aliases: [...own, ...added] };
+        if (cat) {
+          Object.assign(next, {
+            title: cat.title,
+            type: cat.type,
+            equipment: cat.equipment,
+            primary_muscle: cat.primary_muscle,
+            secondary_muscles: cat.secondary_muscles,
+            catalog_id: id,
+          });
+        }
+        out.push(upsert('fit_exercises', next, row ? 'update' : 'insert'));
+        result.aliases += added.length;
+      }
+
+      for (const f of batch.folders ?? []) {
+        out.push(upsert('fit_routine_folders', f));
+        result.folders++;
+      }
+
+      const routines = batch.routines ?? [];
+      if (routines.length > 0) {
+        const oldEx = await tx
+          .select({ id: s.fitRoutineExercises.id })
+          .from(s.fitRoutineExercises)
+          .where(
+            and(
+              live(s.fitRoutineExercises, userId),
+              inArray(
+                s.fitRoutineExercises.routineId,
+                routines.map((r) => String(r.row.id)),
+              ),
+            ),
+          );
+        const oldSets =
+          oldEx.length === 0
+            ? []
+            : await tx
+                .select({ id: s.fitRoutineSets.id })
+                .from(s.fitRoutineSets)
+                .where(
+                  and(
+                    live(s.fitRoutineSets, userId),
+                    inArray(
+                      s.fitRoutineSets.routineExerciseId,
+                      oldEx.map((e) => e.id),
+                    ),
+                  ),
+                );
+        out.push(
+          ...nestedWrites(routines, oldEx, oldSets, [
+            'fit_routines',
+            'fit_routine_exercises',
+            'fit_routine_sets',
+          ]),
+        );
+        result.routines += routines.length;
+      }
+
+      const workouts = batch.workouts ?? [];
+      if (workouts.length > 0) {
+        const old = await this.children(
+          tx,
+          userId,
+          workouts.map((w) => String(w.row.id)),
+        );
+        out.push(
+          ...nestedWrites(workouts, old.exercises, old.sets, [
+            'fit_workouts',
+            'fit_workout_exercises',
+            'fit_workout_sets',
+          ]),
+        );
+        result.workouts += workouts.length;
+      }
+
+      const body = batch.body ?? [];
+      if (body.length > 0) {
+        const b = s.fitBodyMeasurements;
+        const rows = await tx
+          .select({ id: b.id, date: b.date })
+          .from(b)
+          .where(
+            and(
+              live(b, userId),
+              inArray(
+                b.date,
+                body.map((x) => String(x.date)),
+              ),
+            ),
+          );
+        for (const x of body) {
+          if (rows.some((r) => r.date === x.date && r.id !== x.id)) {
+            result.kept_body++;
+            continue;
+          }
+          out.push(upsert('fit_body_measurements', x));
+          result.body++;
+        }
+      }
+      return { writes: out, result };
+    });
+  }
+
+  /**
+   * After an import mapped its exercises elsewhere: archives the custom
+   * exercises an earlier import made for them (`source` other than `custom`)
+   * that no live workout or routine uses any more, so the next import
+   * doesn't match them by id. Returns how many it archived.
+   */
+  async archiveUnusedImported(actor: SyncActor, ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const userId = actor.userId;
+    const { byId: catalog } = await this.catalog.get(userId);
+    return this.write(actor, async (tx) => {
+      const rows = (
+        await tx
+          .select()
+          .from(s.fitExercises)
+          .where(and(live(s.fitExercises, userId), inArray(s.fitExercises.id, ids)))
+      ).filter((r) => !catalog.has(r.id) && !r.archived && r.source !== 'custom');
+      if (rows.length === 0) return { writes: [], result: 0 };
+      const candidates = rows.map((r) => r.id);
+      const we = s.fitWorkoutExercises;
+      const re = s.fitRoutineExercises;
+      const used = new Set<string>();
+      for (const r of await tx
+        .select({ a: we.exerciseId, b: we.substitutedFor })
+        .from(we)
+        .where(
+          and(
+            live(we, userId),
+            or(inArray(we.exerciseId, candidates), inArray(we.substitutedFor, candidates)),
+          ),
+        )) {
+        used.add(r.a);
+        if (r.b) used.add(r.b);
+      }
+      for (const r of await tx
+        .select({ a: re.exerciseId, alternates: re.alternates })
+        .from(re)
+        .where(
+          and(
+            live(re, userId),
+            or(inArray(re.exerciseId, candidates), arrayOverlaps(re.alternates, candidates)),
+          ),
+        )) {
+        used.add(r.a);
+        for (const a of r.alternates) used.add(a);
+      }
+      const writes = rows
+        .filter((r) => !used.has(r.id))
+        .map((r) => upsert('fit_exercises', { ...wire('fit_exercises', r), archived: true }, 'update'));
+      return { writes, result: writes.length };
+    });
+  }
+
   // ── Body measurements ──
   //
   // One per date over REST. Sync can't promise that (two offline phones may
@@ -1385,6 +1625,60 @@ function catalogFieldChanged(cat: CatalogExercise, b: UpdateExerciseBody): strin
     return 'secondary_muscles';
   }
   return null;
+}
+
+export interface ImportNested {
+  row: Wire;
+  exercises: { row: Wire; sets: Wire[] }[];
+}
+
+/** One import batch: full synced rows, with the ids the import derived. */
+export interface ImportBatch {
+  /** New custom exercises; one the account already has (live) is left as it is. */
+  exercises?: Wire[];
+  /** Names to add to library exercises (a catalog one gets the account's override). */
+  aliases?: { id: string; alias: string }[];
+  folders?: Wire[];
+  routines?: ImportNested[];
+  workouts?: ImportNested[];
+  body?: Wire[];
+}
+
+export interface ImportBatchResult {
+  exercises: number;
+  aliases: number;
+  folders: number;
+  routines: number;
+  workouts: number;
+  body: number;
+  /** Body measurements not written: the date already has one of the account's own. */
+  kept_body: number;
+}
+
+/** Upserts parents and their children, and deletes the parents' old children they no longer list. */
+function nestedWrites(
+  parents: ImportNested[],
+  oldExercises: { id: string }[],
+  oldSets: { id: string }[],
+  [parentTable, exerciseTable, setTable]: [FitnessTable, FitnessTable, FitnessTable],
+): Write[] {
+  const out: Write[] = [];
+  const keepEx = new Set<string>();
+  const keepSets = new Set<string>();
+  for (const p of parents) {
+    out.push(upsert(parentTable, p.row));
+    for (const e of p.exercises) {
+      keepEx.add(String(e.row.id));
+      out.push(upsert(exerciseTable, e.row));
+      for (const x of e.sets) {
+        keepSets.add(String(x.id));
+        out.push(upsert(setTable, x));
+      }
+    }
+  }
+  for (const x of oldSets) if (!keepSets.has(x.id)) out.push(remove(setTable, x.id));
+  for (const e of oldExercises) if (!keepEx.has(e.id)) out.push(remove(exerciseTable, e.id));
+  return out;
 }
 
 /** The fields a PATCH body gives (undefined means "leave it"; null clears). */

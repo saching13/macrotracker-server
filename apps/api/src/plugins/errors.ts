@@ -52,7 +52,7 @@ export function registerErrorHandling(app: FastifyInstance, bodyLimit: number): 
     if (error.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
       return send(reply, req, 413, 'body_too_large', 'The request body is too large', {
         declared_bytes: Number(req.headers['content-length']) || null,
-        limit_bytes: bodyLimit,
+        limit_bytes: req.routeOptions.bodyLimit ?? bodyLimit,
       });
     }
     if (error.statusCode === 429) {

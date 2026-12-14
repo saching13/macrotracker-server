@@ -81,6 +81,16 @@ function termsMatch(q: string, ...cols: PgColumn[]): SQL | undefined {
  * tables (live rows only); every write goes through `SyncService.write`, so
  * it takes a rev and reaches the phones like any other change.
  */
+/** The weight_entries row an imported weigh-in becomes (the importer validates it before writing). */
+export const importWeightRow = (e: { id: string; date: string; weight_kg: number }) => ({
+  id: e.id,
+  local_date: e.date,
+  weight_kg: e.weight_kg,
+  source: 'manual',
+  health_uuid: null,
+  created_at: `${e.date}T12:00:00.000Z`,
+});
+
 export class DataService {
   private readonly sync: SyncService;
 
@@ -580,6 +590,44 @@ export class DataService {
       },
     ]);
     return { id, date, weight_kg: weightKg, source: 'manual' };
+  }
+
+  /**
+   * Weigh-ins from a fitness import (Hevy's body weights), by ids the import
+   * derived, so importing again rewrites the same entries. The diary is the
+   * one source of truth for weight: a date that already has a weigh-in of
+   * the account's own keeps it, and the import's is left out.
+   */
+  async importWeights(
+    actor: SyncActor,
+    entries: { id: string; date: string; weight_kg: number }[],
+  ): Promise<{ written: number; kept: number }> {
+    if (entries.length === 0) return { written: 0, kept: 0 };
+    return this.sync.writeWith(actor, async (tx) => {
+      const w = s.weightEntries;
+      const have = await tx
+        .select({ id: w.id, date: w.localDate })
+        .from(w)
+        .where(
+          and(
+            live(w, actor.userId),
+            inArray(
+              w.localDate,
+              entries.map((e) => e.date),
+            ),
+          ),
+        );
+      const writes: ServerWrite[] = [];
+      let kept = 0;
+      for (const e of entries) {
+        if (have.some((h) => h.date === e.date && h.id !== e.id)) {
+          kept++;
+          continue;
+        }
+        writes.push({ table: 'weight_entries', id: e.id, op: 'insert', row: importWeightRow(e) });
+      }
+      return { writes, result: { written: writes.length, kept } };
+    });
   }
 
   async deleteWeight(actor: SyncActor, id: string): Promise<void> {

@@ -29,6 +29,7 @@ import { oauthRoutes } from './routes/oauth.js';
 import { syncRoutes } from './routes/sync.js';
 import { webRoutes } from './routes/web.js';
 import { systemRoutes } from './routes/system.js';
+import type { HevyOptions } from './services/fitness-import/hevy.js';
 import { GoTrue } from './services/gotrue.js';
 import { FITNESS_DOMAIN, SYNC_DOMAINS } from './services/sync.js';
 import { version } from './version.js';
@@ -52,6 +53,10 @@ export interface BuildOptions {
   gotrue?: GoTrue;
   jwks?: JWTVerifyGetKey;
   logger?: boolean;
+  /** Tests: where log lines go (at config.LOG_LEVEL), to check what reaches the log. */
+  logStream?: { write(line: string): void };
+  /** Tests only: a recorded-fixture Hevy instead of api.hevyapp.com. */
+  hevy?: HevyOptions;
 }
 
 const REQUEST_ID = /^[A-Za-z0-9._:-]{8,64}$/;
@@ -65,7 +70,11 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         : {
             level: config.LOG_LEVEL,
             redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
-            ...(config.NODE_ENV === 'development' ? { transport: { target: 'pino-pretty' } } : {}),
+            ...(opts.logStream
+              ? { stream: opts.logStream }
+              : config.NODE_ENV === 'development'
+                ? { transport: { target: 'pino-pretty' } }
+                : {}),
           },
     // Clients may send their own id so app and server logs line up; anything
     // odd-looking is replaced rather than echoed.
@@ -164,7 +173,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   }
   await app.register(dataRoutes, { prefix: '/macro/v1' });
   await app.register(libraryRoutes, { prefix: '/macro/v1/library' });
-  if (config.FITNESS_ENABLED) await app.register(fitnessRoutes, { prefix: '/fitness/v1' });
+  if (config.FITNESS_ENABLED) {
+    await app.register(fitnessRoutes, { prefix: '/fitness/v1', ...(opts.hevy ? { hevy: opts.hevy } : {}) });
+  }
   await app.register(mcpRoutes, { config });
   await app.register(oauthRoutes, { config });
   await app.register(pageRoutes);

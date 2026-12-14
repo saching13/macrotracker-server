@@ -10,3 +10,4 @@ export * from './analytics.js';
 export * from './strength.js';
 export * from './stats-api.js';
 export * from './warmup.js';
+export * from './import.js';

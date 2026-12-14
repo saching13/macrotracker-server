@@ -31,6 +31,8 @@ async function as<T>(
 
 const pgTable = (t: SyncTable) => (t === 'app_meta' ? 'user_meta' : t);
 const SYNCED = [...SYNC_TABLES.map(pgTable), ...FITNESS_TABLES, 'sync_state', 'sync_receipts'];
+/** User-data tables that aren't synced. */
+const OWN = ['fit_import_jobs'];
 
 /** jsonb columns: node-pg would send JS arrays as Postgres arrays. */
 const JSONB = new Set(['warmup_scheme', 'progression', 'slots', 'modules']);
@@ -68,19 +70,23 @@ beforeAll(async () => {
       "insert into app.sync_receipts (user_id, change_id, result) values ($1, gen_random_uuid(), 'applied')",
       [u.id],
     );
+    await owner.query(
+      "insert into app.fit_import_jobs (user_id, source, status, expires_at) values ($1, 'strong', 'ready', now() + interval '1 day')",
+      [u.id],
+    );
   }
 });
 
 describe('row-level security for mt_api', () => {
   it('shows nothing without a user context', async () => {
-    for (const table of ['app_users', 'devices', 'api_tokens', 'audit_events', ...SYNCED]) {
+    for (const table of ['app_users', 'devices', 'api_tokens', 'audit_events', ...SYNCED, ...OWN]) {
       const { rowCount } = await as(null, (c) => c.query(`select 1 from app.${table}`));
       expect(rowCount, table).toBe(0);
     }
   });
 
   it('shows a user only their own rows, even with no WHERE clause', async () => {
-    for (const table of ['app_users', 'devices', 'api_tokens', ...SYNCED]) {
+    for (const table of ['app_users', 'devices', 'api_tokens', ...SYNCED, ...OWN]) {
       const { rows } = await as(a.id, (c) =>
         c.query<{ user_id: string }>(`select user_id from app.${table}`),
       );
@@ -105,7 +111,7 @@ describe('row-level security for mt_api', () => {
   });
 
   it("won't touch another user's synced rows", async () => {
-    for (const table of SYNCED) {
+    for (const table of [...SYNCED, ...OWN]) {
       const updated = await as(a.id, (c) =>
         c.query(`update app.${table} set user_id = user_id where user_id = $1`, [b.id]),
       );
@@ -125,6 +131,14 @@ describe('row-level security for mt_api', () => {
       as(a.id, (c) =>
         c.query(
           "insert into app.fit_routine_folders (user_id, id, title, rev, changed_at, schema_version) values ($1, 'f', 'x', 1, now(), 1)",
+          [b.id],
+        ),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      as(a.id, (c) =>
+        c.query(
+          "insert into app.fit_import_jobs (user_id, source, status, expires_at) values ($1, 'hevy', 'ready', now())",
           [b.id],
         ),
       ),
