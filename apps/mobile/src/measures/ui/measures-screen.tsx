@@ -10,8 +10,10 @@ import { NO_SOURCES } from '../../stats/data';
 import { useStatsSources } from '../../stats/use-stats';
 import { useTheme } from '../../theme';
 import { Body, Button, Card, SectionHeader } from '../../ui';
+import { PhotosSection } from '../../photos/ui/photos-section';
 import { localDateOf } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
+import { moduleOn } from '../../workout/types';
 import { useNow } from '../../workout/ui/use-now';
 import {
   MEASURES,
@@ -28,7 +30,10 @@ import {
 import { MeasureChart } from './measure-chart';
 
 /**
- * Measures: a chart of one metric (the latest value and its date, a range
+ * Measures: body measurements and progress photos (each behind its module;
+ * a switch between them when both are on).
+ *
+ * Measurements: a chart of one metric (the latest value and its date, a range
  * picker, the metric tabs and, for body weight, the goal range as a band),
  * then every measurement, newest first. All from the phone's database.
  *
@@ -44,6 +49,7 @@ export function MeasuresScreen() {
   const today = localDateOf(useNow(useIsFocused(), 60_000));
   const [picked, setMetric] = useState<MetricKey | null>(null);
   const [range, setRange] = useState<Range>('3m');
+  const [tab, setTab] = useState<Tab>('measurements');
   const weight: WeightSource | null = useMemo(
     () =>
       sources === NO_SOURCES
@@ -73,109 +79,127 @@ export function MeasuresScreen() {
   });
   const edit = (date?: string) =>
     router.push(date ? { pathname: '/measures/edit', params: { date } } : '/measures/edit');
+  const bodyOn = moduleOn(snap.prefs, 'body');
+  const photosOn = moduleOn(snap.prefs, 'photos');
+  const shown: Tab = !photosOn ? 'measurements' : !bodyOn ? 'photos' : tab;
 
   return (
     <StackPage title="Measures">
-      <Card>
-        <View style={styles.pad}>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
-            {chart.metric.label.toUpperCase()}
-          </Text>
-          {chart.latest ? (
-            <View
-              accessible
-              accessibilityLabel={`Latest ${chart.metric.label}: ${chart.latest.text}, ${chart.latest.date}`}
-            >
-              <Text style={[typography.largeTitle, { color: colors.label }]}>{chart.latest.text}</Text>
-              <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
-                {dayLabel(chart.latest.date, today)}
-              </Text>
-            </View>
-          ) : null}
-          {chart.empty === 'no_source' ? (
-            <Body secondary>
-              Body weight is logged in MacroTracker. It shows here once MacroTracker’s weigh-ins reach this
-              phone.
-            </Body>
-          ) : chart.empty === 'no_values' ? (
-            <Body secondary>No {chart.metric.label.toLowerCase()} measurements yet.</Body>
-          ) : (
-            <>
-              <Segmented
-                name="Range"
-                options={RANGES}
-                labels={RANGE_LABEL}
-                value={range}
-                onChange={setRange}
-              />
-              <MeasureChart chart={chart} />
-              {chart.goal ? (
-                <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
-                  The band is your goal range.
-                </Text>
-              ) : null}
-            </>
-          )}
+      {bodyOn && photosOn ? (
+        <View style={{ marginBottom: space.m }}>
+          <Segmented name="Show" options={TABS} labels={TAB_LABEL} value={shown} onChange={setTab} />
         </View>
-      </Card>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-        {METRICS.map((m) => {
-          const on = m.key === metric;
-          return (
-            <Pressable
-              key={m.key}
-              accessibilityRole="tab"
-              accessibilityLabel={`Metric: ${m.label}`}
-              accessibilityState={{ selected: on }}
-              onPress={() => setMetric(m.key)}
-              style={[styles.tab, { backgroundColor: on ? colors.label : colors.fill }]}
-            >
-              <Text
-                style={[
-                  typography.footnote,
-                  { color: on ? colors.secondaryGroupedBackground : colors.label },
-                ]}
-              >
-                {m.label}
+      ) : null}
+      {shown === 'photos' ? (
+        <PhotosSection rows={snap.photos} today={today} />
+      ) : (
+        <>
+          <Card>
+            <View style={styles.pad}>
+              <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
+                {chart.metric.label.toUpperCase()}
               </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      <View style={{ marginTop: space.m }}>
-        <Button title="Add measurement" onPress={() => edit()} />
-      </View>
-
-      <SectionHeader>History</SectionHeader>
-      <Card>
-        {dated.length === 0 ? (
-          <View style={styles.pad}>
-            <Body secondary>No measurements yet.</Body>
-          </View>
-        ) : (
-          dated.map((r, i) => (
-            <View key={r.id}>
-              {i > 0 ? <Divider /> : null}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Edit the measurement on ${r.date}`}
-                onPress={() => edit(r.date)}
-                style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-              >
-                <Text style={[typography.body, { color: colors.label }]}>{dayLabel(r.date, today)}</Text>
-                <Text style={[typography.footnote, { color: colors.secondaryLabel }]} numberOfLines={2}>
-                  {summaryLine(r, u)}
-                </Text>
-              </Pressable>
+              {chart.latest ? (
+                <View
+                  accessible
+                  accessibilityLabel={`Latest ${chart.metric.label}: ${chart.latest.text}, ${chart.latest.date}`}
+                >
+                  <Text style={[typography.largeTitle, { color: colors.label }]}>{chart.latest.text}</Text>
+                  <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
+                    {dayLabel(chart.latest.date, today)}
+                  </Text>
+                </View>
+              ) : null}
+              {chart.empty === 'no_source' ? (
+                <Body secondary>
+                  Body weight is logged in MacroTracker. It shows here once MacroTracker’s weigh-ins reach
+                  this phone.
+                </Body>
+              ) : chart.empty === 'no_values' ? (
+                <Body secondary>No {chart.metric.label.toLowerCase()} measurements yet.</Body>
+              ) : (
+                <>
+                  <Segmented
+                    name="Range"
+                    options={RANGES}
+                    labels={RANGE_LABEL}
+                    value={range}
+                    onChange={setRange}
+                  />
+                  <MeasureChart chart={chart} />
+                  {chart.goal ? (
+                    <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
+                      The band is your goal range.
+                    </Text>
+                  ) : null}
+                </>
+              )}
             </View>
-          ))
-        )}
-      </Card>
+          </Card>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+            {METRICS.map((m) => {
+              const on = m.key === metric;
+              return (
+                <Pressable
+                  key={m.key}
+                  accessibilityRole="tab"
+                  accessibilityLabel={`Metric: ${m.label}`}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setMetric(m.key)}
+                  style={[styles.tab, { backgroundColor: on ? colors.label : colors.fill }]}
+                >
+                  <Text
+                    style={[
+                      typography.footnote,
+                      { color: on ? colors.secondaryGroupedBackground : colors.label },
+                    ]}
+                  >
+                    {m.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <View style={{ marginTop: space.m }}>
+            <Button title="Add measurement" onPress={() => edit()} />
+          </View>
+
+          <SectionHeader>History</SectionHeader>
+          <Card>
+            {dated.length === 0 ? (
+              <View style={styles.pad}>
+                <Body secondary>No measurements yet.</Body>
+              </View>
+            ) : (
+              dated.map((r, i) => (
+                <View key={r.id}>
+                  {i > 0 ? <Divider /> : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit the measurement on ${r.date}`}
+                    onPress={() => edit(r.date)}
+                    style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+                  >
+                    <Text style={[typography.body, { color: colors.label }]}>{dayLabel(r.date, today)}</Text>
+                    <Text style={[typography.footnote, { color: colors.secondaryLabel }]} numberOfLines={2}>
+                      {summaryLine(r, u)}
+                    </Text>
+                  </Pressable>
+                </View>
+              ))
+            )}
+          </Card>
+        </>
+      )}
     </StackPage>
   );
 }
+
+const TABS = ['measurements', 'photos'] as const;
+type Tab = (typeof TABS)[number];
+const TAB_LABEL: Record<Tab, string> = { measurements: 'Measurements', photos: 'Photos' };
 
 const styles = StyleSheet.create({
   pad: { padding: space.l, gap: space.m },

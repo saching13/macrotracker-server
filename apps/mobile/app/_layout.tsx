@@ -7,6 +7,7 @@ import { useAppFonts } from '../src/fonts';
 import { SessionProvider, useSession } from '../src/session';
 import { SyncProvider } from '../src/sync/provider';
 import { useTheme } from '../src/theme';
+import { PhotosProvider } from '../src/photos/provider';
 import { LiveWorkoutProvider } from '../src/workout/provider';
 import { Orb } from '../src/ui';
 
@@ -25,6 +26,9 @@ const PUSHED = [
   'settings',
   'measures/index',
   'measures/edit',
+  'photos/add',
+  'photos/[id]',
+  'photos/compare',
 ] as const;
 
 function Root() {
@@ -79,8 +83,10 @@ export default function RootLayout() {
       <SessionProvider>
         <SyncProvider>
           <LiveWorkoutProvider>
-            <StatusBar style="auto" />
-            <Root />
+            <PhotosProvider>
+              <StatusBar style="auto" />
+              <Root />
+            </PhotosProvider>
           </LiveWorkoutProvider>
         </SyncProvider>
       </SessionProvider>

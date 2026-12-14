@@ -108,7 +108,8 @@ export function SyncStatusView({ s }: { s: SyncStatusProps }) {
             <View style={{ paddingHorizontal: space.l, paddingBottom: space.s }}>
               <Body secondary>
                 This deletes the fitness data on this phone, including {s.pending} unsynced{' '}
-                {s.pending === 1 ? 'change' : 'changes'} from the other account, then syncs this account.
+                {s.pending === 1 ? 'change' : 'changes'} (and any photos not yet uploaded) from the other
+                account, then syncs this account.
               </Body>
             </View>
           ) : null}

@@ -146,12 +146,18 @@ export function ProgressScreen() {
           onPress={() => router.push('/statistics')}
         />
         <Divider />
-        {snap && moduleOn(snap.prefs, 'body') ? (
+        {snap && (moduleOn(snap.prefs, 'body') || moduleOn(snap.prefs, 'photos')) ? (
           <>
             <LinkRow
               icon="body-outline"
               title="Measures"
-              detail="Body fat, lean mass, circumferences"
+              detail={
+                !moduleOn(snap.prefs, 'photos')
+                  ? 'Body fat, lean mass, circumferences'
+                  : !moduleOn(snap.prefs, 'body')
+                    ? 'Progress photos'
+                    : 'Body measurements and progress photos'
+              }
               onPress={() => router.push('/measures')}
             />
             <Divider />

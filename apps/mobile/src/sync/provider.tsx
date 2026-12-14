@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 import { openFitnessDb } from '../db/client';
+import { photoUploadsHeld } from '../photos/uploads';
 import { useSession } from '../session';
 import { SyncEngine, type SyncSnapshot } from './engine';
 import { SqliteStore, type SyncDb } from './sqlite-store';
@@ -64,7 +65,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       (opened) => {
         if (!live) return;
         setDb(opened);
-        setStore(new SqliteStore(opened, { uuid: randomUUID }));
+        setStore(new SqliteStore(opened, { uuid: randomUUID, held: photoUploadsHeld }));
       },
       (e: unknown) => live && setDbError(e instanceof Error ? e.message : String(e)),
     );

@@ -38,6 +38,7 @@ import { type RestTimer, REST_STEP_SECONDS, adjustRest, restAfter, restDone, sta
 import * as ops from './session';
 import {
   type BodyMeasurementRow,
+  type ProgressPhotoRow,
   DEFAULT_PREFS,
   type ExerciseRow,
   type LibraryExercise,
@@ -171,6 +172,8 @@ export interface LiveSnapshot {
   scheduleMoves: ScheduleMoveRow[];
   /** Every body measurement row (several can share a date; `measures.ts` picks the one that counts). */
   measurements: BodyMeasurementRow[];
+  /** Every progress photo row (the image itself is a local file, `src/photos`). */
+  photos: ProgressPhotoRow[];
   /** When the stamped tables' rows last changed, by id. */
   stamps: Stamps;
   catalogVersion: string | null;
@@ -232,6 +235,7 @@ export class LiveWorkout {
       schedules: [],
       scheduleMoves: [],
       measurements: [],
+      photos: [],
       stamps: NO_STAMPS,
       catalogVersion: null,
       rest: null,
@@ -300,6 +304,7 @@ export class LiveWorkout {
         rows<ScheduleMoveRow>('fit_schedule_moves'),
       ]);
     const measurements = await rows<BodyMeasurementRow>('fit_body_measurements');
+    const photos = await rows<ProgressPhotoRow>('fit_progress_photos');
     const stamped = async (t: StampedTable) => (await this.deps.changedAt?.(t)) ?? new Map<string, string>();
     const stamps: Stamps = {
       fit_body_measurements: await stamped('fit_body_measurements'),
@@ -356,6 +361,7 @@ export class LiveWorkout {
       schedules,
       scheduleMoves: moves,
       measurements,
+      photos,
       stamps,
       catalogVersion: this.catalog?.version ?? null,
       rest,

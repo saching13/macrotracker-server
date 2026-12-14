@@ -1,0 +1,194 @@
+import { PHOTO_POSES, type PhotoPose, fitnessRowSchemas, isStatDate } from '@macrotracker/shared';
+
+const schema = fitnessRowSchemas.fit_progress_photos;
+import type { LocalWrite } from '../sync/types';
+import type { ProgressPhotoRow } from '../workout/types';
+
+/*
+ * Progress photos on the phone: the pure parts (grid, before/after pairs,
+ * the slider's math, the rows to write). The image bytes live in local files
+ * keyed by their sha256 (files.ts); the synced row names that hash.
+ */
+
+export { PHOTO_POSES, type PhotoPose };
+
+export const POSE_LABEL: Record<PhotoPose, string> = {
+  front: 'Front',
+  side: 'Side',
+  back: 'Back',
+  other: 'Other',
+};
+
+/** Photos are resized on the phone so their long edge is at most this. */
+export const MAX_EDGE = 2048;
+/** JPEG quality of the re-encode. */
+export const JPEG_QUALITY = 0.85;
+
+/**
+ * The size to resize to so the long edge is at most `max`, keeping the
+ * aspect ratio; null when the image is already small enough (it's still
+ * re-encoded).
+ */
+export function resizeTarget(
+  width: number,
+  height: number,
+  max = MAX_EDGE,
+): { width: number } | { height: number } | null {
+  if (width <= max && height <= max) return null;
+  return width >= height ? { width: max } : { height: max };
+}
+
+/** Newest first: by date, then by id (stable). */
+export function byNewest(a: ProgressPhotoRow, b: ProgressPhotoRow): number {
+  if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+export interface PhotoDay {
+  date: string;
+  /** In pose order (front, side, back, other). */
+  photos: ProgressPhotoRow[];
+}
+
+/** The grid: one section per date, newest first, optionally only one pose. */
+export function photoDays(rows: readonly ProgressPhotoRow[], pose: PhotoPose | null = null): PhotoDay[] {
+  const days = new Map<string, ProgressPhotoRow[]>();
+  for (const r of [...rows].sort(byNewest)) {
+    if (pose && r.pose !== pose) continue;
+    const list = days.get(r.date) ?? [];
+    list.push(r);
+    days.set(r.date, list);
+  }
+  const order = (p: PhotoPose) => PHOTO_POSES.indexOf(p);
+  return [...days].map(([date, photos]) => ({
+    date,
+    photos: photos.sort((a, b) => order(a.pose) - order(b.pose) || (a.id < b.id ? -1 : 1)),
+  }));
+}
+
+/**
+ * The default before/after pair for a photo: the oldest photo of the same
+ * pose as "before" and this one as "after" (or, when it is the oldest, the
+ * newest as "after"). Null when it's the only photo of its pose.
+ */
+export function defaultPair(
+  rows: readonly ProgressPhotoRow[],
+  id: string,
+): { before: ProgressPhotoRow; after: ProgressPhotoRow } | null {
+  const photo = rows.find((r) => r.id === id);
+  if (!photo) return null;
+  const same = rows.filter((r) => r.pose === photo.pose).sort(byNewest);
+  if (same.length < 2) return null;
+  const oldest = same.at(-1)!;
+  if (oldest.id !== photo.id) return { before: oldest, after: photo };
+  return { before: photo, after: same[0]! };
+}
+
+/** The photos to choose the other side of a comparison from: the same pose first, newest first. */
+export function compareChoices(rows: readonly ProgressPhotoRow[], pose: PhotoPose): ProgressPhotoRow[] {
+  const sorted = [...rows].sort(byNewest);
+  return [...sorted.filter((r) => r.pose === pose), ...sorted.filter((r) => r.pose !== pose)];
+}
+
+/** Older first: whichever of two photos was taken first is "before". */
+export function ordered(
+  a: ProgressPhotoRow,
+  b: ProgressPhotoRow,
+): { before: ProgressPhotoRow; after: ProgressPhotoRow } {
+  return byNewest(a, b) > 0 ? { before: a, after: b } : { before: b, after: a };
+}
+
+// ── the before/after slider ──
+
+/** The divider's position (0 = all "after", 1 = all "before") for a touch at `x` in a frame `width` wide. */
+export function splitAt(x: number, width: number): number {
+  if (!(width > 0) || !Number.isFinite(x)) return 0.5;
+  return Math.min(1, Math.max(0, x / width));
+}
+
+/** The divider moved by `step` (accessibility increment/decrement), kept within 0…1. */
+export function nudge(split: number, step: number): number {
+  return Math.min(1, Math.max(0, Math.round((split + step) * 100) / 100));
+}
+
+/**
+ * The frame both photos are fitted into ("contain"): the largest box of the
+ * first photo's aspect ratio that fits `width` × `maxHeight`.
+ */
+export function frameSize(
+  photo: { width: number; height: number },
+  width: number,
+  maxHeight: number,
+): { width: number; height: number } {
+  if (!(width > 0) || !(photo.width > 0) || !(photo.height > 0)) return { width: 0, height: 0 };
+  const h = (width * photo.height) / photo.width;
+  if (h <= maxHeight) return { width, height: Math.round(h) };
+  return { width: Math.round((maxHeight * photo.width) / photo.height), height: maxHeight };
+}
+
+// ── rows ──
+
+export interface PhotoInput {
+  date: string;
+  pose: PhotoPose;
+  note: string;
+}
+
+/** Throws a message for the form when the date or note won't do. */
+export function checkInput(input: PhotoInput): void {
+  if (!schema.shape.date.safeParse(input.date).success || !isStatDate(input.date)) {
+    throw new Error('Enter a date as YYYY-MM-DD');
+  }
+  if (input.note.trim().length > 1000) throw new Error('The note is too long (1,000 characters at most)');
+}
+
+/** The row for a stored photo: validated like the server will. */
+export function photoRow(
+  id: string,
+  input: PhotoInput,
+  image: { sha256: string; width: number; height: number; content_type: ProgressPhotoRow['content_type'] },
+): ProgressPhotoRow {
+  checkInput(input);
+  const note = input.note.trim();
+  const parsed = schema.safeParse({
+    id,
+    date: input.date,
+    pose: input.pose,
+    blob_sha256: image.sha256,
+    width: image.width,
+    height: image.height,
+    content_type: image.content_type,
+    note: note === '' ? null : note,
+  });
+  if (!parsed.success)
+    throw new Error('This photo can’t be saved: ' + (parsed.error.issues[0]?.message ?? 'invalid'));
+  return parsed.data;
+}
+
+/** Changing a photo's date, pose or note (the image stays). */
+export function editWrites(row: ProgressPhotoRow, input: PhotoInput): LocalWrite[] {
+  const next = photoRow(row.id, input, {
+    sha256: row.blob_sha256,
+    width: row.width,
+    height: row.height,
+    content_type: row.content_type,
+  });
+  return [{ table: 'fit_progress_photos', op: 'upsert', row: { ...next } }];
+}
+
+/**
+ * Deleting a photo: its row (a tombstone that syncs; the server sweeps the
+ * image), and its local file unless another photo row names the same bytes.
+ */
+export function deletePlan(
+  rows: readonly ProgressPhotoRow[],
+  id: string,
+): { writes: LocalWrite[]; orphaned: string | null } {
+  const row = rows.find((r) => r.id === id);
+  if (!row) return { writes: [], orphaned: null };
+  const shared = rows.some((r) => r.id !== id && r.blob_sha256 === row.blob_sha256);
+  return {
+    writes: [{ table: 'fit_progress_photos', op: 'delete', id }],
+    orphaned: shared ? null : row.blob_sha256,
+  };
+}

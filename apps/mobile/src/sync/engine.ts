@@ -393,10 +393,12 @@ export class SyncEngine {
 
     let meta = await this.store.meta();
     if (meta.accountId !== null && meta.accountId !== status.account_id) {
-      if ((await this.store.pendingCount()) > 0) throw new Blocked('account_mismatch', ACCOUNT_MISMATCH);
-      // Another account's synced copy: nothing of it may reach this one.
+      // Another account's synced copy is forgotten (nothing of it may reach this
+      // one); its unsynced changes (and other held work) block.
       this.live();
-      await this.store.reset();
+      if ((await this.store.claim(status.account_id)) === 'mismatch') {
+        throw new Blocked('account_mismatch', ACCOUNT_MISMATCH);
+      }
       meta = await this.store.meta();
     }
     const patch: Parameters<LocalStore['setMeta']>[0] = { clockOffsetMs: offset };
