@@ -8,6 +8,7 @@ import {
   type ExerciseType,
   type MuscleGroup,
 } from '@macrotracker/shared';
+import { METERS_PER_KM } from '@macrotracker/shared/units';
 import { AppError } from '../../errors.js';
 import {
   ExerciseSet,
@@ -438,7 +439,7 @@ export function fromHevyCsv(csv: string, timeZone: string): ImportData {
     const index = int(r.set_index, 10_000) ?? block.sets.length;
     const weight = r.weight_kg ? qty(r.weight_kg) : scaled(r.weight_lbs, LB_KG);
     const distance = r.distance_km
-      ? scaled(r.distance_km, 1000)
+      ? scaled(r.distance_km, METERS_PER_KM)
       : r.distance_miles
         ? scaled(r.distance_miles, MI_M)
         : qty(r.distance_meters);

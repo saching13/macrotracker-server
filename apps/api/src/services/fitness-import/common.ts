@@ -14,6 +14,7 @@ import {
   type MuscleGroup,
   type SetType,
 } from '@macrotracker/shared';
+import { METERS_PER_KM, METERS_PER_MILE } from '@macrotracker/shared/units';
 import { uuidv5 } from '../engine.js';
 
 // ── Common rows ──
@@ -257,7 +258,8 @@ export function rir(v: unknown): number | null {
 }
 
 export const LB_KG = 0.45359237;
-export const MI_M = 1609.344;
+/** Meters per mile and per km come from units.ts (the one place for unit conversions). */
+export const MI_M = METERS_PER_MILE;
 
 /** `v` times `factor`, as a measurement (decimal commas read too), or null. */
 export function scaled(v: unknown, factor: number, max?: number): number | null {
@@ -271,12 +273,12 @@ const DISTANCE_UNITS: Record<string, number> = {
   meters: 1,
   metre: 1,
   metres: 1,
-  km: 1000,
-  kms: 1000,
-  kilometer: 1000,
-  kilometers: 1000,
-  kilometre: 1000,
-  kilometres: 1000,
+  km: METERS_PER_KM,
+  kms: METERS_PER_KM,
+  kilometer: METERS_PER_KM,
+  kilometers: METERS_PER_KM,
+  kilometre: METERS_PER_KM,
+  kilometres: METERS_PER_KM,
   mi: MI_M,
   mile: MI_M,
   miles: MI_M,

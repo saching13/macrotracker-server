@@ -5900,6 +5900,594 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fitness/v1/import/hevy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import from Hevy’s API (Hevy Pro)
+         * @description Starts reading the account’s Hevy exercise templates, routine folders, routines, workouts and body measurements (10 per page, with a pause between requests) and returns the job, `fetching`; poll `GET import/{job}` until it’s `ready` (or `failed`). The API key is used for this import only: it is never stored or logged. Body weight goes to the macro weights, where a date that already has a weigh-in keeps it. Nothing is written until `POST import/{job}/commit`. The preview lists each exercise the import found and the library exercise it matched (by title or alias, ignoring case, punctuation, word order, plurals and abbreviations such as “DB”), or none: an unmatched exercise becomes a new custom exercise unless mapped. Ids are derived from the source’s own (UUIDv5), so importing the same history again updates what the last import wrote and never duplicates it. Jobs expire after 7 days.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FitHevyImportInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitImportJob"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/import/hevy-csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a Hevy CSV export
+         * @description The export file’s text as `csv` (JSON). Columns are found by name: title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg (or weight_lbs), reps, distance_km (or distance_miles, distance_meters), duration_seconds, rpe; plus, from this server’s own CSV export, rir, custom_metric, local_date and the ids (routine_id, workout_id, workout_exercise_id, exercise_id, set_id), so re-importing an export updates the same rows. Local times are read in `timezone` (default: the server’s). Returns the job, `ready`, with its preview. Nothing is written until `POST import/{job}/commit`. The preview lists each exercise the import found and the library exercise it matched (by title or alias, ignoring case, punctuation, word order, plurals and abbreviations such as “DB”), or none: an unmatched exercise becomes a new custom exercise unless mapped. Ids are derived from the source’s own (UUIDv5), so importing the same history again updates what the last import wrote and never duplicates it. Jobs expire after 7 days.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FitCsvImportInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitImportJob"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/import/strong": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a Strong CSV export
+         * @description The export file’s text as `csv` (JSON). Columns are found by name: Date, Workout Name, Duration (or Workout Duration), Exercise Name, Set Order (1, 2, … or W, D, F; rest timer rows are skipped), Weight, Weight Unit, Reps, Distance, Distance Unit, Seconds, Notes, Workout Notes, RPE; comma or semicolon separated. Without the unit columns, `weight_unit` and `distance_unit` say them. Local times are read in `timezone` (default: the server’s). Returns the job, `ready`, with its preview. Nothing is written until `POST import/{job}/commit`. The preview lists each exercise the import found and the library exercise it matched (by title or alias, ignoring case, punctuation, word order, plurals and abbreviations such as “DB”), or none: an unmatched exercise becomes a new custom exercise unless mapped. Ids are derived from the source’s own (UUIDv5), so importing the same history again updates what the last import wrote and never duplicates it. Jobs expire after 7 days.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FitCsvImportInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitImportJob"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/import/fitnotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a FitNotes CSV export
+         * @description The export file’s text as `csv` (JSON). Columns are found by name: Date, Exercise, Category, Weight (kgs) or Weight (lbs), Reps, Distance, Distance Unit, Time, Comment. Each date becomes one workout titled “FitNotes”, starting at noon. Local times are read in `timezone` (default: the server’s). Returns the job, `ready`, with its preview. Nothing is written until `POST import/{job}/commit`. The preview lists each exercise the import found and the library exercise it matched (by title or alias, ignoring case, punctuation, word order, plurals and abbreviations such as “DB”), or none: an unmatched exercise becomes a new custom exercise unless mapped. Ids are derived from the source’s own (UUIDv5), so importing the same history again updates what the last import wrote and never duplicates it. Jobs expire after 7 days.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FitCsvImportInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitImportJob"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/import/{job}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An import: its status, preview and progress */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitImportJob"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/import/{job}/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Map import exercises to library exercises
+         * @description Each mapping names an exercise of the preview by `key` and the library exercise (catalog or your own) it is, or `null` to make it a new custom exercise. Matched exercises can be remapped too. On commit, the import’s name for a mapped exercise is saved as an alias, so the next import matches it by itself.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FitImportMappingsInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitImportJob"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/import/{job}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write the reviewed import
+         * @description Writes in the background, in small batches (each one transaction under the account’s sync lock, so phones pick the rows up on their next pull); poll `GET import/{job}` until it’s `committed`. Any `mappings` given are applied first. Committing again (after a failure, or a change of mappings) rewrites the same rows: ids are derived, so nothing duplicates. Workouts and routines the import wrote are replaced as the source has them, so edits made here since the last import are overwritten. Body measurements and weigh-ins never replace ones the account already has for that date.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FitImportCommitInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitImportJob"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fitness/v1/catalog": {
         parameters: {
             query?: never;
@@ -5976,25 +6564,38 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Export all fitness data (JSON)
-         * @description Every fitness row in the account, by table, in the shape sync uses. Deleted rows are left out.
+         * Export all fitness data (JSON or CSV)
+         * @description `format=json` (the default): every fitness row in the account, by table, in the shape sync uses; deleted rows are left out. `format=csv`: `dataset=workouts` (the default) is one row per set, in Hevy’s CSV columns (title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg, reps, distance_km, duration_seconds, rpe) with times in ISO-8601, then rir, custom_metric, local_date and the ids (routine_id, workout_id, workout_exercise_id, exercise_id, set_id): importing it with `POST import/hevy-csv` updates the same rows. `dataset=body` is one row per date: weight_kg (from the macro weights), bf_percent, lean_mass_kg and the circumferences in cm.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    format?: "json" | "csv";
+                    dataset?: "workouts" | "body";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Default Response */
+                /** @description The export */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": components["schemas"]["FitnessExport"];
+                        "text/csv": string;
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
                     };
                 };
                 /** @description Default Response */
@@ -7413,6 +8014,93 @@ export interface components {
             left_calf_cm?: number | null;
             right_calf_cm?: number | null;
         };
+        FitHevyImportInput: {
+            api_key: string;
+            timezone?: string;
+        };
+        FitCsvImportInput: {
+            csv: string;
+            timezone?: string;
+            /** @enum {string} */
+            weight_unit?: "kg" | "lb";
+            /** @enum {string} */
+            distance_unit?: "km" | "mi" | "m";
+        };
+        FitImportMappingsInput: {
+            mappings: {
+                key: string;
+                exercise_id: string | null;
+            }[];
+        };
+        FitImportCommitInput: {
+            mappings?: {
+                key: string;
+                exercise_id: string | null;
+            }[];
+        };
+        FitImportExerciseInput: {
+            key: string;
+            title: string;
+            type: ("weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight") | null;
+            equipment: ("none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other") | null;
+            uses: number;
+            exercise_id: string | null;
+            exercise_title: string | null;
+            matched_by: ("id" | "title" | "loose" | "mapping") | null;
+        };
+        FitImportJobInput: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "hevy" | "hevy_csv" | "strong" | "fitnotes";
+            /** @enum {string} */
+            status: "fetching" | "ready" | "committing" | "committed" | "failed";
+            created_at: string;
+            expires_at: string;
+            committed_at: string | null;
+            preview: {
+                counts: {
+                    exercises: number;
+                    routine_folders: number;
+                    routines: number;
+                    workouts: number;
+                    sets: number;
+                    body_measurements: number;
+                    weights: number;
+                };
+                matched: number;
+                unmatched: number;
+                exercises: components["schemas"]["FitImportExerciseInput"][];
+                warnings: string[];
+            } | null;
+            progress: {
+                done: number;
+                total: number;
+                step: string;
+            } | null;
+            result: {
+                written: {
+                    exercises: number;
+                    routine_folders: number;
+                    routines: number;
+                    workouts: number;
+                    sets: number;
+                    body_measurements: number;
+                    weights: number;
+                };
+                kept: {
+                    body_measurements: number;
+                    weights: number;
+                };
+                archived_exercises: number;
+                warnings: string[];
+                more_warnings: number;
+            } | null;
+            error: {
+                code: string;
+                message: string;
+            } | null;
+        };
         ConnectionInput: {
             /** Format: uuid */
             id: string;
@@ -8723,6 +9411,93 @@ export interface components {
             right_thigh_cm?: number | null;
             left_calf_cm?: number | null;
             right_calf_cm?: number | null;
+        };
+        FitHevyImport: {
+            api_key: string;
+            timezone?: string;
+        };
+        FitCsvImport: {
+            csv: string;
+            timezone?: string;
+            /** @enum {string} */
+            weight_unit?: "kg" | "lb";
+            /** @enum {string} */
+            distance_unit?: "km" | "mi" | "m";
+        };
+        FitImportMappings: {
+            mappings: {
+                key: string;
+                exercise_id: string | null;
+            }[];
+        };
+        FitImportCommit: {
+            mappings?: {
+                key: string;
+                exercise_id: string | null;
+            }[];
+        };
+        FitImportExercise: {
+            key: string;
+            title: string;
+            type: ("weight_reps" | "reps_only" | "bodyweight_reps" | "bodyweight_assisted_reps" | "duration" | "weight_duration" | "distance_duration" | "short_distance_weight") | null;
+            equipment: ("none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other") | null;
+            uses: number;
+            exercise_id: string | null;
+            exercise_title: string | null;
+            matched_by: ("id" | "title" | "loose" | "mapping") | null;
+        };
+        FitImportJob: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "hevy" | "hevy_csv" | "strong" | "fitnotes";
+            /** @enum {string} */
+            status: "fetching" | "ready" | "committing" | "committed" | "failed";
+            created_at: string;
+            expires_at: string;
+            committed_at: string | null;
+            preview: {
+                counts: {
+                    exercises: number;
+                    routine_folders: number;
+                    routines: number;
+                    workouts: number;
+                    sets: number;
+                    body_measurements: number;
+                    weights: number;
+                };
+                matched: number;
+                unmatched: number;
+                exercises: components["schemas"]["FitImportExercise"][];
+                warnings: string[];
+            } | null;
+            progress: {
+                done: number;
+                total: number;
+                step: string;
+            } | null;
+            result: {
+                written: {
+                    exercises: number;
+                    routine_folders: number;
+                    routines: number;
+                    workouts: number;
+                    sets: number;
+                    body_measurements: number;
+                    weights: number;
+                };
+                kept: {
+                    body_measurements: number;
+                    weights: number;
+                };
+                archived_exercises: number;
+                warnings: string[];
+                more_warnings: number;
+            } | null;
+            error: {
+                code: string;
+                message: string;
+            } | null;
         };
         Connection: {
             /** Format: uuid */

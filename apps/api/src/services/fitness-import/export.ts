@@ -6,6 +6,7 @@ import {
   WORKOUT_CSV_COLUMNS,
   type FitnessExport,
 } from '@macrotracker/shared';
+import { metersToKm } from '@macrotracker/shared/units';
 import { formatCsv } from './common.js';
 
 type Tables = FitnessExport['tables'];
@@ -64,7 +65,7 @@ export function workoutsCsv(
           set_type: x.type,
           weight_kg: x.weight_kg,
           reps: x.reps,
-          distance_km: x.distance_m === null ? null : x.distance_m / 1000,
+          distance_km: x.distance_m === null ? null : metersToKm(x.distance_m),
           duration_seconds: x.duration_s,
           rpe: x.rpe,
           rir: x.rir,
