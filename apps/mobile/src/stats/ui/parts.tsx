@@ -12,11 +12,13 @@ export function LinkRow({
   detail,
   onPress,
   icon,
+  testID,
 }: {
   title: string;
   detail?: string;
   onPress: () => void;
   icon?: ComponentProps<typeof Ionicons>['name'];
+  testID?: string;
 }) {
   const { colors } = useTheme();
   return (
@@ -24,6 +26,7 @@ export function LinkRow({
       accessibilityRole="button"
       accessibilityLabel={detail ? `${title}, ${detail}` : title}
       onPress={onPress}
+      testID={testID}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
     >
       {icon ? <Ionicons name={icon} size={20} color={colors.secondaryLabel} /> : null}

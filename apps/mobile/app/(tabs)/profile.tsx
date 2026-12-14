@@ -23,7 +23,7 @@ export default function Profile() {
         <LinkRow
           icon="settings-outline"
           title="Settings"
-          detail="Units, rest, warm-up, goal weight, modules"
+          detail="Units, defaults, modules, import, about"
           onPress={() => router.push('/settings')}
         />
       </Card>

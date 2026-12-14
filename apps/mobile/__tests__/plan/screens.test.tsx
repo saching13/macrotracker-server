@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
+import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MeasureEditScreen } from '../../src/measures/ui/measure-edit';
 import { MeasuresScreen } from '../../src/measures/ui/measures-screen';
@@ -28,6 +29,11 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
+}));
+
+const mockSignOut = jest.fn(() => Promise.resolve());
+jest.mock('../../src/session', () => ({
+  useSession: () => ({ serverUrl: 'http://100.64.0.7:8080', email: 'me@example.com', signOut: mockSignOut }),
 }));
 
 let mockLive: LiveWorkout | null = null;
@@ -269,6 +275,26 @@ describe('Settings', () => {
     await fireEvent.press(screen.getByText('2:00'));
     await flush();
     expect(snap().prefs.defaultRestSeconds).toBe(120);
+  });
+
+  it('shows the account, opens import and export on the web, licenses, and signs out', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await show(<SettingsScreen />);
+    expect(screen.getByText('me@example.com')).toBeTruthy();
+    expect(screen.getByText('http://100.64.0.7:8080')).toBeTruthy();
+    expect(screen.getByTestId('settings-version')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('settings-import'));
+    expect(openURL).toHaveBeenLastCalledWith('http://100.64.0.7:8080/fitness/import');
+    await fireEvent.press(screen.getByTestId('settings-export'));
+    expect(openURL).toHaveBeenCalledTimes(2);
+    await fireEvent.press(screen.getByTestId('settings-licenses'));
+    expect(mockPush).toHaveBeenCalledWith('/licenses');
+    await fireEvent.press(screen.getByTestId('settings-sync'));
+    expect(mockNavigate).toHaveBeenCalledWith('/profile');
+    await fireEvent.press(screen.getByTestId('settings-sign-out'));
+    await flush();
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    openURL.mockRestore();
   });
 });
 
