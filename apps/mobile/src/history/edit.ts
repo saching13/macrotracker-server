@@ -95,11 +95,21 @@ export function normalizeTime(text: string): string | null {
   return m ? `${pad(Number(m[1]))}:${m[2]}` : null;
 }
 
+/** A `YYYY-MM-DD` that names a real day (not 2026-02-30 or 2026-13-01). */
+export function isRealDate(date: string): boolean {
+  if (!isStatDate(date)) return false;
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
+
 /**
  * The workout with its date and times changed. The date is the local date
  * (the day it counts toward), the start is on that date, and an end earlier
  * than the start is the next day (a session past midnight). A field left as
- * it was keeps its stored instant to the millisecond.
+ * it was keeps its stored instant to the millisecond. With the start left as
+ * it was, the end is on the start's day by the phone's clock now (which can
+ * differ from the local date after a timezone change), not on the local date.
  */
 export function retime(
   w: WorkoutRow,
@@ -108,18 +118,20 @@ export function retime(
 ): { workout: WorkoutRow } | { error: string } {
   const date = times.date.trim();
   if (!isStatDate(date)) return { error: 'Enter the date as YYYY-MM-DD.' };
+  if (!isRealDate(date)) return { error: 'That date does not exist.' };
   const start = normalizeTime(times.start);
   const end = normalizeTime(times.end);
   if (!start || !end) return { error: 'Enter times as HH:MM (24-hour).' };
   const was = timesOf(w, clock);
-  const startMs =
-    date === was.date && start === was.start ? Date.parse(w.started_at) : clock.instant(date, start);
+  const sameStart = date === was.date && start === was.start;
+  const startMs = sameStart ? Date.parse(w.started_at) : clock.instant(date, start);
   let endMs: number;
-  if (date === was.date && start === was.start && end === was.end && w.ended_at)
-    endMs = Date.parse(w.ended_at);
+  if (sameStart && end === was.end && w.ended_at) endMs = Date.parse(w.ended_at);
   else {
-    endMs = clock.instant(date, end);
-    if (endMs < startMs) endMs = clock.instant(addDays(date, 1), end);
+    // The day the start falls on, as the phone tells days now.
+    const day = sameStart ? clock.dateOf(startMs) : date;
+    endMs = clock.instant(day, end);
+    if (endMs < startMs) endMs = clock.instant(addDays(day, 1), end);
   }
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs))
     return { error: 'That date or time does not exist.' };
@@ -127,7 +139,7 @@ export function retime(
     workout: {
       ...w,
       local_date: date,
-      started_at: date === was.date && start === was.start ? w.started_at : new Date(startMs).toISOString(),
+      started_at: sameStart ? w.started_at : new Date(startMs).toISOString(),
       ended_at:
         w.ended_at && endMs === Date.parse(w.ended_at)
           ? w.ended_at
@@ -147,15 +159,18 @@ const hasValues = (s: WorkoutSetRow) =>
 
 /**
  * The draft as it will be saved: sets added in this edit with nothing
- * entered are dropped, then exercises left with no sets; positions close up;
- * sets added here count as done at the workout's end.
+ * entered are dropped, then exercises added in this edit left with no sets
+ * (a stored exercise with no sets stays as it was); positions close up; sets
+ * added here count as done at the workout's end. An untouched draft comes
+ * back as it was stored (positions apart).
  */
 export function finalize(original: Session, draft: Session): Session {
   const had = new Set(original.sets.map((s) => s.id));
+  const hadExercise = new Set(original.exercises.map((e) => e.id));
   const doneAt = draft.workout.ended_at ?? draft.workout.started_at;
   const kept = draft.sets.filter((s) => had.has(s.id) || hasValues(s));
-  const exercises = exercisesOf({ ...draft, sets: kept }).filter((e) =>
-    kept.some((s) => s.workout_exercise_id === e.id),
+  const exercises = exercisesOf({ ...draft, sets: kept }).filter(
+    (e) => hadExercise.has(e.id) || kept.some((s) => s.workout_exercise_id === e.id),
   );
   const sets: WorkoutSetRow[] = [];
   for (const e of exercises) {
@@ -167,8 +182,12 @@ export function finalize(original: Session, draft: Session): Session {
       }),
     );
   }
+  const title = draft.workout.title;
   return {
-    workout: { ...draft.workout, title: draft.workout.title.trim() || original.workout.title },
+    workout: {
+      ...draft.workout,
+      title: title === original.workout.title ? title : title.trim() || original.workout.title,
+    },
     exercises: exercises.map((e, i) => ({ ...e, position: i })),
     sets,
   };
@@ -190,6 +209,21 @@ export function saveWrites(original: Session, draft: Session): LocalWrite[] {
   const e = diffRows('fit_workout_exercises', original.exercises, next.exercises);
   const s = diffRows('fit_workout_sets', original.sets, next.sets);
   return [...s.deletes, ...e.deletes, ...w.upserts, ...e.upserts, ...s.upserts];
+}
+
+/**
+ * Whether saving the draft would change anything the user did. Compared with
+ * the stored workout put through the same normalization, so a workout stored
+ * with gaps in its positions doesn't look edited when only opened.
+ */
+export function isEdited(original: Session, draft: Session): boolean {
+  const base = finalize(original, original);
+  const next = finalize(original, draft);
+  return [
+    diffRows('fit_workouts', [base.workout], [next.workout]),
+    diffRows('fit_workout_exercises', base.exercises, next.exercises),
+    diffRows('fit_workout_sets', base.sets, next.sets),
+  ].some((d) => d.upserts.length + d.deletes.length > 0);
 }
 
 /** Deleting the workout: its sets, exercises and itself. */

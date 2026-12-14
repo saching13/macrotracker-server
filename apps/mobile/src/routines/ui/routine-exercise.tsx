@@ -27,7 +27,7 @@ import {
   weightText,
 } from '../../workout/fields';
 import type { RoutineExerciseRow, RoutineSetRow } from '../../workout/types';
-import { NumberCell } from '../../workout/ui/number-cell';
+import { NumberCell, usePendingEdit } from '../../workout/ui/number-cell';
 import { type RoutineSetPatch, withRule } from '../editor';
 
 export const RULE_NAME: Record<ProgressionRule, string> = {
@@ -174,6 +174,11 @@ export function RoutineExerciseCard(p: RoutineExerciseCardProps) {
   useEffect(() => {
     if (!editingNotes) setNotes(p.exercise.notes ?? '');
   }, [p.exercise.notes, editingNotes]);
+  const commitNotes = () => {
+    if (notes.trim() !== (p.exercise.notes ?? '')) p.onChange({ notes: notes.trim() || null });
+  };
+  // The editor's Save commits notes still being typed.
+  usePendingEdit(commitNotes);
   let n = 0;
   const prog = p.exercise.progression;
   const setProg = (next: Progression | null) => p.onChange({ progression: next });
@@ -234,7 +239,7 @@ export function RoutineExerciseCard(p: RoutineExerciseCardProps) {
         onChangeText={setNotes}
         onBlur={() => {
           setEditingNotes(false);
-          if (notes.trim() !== (p.exercise.notes ?? '')) p.onChange({ notes: notes.trim() || null });
+          commitNotes();
         }}
         style={[
           typography.footnote,

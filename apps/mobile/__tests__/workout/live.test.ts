@@ -5,6 +5,7 @@ import { exercisesOf, setsOf } from '../../src/workout/session';
 import { restRemaining } from '../../src/workout/rest';
 import { PLACEHOLDER_TITLE, ROUTINE_TARGET_REASON } from '../../src/workout/plan';
 import type { CachedCatalogExercise } from '../../src/workout/types';
+import type { LocalWrite } from '../../src/sync/types';
 
 /*
  * The live workout against a real local database (sql.js): every change is
@@ -464,6 +465,23 @@ describe('finishing', () => {
     jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('disk full'));
     await expect(p.live.discard()).resolves.toBeUndefined();
     expect(snap(p).session).not.toBeNull();
+    expect(snap(p).error).toBe('disk full');
+  });
+
+  it('saving an edit keeps an error it didn’t cause, and its own when reading back fails too', async () => {
+    const p = await seeded();
+    await p.live.startRoutine(IDS.routine);
+    jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('disk full'));
+    await p.live.discard();
+    const folder = (title: string): LocalWrite[] => [
+      { table: 'fit_routine_folders', op: 'upsert', row: { id: 'f1', title, position: 0 } },
+    ];
+    await p.live.save(folder('Upper'));
+    expect(snap(p).folders.map((f) => f.title)).toEqual(['Upper']);
+    expect(snap(p).error).toBe('disk full'); // the session's failed discard still shows
+    jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('database locked'));
+    jest.spyOn(p.store, 'rows').mockRejectedValueOnce(new Error('read failed'));
+    await expect(p.live.save(folder('Lower'))).rejects.toThrow('database locked');
     expect(snap(p).error).toBe('disk full');
   });
 });

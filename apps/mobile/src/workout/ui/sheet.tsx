@@ -69,6 +69,8 @@ export function Sheet({
 }
 
 export interface SheetAction {
+  /** Tells actions apart when labels can repeat (two folders with one name); the label otherwise. */
+  key?: string;
   label: string;
   onPress: () => void;
   tone?: 'danger';
@@ -125,7 +127,7 @@ export function ActionSheet({
     <Sheet visible={visible} onClose={onClose} onDismiss={runPending} {...(title ? { title } : {})}>
       {actions.map((a) => (
         <Pressable
-          key={a.label}
+          key={a.key ?? a.label}
           accessibilityRole="button"
           accessibilityState={{ disabled: !!a.disabled }}
           disabled={a.disabled}

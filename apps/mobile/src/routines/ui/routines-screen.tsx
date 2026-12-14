@@ -132,10 +132,15 @@ export function RoutinesScreen() {
   const moveActions: SheetAction[] = moving
     ? [
         ...ordered.map((f) => ({
+          key: f.id,
           label: `${moving.folder_id === f.id ? '✓ ' : ''}${f.title}`,
           onPress: () => save(moveToFolder(folders, routines, moving.id, f.id)),
         })),
-        { label: 'No folder', onPress: () => save(moveToFolder(folders, routines, moving.id, null)) },
+        {
+          key: 'no-folder',
+          label: 'No folder',
+          onPress: () => save(moveToFolder(folders, routines, moving.id, null)),
+        },
       ]
     : [];
 

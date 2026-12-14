@@ -331,11 +331,23 @@ export class LiveWorkout {
     ) {
       throw new Error('The workout in progress is edited on the Workout tab');
     }
+    // An error the snapshot already shows (a failed live-session write) isn't this save's to clear.
+    const shown = this.snap.error;
+    let failed: { error: unknown } | null = null;
     try {
       await this.deps.write(writes);
-    } finally {
-      await this.load();
+    } catch (error) {
+      failed = { error };
     }
+    try {
+      await this.load();
+    } catch (error) {
+      // The write's own error is the one the editor shows, even when reading back fails too.
+      if (!failed) throw error;
+    } finally {
+      if (shown !== null && this.snap.error === null) this.set({ error: shown });
+    }
+    if (failed) throw failed.error;
   }
 
   /** A newer catalog arrived (fetched in the background). */

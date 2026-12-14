@@ -8,6 +8,8 @@ import {
   checkDraft,
   deleteWrites,
   finalize,
+  isEdited,
+  isRealDate,
   normalizeTime,
   pastPrs,
   pastTotals,
@@ -251,10 +253,41 @@ describe('editing a past workout', () => {
     expect(f.exercises.map((e) => e.id)).toEqual(['b-e']);
     expect(f.sets.map((x) => x.id)).toEqual(['b-s0', 'b-s1']);
     expect(saveWrites(b, d)).toEqual([]);
-    // Removing every set of an exercise removes it.
+    // Removing every set of a stored exercise removes the sets; the exercise goes only when removed.
     const gone = ops.applyWrites(b, [...ops.removeSet(b, 'b-s0').writes]);
     const none = ops.applyWrites(gone, ops.removeSet(gone, 'b-s1').writes);
-    expect(saveWrites(b, none).map((w) => w.op)).toEqual(['delete', 'delete', 'delete']);
+    expect(saveWrites(b, none).map((w) => `${w.op} ${w.table}`)).toEqual([
+      'delete fit_workout_sets',
+      'delete fit_workout_sets',
+    ]);
+  });
+
+  it('keeps a stored exercise with no sets; an untouched workout is not edited', () => {
+    // As stored (an import, another phone): an exercise with no sets, a title with a trailing space.
+    const empty: WorkoutExerciseRow = { ...b.exercises[0]!, id: 'b-e2', exercise_id: 'plank', position: 1 };
+    const stored: Session = {
+      ...b,
+      workout: { ...b.workout, title: 'Push ' },
+      exercises: [...b.exercises, empty],
+    };
+    expect(finalize(stored, stored)).toEqual(stored);
+    expect(saveWrites(stored, stored)).toEqual([]);
+    expect(isEdited(stored, stored)).toBe(false);
+    // Only the title changes: the empty exercise stays.
+    const renamed = { ...stored, workout: { ...stored.workout, title: 'Push B' } };
+    expect(saveWrites(stored, renamed)).toEqual([
+      { table: 'fit_workouts', op: 'upsert', row: { ...stored.workout, title: 'Push B' } },
+    ]);
+    expect(isEdited(stored, renamed)).toBe(true);
+    // Stored positions with gaps don't make an opened workout look edited.
+    const gaps: Session = { ...b, sets: b.sets.map((x, i) => ({ ...x, position: i * 2 })) };
+    expect(isEdited(gaps, gaps)).toBe(false);
+    // An added exercise left empty is not an edit.
+    const added = ops.applyWrites(
+      stored,
+      ops.addExercise(stored, { id: 'curl', title: 'Curl' } as never, opCtx),
+    );
+    expect(isEdited(stored, added)).toBe(false);
   });
 
   it('a blank title keeps the old one; title and notes save', () => {
@@ -287,6 +320,48 @@ describe('editing a past workout', () => {
     );
     expect(normalizeTime('7:05')).toBe('07:05');
     expect(normalizeTime('7.05')).toBeNull();
+  });
+
+  it('refuses dates that don’t exist, with a message rather than a schema error', () => {
+    const t = { start: '08:00', end: '09:00' };
+    expect(retime(b.workout, { ...t, date: '2026-02-30' }, utc)).toEqual({
+      error: 'That date does not exist.',
+    });
+    expect(retime(b.workout, { ...t, date: '2026-13-01' }, utc)).toEqual({
+      error: 'That date does not exist.',
+    });
+    expect(retime(b.workout, { ...t, date: '2026-04-31' }, utc)).toEqual({
+      error: 'That date does not exist.',
+    });
+    expect(isRealDate('2028-02-29')).toBe(true);
+    expect(isRealDate('2026-02-29')).toBe(false);
+    expect(retime(b.workout, { ...t, date: '2026-02-28' }, utc)).toHaveProperty('workout');
+  });
+
+  it('an end edited after a timezone change is on the start’s day by the phone’s clock', () => {
+    // Logged in UTC just after midnight; the phone is now on UTC-5, where it started the evening before.
+    const minus5: WallClock = {
+      dateOf: (ms) => new Date(ms - 5 * 3600_000).toISOString().slice(0, 10),
+      timeOf: (ms) => new Date(ms - 5 * 3600_000).toISOString().slice(11, 16),
+      instant: (date, time) => Date.parse(`${date}T${time}:00.000Z`) + 5 * 3600_000,
+    };
+    const w: WorkoutRow = {
+      ...b.workout,
+      started_at: '2026-12-01T00:30:00.000Z',
+      ended_at: '2026-12-01T01:30:00.000Z',
+      local_date: '2026-12-01',
+    };
+    const shown = timesOf(w, minus5);
+    expect(shown).toEqual({ date: '2026-12-01', start: '19:30', end: '20:30' });
+    expect(retime(w, { ...shown, end: '21:00' }, minus5)).toEqual({
+      workout: { ...w, ended_at: '2026-12-01T02:00:00.000Z' },
+    });
+    // Before the start: past midnight, the next day from the start's.
+    expect(retime(w, { ...shown, end: '00:15' }, minus5)).toEqual({
+      workout: { ...w, ended_at: '2026-12-01T05:15:00.000Z' },
+    });
+    // Untouched: as stored.
+    expect(retime(w, shown, minus5)).toEqual({ workout: w });
   });
 
   it('keeps stored instants to the millisecond when the fields are untouched', () => {

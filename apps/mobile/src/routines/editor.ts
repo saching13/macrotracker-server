@@ -8,10 +8,12 @@ import {
 } from '@macrotracker/shared';
 import type { LocalWrite } from '../sync/types';
 import { diffRows } from '../workout/diff';
+import { nextRoutinePosition } from './list';
 import { byPosition, exercisesOf, setsOf } from '../workout/session';
 import type {
   LibraryExercise,
   RoutineExerciseRow,
+  RoutineFolderRow,
   RoutineRow,
   RoutineSetRow,
   Session,
@@ -315,19 +317,58 @@ export function checkRoutine(
   return null;
 }
 
+/** The draft as it will be saved: title and notes trimmed, positions closed up. */
+export function normalizeRoutine(draft: RoutineDraft): RoutineDraft {
+  const exercises = renumber(exercisesIn(draft));
+  return {
+    routine: {
+      ...draft.routine,
+      title: draft.routine.title.trim(),
+      notes: draft.routine.notes?.trim() || null,
+    },
+    exercises,
+    sets: exercises.flatMap((e) => renumber(setsIn(draft, e.id))),
+  };
+}
+
 /** The writes that save the draft over `original` (null: a new routine). */
 export function saveRoutineWrites(original: RoutineDraft | null, draft: RoutineDraft): LocalWrite[] {
-  const exercises = renumber(exercisesIn(draft));
-  const sets = exercises.flatMap((e) => renumber(setsIn(draft, e.id)));
-  const routine = {
-    ...draft.routine,
-    title: draft.routine.title.trim(),
-    notes: draft.routine.notes?.trim() || null,
-  };
-  const r = diffRows('fit_routines', original ? [original.routine] : [], [routine]);
-  const e = diffRows('fit_routine_exercises', original?.exercises ?? [], exercises);
-  const s = diffRows('fit_routine_sets', original?.sets ?? [], sets);
+  const next = normalizeRoutine(draft);
+  const r = diffRows('fit_routines', original ? [original.routine] : [], [next.routine]);
+  const e = diffRows('fit_routine_exercises', original?.exercises ?? [], next.exercises);
+  const s = diffRows('fit_routine_sets', original?.sets ?? [], next.sets);
   return [...s.deletes, ...e.deletes, ...r.upserts, ...e.upserts, ...s.upserts];
+}
+
+/**
+ * Whether the draft changes the stored routine, judged against the stored
+ * rows put through the same normalization as a save (so a routine stored with
+ * an untrimmed title or gaps in its positions doesn't look edited when only
+ * opened).
+ */
+export function routineEdited(original: RoutineDraft, draft: RoutineDraft): boolean {
+  return saveRoutineWrites(normalizeRoutine(original), draft).length > 0;
+}
+
+/**
+ * The routine moved to another folder (null: none), at the end of it; back
+ * in the folder it was stored in, at its stored place.
+ */
+export function moveRoutineDraft(
+  d: RoutineDraft,
+  folderId: string | null,
+  where: { folders: readonly RoutineFolderRow[]; routines: readonly RoutineRow[]; stored: RoutineRow | null },
+): RoutineDraft {
+  if (folderId === d.routine.folder_id) return d;
+  const position =
+    where.stored && where.stored.folder_id === folderId
+      ? where.stored.position
+      : nextRoutinePosition(
+          where.folders,
+          where.routines.filter((r) => r.id !== d.routine.id),
+          folderId,
+        );
+  return { ...d, routine: { ...d.routine, folder_id: folderId, position } };
 }
 
 /** Deleting a routine: its sets, exercises and itself. Workouts done from it keep its id. */

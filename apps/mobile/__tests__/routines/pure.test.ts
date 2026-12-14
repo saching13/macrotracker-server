@@ -343,6 +343,42 @@ describe('folders', () => {
     expect(nextRoutinePosition(folders, routines, null)).toBe(4);
   });
 
+  it('the editor puts a routine moved to another folder at its end, and back at its old place', () => {
+    const stored = ed.loadRoutine({ routines, routineExercises: [], routineSets: [] }, 'a')!;
+    const there = ed.moveRoutineDraft(stored, 'f2', { folders, routines, stored: stored.routine });
+    expect(there.routine).toEqual({ ...routines[0], folder_id: 'f2', position: 1 });
+    expect(ed.moveRoutineDraft(there, null, { folders, routines, stored: stored.routine }).routine).toEqual({
+      ...routines[0],
+      folder_id: null,
+      position: 4,
+    });
+    // Back home: where it was, so the routine isn't changed at all.
+    const back = ed.moveRoutineDraft(there, 'f1', { folders, routines, stored: stored.routine });
+    expect(back.routine).toEqual(routines[0]);
+    expect(ed.routineEdited(stored, back)).toBe(false);
+    // Its own row (here moved to f2 on another phone since) doesn't count in the new folder.
+    const synced = routines.map((r) => (r.id === 'a' ? { ...r, folder_id: 'f2', position: 5 } : r));
+    expect(
+      ed.moveRoutineDraft(stored, 'f2', { folders, routines: synced, stored: stored.routine }).routine
+        .position,
+    ).toBe(1);
+    expect(ed.moveRoutineDraft(stored, 'f1', { folders, routines, stored: stored.routine })).toBe(stored);
+  });
+
+  it('a routine stored untrimmed or with gaps is not edited when only opened', () => {
+    const d = draft();
+    const bench = ed.exercisesIn(d)[0]!;
+    const stored: ed.RoutineDraft = {
+      routine: { ...d.routine, title: 'Push A ', notes: '  ' },
+      exercises: d.exercises.map((e) => ({ ...e, position: e.position * 3 })),
+      sets: d.sets.map((x) => (x.routine_exercise_id === bench.id ? { ...x, position: x.position + 5 } : x)),
+    };
+    expect(ed.saveRoutineWrites(stored, stored).length).toBeGreaterThan(0); // a save would tidy it
+    expect(ed.routineEdited(stored, stored)).toBe(false);
+    expect(ed.routineEdited(stored, ed.patchRoutine(stored, { title: 'Push B' }))).toBe(true);
+    expect(ed.normalizeRoutine(stored).routine).toMatchObject({ title: 'Push A', notes: null });
+  });
+
   it('deleting a folder keeps its routines, outside any folder', () => {
     const writes = deleteFolder(folders, routines, 'f1');
     expect(writes[0]).toEqual({ table: 'fit_routine_folders', op: 'delete', id: 'f1' });
