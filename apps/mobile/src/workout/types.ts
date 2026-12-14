@@ -27,6 +27,7 @@ export type RoutineFolderRow = FitnessRow<'fit_routine_folders'>;
 export type ScheduleRow = FitnessRow<'fit_schedule'>;
 export type ScheduleMoveRow = FitnessRow<'fit_schedule_moves'>;
 export type BodyMeasurementRow = FitnessRow<'fit_body_measurements'>;
+export type ProgressPhotoRow = FitnessRow<'fit_progress_photos'>;
 export type LengthUnit = SettingsRow['unit_length'];
 
 /** One live (or just loaded) workout: its row, exercises and sets, flat. */

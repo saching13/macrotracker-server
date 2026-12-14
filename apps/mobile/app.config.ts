@@ -56,6 +56,18 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     android: {
       package: 'com.macrotracker.fitness',
     },
-    plugins: ['expo-router', 'expo-secure-store', 'expo-notifications'],
+    plugins: [
+      'expo-router',
+      'expo-secure-store',
+      'expo-notifications',
+      [
+        'expo-image-picker',
+        {
+          cameraPermission: 'The camera takes your progress photos.',
+          photosPermission: 'Pick progress photos from your library.',
+          microphonePermission: false,
+        },
+      ],
+    ],
     experiments: { typedRoutes: true },
   });
