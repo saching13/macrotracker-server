@@ -25,12 +25,14 @@ export interface PhotoRouteOptions {
 /**
  * `/fitness/v1/photos/{sha256}`: progress photo bytes, stored per account
  * under their sha256. The synced `fit_progress_photos` row names the hash;
- * the app uploads the bytes (before or after syncing the row) and other
- * devices download them lazily.
+ * the device that took the photo uploads the bytes and other devices
+ * download them lazily (see the PUT description for the contract).
  *
  * Password sessions only: personal access and OAuth tokens (agents, MCP
- * connectors) never reach photos. Registered as its own plugin so the raw
- * image body parsers apply here only. The bytes are never logged.
+ * connectors) never reach photos. Authentication runs in `onRequest`, before
+ * the body is read, so a caller without a session can't make the server
+ * buffer an image. Registered as its own plugin so the raw image body
+ * parsers apply here only. The bytes are never logged.
  */
 export const photoRoutes: FastifyPluginAsyncZod<PhotoRouteOptions> = async (
   app,
@@ -48,7 +50,7 @@ export const photoRoutes: FastifyPluginAsyncZod<PhotoRouteOptions> = async (
   app.put(
     '/photos/:sha256',
     {
-      preHandler: auth,
+      onRequest: auth,
       bodyLimit: maxBytes,
       config: { rateLimit: { max: rateMax, timeWindow: '1 minute' } },
       schema: {
@@ -62,8 +64,11 @@ export const photoRoutes: FastifyPluginAsyncZod<PhotoRouteOptions> = async (
           'still carries metadata: `422 photo_metadata`, with what it found in `details.removed`. Strip it first ' +
           'with `stripPhotoMetadata` from `@macrotracker/shared` (EXIF and XMP, GPS included, MPF, IPTC, comments; ' +
           'JFIF, ICC profiles and Adobe color data may stay) or by re-encoding, then hash what is left. ' +
-          '\n\nIdempotent: uploading bytes the account already has is `200` with `created: false`. Upload before ' +
-          'or after syncing the row; images no live row names are removed after a day.',
+          '\n\nIdempotent: uploading bytes the account already has is `200` with `created: false`. ' +
+          '\n\nThe contract: push the row, then upload its bytes (uploading first is fine too). Syncing a row ' +
+          'restarts its image’s clean-up clock; an image no live row names is removed a week after its last upload ' +
+          'or row sync, and at once when the push deleting its last row syncs. Until the image is here, `GET` is ' +
+          '`404 photo_not_found`: the device holding a photo whose `GET` is 404 uploads it again.',
         security,
         consumes: [...PHOTO_CONTENT_TYPES],
         params: photoParams,
@@ -119,7 +124,7 @@ export const photoRoutes: FastifyPluginAsyncZod<PhotoRouteOptions> = async (
   app.get(
     '/photos/:sha256',
     {
-      preHandler: auth,
+      onRequest: auth,
       schema: {
         tags,
         summary: 'Download a progress photo’s image',

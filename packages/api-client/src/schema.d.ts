@@ -7128,7 +7128,9 @@ export interface paths {
          *
          *     The server never changes the bytes (they are stored under their hash), so it refuses an image that still carries metadata: `422 photo_metadata`, with what it found in `details.removed`. Strip it first with `stripPhotoMetadata` from `@macrotracker/shared` (EXIF and XMP, GPS included, MPF, IPTC, comments; JFIF, ICC profiles and Adobe color data may stay) or by re-encoding, then hash what is left.
          *
-         *     Idempotent: uploading bytes the account already has is `200` with `created: false`. Upload before or after syncing the row; images no live row names are removed after a day.
+         *     Idempotent: uploading bytes the account already has is `200` with `created: false`.
+         *
+         *     The contract: push the row, then upload its bytes (uploading first is fine too). Syncing a row restarts its image’s clean-up clock; an image no live row names is removed a week after its last upload or row sync, and at once when the push deleting its last row syncs. Until the image is here, `GET` is `404 photo_not_found`: the device holding a photo whose `GET` is 404 uploads it again.
          */
         put: {
             parameters: {

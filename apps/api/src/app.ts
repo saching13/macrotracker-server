@@ -27,12 +27,12 @@ import { fitnessMcpRoutes } from './routes/fitness-mcp.js';
 import { fitnessRoutes } from './routes/fitness/index.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { oauthRoutes } from './routes/oauth.js';
-import { syncRoutes } from './routes/sync.js';
+import { syncRoutes, type SyncedChange } from './routes/sync.js';
 import { webRoutes } from './routes/web.js';
 import { systemRoutes } from './routes/system.js';
 import type { HevyOptions } from './services/fitness-import/hevy.js';
 import { GoTrue } from './services/gotrue.js';
-import { PhotoStore } from './services/photos.js';
+import { fsErrorFields, PhotoStore } from './services/photos.js';
 import { FITNESS_DOMAIN, SYNC_DOMAINS } from './services/sync.js';
 import { version } from './version.js';
 
@@ -177,7 +177,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     await app.register(syncRoutes, {
       prefix: `/${domain.def.name}/v1/sync`,
       domain,
-      ...(domain === FITNESS_DOMAIN ? { afterPush: sweepPhotosAfterPush(app) } : {}),
+      ...(domain === FITNESS_DOMAIN ? { afterWrite: photoUpkeep(app) } : {}),
     });
   }
   await app.register(dataRoutes, { prefix: '/macro/v1' });
@@ -197,13 +197,24 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
 }
 
 /**
- * After a push that deleted or changed a progress photo row, removes the
- * account's images no live row names any more (past their grace period), in
- * the background.
+ * After a push or bootstrap that touches a progress photo row: restarts the
+ * grace period of the files the synced rows name (so bytes uploaded long
+ * before their row aren't swept now that it's here), then, in the background,
+ * sweeps the account: files of rows this push deleted go at once, other
+ * files no live row names once past their grace. Never fails the push.
  */
-function sweepPhotosAfterPush(app: FastifyInstance) {
-  return (userId: string, changes: readonly { table: string; op: string }[]) => {
-    if (!changes.some((c) => c.table === 'fit_progress_photos' && c.op !== 'insert')) return;
-    app.deps.photos.sweepUser(userId).catch((err: unknown) => app.log.error({ err }, 'photo sweep failed'));
+function photoUpkeep(app: FastifyInstance) {
+  const { photos } = app.deps;
+  return async (userId: string, changes: readonly SyncedChange[], startedAt: number) => {
+    const rows = changes.filter((c) => c.table === 'fit_progress_photos');
+    if (rows.length === 0) return;
+    const named = rows.flatMap((c) => (typeof c.row?.blob_sha256 === 'string' ? [c.row.blob_sha256] : []));
+    await photos
+      .touch(userId, named)
+      .catch((err: unknown) => app.log.error({ userId, err: fsErrorFields(err) }, 'photo touch failed'));
+    const deleted = { rowIds: rows.filter((c) => c.op === 'delete').map((c) => c.id), at: startedAt };
+    photos
+      .sweepUser(userId, deleted)
+      .catch((err: unknown) => app.log.error({ userId, err: fsErrorFields(err) }, 'photo sweep failed'));
   };
 }

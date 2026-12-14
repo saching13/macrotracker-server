@@ -18,6 +18,7 @@ import { conflict, notFound } from '../errors.js';
 import { authOf, rlsFor } from '../plugins/auth.js';
 import { audit } from '../services/audit.js';
 import type { GoTrueUser, LinkType } from '../services/gotrue.js';
+import { fsErrorFields } from '../services/photos.js';
 
 /** Builds the page URL a link points at. The token rides in the fragment so it never reaches server logs. */
 export function actionUrl(publicUrl: string, type: LinkType, tokenHash: string): string {
@@ -215,7 +216,9 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       // (an account without rows names no files).
       await app.deps.photos
         .removeUser(req.params.id)
-        .catch((err: unknown) => req.log.error({ err }, 'removing the account’s photos failed'));
+        .catch((err: unknown) =>
+          req.log.error({ err: fsErrorFields(err) }, 'removing the account’s photos failed'),
+        );
       await audit(db, req, { event: 'admin.user_deleted', userId: req.params.id, actorId: auth.userId });
       return reply.status(204).send();
     },

@@ -16,11 +16,23 @@ const actorOf = (req: FastifyRequest): SyncActor => {
  */
 export interface SyncRouteOptions {
   domain: SyncDomain;
-  /** Called after each push with the account and its changes (photo clean-up). */
-  afterPush?: (userId: string, changes: readonly { table: string; op: string }[]) => void;
+  /**
+   * Called after each push and bootstrap with the account, the changes it
+   * sent (bootstrap rows as inserts) and when (server clock, ms) the write
+   * started; awaited before the response (photo upkeep).
+   */
+  afterWrite?: (userId: string, changes: readonly SyncedChange[], startedAt: number) => Promise<void>;
 }
 
-export const syncRoutes: FastifyPluginAsyncZod<SyncRouteOptions> = async (app, { domain, afterPush }) => {
+/** What `afterWrite` sees of a pushed change. */
+export interface SyncedChange {
+  table: string;
+  op: 'insert' | 'update' | 'delete';
+  id: string;
+  row?: Record<string, unknown>;
+}
+
+export const syncRoutes: FastifyPluginAsyncZod<SyncRouteOptions> = async (app, { domain, afterWrite }) => {
   const sync = new SyncService(app.deps.db, undefined, domain);
   const { wire, tag } = domain.def;
   const security = [{ bearer: [] }];
@@ -59,8 +71,9 @@ export const syncRoutes: FastifyPluginAsyncZod<SyncRouteOptions> = async (app, {
     },
     async (req) => {
       const actor = actorOf(req);
+      const startedAt = Date.now();
       const result = await sync.push(actor, req.body);
-      afterPush?.(actor.userId, req.body.changes);
+      await afterWrite?.(actor.userId, req.body.changes as readonly SyncedChange[], startedAt);
       return result;
     },
   );
@@ -105,7 +118,14 @@ export const syncRoutes: FastifyPluginAsyncZod<SyncRouteOptions> = async (app, {
       },
     },
     async (req) => {
-      const result = await sync.bootstrap(actorOf(req), req.body);
+      const actor = actorOf(req);
+      const startedAt = Date.now();
+      const result = await sync.bootstrap(actor, req.body);
+      await afterWrite?.(
+        actor.userId,
+        req.body.rows.map(({ table, row }) => ({ table, op: 'insert', id: String(row.id), row })),
+        startedAt,
+      );
       req.log.info(
         { inserted: result.inserted, skipped: result.skipped, rejected: result.rejected.length },
         'sync bootstrap',

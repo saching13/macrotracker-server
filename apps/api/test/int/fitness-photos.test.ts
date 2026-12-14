@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync } from 'node:fs';
-import { utimes } from 'node:fs/promises';
+import { existsSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { mkdir, rm, unlink, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { FITNESS_SYNC_SCHEMA, type FitnessExport, type SyncPushResponse } from '@macrotracker/shared';
 import type { FastifyInstance } from 'fastify';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
-import { PhotoStore } from '../../src/services/photos.js';
+import { PHOTO_GC_GRACE_MS, PhotoStore } from '../../src/services/photos.js';
 import { EXIF_GPS, jpeg, sha256, webp } from '../fixtures/photos.js';
 import { bearer, createUser, photosDir, session, testApp, testConfig, type TestUser } from './helpers.js';
 
@@ -83,6 +86,9 @@ async function push(
 
 /** Makes a stored file look older than the grace period. */
 const age = (path: string) => utimes(path, new Date(0), new Date(0));
+
+/** Waits for the account's background sweep (the store's per-account lock is first come, first served). */
+const settled = (userId: string) => app.deps.photos.read(userId, '0'.repeat(64));
 
 async function until(check: () => boolean) {
   for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 20));
@@ -162,6 +168,43 @@ describe('photo upload and download', () => {
     expect((await get(token, sha256(img))).statusCode).toBe(403);
     expect((await put(token, photo())).statusCode).toBe(403);
     expect((await get({}, sha256(img))).statusCode).toBe(401);
+  });
+
+  it('refuses callers without a session before reading the body', async () => {
+    const served = await testApp();
+    await served.listen({ host: '127.0.0.1', port: 0 });
+    const { port } = served.server.address() as AddressInfo;
+    const { headers } = await signedIn(served);
+    const pat = await served.inject({
+      method: 'POST',
+      url: '/v1/tokens',
+      headers,
+      payload: { name: 'agent', scopes: ['fitness:write'] },
+    });
+    // Announces a 15 MiB image but sends only its first KiB: a server that read the body before
+    // authenticating would wait for the rest and never answer.
+    const answer = (auth: Record<string, string>) =>
+      new Promise<number>((resolve, reject) => {
+        const req = request({
+          host: '127.0.0.1',
+          port,
+          method: 'PUT',
+          path: `/fitness/v1/photos/${'a'.repeat(64)}`,
+          headers: { ...auth, 'content-type': 'image/jpeg', 'content-length': 15 * 1024 * 1024 },
+        });
+        const timer = setTimeout(() => reject(new Error('no answer before the body was sent')), 5000);
+        req.on('response', (res) => {
+          clearTimeout(timer);
+          res.resume();
+          req.destroy();
+          resolve(res.statusCode ?? 0);
+        });
+        req.on('error', () => undefined);
+        req.write(Buffer.alloc(1024));
+      });
+    expect(await answer({})).toBe(401);
+    expect(await answer({ authorization: 'Bearer not-a-session' })).toBe(401);
+    expect(await answer(bearer(pat.json().token))).toBe(403);
   });
 
   it('refuses a body whose hash isn’t the path’s, and a malformed hash', async () => {
@@ -257,6 +300,7 @@ describe('photo clean-up', () => {
     for (const img of [kept, orphan, fresh]) expect((await put(headers, img)).statusCode).toBe(201);
     const id = randomUUID();
     expect(await push(headers, [{ id, op: 'insert', row: photoRow(sha256(kept)) }])).toEqual(['applied']);
+    await settled(user.id);
     await age(fileOf(user.id, sha256(kept)));
     await age(fileOf(user.id, sha256(orphan)));
 
@@ -282,19 +326,101 @@ describe('photo clean-up', () => {
     expect(await now.sweepUser(user.id)).toBe(0);
   });
 
-  it('removes a photo’s file once its tombstone syncs', async () => {
+  it('removes a photo’s file as soon as its tombstone syncs', async () => {
     const { user, headers } = await signedIn();
     const img = photo();
     const id = randomUUID();
     await put(headers, img);
     await push(headers, [{ id, op: 'insert', row: photoRow(sha256(img), id) }]);
-    await age(fileOf(user.id, sha256(img)));
     // A change to another row leaves it be.
     await push(headers, [{ id: randomUUID(), op: 'insert', row: photoRow(sha256(photo())) }]);
     expect(existsSync(fileOf(user.id, sha256(img)))).toBe(true);
 
     expect(await push(headers, [{ id, op: 'delete' }])).toEqual(['applied']);
     expect(await until(() => !existsSync(fileOf(user.id, sha256(img))))).toBe(true);
+  });
+
+  it('keeps a deleted photo’s file when its bytes were uploaded again after the delete', async () => {
+    const { user, headers } = await signedIn();
+    const img = photo();
+    const id = randomUUID();
+    await put(headers, img);
+    await push(headers, [{ id, op: 'insert', row: photoRow(sha256(img), id) }]);
+    // A sweep that started with the delete but runs after a re-upload (its new row still on the way).
+    const store = app.deps.photos;
+    const at = Date.now();
+    await push(headers, [{ id, op: 'delete' }]);
+    await new Promise((r) => setTimeout(r, 20));
+    await put(headers, img);
+    expect(await store.sweepUser(user.id, { rowIds: [id], at })).toBe(0);
+    expect(existsSync(fileOf(user.id, sha256(img)))).toBe(true);
+  });
+
+  it('sweeps after any photo row change, inserts included', async () => {
+    const { user, headers } = await signedIn();
+    const orphan = photo();
+    await put(headers, orphan);
+    await age(fileOf(user.id, sha256(orphan)));
+    await push(headers, [{ id: randomUUID(), op: 'insert', row: photoRow(sha256(photo())) }]);
+    expect(await until(() => !existsSync(fileOf(user.id, sha256(orphan))))).toBe(true);
+  });
+
+  it('keeps bytes uploaded days before their row, and syncing the row restarts their clock', async () => {
+    const { user, headers } = await signedIn();
+    const img = photo();
+    const path = fileOf(user.id, sha256(img));
+    await put(headers, img);
+    // Two days later the row still hasn't arrived: the hourly sweep keeps the bytes.
+    const later = (days: number) =>
+      new PhotoStore(app.deps.db, photosDir, { now: () => Date.now() + days * 86_400_000 });
+    expect(PHOTO_GC_GRACE_MS).toBeGreaterThan(2 * 86_400_000);
+    expect(await later(2).sweep()).toMatchObject({ failed: 0 });
+    expect(existsSync(path)).toBe(true);
+
+    // The row arrives; its file's clock restarts (here from a long-past mtime).
+    await age(path);
+    const before = Date.now();
+    await push(headers, [{ id: randomUUID(), op: 'insert', row: photoRow(sha256(img)) }]);
+    expect(statSync(path).mtimeMs).toBeGreaterThanOrEqual(before - 1000);
+    // And as long as a live row names it, it stays, however old.
+    expect(await later(30).sweepUser(user.id)).toBe(0);
+    const res = await get(headers, sha256(img));
+    expect(res.statusCode).toBe(200);
+    expect(res.rawPayload.equals(img)).toBe(true);
+  });
+
+  it('bootstrap restarts the clock of the files its rows name', async () => {
+    const { user, headers } = await signedIn();
+    const img = photo();
+    const path = fileOf(user.id, sha256(img));
+    await put(headers, img);
+    await age(path);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/fitness/v1/sync/bootstrap',
+      headers,
+      payload: {
+        schema_version: FITNESS_SYNC_SCHEMA.max,
+        rows: [{ table: 'fit_progress_photos', row: photoRow(sha256(img)) }],
+      },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(statSync(path).mtimeMs).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it('a row whose bytes were swept before it arrived: GET is 404 until the device uploads them again', async () => {
+    const { user, headers } = await signedIn();
+    const img = photo();
+    await put(headers, img);
+    await age(fileOf(user.id, sha256(img)));
+    expect(await app.deps.photos.sweepUser(user.id)).toBe(1);
+
+    await push(headers, [{ id: randomUUID(), op: 'insert', row: photoRow(sha256(img)) }]);
+    const missing = await get(headers, sha256(img));
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().error.code).toBe('photo_not_found');
+    expect((await put(headers, img)).statusCode).toBe(201);
+    expect((await get(headers, sha256(img))).rawPayload.equals(img)).toBe(true);
   });
 
   it('deleting an account removes its photo files', async () => {
@@ -359,5 +485,99 @@ describe('PHOTOS_ENABLED=false', () => {
     expect(body.photos).toEqual([]);
     const doc = (await off.inject({ url: '/v1/openapi.json' })).json();
     expect(Object.keys(doc.paths).filter((p) => p.includes('/photos'))).toEqual([]);
+  });
+});
+
+describe('photo store concurrency', () => {
+  /** A promise and the function that settles it. */
+  const gate = () => {
+    let open!: () => void;
+    const opened = new Promise<void>((r) => (open = r));
+    return { opened, open };
+  };
+  const answered = (p: Promise<unknown>) =>
+    Promise.race([p.then(() => true), new Promise((r) => setTimeout(() => r(false), 50))]);
+
+  it('an upload of a file the sweep is removing waits for it, then writes the bytes again', async () => {
+    const { user, headers } = await signedIn();
+    const img = photo();
+    const sha = sha256(img);
+    await put(headers, img);
+    await age(fileOf(user.id, sha));
+
+    const reached = gate();
+    const release = gate();
+    const store = new PhotoStore(app.deps.db, photosDir, {
+      hooks: {
+        beforeUnlink: async () => {
+          reached.open();
+          await release.opened;
+        },
+      },
+    });
+    const sweep = store.sweepUser(user.id);
+    await reached.opened;
+    // The sweep has decided to unlink. An upload now (through the API's own store) must not report the file
+    // stored until the sweep is done with it.
+    const upload = put(headers, img);
+    expect(await answered(upload)).toBe(false);
+    release.open();
+    expect(await sweep).toBe(1);
+    const res = await upload;
+    expect(res.statusCode).toBe(201);
+    expect(res.json().created).toBe(true);
+    expect(existsSync(fileOf(user.id, sha))).toBe(true);
+  });
+
+  it('an upload whose folder vanishes before the write tries again', async () => {
+    const { user } = await signedIn();
+    const img = photo();
+    let removals = 0;
+    const store = new PhotoStore(app.deps.db, photosDir, {
+      hooks: {
+        beforeWrite: async () => {
+          if (removals++ === 0) await rm(join(photosDir, user.id), { recursive: true });
+        },
+      },
+    });
+    expect(await store.put(user.id, sha256(img), img)).toEqual({ created: true });
+    expect(removals).toBe(2);
+    expect(existsSync(fileOf(user.id, sha256(img)))).toBe(true);
+  });
+
+  it('read streams from the file it checked, and is null once the file is gone', async () => {
+    const { user, headers } = await signedIn();
+    const img = photo({ pad: 200_000 });
+    await put(headers, img);
+    const found = await app.deps.photos.read(user.id, sha256(img));
+    expect(found).toMatchObject({ contentType: 'image/jpeg', size: img.length });
+    // Unlinked after the check: the open handle still reads every byte.
+    await unlink(fileOf(user.id, sha256(img)));
+    const chunks: Buffer[] = [];
+    for await (const chunk of found!.stream) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).equals(img)).toBe(true);
+    expect(await app.deps.photos.read(user.id, sha256(img))).toBeNull();
+    expect((await get(headers, sha256(img))).statusCode).toBe(404);
+  });
+
+  it('a sweep that fails for one account reports it by id and sweeps the rest', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'mt-photos-sweep-'));
+    const { user } = await signedIn();
+    const broken = randomUUID();
+    // Not a folder: reading it fails.
+    writeFileSync(join(root, broken), 'x');
+    const sha = sha256(photo());
+    await mkdir(join(root, user.id));
+    writeFileSync(join(root, user.id, sha), 'old');
+    await age(join(root, user.id, sha));
+
+    const failures: { userId: string; code: unknown }[] = [];
+    const store = new PhotoStore(app.deps.db, root);
+    const result = await store.sweep((userId, err) =>
+      failures.push({ userId, code: (err as NodeJS.ErrnoException).code }),
+    );
+    expect(result).toEqual({ users: 2, removed: 1, failed: 1 });
+    expect(failures).toEqual([{ userId: broken, code: 'ENOTDIR' }]);
+    expect(existsSync(join(root, user.id))).toBe(false);
   });
 });

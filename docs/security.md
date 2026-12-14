@@ -42,8 +42,9 @@ someone on the internet, another account on the same server, a leaked token, and
   equally private.
 - Progress photos are files on the `fitness-photos` volume (`<user_id>/<sha256>`), served only to their owner with
   `cache-control: private`, never to tokens, MCP or logs. Uploads carrying metadata (EXIF with GPS, XMP, MPF, IPTC,
-  comments, trailing data) are refused, so stored images have none; the format is checked by magic bytes. Files no
-  live row names are swept a day after their last upload; deleting an account removes its folder at once.
+  comments, trailing data) are refused, so stored images have none; the format is checked by magic bytes. Photo
+  routes authenticate before reading the body. A deleted photo's file goes when its tombstone syncs; other files no
+  live row names are swept a week after their last upload; deleting an account removes its folder at once.
 - The server makes no outbound requests except to GoTrue (no SSRF surface until a food-lookup proxy exists; when it
   does, it needs the SSRF guard in plan-11).
 - INDB data never reaches the server, so it can't be redistributed through it.

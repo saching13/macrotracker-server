@@ -15,7 +15,7 @@ BACKUP_KEEP_DAYS=${BACKUP_KEEP_DAYS:-14}
 export PGHOST=db PGUSER=supabase_admin PGDATABASE=postgres
 
 dump() {
-  local stamp f p
+  local stamp f p rc
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   f=/backups/macrotracker-$stamp.dump
   pg_dump --format=custom --schema=app --schema=auth --file="$f.part"
@@ -23,9 +23,18 @@ dump() {
   mv "$f.part" "$f"
   echo "backup: wrote $f ($(du -h "$f" | cut -f1))"
   if [ -d /photos ]; then
-    # Images are already compressed: a plain tar. Files are named by their sha256.
+    # Images are already compressed: a plain tar. Files are named by their sha256. The API keeps running:
+    # uploads in flight (*.tmp) are left out, and a file swept or written while tar runs is not an error
+    # (GNU tar exits 1 for "some files differed"; 2 is a real failure).
     p=/backups/macrotracker-photos-$stamp.tar
-    (umask 077 && tar -cf "$p.part" -C /photos .)
+    rc=0
+    (umask 077 && tar -cf "$p.part" -C /photos --warning=no-file-changed --warning=no-file-removed \
+      --exclude='*.tmp' .) || rc=$?
+    if [ "$rc" -gt 1 ]; then
+      rm -f "$p.part"
+      echo "backup: tar of the photos failed ($rc)" >&2
+      return "$rc"
+    fi
     mv "$p.part" "$p"
     echo "backup: wrote $p ($(du -h "$p" | cut -f1))"
   fi
