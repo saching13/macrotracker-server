@@ -86,6 +86,8 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
   if (!config.MCP_ENABLED) return;
   const oauth = new OAuthService(app.deps.db);
   const base = config.PUBLIC_URL;
+  /** The fitness MCP server's resource, exactly as its metadata advertises it. */
+  const fitnessResource = config.FITNESS_ENABLED ? `${base}${FITNESS_MCP_PATH}` : undefined;
   const authLimit = { max: config.AUTH_RATE_LIMIT_MAX, timeWindow: '15 minutes' };
   const consentHtml = await readFile(new URL('consent.html', publicDir), 'utf8');
 
@@ -123,7 +125,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
       { schema: { hide: true } },
       async () => ({
         ...resourceMetadata,
-        resource: `${base}${FITNESS_MCP_PATH}`,
+        resource: fitnessResource,
         scopes_supported: [...FITNESS_SCOPES],
         resource_name: 'MacroTracker Fitness',
       }),
@@ -180,7 +182,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
     try {
       const q = authorizeQuery.parse(req.query);
       const client = await oauth.checkRequest(q);
-      const scopes = parseScopes(q.scope, q.resource);
+      const scopes = parseScopes(q.scope, q.resource, fitnessResource);
       return {
         client_name: client.name,
         redirect_host: new URL(q.redirect_uri).host,
@@ -206,7 +208,7 @@ export const oauthRoutes: FastifyPluginAsync<{ config: Config }> = async (app, {
           .parse(req.body);
         const q = body.query;
         const client = await oauth.checkRequest(q);
-        const scopes = parseScopes(q.scope, q.resource);
+        const scopes = parseScopes(q.scope, q.resource, fitnessResource);
         const back = new URL(q.redirect_uri);
         if (q.state !== undefined) back.searchParams.set('state', q.state);
         back.searchParams.set('iss', base);

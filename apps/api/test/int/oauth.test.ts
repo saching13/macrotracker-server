@@ -332,4 +332,37 @@ describe('OAuth for MCP connectors', () => {
       'mcp:read',
     ]);
   });
+
+  it('picks the fitness defaults by the advertised resource, PUBLIC_URL path included', async () => {
+    const prefixed = await testApp({ PUBLIC_URL: `${BASE}/mt` });
+    const reg = await prefixed.inject({
+      method: 'POST',
+      url: '/oauth/register',
+      payload: { client_name: 'Claude', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none' },
+    });
+    const clientId = reg.json<{ client_id: string }>().client_id;
+    const advertised = (
+      await prefixed.inject({ url: '/.well-known/oauth-protected-resource/fitness/mcp' })
+    ).json<{ resource: string }>().resource;
+    expect(advertised).toBe(`${BASE}/mt/fitness/mcp`);
+    const scopesFor = async (resource: string) =>
+      (
+        await prefixed.inject({
+          url: `/oauth/authorize/info?${new URLSearchParams({
+            response_type: 'code',
+            client_id: clientId,
+            redirect_uri: REDIRECT,
+            code_challenge: pkce().challenge,
+            code_challenge_method: 'S256',
+            resource,
+          })}`,
+        })
+      )
+        .json<{ scopes: { scope: string }[] }>()
+        .scopes.map((x) => x.scope);
+    expect(await scopesFor(advertised)).toEqual(['fitness:read', 'fitness:write']);
+    expect(await scopesFor(`${advertised}/`)).toEqual(['fitness:read', 'fitness:write']);
+    // The bare path on another base isn't this server's fitness resource.
+    expect(await scopesFor(`${BASE}/fitness/mcp`)).toEqual(['mcp:read', 'mcp:write']);
+  });
 });

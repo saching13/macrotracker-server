@@ -31,24 +31,28 @@ export class OAuthError extends Error {
 
 const token = (prefix: string) => prefix + randomBytes(32).toString('base64url');
 
-/** A `resource` URL's path without a trailing slash; '' when there's none or it isn't a URL. */
-function resourcePath(resource: string | undefined): string {
-  if (!resource) return '';
+/** A resource URL compared by origin and path (no trailing slash, query or fragment); null when it isn't a URL. */
+function resourceKey(resource: string | undefined): string | null {
+  if (!resource) return null;
   try {
-    return new URL(resource).pathname.replace(/\/+$/, '');
+    const u = new URL(resource);
+    return `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
   } catch {
-    return '';
+    return null;
   }
 }
 
 /**
  * Scopes from a space-separated `scope` parameter; unknown ones are an error.
  * Without one, the defaults for the resource asked for (RFC 8707): the
- * fitness MCP server's when `resource` is it, else the macro diary's.
+ * fitness MCP server's when `resource` is `fitnessResource` (the URL its
+ * resource metadata advertises: PUBLIC_URL and its path), else the macro
+ * diary's.
  */
-export function parseScopes(scope: string | undefined, resource?: string): Scope[] {
+export function parseScopes(scope: string | undefined, resource?: string, fitnessResource?: string): Scope[] {
   if (!scope?.trim()) {
-    return resourcePath(resource) === '/fitness/mcp' ? FITNESS_DEFAULT_SCOPES : DEFAULT_SCOPES;
+    const asked = resourceKey(resource);
+    return asked !== null && asked === resourceKey(fitnessResource) ? FITNESS_DEFAULT_SCOPES : DEFAULT_SCOPES;
   }
   const asked = [...new Set(scope.trim().split(/\s+/))];
   const unknown = asked.filter((x) => !(SCOPES as readonly string[]).includes(x));
