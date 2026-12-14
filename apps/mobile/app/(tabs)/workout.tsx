@@ -1,9 +1,5 @@
-import { Placeholder } from '../../src/placeholder';
+import { LiveScreen } from '../../src/workout/ui/live-screen';
 
 export default function Workout() {
-  return (
-    <Placeholder title="Workout" comingIn="M2">
-      The live workout: set rows with Previous and target, the rest timer and PR badges.
-    </Placeholder>
-  );
+  return <LiveScreen />;
 }

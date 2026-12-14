@@ -6,6 +6,7 @@ import { useAppFonts } from '../src/fonts';
 import { SessionProvider, useSession } from '../src/session';
 import { SyncProvider } from '../src/sync/provider';
 import { useTheme } from '../src/theme';
+import { LiveWorkoutProvider } from '../src/workout/provider';
 import { Orb } from '../src/ui';
 
 function Root() {
@@ -45,8 +46,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SessionProvider>
         <SyncProvider>
-          <StatusBar style="auto" />
-          <Root />
+          <LiveWorkoutProvider>
+            <StatusBar style="auto" />
+            <Root />
+          </LiveWorkoutProvider>
         </SyncProvider>
       </SessionProvider>
     </SafeAreaProvider>

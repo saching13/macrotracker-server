@@ -300,3 +300,12 @@ export const sync_state = sqliteTable('sync_state', {
   /** The newest `changed_at` (ms) this device has stamped; stamps only go forward. */
   last_change_ms: integer().notNull().default(0),
 });
+
+/**
+ * Device-only state, by key (never synced): the live workout's rest timer and
+ * stopwatch, the cached exercise catalog. Values are JSON.
+ */
+export const device_kv = sqliteTable('device_kv', {
+  key: text().primaryKey(),
+  value: text({ mode: 'json' }).$type<unknown>().notNull(),
+});
