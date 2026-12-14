@@ -1,6 +1,9 @@
 #!/bin/bash
-# Database backups for the compose stack: the `app` (our data) and `auth`
-# (GoTrue accounts) schemas, in pg_dump's custom format, into /backups.
+# Backups for the compose stack, into /backups: the `app` (our data) and
+# `auth` (GoTrue accounts) schemas, in pg_dump's custom format, and the
+# progress photo volume (mounted at /photos) as a tar with the same stamp:
+#
+#   macrotracker-<stamp>.dump  macrotracker-photos-<stamp>.tar
 #
 #   backup.sh         run forever: a dump every day at BACKUP_HOUR (UTC)
 #   backup.sh now     one dump, then exit
@@ -12,13 +15,22 @@ BACKUP_KEEP_DAYS=${BACKUP_KEEP_DAYS:-14}
 export PGHOST=db PGUSER=supabase_admin PGDATABASE=postgres
 
 dump() {
-  local f
-  f=/backups/macrotracker-$(date -u +%Y%m%dT%H%M%SZ).dump
+  local stamp f p
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  f=/backups/macrotracker-$stamp.dump
   pg_dump --format=custom --schema=app --schema=auth --file="$f.part"
   chmod 600 "$f.part"
   mv "$f.part" "$f"
-  find /backups -maxdepth 1 -name 'macrotracker-*.dump' -mtime +"$BACKUP_KEEP_DAYS" -delete
   echo "backup: wrote $f ($(du -h "$f" | cut -f1))"
+  if [ -d /photos ]; then
+    # Images are already compressed: a plain tar. Files are named by their sha256.
+    p=/backups/macrotracker-photos-$stamp.tar
+    (umask 077 && tar -cf "$p.part" -C /photos .)
+    mv "$p.part" "$p"
+    echo "backup: wrote $p ($(du -h "$p" | cut -f1))"
+  fi
+  find /backups -maxdepth 1 \( -name 'macrotracker-*.dump' -o -name 'macrotracker-photos-*.tar' \) \
+    -mtime +"$BACKUP_KEEP_DAYS" -delete
 }
 
 if [ "${1:-}" = now ]; then

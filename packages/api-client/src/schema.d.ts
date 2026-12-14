@@ -7052,6 +7052,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fitness/v1/photos/{sha256}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a progress photo’s image
+         * @description The account’s own image with this sha256, as uploaded, with its content type. `cache-control: private` (the bytes behind a hash never change). `404 photo_not_found` when the account has no such image (not uploaded yet, removed, or another account’s).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    sha256: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The image */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": string;
+                        "image/webp": string;
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Upload a progress photo’s image
+         * @description The raw image as the body, `content-type: image/jpeg` or `image/webp` (the format is checked by its magic bytes too), at most `PHOTO_MAX_BYTES`. The path is the lowercase hex sha256 of the body, which the `fit_progress_photos` row names as `blob_sha256`; a body with another hash is `422 hash_mismatch`.
+         *
+         *     The server never changes the bytes (they are stored under their hash), so it refuses an image that still carries metadata: `422 photo_metadata`, with what it found in `details.removed`. Strip it first with `stripPhotoMetadata` from `@macrotracker/shared` (EXIF and XMP, GPS included, MPF, IPTC, comments; JFIF, ICC profiles and Adobe color data may stay) or by re-encoding, then hash what is left.
+         *
+         *     Idempotent: uploading bytes the account already has is `200` with `created: false`. Upload before or after syncing the row; images no live row names are removed after a day.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    sha256: string;
+                };
+                cookie?: never;
+            };
+            /** @description The image bytes */
+            requestBody: {
+                content: {
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitnessPhotoUpload"];
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitnessPhotoUpload"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fitness/v1/catalog": {
         parameters: {
             query?: never;
@@ -7130,6 +7315,8 @@ export interface paths {
         /**
          * Export all fitness data (JSON or CSV)
          * @description `format=json` (the default): every fitness row in the account, by table, in the shape sync uses; deleted rows are left out. `format=csv`: `dataset=workouts` (the default) is one row per set, in Hevy’s CSV columns (title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg, reps, distance_km, duration_seconds, rpe) with times in ISO-8601, then rir, custom_metric, local_date and the ids (routine_id, workout_id, workout_exercise_id, exercise_id, set_id): importing it with `POST import/hevy-csv` updates the same rows. `dataset=body` is one row per date: weight_kg (from the macro weights), bf_percent, lean_mass_kg and the circumferences in cm.
+         *
+         *     Progress photo images aren’t inlined in the JSON: `photos` lists each stored image a live `fit_progress_photos` row names (by `blob_sha256`), with its size and the URL to `GET` it with the same session. It is empty when photos are switched off on this server.
          */
         get: {
             parameters: {
@@ -7652,6 +7839,15 @@ export interface components {
             unchanged: boolean;
             exercises: components["schemas"]["CatalogExerciseInput"][];
         };
+        FitnessPhotoUploadInput: {
+            sha256: string;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/webp";
+            size_bytes: number;
+            width: number;
+            height: number;
+            created: boolean;
+        };
         FitnessExportInput: {
             exported_at: string;
             schema_version: number;
@@ -7840,6 +8036,13 @@ export interface components {
                     default_rest_seconds: number | null;
                 }[];
             };
+            photos: {
+                sha256: string;
+                /** @enum {string} */
+                content_type: "image/jpeg" | "image/webp";
+                size_bytes: number;
+                url: string;
+            }[];
         };
         FitTotalsInput: {
             workouts: number;
@@ -9159,6 +9362,15 @@ export interface components {
             unchanged: boolean;
             exercises: components["schemas"]["CatalogExercise"][];
         };
+        FitnessPhotoUpload: {
+            sha256: string;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/webp";
+            size_bytes: number;
+            width: number;
+            height: number;
+            created: boolean;
+        };
         FitnessExport: {
             exported_at: string;
             schema_version: number;
@@ -9347,6 +9559,13 @@ export interface components {
                     default_rest_seconds: number | null;
                 }[];
             };
+            photos: {
+                sha256: string;
+                /** @enum {string} */
+                content_type: "image/jpeg" | "image/webp";
+                size_bytes: number;
+                url: string;
+            }[];
         };
         FitTotals: {
             workouts: number;

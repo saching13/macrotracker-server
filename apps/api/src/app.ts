@@ -32,6 +32,7 @@ import { webRoutes } from './routes/web.js';
 import { systemRoutes } from './routes/system.js';
 import type { HevyOptions } from './services/fitness-import/hevy.js';
 import { GoTrue } from './services/gotrue.js';
+import { PhotoStore } from './services/photos.js';
 import { FITNESS_DOMAIN, SYNC_DOMAINS } from './services/sync.js';
 import { version } from './version.js';
 
@@ -39,6 +40,8 @@ export interface Deps {
   config: Config;
   db: Db;
   gotrue: GoTrue;
+  /** Progress photo files (PHOTOS_DIR); account deletion and sync clean them up even with PHOTOS_ENABLED off. */
+  photos: PhotoStore;
 }
 
 declare module 'fastify' {
@@ -99,6 +102,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     config,
     db: database.db,
     gotrue: opts.gotrue ?? new GoTrue(config.GOTRUE_URL, config.JWT_SECRET, config.JWT_ISSUER),
+    photos: new PhotoStore(database.db, config.PHOTOS_DIR),
   });
 
   app.setValidatorCompiler(validatorCompiler);
@@ -170,7 +174,11 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(adminRoutes, { prefix: '/v1/admin' });
   for (const domain of SYNC_DOMAINS) {
     if (domain === FITNESS_DOMAIN && !config.FITNESS_ENABLED) continue;
-    await app.register(syncRoutes, { prefix: `/${domain.def.name}/v1/sync`, domain });
+    await app.register(syncRoutes, {
+      prefix: `/${domain.def.name}/v1/sync`,
+      domain,
+      ...(domain === FITNESS_DOMAIN ? { afterPush: sweepPhotosAfterPush(app) } : {}),
+    });
   }
   await app.register(dataRoutes, { prefix: '/macro/v1' });
   await app.register(libraryRoutes, { prefix: '/macro/v1/library' });
@@ -186,4 +194,16 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   app.get('/v1/openapi.json', { schema: { hide: true } }, async () => app.swagger());
 
   return app;
+}
+
+/**
+ * After a push that deleted or changed a progress photo row, removes the
+ * account's images no live row names any more (past their grace period), in
+ * the background.
+ */
+function sweepPhotosAfterPush(app: FastifyInstance) {
+  return (userId: string, changes: readonly { table: string; op: string }[]) => {
+    if (!changes.some((c) => c.table === 'fit_progress_photos' && c.op !== 'insert')) return;
+    app.deps.photos.sweepUser(userId).catch((err: unknown) => app.log.error({ err }, 'photo sweep failed'));
+  };
 }

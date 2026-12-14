@@ -29,6 +29,15 @@ async function main() {
     });
   }
   await app.listen({ host: config.HOST, port: config.PORT });
+
+  // Progress photo files no live row names (deleted photos, deleted accounts), hourly.
+  const sweep = () =>
+    app.deps.photos.sweep().then(
+      ({ users, removed }) => removed > 0 && app.log.info({ users, removed }, 'photo sweep'),
+      (err: unknown) => app.log.error({ err }, 'photo sweep failed'),
+    );
+  setTimeout(sweep, 60_000).unref();
+  setInterval(sweep, 60 * 60_000).unref();
 }
 
 main().catch((err) => {

@@ -14,7 +14,13 @@ const actorOf = (req: FastifyRequest): SyncActor => {
  * for the protocol), registered under `/{domain}/v1/sync`. Signed-in devices
  * only: the web app and agents write through the regular endpoints.
  */
-export const syncRoutes: FastifyPluginAsyncZod<{ domain: SyncDomain }> = async (app, { domain }) => {
+export interface SyncRouteOptions {
+  domain: SyncDomain;
+  /** Called after each push with the account and its changes (photo clean-up). */
+  afterPush?: (userId: string, changes: readonly { table: string; op: string }[]) => void;
+}
+
+export const syncRoutes: FastifyPluginAsyncZod<SyncRouteOptions> = async (app, { domain, afterPush }) => {
   const sync = new SyncService(app.deps.db, undefined, domain);
   const { wire, tag } = domain.def;
   const security = [{ bearer: [] }];
@@ -51,7 +57,12 @@ export const syncRoutes: FastifyPluginAsyncZod<{ domain: SyncDomain }> = async (
         response: { 200: wire.pushResponse, 400: errorBody, 401: errorBody, 403: errorBody, 409: errorBody },
       },
     },
-    async (req) => sync.push(actorOf(req), req.body),
+    async (req) => {
+      const actor = actorOf(req);
+      const result = await sync.push(actor, req.body);
+      afterPush?.(actor.userId, req.body.changes);
+      return result;
+    },
   );
 
   app.get(

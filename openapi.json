@@ -1817,6 +1817,48 @@
           "exercises"
         ]
       },
+      "FitnessPhotoUploadInput": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/webp"
+            ]
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "width": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "height": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "created": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sha256",
+          "content_type",
+          "size_bytes",
+          "width",
+          "height",
+          "created"
+        ]
+      },
       "FitnessExportInput": {
         "type": "object",
         "properties": {
@@ -3227,12 +3269,46 @@
               "fit_schedule_moves",
               "fit_settings"
             ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "content_type": {
+                  "type": "string",
+                  "enum": [
+                    "image/jpeg",
+                    "image/webp"
+                  ]
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sha256",
+                "content_type",
+                "size_bytes",
+                "url"
+              ]
+            }
           }
         },
         "required": [
           "exported_at",
           "schema_version",
-          "tables"
+          "tables",
+          "photos"
         ]
       },
       "FitTotalsInput": {
@@ -11019,6 +11095,49 @@
         ],
         "additionalProperties": false
       },
+      "FitnessPhotoUpload": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/webp"
+            ]
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "width": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "height": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "created": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sha256",
+          "content_type",
+          "size_bytes",
+          "width",
+          "height",
+          "created"
+        ],
+        "additionalProperties": false
+      },
       "FitnessExport": {
         "type": "object",
         "properties": {
@@ -12447,12 +12566,47 @@
               "fit_settings"
             ],
             "additionalProperties": false
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "content_type": {
+                  "type": "string",
+                  "enum": [
+                    "image/jpeg",
+                    "image/webp"
+                  ]
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sha256",
+                "content_type",
+                "size_bytes",
+                "url"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
           "exported_at",
           "schema_version",
-          "tables"
+          "tables",
+          "photos"
         ],
         "additionalProperties": false
       },
@@ -26908,6 +27062,225 @@
         }
       }
     },
+    "/fitness/v1/photos/{sha256}": {
+      "put": {
+        "summary": "Upload a progress photo’s image",
+        "tags": [
+          "fitness photos"
+        ],
+        "description": "The raw image as the body, `content-type: image/jpeg` or `image/webp` (the format is checked by its magic bytes too), at most `PHOTO_MAX_BYTES`. The path is the lowercase hex sha256 of the body, which the `fit_progress_photos` row names as `blob_sha256`; a body with another hash is `422 hash_mismatch`. \n\nThe server never changes the bytes (they are stored under their hash), so it refuses an image that still carries metadata: `422 photo_metadata`, with what it found in `details.removed`. Strip it first with `stripPhotoMetadata` from `@macrotracker/shared` (EXIF and XMP, GPS included, MPF, IPTC, comments; JFIF, ICC profiles and Adobe color data may stay) or by re-encoding, then hash what is left. \n\nIdempotent: uploading bytes the account already has is `200` with `created: false`. Upload before or after syncing the row; images no live row names are removed after a day.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "The image bytes"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "The image bytes"
+              }
+            }
+          },
+          "description": "The image bytes"
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "in": "path",
+            "name": "sha256",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessPhotoUpload"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessPhotoUpload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Download a progress photo’s image",
+        "tags": [
+          "fitness photos"
+        ],
+        "description": "The account’s own image with this sha256, as uploaded, with its content type. `cache-control: private` (the bytes behind a hash never change). `404 photo_not_found` when the account has no such image (not uploaded yet, removed, or another account’s).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "in": "path",
+            "name": "sha256",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/fitness/v1/catalog": {
       "get": {
         "summary": "The shared exercise catalog",
@@ -26981,7 +27354,7 @@
         "tags": [
           "fitness"
         ],
-        "description": "`format=json` (the default): every fitness row in the account, by table, in the shape sync uses; deleted rows are left out. `format=csv`: `dataset=workouts` (the default) is one row per set, in Hevy’s CSV columns (title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg, reps, distance_km, duration_seconds, rpe) with times in ISO-8601, then rir, custom_metric, local_date and the ids (routine_id, workout_id, workout_exercise_id, exercise_id, set_id): importing it with `POST import/hevy-csv` updates the same rows. `dataset=body` is one row per date: weight_kg (from the macro weights), bf_percent, lean_mass_kg and the circumferences in cm.",
+        "description": "`format=json` (the default): every fitness row in the account, by table, in the shape sync uses; deleted rows are left out. `format=csv`: `dataset=workouts` (the default) is one row per set, in Hevy’s CSV columns (title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg, reps, distance_km, duration_seconds, rpe) with times in ISO-8601, then rir, custom_metric, local_date and the ids (routine_id, workout_id, workout_exercise_id, exercise_id, set_id): importing it with `POST import/hevy-csv` updates the same rows. `dataset=body` is one row per date: weight_kg (from the macro weights), bf_percent, lean_mass_kg and the circumferences in cm.\n\nProgress photo images aren’t inlined in the JSON: `photos` lists each stored image a live `fit_progress_photos` row names (by `blob_sha256`), with its size and the URL to `GET` it with the same session. It is empty when photos are switched off on this server.",
         "parameters": [
           {
             "schema": {

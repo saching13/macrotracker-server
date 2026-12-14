@@ -52,6 +52,21 @@ const configSchema = z.object({
 
   /** The fitness API (/fitness/v1: sync, catalog, export). Off: no /fitness routes at all. */
   FITNESS_ENABLED: flag(true),
+  /**
+   * Progress photo uploads and downloads (`/fitness/v1/photos/{sha256}`). Off: no photo routes; the
+   * synced `fit_progress_photos` rows still sync, and stored files are still removed with their rows.
+   */
+  PHOTOS_ENABLED: flag(true),
+  /** Where photo files live (a Docker volume in compose): `<dir>/<user_id>/<sha256>`. */
+  PHOTOS_DIR: z.string().min(1).default('/data/fitness-photos'),
+  /** The largest photo upload, separate from BODY_LIMIT_BYTES. */
+  PHOTO_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .default(15 * 1024 * 1024),
+  /** Photo uploads per client per minute: their own limit, in place of RATE_LIMIT_MAX. */
+  PHOTO_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
   /** The MCP endpoint (/macro/mcp; /mcp still works) for AI agents, with personal access tokens. */
   MCP_ENABLED: flag(true),
   /** Lets agents log and edit (tokens also need mcp:write). */

@@ -281,6 +281,8 @@ export class FitnessDataService {
       exported_at: this.clock().toISOString(),
       schema_version: FITNESS_SYNC_SCHEMA.max,
       tables: tables as FitnessExport['tables'],
+      // The route lists the stored images (it has the photo store).
+      photos: [],
     };
   }
 

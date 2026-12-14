@@ -13,6 +13,7 @@ import { ImportService } from '../../services/fitness-import/index.js';
 import { bodyRoutes } from './body.js';
 import { exerciseRoutes } from './exercises.js';
 import { importRoutes } from './import.js';
+import { photoRoutes } from './photos.js';
 import { planRoutes } from './plan.js';
 import { routineRoutes } from './routines.js';
 import { statsRoutes } from './stats.js';
@@ -23,7 +24,7 @@ import { workoutRoutes } from './workouts.js';
  * Registered only when FITNESS_ENABLED.
  */
 export const fitnessRoutes: FastifyPluginAsyncZod<{ hevy?: HevyOptions }> = async (app, opts) => {
-  const { config, db } = app.deps;
+  const { config, db, photos } = app.deps;
   const catalog = new FitnessCatalog(db);
   const data = new FitnessDataService(db, catalog);
   const macro = new DataService(db);
@@ -43,6 +44,13 @@ export const fitnessRoutes: FastifyPluginAsyncZod<{ hevy?: HevyOptions }> = asyn
   planRoutes(app, { data });
   statsRoutes(app, { stats: new FitnessStatsService(data) });
   importRoutes(app, { imports, bodyLimit: config.IMPORT_MAX_BYTES });
+  if (config.PHOTOS_ENABLED) {
+    await app.register(photoRoutes, {
+      store: photos,
+      maxBytes: config.PHOTO_MAX_BYTES,
+      rateMax: config.PHOTO_RATE_LIMIT_MAX,
+    });
+  }
 
   app.get(
     '/catalog',
@@ -85,7 +93,10 @@ export const fitnessRoutes: FastifyPluginAsyncZod<{ hevy?: HevyOptions }> = asyn
           'times in ISO-8601, then rir, custom_metric, local_date and the ids (routine_id, workout_id, ' +
           'workout_exercise_id, exercise_id, ' +
           'set_id): importing it with `POST import/hevy-csv` updates the same rows. `dataset=body` is one row ' +
-          'per date: weight_kg (from the macro weights), bf_percent, lean_mass_kg and the circumferences in cm.',
+          'per date: weight_kg (from the macro weights), bf_percent, lean_mass_kg and the circumferences in cm.' +
+          '\n\nProgress photo images aren’t inlined in the JSON: `photos` lists each stored image a live ' +
+          '`fit_progress_photos` row names (by `blob_sha256`), with its size and the URL to `GET` it with the same ' +
+          'session. It is empty when photos are switched off on this server.',
         security,
         querystring: exportQuery,
         response: {
@@ -106,6 +117,18 @@ export const fitnessRoutes: FastifyPluginAsyncZod<{ hevy?: HevyOptions }> = asyn
       reply.header('cache-control', 'no-store');
       if (format === 'json') {
         const body = await data.export(actor);
+        if (config.PHOTOS_ENABLED) {
+          const stored = await photos.existing(
+            auth.userId,
+            body.tables.fit_progress_photos.map((p) => p.blob_sha256),
+          );
+          body.photos = stored.map((p) => ({
+            sha256: p.sha256,
+            content_type: p.contentType,
+            size_bytes: p.size,
+            url: `${config.PUBLIC_URL}/fitness/v1/photos/${p.sha256}`,
+          }));
+        }
         await audit(db, req, { event: 'fitness.export', userId: auth.userId, details: { format } });
         return reply.type('application/json').send(body);
       }

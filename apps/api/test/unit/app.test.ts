@@ -98,7 +98,12 @@ describe('FITNESS_ENABLED', () => {
     for (const url of fitnessPaths) expect((await app.inject({ url })).statusCode, url).toBe(401);
     const doc = (await app.inject({ url: '/v1/openapi.json' })).json();
     expect(Object.keys(doc.paths)).toEqual(
-      expect.arrayContaining([...fitnessPaths, '/fitness/v1/sync/push', '/fitness/v1/sync/pull']),
+      expect.arrayContaining([
+        ...fitnessPaths,
+        '/fitness/v1/sync/push',
+        '/fitness/v1/sync/pull',
+        '/fitness/v1/photos/{sha256}',
+      ]),
     );
     expect(doc.components.schemas).toHaveProperty('FitnessSyncPushResponse');
   });
