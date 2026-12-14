@@ -143,7 +143,11 @@ export interface LivePrs {
 
 /** The PRs the done sets have set so far, judged against `prior`. */
 export function livePrs(s: Session, ctx: StatsContext, prior: RecordBests): LivePrs {
-  const prs = personalRecords([doneSoFar(s)], ctx, prior).get(s.workout.id) ?? [];
+  return prsLayout(s, personalRecords([doneSoFar(s)], ctx, prior).get(s.workout.id) ?? []);
+}
+
+/** A workout's PRs placed on its sets and (session volume) on the first card of the exercise. */
+export function prsLayout(s: Session, prs: readonly WorkoutPr[]): LivePrs {
   const bySet = new Map<string, RecordKind[]>();
   const byExercise = new Map<string, RecordKind[]>();
   const firstCard = new Map<string, string>();
@@ -155,7 +159,7 @@ export function livePrs(s: Session, ctx: StatsContext, prior: RecordBests): Live
       if (card) byExercise.set(card, [...(byExercise.get(card) ?? []), pr.kind]);
     }
   }
-  return { bySet, byExercise, list: prs };
+  return { bySet, byExercise, list: [...prs] };
 }
 
 /** Duration (to `now`, or the end), volume and working sets of what's done. */

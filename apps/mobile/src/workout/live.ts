@@ -35,8 +35,11 @@ import {
   type LibraryExercise,
   type Prefs,
   type RoutineExerciseRow,
+  type RoutineFolderRow,
   type RoutineRow,
   type RoutineSetRow,
+  type ScheduleMoveRow,
+  type ScheduleRow,
   type Session,
   type SettingsRow,
   type WorkoutExerciseRow,
@@ -112,16 +115,29 @@ export interface Undo {
   removed: ops.Removed;
 }
 
+/** The rows of every workout but the live one (history detail and editing read these). */
+export interface PastRows {
+  workouts: WorkoutRow[];
+  exercises: WorkoutExerciseRow[];
+  sets: WorkoutSetRow[];
+}
+
 export interface LiveSnapshot {
   loaded: boolean;
   session: Session | null;
   /** Every other local workout (the finished ones are the history). */
   history: LoggedWorkout[];
+  /** The same workouts as rows. */
+  past: PastRows;
   library: Map<string, LibraryExercise>;
   prefs: Prefs;
   routines: RoutineRow[];
   routineExercises: RoutineExerciseRow[];
   routineSets: RoutineSetRow[];
+  folders: RoutineFolderRow[];
+  /** The active schedule, if any (its engine and editor arrive with F5). */
+  schedule: ScheduleRow | null;
+  scheduleMoves: ScheduleMoveRow[];
   catalogVersion: string | null;
   rest: RestTimer | null;
   stopwatch: Stopwatch | null;
@@ -168,11 +184,15 @@ export class LiveWorkout {
       loaded: false,
       session: null,
       history: [],
+      past: { workouts: [], exercises: [], sets: [] },
       library: new Map(),
       prefs: DEFAULT_PREFS,
       routines: [],
       routineExercises: [],
       routineSets: [],
+      folders: [],
+      schedule: null,
+      scheduleMoves: [],
       catalogVersion: null,
       rest: null,
       stopwatch: null,
@@ -225,16 +245,20 @@ export class LiveWorkout {
    */
   async load(): Promise<void> {
     const rows = async <T>(t: FitnessTable) => (await this.deps.rows(t)) as T[];
-    const [workouts, wex, wsets, own, routines, rex, rsets, settings] = await Promise.all([
-      rows<WorkoutRow>('fit_workouts'),
-      rows<WorkoutExerciseRow>('fit_workout_exercises'),
-      rows<WorkoutSetRow>('fit_workout_sets'),
-      rows<ExerciseRow>('fit_exercises'),
-      rows<RoutineRow>('fit_routines'),
-      rows<RoutineExerciseRow>('fit_routine_exercises'),
-      rows<RoutineSetRow>('fit_routine_sets'),
-      rows<SettingsRow>('fit_settings'),
-    ]);
+    const [workouts, wex, wsets, own, routines, rex, rsets, settings, folders, schedules, moves] =
+      await Promise.all([
+        rows<WorkoutRow>('fit_workouts'),
+        rows<WorkoutExerciseRow>('fit_workout_exercises'),
+        rows<WorkoutSetRow>('fit_workout_sets'),
+        rows<ExerciseRow>('fit_exercises'),
+        rows<RoutineRow>('fit_routines'),
+        rows<RoutineExerciseRow>('fit_routine_exercises'),
+        rows<RoutineSetRow>('fit_routine_sets'),
+        rows<SettingsRow>('fit_settings'),
+        rows<RoutineFolderRow>('fit_routine_folders'),
+        rows<ScheduleRow>('fit_schedule'),
+        rows<ScheduleMoveRow>('fit_schedule_moves'),
+      ]);
     this.catalog ??= await this.deps.kv.get<CatalogCache>(KV.catalog);
     this.own = own;
     const live =
@@ -247,11 +271,14 @@ export class LiveWorkout {
       const ids = new Set(exercises.map((e) => e.id));
       session = { workout: live, exercises, sets: wsets.filter((s) => ids.has(s.workout_exercise_id)) };
     }
-    const history = groupWorkouts(
-      workouts.filter((w) => w.id !== live?.id),
-      wex,
-      wsets,
-    );
+    const pastWorkouts = workouts.filter((w) => w.id !== live?.id);
+    const liveExercises = new Set(session?.exercises.map((e) => e.id) ?? []);
+    const past: PastRows = {
+      workouts: pastWorkouts,
+      exercises: wex.filter((e) => e.workout_id !== live?.id),
+      sets: wsets.filter((x) => !liveExercises.has(x.workout_exercise_id)),
+    };
+    const history = groupWorkouts(past.workouts, past.exercises, past.sets);
     let rest = await this.deps.kv.get<RestTimer>(KV.rest);
     if (rest && (!session || rest.workoutId !== session.workout.id || restDone(rest, this.now()))) {
       // Over while the app wasn't running (its notification already fired), or for another
@@ -270,11 +297,15 @@ export class LiveWorkout {
       loaded: true,
       session,
       history,
+      past,
       library: buildLibrary(this.catalog?.exercises ?? [], own),
       prefs: prefsFrom(settings.find((s) => s.id === 'me')),
       routines: ops.byPosition(routines),
       routineExercises: rex,
       routineSets: rsets,
+      folders: ops.byPosition(folders),
+      schedule: activeSchedule(schedules),
+      scheduleMoves: moves,
       catalogVersion: this.catalog?.version ?? null,
       rest,
       stopwatch,
@@ -284,6 +315,27 @@ export class LiveWorkout {
     this.armRest();
     this.set({});
     await this.retitle();
+  }
+
+  /**
+   * Writes edits made outside the live session (a past workout, routines and
+   * folders) through the store, then reads everything back. Throws when the
+   * store refuses them (nothing is written), so the editor keeps its draft.
+   */
+  async save(writes: LocalWrite[]): Promise<void> {
+    if (writes.length === 0) return;
+    const live = this.snap.session?.workout.id;
+    if (
+      live &&
+      writes.some((w) => w.table === 'fit_workouts' && (w.op === 'delete' ? w.id : w.row.id) === live)
+    ) {
+      throw new Error('The workout in progress is edited on the Workout tab');
+    }
+    try {
+      await this.deps.write(writes);
+    } finally {
+      await this.load();
+    }
   }
 
   /** A newer catalog arrived (fetched in the background). */
@@ -734,6 +786,11 @@ function livePrsList(
     s.exercises.find((e) => e.exercise_id === exerciseId)?.exercise_title ??
     '';
   return livePrs(s, ctx, prior).list.map((pr) => ({ ...pr, title: titleOf(pr.exercise_id) }));
+}
+
+/** The schedule in use: the active one (the first by id, should two phones each have made one), else none. */
+function activeSchedule(rows: readonly ScheduleRow[]): ScheduleRow | null {
+  return [...rows].filter((r) => r.active).sort((a, b) => (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
 /** "Morning workout", "Evening workout"… by the local hour. */

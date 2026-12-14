@@ -23,6 +23,9 @@ export type RoutineRow = FitnessRow<'fit_routines'>;
 export type RoutineExerciseRow = FitnessRow<'fit_routine_exercises'>;
 export type RoutineSetRow = FitnessRow<'fit_routine_sets'>;
 export type SettingsRow = FitnessRow<'fit_settings'>;
+export type RoutineFolderRow = FitnessRow<'fit_routine_folders'>;
+export type ScheduleRow = FitnessRow<'fit_schedule'>;
+export type ScheduleMoveRow = FitnessRow<'fit_schedule_moves'>;
 
 /** One live (or just loaded) workout: its row, exercises and sets, flat. */
 export interface Session {
