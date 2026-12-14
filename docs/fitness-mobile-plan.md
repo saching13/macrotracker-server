@@ -210,7 +210,7 @@ These start once server phases F-1, F1 and F2 exist.
 - **Scope:** `/fitness/v1/sync/{status,push,pull,bootstrap}`, with its own `SYNC_SCHEMA`.
 - **IDs:** client-generated UUIDs, so retries are idempotent.
 - **Conflicts:** last writer wins per row, resolved by the server's `rev`, the same as MacroTracker. The 3-device convergence test covers fitness tables.
-- **Photos:** the image bytes upload first (`POST /fitness/v1/photos`, idempotent by `id` and `sha256`), then the row syncs. Other devices fetch thumbnails lazily.
+- **Photos:** the row syncs like any other; the bytes go separately to `PUT /fitness/v1/photos/{sha256}` (metadata stripped on the phone first, idempotent), in either order. A device that gets a 404 for a photo it holds uploads it again. Other devices download full images by hash and cache them; there are no server thumbnails.
 - **Changing the schema:** a column added later must be `.optional()` in the server's row schemas, so older apps don't wipe it. A local Drizzle migration adds it on the phone.
 - **Contract test:** the app's sync tests push and pull rows validated by the same zod row schemas the server uses (`packages/shared/src/sync/fitness-rows.ts`), so a mismatch fails at type-check or in tests, not in the field.
 
