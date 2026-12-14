@@ -238,16 +238,22 @@ export function RoutinesScreen() {
           {snap.schedule ? (
             <>
               <Body>{snap.schedule.mode === 'weekly' ? 'Weekly' : 'Rotation'}</Body>
-              {describeSchedule(snap.schedule, routines).map((line) => (
-                <Body key={line} secondary>
+              {describeSchedule(snap.schedule, routines).map((line, i) => (
+                <Body key={`${i}-${line}`} secondary>
                   {line}
                 </Body>
               ))}
             </>
           ) : (
-            <Body secondary>No schedule yet.</Body>
+            <Body secondary>No schedule in use.</Body>
           )}
-          <Body secondary>Planning a weekly schedule or a rotation comes with the next update.</Body>
+          <View style={{ marginTop: space.s }}>
+            <Button
+              title={snap.schedule ? 'Edit schedule' : 'Plan a schedule'}
+              tone="tonal"
+              onPress={() => router.push('/schedule')}
+            />
+          </View>
         </View>
       </Card>
 

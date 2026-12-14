@@ -10,7 +10,7 @@ import {
   nextRoutinePosition,
   renameFolder,
 } from '../../src/routines/list';
-import { describeSchedule, noPlan, weekStartOf } from '../../src/routines/planned';
+import { describeSchedule, weekStartOf } from '../../src/routines/planned';
 import { emptySet } from '../../src/workout/session';
 import type { RoutineFolderRow, RoutineRow, ScheduleRow, Session } from '../../src/workout/types';
 
@@ -407,8 +407,8 @@ describe('folders', () => {
   });
 });
 
-describe('the schedule (read-only until F5)', () => {
-  it('describes a synced schedule and plans nothing yet', () => {
+describe('the schedule summary', () => {
+  it('describes a synced schedule', () => {
     const routines: RoutineRow[] = [{ id: 'r1', folder_id: null, title: 'Push A', notes: null, position: 0 }];
     const weekly: ScheduleRow = {
       id: 's',
@@ -431,6 +431,5 @@ describe('the schedule (read-only until F5)', () => {
     ).toEqual(['Day 1: Push A']);
     expect(weekStartOf(weekly)).toBe('sun');
     expect(weekStartOf(null)).toBe('mon');
-    expect(noPlan({ schedule: weekly, moves: [], routines, history: [], today: '2026-12-01' })).toBeNull();
   });
 });

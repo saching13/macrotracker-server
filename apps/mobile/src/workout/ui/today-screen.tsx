@@ -3,21 +3,25 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { Body, Button, Card, Orb, Screen, SectionHeader } from '../../ui';
+import { TodayPlan } from '../../routines/ui/today-plan';
 import { clock } from '../fields';
+import { localDateOf } from '../live';
 import { useLiveWorkout } from '../provider';
 import { useNow } from './use-now';
 
 /**
- * Today: resume the session in progress, start a routine, or Quick start.
- * Everything here reads the local database; starting never waits on the
- * network. (The schedule, rotation and progression targets arrive with
- * server phase F5; until then targets are the routine's own.)
+ * Today: resume the session in progress, the schedule's session for today
+ * (or when the next is due), start any routine, or Quick start. Everything
+ * here reads the local database; starting never waits on the network, and
+ * each set gets its progression target from the local history.
  */
 export function TodayScreen() {
   const { live, snap } = useLiveWorkout();
   const router = useRouter();
   const { colors } = useTheme();
   const now = useNow(!!snap?.session);
+  // The date rolls over at midnight while the screen is open.
+  const today = localDateOf(useNow(true, 60_000));
   if (!live || !snap?.loaded) {
     return (
       <Screen title="Today">
@@ -54,6 +58,9 @@ export function TodayScreen() {
           }}
         />
       )}
+
+      <SectionHeader>Schedule</SectionHeader>
+      <TodayPlan live={live} snap={snap} today={today} onStarted={go} />
 
       <SectionHeader>Routines</SectionHeader>
       <Card>

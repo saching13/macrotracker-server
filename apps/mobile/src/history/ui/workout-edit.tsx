@@ -13,7 +13,7 @@ import { SET_TYPE_NAME } from '../../workout/fields';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
 import * as ops from '../../workout/session';
-import type { Session } from '../../workout/types';
+import { type Session, pickable } from '../../workout/types';
 import { ExerciseCard } from '../../workout/ui/exercise-card';
 import { ExercisePicker } from '../../workout/ui/exercise-picker';
 import { type PendingEdits, ScreenEdits, flushEdits } from '../../workout/ui/number-cell';
@@ -334,7 +334,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
         />
         <ExercisePicker
           visible={picker}
-          library={snap.library}
+          library={pickable(snap.library, snap.prefs)}
           catalogMissing={snap.catalogVersion === null}
           onClose={() => setPicker(false)}
           onCreate={(e) => live.createCustomExercise(e)}

@@ -12,11 +12,12 @@ import { SET_TYPE_NAME } from '../fields';
 import type { LiveSnapshot, LiveWorkout } from '../live';
 import { useLiveWorkout } from '../provider';
 import { exercisesOf, setsOf } from '../session';
+import { pickable } from '../types';
 import { ExerciseCard } from './exercise-card';
 import { ExercisePicker } from './exercise-picker';
 import { RestBar } from './rest-bar';
 import { ActionSheet, type SheetAction, Sheet } from './sheet';
-import { PrList, Stats } from './summary';
+import { NextTargets, PrList, Stats } from './summary';
 import { useNow } from './use-now';
 
 /** The screen stays on while a session is open. */
@@ -75,6 +76,7 @@ function NoSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
             <Text style={[typography.title, { color: colors.label }]}>{f.title}</Text>
             <Stats durationS={f.durationS} volumeKg={f.volumeKg} sets={f.sets} unit={snap.prefs.unit} />
             <PrList prs={f.prs} />
+            {f.next ? <NextTargets plan={f.next} unit={snap.prefs.unit} /> : null}
           </View>
         </Card>
         <View style={{ marginTop: space.xl }}>
@@ -313,7 +315,7 @@ function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
       <ExercisePicker
         visible={picker !== null}
         title={picker?.mode === 'swap' ? 'Swap exercise' : 'Add exercise'}
-        library={snap.library}
+        library={pickable(snap.library, snap.prefs)}
         suggestions={swapping ? live.backupsFor(swapping) : []}
         catalogMissing={snap.catalogVersion === null}
         onClose={() => setPicker(null)}

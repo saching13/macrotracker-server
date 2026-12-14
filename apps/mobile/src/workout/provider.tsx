@@ -43,6 +43,7 @@ export function LiveWorkoutProvider({ children }: { children: ReactNode }) {
     if (!store || !db) return;
     const l = new LiveWorkout({
       rows: (t) => store.rows(t),
+      changedAt: (t) => store.changedAt(t),
       write: async (w) => {
         if (!writer.current) throw new Error('The local database is not open');
         await writer.current(w);

@@ -62,6 +62,7 @@ export async function workoutPhone(
     : null;
   const live = new LiveWorkout({
     rows: (t) => store.rows(t),
+    changedAt: (t) => store.changedAt(t),
     write: (w) => store.write(w),
     kv,
     alerts,

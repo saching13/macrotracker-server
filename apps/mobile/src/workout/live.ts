@@ -26,10 +26,18 @@ import {
   pinnedNoteWrite,
   type NewCustomExercise,
 } from './library';
-import { PLACEHOLDER_TITLE, routineExerciseFor, startFromRoutine, type TargetFn } from './plan';
+import {
+  PLACEHOLDER_TITLE,
+  type PlannedExercise,
+  routineExerciseFor,
+  routinePlan,
+  startFromRoutine,
+  type TargetFn,
+} from './plan';
 import { type RestTimer, REST_STEP_SECONDS, adjustRest, restAfter, restDone, startRest } from './rest';
 import * as ops from './session';
 import {
+  type BodyMeasurementRow,
   DEFAULT_PREFS,
   type ExerciseRow,
   type LibraryExercise,
@@ -92,9 +100,24 @@ export interface LiveDeps {
   /** The user's local day of an instant (YYYY-MM-DD). */
   localDate?: (ms: number) => string;
   timers?: Timers;
-  /** Where set targets come from (the progression engine plugs in here). */
+  /** Where set targets come from; by default the progression engine (`defaultTargets`). */
   targets?: TargetFn;
+  /**
+   * When each row of a table last changed (SqliteStore.changedAt), for the
+   * readers that take a date's (or the schedule's) most recently changed row.
+   * Without it, ties go by id.
+   */
+  changedAt?: (table: FitnessTable) => Promise<Map<string, string>>;
 }
+
+/** The tables whose rows are read "most recently changed wins". */
+export type StampedTable = 'fit_body_measurements' | 'fit_schedule' | 'fit_schedule_moves';
+export type Stamps = Record<StampedTable, ReadonlyMap<string, string>>;
+const NO_STAMPS: Stamps = {
+  fit_body_measurements: new Map(),
+  fit_schedule: new Map(),
+  fit_schedule_moves: new Map(),
+};
 
 export interface Stopwatch {
   setId: string;
@@ -108,6 +131,8 @@ export interface FinishSummary {
   volumeKg: number;
   sets: number;
   prs: (WorkoutPr & { title: string })[];
+  /** For a routine's workout: its next session's targets, as the engine sees them after this one. */
+  next?: PlannedExercise[];
 }
 
 export interface Undo {
@@ -133,13 +158,21 @@ export interface LiveSnapshot {
   /** The library with archived exercises too: what statistics and exercise history know. */
   exercises: Map<string, LibraryExercise>;
   prefs: Prefs;
+  /** The account's fit_settings row (null: none yet, the defaults apply). */
+  settings: SettingsRow | null;
   routines: RoutineRow[];
   routineExercises: RoutineExerciseRow[];
   routineSets: RoutineSetRow[];
   folders: RoutineFolderRow[];
-  /** The active schedule, if any (its engine and editor arrive with F5). */
+  /** The active schedule, if any: the most recently changed active row (as the server reads it). */
   schedule: ScheduleRow | null;
+  /** Every schedule row, active or not (the editor keeps one, and deactivates the rest). */
+  schedules: ScheduleRow[];
   scheduleMoves: ScheduleMoveRow[];
+  /** Every body measurement row (several can share a date; `measures.ts` picks the one that counts). */
+  measurements: BodyMeasurementRow[];
+  /** When the stamped tables' rows last changed, by id. */
+  stamps: Stamps;
   catalogVersion: string | null;
   rest: RestTimer | null;
   stopwatch: Stopwatch | null;
@@ -190,12 +223,16 @@ export class LiveWorkout {
       library: new Map(),
       exercises: new Map(),
       prefs: DEFAULT_PREFS,
+      settings: null,
       routines: [],
       routineExercises: [],
       routineSets: [],
       folders: [],
       schedule: null,
+      schedules: [],
       scheduleMoves: [],
+      measurements: [],
+      stamps: NO_STAMPS,
       catalogVersion: null,
       rest: null,
       stopwatch: null,
@@ -262,6 +299,13 @@ export class LiveWorkout {
         rows<ScheduleRow>('fit_schedule'),
         rows<ScheduleMoveRow>('fit_schedule_moves'),
       ]);
+    const measurements = await rows<BodyMeasurementRow>('fit_body_measurements');
+    const stamped = async (t: StampedTable) => (await this.deps.changedAt?.(t)) ?? new Map<string, string>();
+    const stamps: Stamps = {
+      fit_body_measurements: await stamped('fit_body_measurements'),
+      fit_schedule: await stamped('fit_schedule'),
+      fit_schedule_moves: await stamped('fit_schedule_moves'),
+    };
     this.catalog ??= await this.deps.kv.get<CatalogCache>(KV.catalog);
     this.own = own;
     const live =
@@ -303,12 +347,16 @@ export class LiveWorkout {
       past,
       ...this.libraries(own),
       prefs: prefsFrom(settings.find((s) => s.id === 'me')),
+      settings: settings.find((s) => s.id === 'me') ?? null,
       routines: ops.byPosition(routines),
       routineExercises: rex,
       routineSets: rsets,
       folders: ops.byPosition(folders),
-      schedule: activeSchedule(schedules),
+      schedule: activeSchedule(schedules, stamps.fit_schedule),
+      schedules,
       scheduleMoves: moves,
+      measurements,
+      stamps,
       catalogVersion: this.catalog?.version ?? null,
       rest,
       stopwatch,
@@ -452,7 +500,12 @@ export class LiveWorkout {
     await this.begin(session, writes);
   }
 
-  async startRoutine(routineId: string): Promise<void> {
+  /**
+   * Starts a routine, each set with its progression target and reason.
+   * `slot`: the schedule slot it fills (Today's planned session), recorded as
+   * the workout's `schedule_slot` so the rotation advances by slot.
+   */
+  async startRoutine(routineId: string, opts: { slot?: number | null } = {}): Promise<void> {
     if (this.snap.session) return;
     const routine = this.snap.routines.find((r) => r.id === routineId);
     if (!routine) return;
@@ -467,11 +520,27 @@ export class LiveWorkout {
         prefs: this.snap.prefs,
         startedAt: now,
         localDate: this.localDate(now),
+        scheduleSlot: opts.slot ?? null,
         ...(this.deps.targets ? { targets: this.deps.targets } : {}),
       },
       this.ctxOps(),
     );
     await this.begin(session, writes);
+  }
+
+  /** A routine's next session as its targets stand now (nothing is written). */
+  planFor(routineId: string): PlannedExercise[] {
+    const routine = this.snap.routines.find((r) => r.id === routineId);
+    if (!routine) return [];
+    return routinePlan({
+      routine,
+      routineExercises: this.snap.routineExercises,
+      routineSets: this.snap.routineSets,
+      library: this.snap.library,
+      history: this.snap.history,
+      prefs: this.snap.prefs,
+      ...(this.deps.targets ? { targets: this.deps.targets } : {}),
+    });
   }
 
   private async begin(session: Session, writes: LocalWrite[]) {
@@ -761,8 +830,12 @@ export class LiveWorkout {
       return null;
     }
     await this.load();
-    this.set({ finished: summary });
-    return summary;
+    // The history now holds this workout, so the plan is what the next session would get.
+    const done: FinishSummary = s.workout.routine_id
+      ? { ...summary, next: this.planFor(s.workout.routine_id) }
+      : summary;
+    this.set({ finished: done });
+    return done;
   }
 
   async discard(): Promise<void> {
@@ -809,9 +882,20 @@ function livePrsList(
   return livePrs(s, ctx, prior).list.map((pr) => ({ ...pr, title: titleOf(pr.exercise_id) }));
 }
 
-/** The schedule in use: the active one (the first by id, should two phones each have made one), else none. */
-function activeSchedule(rows: readonly ScheduleRow[]): ScheduleRow | null {
-  return [...rows].filter((r) => r.active).sort((a, b) => (a.id < b.id ? -1 : 1))[0] ?? null;
+/**
+ * The schedule in use: the active one; should two phones each have made one,
+ * the most recently changed (then the last by id), as the server reads it.
+ */
+export function activeSchedule(
+  rows: readonly ScheduleRow[],
+  changedAt: ReadonlyMap<string, string> = new Map(),
+): ScheduleRow | null {
+  const at = (r: ScheduleRow) => changedAt.get(r.id) ?? '';
+  return (
+    [...rows]
+      .filter((r) => r.active)
+      .sort((a, b) => (at(a) !== at(b) ? (at(a) < at(b) ? 1 : -1) : a.id < b.id ? 1 : -1))[0] ?? null
+  );
 }
 
 /** "Morning workout", "Evening workout"… by the local hour. */

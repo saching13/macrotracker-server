@@ -249,7 +249,10 @@ export function SetRow(p: SetRowProps) {
             </View>
           ) : null}
           {target ? (
-            <Text style={[typography.caption, { color: colors.secondaryLabel }]} numberOfLines={1}>
+            <Text
+              style={[typography.caption, { color: colors.secondaryLabel, flexShrink: 1 }]}
+              numberOfLines={2}
+            >
               Target {target}
               {set.target_reason ? ` · ${set.target_reason}` : ''}
             </Text>
