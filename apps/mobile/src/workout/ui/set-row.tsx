@@ -1,6 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { layout, radius, space, typography } from '@macrotracker/design-tokens';
-import { type ExerciseType, type PreviousSet, type WeightUnit, units } from '@macrotracker/shared';
+import {
+  type DistanceUnit,
+  type ExerciseType,
+  type PreviousSet,
+  type WeightUnit,
+  units,
+} from '@macrotracker/shared';
+import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme';
 import {
@@ -15,13 +22,14 @@ import {
   parseNumber,
   parseRir,
   parseRpe,
+  readCell,
   setSummary,
   trimNumber,
   weightText,
 } from '../fields';
 import type { SetPatch } from '../session';
 import type { WorkoutSetRow } from '../types';
-import { NumberCell } from './number-cell';
+import { NumberCell, type PendingEdits, flushEdits } from './number-cell';
 
 export type Effort = 'rpe' | 'rir';
 
@@ -31,6 +39,8 @@ export interface SetRowProps {
   number: number;
   exerciseType: ExerciseType;
   unit: WeightUnit;
+  /** Cardio distances: km or mi. */
+  distanceUnit: DistanceUnit;
   previous: PreviousSet | null;
   /** The set holds a record (shown at once on ✓). */
   pr: boolean;
@@ -50,7 +60,9 @@ export interface SetRowProps {
  */
 export function SetRow(p: SetRowProps) {
   const { colors } = useTheme();
-  const { set, exerciseType: type, unit } = p;
+  const { set, exerciseType: type, unit, distanceUnit: dist } = p;
+  // Typed values not committed yet; ✓ commits them before toggling.
+  const edits = useRef<PendingEdits>(new Set()).current;
   const fields = FIELDS[type];
   const done = set.completed_at !== null;
   const name = set.type === 'normal' ? `Set ${p.number}` : `${SET_TYPE_NAME[set.type]} set`;
@@ -63,7 +75,7 @@ export function SetRow(p: SetRowProps) {
         : set.type === 'normal'
           ? colors.label
           : colors.weight;
-  const prev = p.previous ? setSummary(p.previous, type, unit) : null;
+  const prev = p.previous ? setSummary(p.previous, type, unit, dist) : null;
   const target = setSummary(
     { weight_kg: set.target_weight_kg, reps: set.target_reps, duration_s: null, distance_m: null },
     type,
@@ -102,8 +114,10 @@ export function SetRow(p: SetRowProps) {
                   : units.massLabel(unit)
             }
             done={done}
+            edits={edits}
             onCommit={(t) => {
-              const v = parseNumber(t);
+              const v = readCell(t, parseNumber);
+              if (v === undefined) return false;
               p.onChange({ weight_kg: v === null ? null : units.displayToKg(v, unit) });
             }}
           />
@@ -122,23 +136,29 @@ export function SetRow(p: SetRowProps) {
                   : 'reps'
             }
             done={done}
+            edits={edits}
             onCommit={(t) => {
-              const v = parseNumber(t);
+              const v = readCell(t, parseNumber);
+              if (v === undefined) return false;
               p.onChange({ reps: v === null ? null : Math.round(v) });
             }}
           />
         ) : null}
         {fields.includes('distance') ? (
           <NumberCell
-            label={`${name} distance (${distanceUnit(type)})`}
-            value={set.distance_m === null ? '' : metersToField(set.distance_m, type)}
+            label={`${name} distance (${distanceUnit(type, dist)})`}
+            value={set.distance_m === null ? '' : metersToField(set.distance_m, type, dist)}
             placeholder={
-              p.previous?.distance_m != null ? metersToField(p.previous.distance_m, type) : distanceUnit(type)
+              p.previous?.distance_m != null
+                ? metersToField(p.previous.distance_m, type, dist)
+                : distanceUnit(type, dist)
             }
             done={done}
+            edits={edits}
             onCommit={(t) => {
-              const v = parseNumber(t);
-              p.onChange({ distance_m: v === null ? null : fieldToMeters(v, type) });
+              const v = readCell(t, parseNumber);
+              if (v === undefined) return false;
+              p.onChange({ distance_m: v === null ? null : fieldToMeters(v, type, dist) });
             }}
           />
         ) : null}
@@ -161,7 +181,12 @@ export function SetRow(p: SetRowProps) {
                 value={set.duration_s === null ? '' : clock(set.duration_s)}
                 placeholder={p.previous?.duration_s != null ? clock(p.previous.duration_s) : '0:00'}
                 done={done}
-                onCommit={(t) => p.onChange({ duration_s: parseClock(t) })}
+                edits={edits}
+                onCommit={(t) => {
+                  const v = readCell(t, parseClock);
+                  if (v === undefined) return false;
+                  p.onChange({ duration_s: v === null ? null : Math.round(v) });
+                }}
               />
               {!done && p.onStopwatch ? (
                 <Pressable
@@ -190,13 +215,21 @@ export function SetRow(p: SetRowProps) {
           }
           placeholder={p.effort === 'rpe' ? 'RPE' : 'RIR'}
           done={done}
-          onCommit={(t) => p.onChange(p.effort === 'rpe' ? { rpe: parseRpe(t) } : { rir: parseRir(t) })}
+          edits={edits}
+          onCommit={(t) => {
+            const v = readCell(t, p.effort === 'rpe' ? parseRpe : parseRir);
+            if (v === undefined) return false;
+            p.onChange(p.effort === 'rpe' ? { rpe: v } : { rir: v });
+          }}
         />
         <Pressable
           accessibilityRole="checkbox"
           accessibilityState={{ checked: done }}
           accessibilityLabel={`Complete ${name.toLowerCase()}`}
-          onPress={p.onToggle}
+          onPress={() => {
+            flushEdits(edits);
+            p.onToggle();
+          }}
           style={[styles.check, { backgroundColor: done ? colors.carb : colors.fill }]}
         >
           <Ionicons name="checkmark" size={20} color={done ? '#fff' : colors.secondaryLabel} />

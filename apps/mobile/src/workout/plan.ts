@@ -45,6 +45,22 @@ export type TargetFn = (input: TargetInput) => SetTarget[];
 
 export const ROUTINE_TARGET_REASON = 'Routine target';
 
+/**
+ * The title of an exercise the library doesn't know yet (a catalog exercise
+ * before the catalog is cached). The live session replaces it once it does.
+ */
+export const PLACEHOLDER_TITLE = 'Exercise';
+
+/** The last title an exercise was logged under, newest workout first. */
+export function loggedTitle(history: readonly LoggedWorkout[], exerciseId: string): string | undefined {
+  const newest = [...history].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
+  for (const w of newest) {
+    const e = w.exercises.find((x) => x.exercise_id === exerciseId && x.title !== PLACEHOLDER_TITLE);
+    if (e) return e.title;
+  }
+  return undefined;
+}
+
 /** The routine's own weights and reps (the top of a rep range). */
 export const routineTargets: TargetFn = ({ routineSets }) =>
   routineSets.map((s) => {
@@ -89,7 +105,7 @@ export function startFromRoutine(
       id: ctx.uuid(),
       workout_id: workout.id,
       exercise_id: re.exercise_id,
-      exercise_title: lib?.title ?? 'Exercise',
+      exercise_title: lib?.title ?? loggedTitle(input.history, re.exercise_id) ?? PLACEHOLDER_TITLE,
       substituted_for: null,
       position: i,
       superset_group: re.superset_group,

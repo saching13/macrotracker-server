@@ -52,10 +52,8 @@ export function LiveWorkoutProvider({ children }: { children: ReactNode }) {
       uuid: randomUUID,
     });
     setLive(l);
-    void l.load().then(() => {
-      // A stale ongoing notification from a session killed mid-rest.
-      if (!l.getSnapshot().rest) void deviceAlerts.restCancelled();
-    });
+    // load() also clears the notifications of a rest that ran out while the app was dead.
+    void l.load();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void l.checkRest();
     });
@@ -75,7 +73,7 @@ export function LiveWorkoutProvider({ children }: { children: ReactNode }) {
     let on = true;
     refreshCatalog(api, new DeviceKv(db)).then(
       (c) => {
-        if (on && c && c.version !== live.getSnapshot().catalogVersion) live.setCatalog(c);
+        if (on && c && c.version !== live.getSnapshot().catalogVersion) void live.setCatalog(c);
       },
       () => undefined, // offline: the cached catalog stays
     );

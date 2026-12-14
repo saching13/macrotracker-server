@@ -7,8 +7,11 @@ import type { RestTimer } from './rest';
 /*
  * The rest timer on the phone: a local notification scheduled for the end
  * time (it fires with the screen locked, the app in the background, or the
- * app killed), haptics when the app is open, and on Android an ongoing
- * notification on the lock screen while resting. Everything is best effort:
+ * app killed), haptics when the app is open, and on Android a "Resting"
+ * notification on the lock screen while resting. That one is not sticky:
+ * Android can't expire it at the end time, and with the app killed nothing
+ * would take it down, so it can always be swiped away (the next launch
+ * clears it too). Everything is best effort:
  * a phone that refuses notifications still gets the in-app timer and haptics.
  */
 
@@ -87,8 +90,6 @@ export const deviceAlerts: WorkoutAlerts = {
           content: {
             title: 'Resting',
             body: `Until ${timeOf(t.endsAt)} · ${exerciseTitle}`,
-            sticky: true,
-            autoDismiss: false,
             priority: Notifications.AndroidNotificationPriority.LOW,
           },
           trigger: { channelId: ONGOING_CHANNEL },

@@ -3,7 +3,8 @@ import { ManualClock, settle } from '../../test/timers';
 import { IDS, lastWeeksBench, libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/workout';
 import { exercisesOf, setsOf } from '../../src/workout/session';
 import { restRemaining } from '../../src/workout/rest';
-import { ROUTINE_TARGET_REASON } from '../../src/workout/plan';
+import { PLACEHOLDER_TITLE, ROUTINE_TARGET_REASON } from '../../src/workout/plan';
+import type { CachedCatalogExercise } from '../../src/workout/types';
 
 /*
  * The live workout against a real local database (sql.js): every change is
@@ -76,6 +77,71 @@ describe('starting', () => {
     await p.live.addExercise(made!.id);
     expect(card(p, 0).exercise_id).toBe(made!.id);
     expect((await p.rows('fit_exercises')).some((r) => r.title === 'Landmine Press')).toBe(true);
+  });
+
+  it('a new custom exercise counts as its own type at once, not weight and reps', async () => {
+    const p = await seeded();
+    await p.live.quickStart();
+    const made = await p.live.createCustomExercise({
+      title: 'Assisted Dip (Machine)',
+      type: 'bodyweight_assisted_reps',
+      equipment: 'machine',
+      primary_muscle: 'triceps',
+    });
+    await p.live.addExercise(made!.id);
+    expect(p.live.infoFor(card(p, 0).id).type).toBe('bodyweight_assisted_reps');
+    const set = setsAt(p, 0)[0]!;
+    await p.live.updateSet(set.id, { weight_kg: 20, reps: 8 });
+    await p.live.toggleSet(set.id);
+    // Assistance takes weight off (no body weight known here): no volume, unlike 20 kg × 8.
+    expect(p.live.totals()!.volume_kg).toBe(0);
+    expect(p.live.totals()!.sets).toBe(1);
+  });
+
+  it('started before the catalog is cached, exercises get their titles when it arrives', async () => {
+    const p = await workoutPhone(new ManualClock());
+    const routine = libraryAndRoutine().filter(
+      (w) => w.op === 'upsert' && w.table !== 'fit_exercises', // only catalog exercises, none cached
+    );
+    // Bench was logged before under its title, so that one is known already.
+    await p.seed([...routine, ...lastWeeksBench()]);
+    await p.live.load();
+    expect(p.live.getSnapshot().catalogVersion).toBeNull();
+    await p.live.startRoutine(IDS.routine);
+    expect(exercisesOf(session(p)).map((e) => e.exercise_title)).toEqual([
+      'Bench Press (Barbell)',
+      PLACEHOLDER_TITLE,
+      PLACEHOLDER_TITLE,
+    ]);
+
+    const cat = (id: string, title: string): CachedCatalogExercise => ({
+      id,
+      title,
+      type: 'weight_reps',
+      equipment: 'machine',
+      primary_muscle: 'upper_back',
+      secondary_muscles: [],
+      aliases: [],
+      category: 'strength',
+    });
+    await p.live.setCatalog({ version: 'v1', exercises: [cat(IDS.row, 'Seated Row (Machine)')] });
+    const titles = (rows: { exercise_title: string }[]) => rows.map((e) => e.exercise_title);
+    expect(titles(exercisesOf(session(p)))).toEqual([
+      'Bench Press (Barbell)',
+      'Seated Row (Machine)',
+      PLACEHOLDER_TITLE, // still unknown
+    ]);
+    // On disk too, and a known title is never touched.
+    const stored = (await p.rows('fit_workout_exercises')) as unknown as {
+      workout_id: string;
+      position: number;
+      exercise_title: string;
+    }[];
+    expect(
+      titles(
+        stored.filter((e) => e.workout_id === session(p).workout.id).sort((a, b) => a.position - b.position),
+      ),
+    ).toEqual(['Bench Press (Barbell)', 'Seated Row (Machine)', PLACEHOLDER_TITLE]);
   });
 });
 
@@ -210,6 +276,8 @@ describe('rest timer', () => {
     const q = await workoutPhone(clock, { bytes });
     expect(q.live.getSnapshot().rest).toBeNull();
     expect(await q.kv.get('workout.rest')).toBeNull();
+    // Its "Resting" notification is taken down.
+    expect(q.alerts.events).toEqual(['cancel']);
   });
 
   it('skip cancels it, and the settings default applies without a routine rest', async () => {
@@ -302,12 +370,15 @@ describe('editing during a session', () => {
       ['Seated Row (Machine)', null], // a superset of one is none
     ]);
     await p.live.undo();
-    expect(exercisesOf(session(p)).map((e) => e.exercise_title)).toEqual([
-      'Bench Press (Barbell)',
-      'Seated Row (Machine)',
-      'Bicep Curl (Dumbbell)',
+    // The superset comes back with it.
+    expect(exercisesOf(session(p)).map((e) => [e.exercise_title, e.superset_group])).toEqual([
+      ['Bench Press (Barbell)', null],
+      ['Seated Row (Machine)', 1],
+      ['Bicep Curl (Dumbbell)', 1],
     ]);
     expect(setsAt(p, 2)).toHaveLength(2);
+    const onDisk = await p.rows('fit_workout_exercises');
+    expect(onDisk.find((e) => e.id === card(p, 1).id)).toMatchObject({ superset_group: 1 });
 
     await p.live.moveExercise(card(p, 0).id, 1);
     expect(exercisesOf(session(p)).map((e) => [e.position, e.exercise_title])).toEqual([
@@ -315,8 +386,11 @@ describe('editing during a session', () => {
       [1, 'Bench Press (Barbell)'],
       [2, 'Bicep Curl (Dumbbell)'],
     ]);
+    // Bench joins the curls' superset (the row is still in it).
     await p.live.toggleSuperset(card(p, 1).id);
-    expect(exercisesOf(session(p)).map((e) => e.superset_group)).toEqual([null, 1, 1]);
+    expect(exercisesOf(session(p)).map((e) => e.superset_group)).toEqual([1, 1, 1]);
+    await p.live.toggleSuperset(card(p, 1).id);
+    expect(exercisesOf(session(p)).map((e) => e.superset_group)).toEqual([1, null, 1]);
   });
 
   it('the pinned note is the account’s own field, kept on the exercise', async () => {
@@ -382,6 +456,15 @@ describe('finishing', () => {
     expect(snap(p).session).toBeNull();
     expect(await p.rows('fit_workouts')).toHaveLength(1);
     expect(snap(p).rest).toBeNull();
+  });
+
+  it('a discard that fails to write keeps the session and says so', async () => {
+    const p = await seeded();
+    await p.live.startRoutine(IDS.routine);
+    jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('disk full'));
+    await expect(p.live.discard()).resolves.toBeUndefined();
+    expect(snap(p).session).not.toBeNull();
+    expect(snap(p).error).toBe('disk full');
   });
 });
 

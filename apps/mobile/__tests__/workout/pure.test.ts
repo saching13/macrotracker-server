@@ -1,4 +1,16 @@
-import { clock, parseClock, parseRpe, setSummary, weightText } from '../../src/workout/fields';
+import {
+  clock,
+  distanceUnit,
+  fieldToMeters,
+  metersToField,
+  parseClock,
+  parseNumber,
+  parseRir,
+  parseRpe,
+  readCell,
+  setSummary,
+  weightText,
+} from '../../src/workout/fields';
 import { adjustRest, restDone, restProgress, restRemaining, startRest } from '../../src/workout/rest';
 import { applyWrites, finishWorkout, quickStart, emptySet } from '../../src/workout/session';
 
@@ -44,6 +56,29 @@ describe('formatting', () => {
     expect(
       setSummary({ weight_kg: null, reps: null, duration_s: null, distance_m: null }, 'weight_reps', 'kg'),
     ).toBeNull();
+  });
+
+  it('cardio distances follow the distance unit; short ones stay in meters', () => {
+    const run = { weight_kg: null, reps: null, duration_s: 1500, distance_m: 5000 };
+    expect(setSummary(run, 'distance_duration', 'kg', 'km')).toBe('5 km · 25:00');
+    expect(setSummary(run, 'distance_duration', 'kg', 'mi')).toBe('3.107 mi · 25:00');
+    expect(distanceUnit('distance_duration', 'mi')).toBe('mi');
+    expect(distanceUnit('short_distance_weight', 'mi')).toBe('m');
+    expect(metersToField(1609.344, 'distance_duration', 'mi')).toBe('1');
+    expect(fieldToMeters(3.1, 'distance_duration', 'mi')).toBeCloseTo(4988.9664, 4);
+    expect(fieldToMeters(5, 'distance_duration', 'km')).toBe(5000);
+    expect(fieldToMeters(20, 'short_distance_weight', 'mi')).toBe(20);
+  });
+
+  it('a typed cell is cleared, a value, or a typo (undefined: keep the old value)', () => {
+    expect(readCell('  ', parseNumber)).toBeNull();
+    expect(readCell('82,5', parseNumber)).toBe(82.5);
+    expect(readCell('8o', parseNumber)).toBeUndefined();
+    expect(readCell('-5', parseNumber)).toBeUndefined();
+    expect(readCell('12', parseRpe)).toBeUndefined();
+    expect(readCell('11', parseRir)).toBeUndefined();
+    expect(readCell('1:x', parseClock)).toBeUndefined();
+    expect(readCell('0', parseRir)).toBe(0);
   });
 
   it('a lb weight typed in round-trips through kg', () => {

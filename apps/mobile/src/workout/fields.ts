@@ -1,4 +1,10 @@
-import { type ExerciseType, type SetType, type WeightUnit, units } from '@macrotracker/shared';
+import {
+  type DistanceUnit,
+  type ExerciseType,
+  type SetType,
+  type WeightUnit,
+  units,
+} from '@macrotracker/shared';
 
 /** The values a set row asks for, by exercise type. */
 export type SetField = 'weight' | 'reps' | 'duration' | 'distance';
@@ -75,20 +81,24 @@ export function parseClock(text: string): number | null {
 }
 
 /*
- * Distances are stored in meters. units.ts has no km/mi conversion yet (it's
- * the macro app's port), so until it does the app shows metric: kilometers for
- * cardio, meters for short distances (carries, sled pushes).
+ * Distances are stored in meters. Cardio shows them in the user's distance
+ * unit (km or mi); short distances (carries, sled pushes) stay in meters.
+ * Conversions go through units.ts.
  */
-export const distanceUnit = (t: ExerciseType) => (t === 'distance_duration' ? 'km' : 'm');
-export const metersToField = (m: number, t: ExerciseType) =>
-  trimNumber(distanceUnit(t) === 'km' ? m / 1000 : m, 3);
-export const fieldToMeters = (v: number, t: ExerciseType) => (distanceUnit(t) === 'km' ? v * 1000 : v);
+export type DistanceField = DistanceUnit | 'm';
+export const distanceUnit = (t: ExerciseType, unit: DistanceUnit): DistanceField =>
+  t === 'distance_duration' ? unit : 'm';
+export const metersToField = (m: number, t: ExerciseType, unit: DistanceUnit) =>
+  trimNumber(distanceUnit(t, unit) === 'm' ? m : units.metersToDisplayDistance(m, unit), 3);
+export const fieldToMeters = (v: number, t: ExerciseType, unit: DistanceUnit) =>
+  distanceUnit(t, unit) === 'm' ? v : units.displayDistanceToMeters(v, unit);
 
 /** What a set did (or should do), compactly: "80 kg × 8", "1:30", "5 km · 25:00"; null with nothing to show. */
 export function setSummary(
   v: { weight_kg: number | null; reps: number | null; duration_s: number | null; distance_m: number | null },
   type: ExerciseType,
   unit: WeightUnit,
+  distance: DistanceUnit = 'km',
 ): string | null {
   const w = v.weight_kg !== null && v.weight_kg > 0 ? weightLabel(v.weight_kg, unit) : null;
   const parts: string[] = [];
@@ -110,7 +120,8 @@ export function setSummary(
     }
     default:
       if (w !== null) parts.push(w);
-      if (v.distance_m !== null) parts.push(`${metersToField(v.distance_m, type)} ${distanceUnit(type)}`);
+      if (v.distance_m !== null)
+        parts.push(`${metersToField(v.distance_m, type, distance)} ${distanceUnit(type, distance)}`);
       if (v.duration_s !== null) parts.push(clock(v.duration_s));
   }
   return parts.length ? parts.join(' · ') : null;
@@ -128,4 +139,14 @@ export function parseRir(text: string): number | null {
   const v = parseNumber(text);
   if (v === null || v > 10) return null;
   return Math.round(v);
+}
+
+/**
+ * What a typed cell means: null when it was cleared, the parsed value, or
+ * undefined when it isn't valid (a typo, out of range), so the old value stays.
+ */
+export function readCell<T>(text: string, parse: (t: string) => T | null): T | null | undefined {
+  if (text.trim() === '') return null;
+  const v = parse(text);
+  return v === null ? undefined : v;
 }

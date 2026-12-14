@@ -1,5 +1,6 @@
 import type {
   CatalogExercise,
+  DistanceUnit,
   ExerciseType,
   FitnessRow,
   RoundingStep,
@@ -53,6 +54,8 @@ export interface LibraryExercise {
 /** What the user set in fit_settings, with the defaults where there's no row yet. */
 export interface Prefs {
   unit: WeightUnit;
+  /** Cardio distances: km or mi. */
+  distance: DistanceUnit;
   step: RoundingStep;
   defaultRestSeconds: number;
   warmupScheme: WarmupStep[] | null;
@@ -62,6 +65,7 @@ export const DEFAULT_REST_SECONDS = 90;
 
 export const DEFAULT_PREFS: Prefs = {
   unit: 'kg',
+  distance: 'km',
   step: { step: 2.5, stepUnit: 'kg' },
   defaultRestSeconds: DEFAULT_REST_SECONDS,
   warmupScheme: null,
@@ -71,6 +75,7 @@ export function prefsFrom(row: SettingsRow | undefined | null): Prefs {
   if (!row) return DEFAULT_PREFS;
   return {
     unit: row.unit_weight,
+    distance: row.unit_distance,
     step: { step: row.weight_step, stepUnit: row.weight_step_unit },
     defaultRestSeconds: row.default_rest_seconds ?? DEFAULT_REST_SECONDS,
     warmupScheme: row.warmup_scheme,

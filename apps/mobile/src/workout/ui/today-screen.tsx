@@ -90,6 +90,12 @@ export function TodayScreen() {
           ))
         )}
       </Card>
+      {snap.catalogVersion === null && snap.routines.length > 0 ? (
+        <Text style={[typography.footnote, styles.hint, { color: colors.secondaryLabel }]}>
+          The exercise catalog hasn’t downloaded yet. You can still start a routine; its catalog exercises
+          show as “Exercise” until the catalog arrives, then get their names.
+        </Text>
+      ) : null}
       {s ? (
         <Text style={[typography.footnote, styles.hint, { color: colors.secondaryLabel }]}>
           Finish or discard the workout in progress to start another.

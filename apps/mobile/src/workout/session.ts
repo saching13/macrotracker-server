@@ -237,6 +237,8 @@ export function addExercise(s: Session, ex: LibraryExercise, ctx: OpContext): Wr
 export interface Removed {
   exercises: WorkoutExerciseRow[];
   sets: WorkoutSetRow[];
+  /** Other rows the delete changed (a superset partner left alone), as they were. */
+  changed?: WorkoutExerciseRow[];
 }
 
 export function removeExercise(s: Session, exerciseId: string): { writes: Writes; removed: Removed } {
@@ -248,17 +250,28 @@ export function removeExercise(s: Session, exerciseId: string): { writes: Writes
     { table: 'fit_workout_exercises', op: 'delete', id: exerciseId },
   ];
   const rest = exercisesOf(s).filter((e) => e.id !== exerciseId);
-  writes.push(...exerciseChanges(s.exercises, dissolveLoneGroups(rest)));
-  return { writes, removed: { exercises: [ex], sets } };
+  const after = dissolveLoneGroups(rest);
+  writes.push(...exerciseChanges(s.exercises, after));
+  const changed = rest.filter((e, i) => e.superset_group !== after[i]!.superset_group);
+  return { writes, removed: { exercises: [ex], sets, changed } };
 }
 
 /** Puts deleted rows back where they were (undo of a delete). */
 export function restore(s: Session, removed: Removed): Writes {
   const writes: Writes = [];
+  // Rows the delete changed get their old superset back.
+  const was = new Map((removed.changed ?? []).map((e) => [e.id, e]));
+  const regrouped = new Set<string>();
+  const current = exercisesOf(s).map((e) => {
+    const old = was.get(e.id);
+    if (!old || old.superset_group === e.superset_group) return e;
+    regrouped.add(e.id);
+    return { ...e, superset_group: old.superset_group };
+  });
   // Restored rows go back at their old positions, ahead of the rows now there.
   const placeExercises = [
     ...removed.exercises.map((e) => ({ row: e, key: e.position - 0.5 })),
-    ...exercisesOf(s)
+    ...current
       .filter((e) => !removed.exercises.some((r) => r.id === e.id))
       .map((e, i) => ({ row: e, key: i })),
   ].sort((a, b) => a.key - b.key);
@@ -266,7 +279,7 @@ export function restore(s: Session, removed: Removed): Writes {
     ...place(
       placeExercises.map((p) => p.row),
       upsertExercise,
-      new Set(removed.exercises.map((e) => e.id)),
+      new Set([...removed.exercises.map((e) => e.id), ...regrouped]),
     ),
   );
   const exerciseIds = new Set([...s.exercises.map((e) => e.id), ...removed.exercises.map((e) => e.id)]);
@@ -289,6 +302,24 @@ export function restore(s: Session, removed: Removed): Writes {
     );
   }
   return writes;
+}
+
+/**
+ * Exercises logged under the placeholder title (started before the library
+ * knew them) take their library title once it's known.
+ */
+export function retitle(
+  s: Session,
+  titleOf: (exerciseId: string) => string | undefined,
+  placeholder: string,
+): Writes {
+  const out: Writes = [];
+  for (const e of s.exercises) {
+    if (e.exercise_title !== placeholder) continue;
+    const title = titleOf(e.exercise_id);
+    if (title && title !== placeholder) out.push(upsertExercise({ ...e, exercise_title: title }));
+  }
+  return out;
 }
 
 /** Moves an exercise one place up (-1) or down (+1). */

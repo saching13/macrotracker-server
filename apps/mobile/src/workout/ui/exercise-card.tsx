@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { layout, radius, space, typography } from '@macrotracker/design-tokens';
-import type { ExerciseType, PreviousSet, RecordKind, WeightUnit } from '@macrotracker/shared';
+import type { DistanceUnit, ExerciseType, PreviousSet, RecordKind, WeightUnit } from '@macrotracker/shared';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme';
@@ -17,6 +17,7 @@ export interface ExerciseCardProps {
   /** In position order. */
   sets: WorkoutSetRow[];
   unit: WeightUnit;
+  distanceUnit: DistanceUnit;
   previous: ReadonlyMap<string, PreviousSet | null>;
   prsBySet: ReadonlyMap<string, RecordKind[]>;
   /** Session-wide records of this exercise (session volume). */
@@ -135,6 +136,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
             number={s.type === 'normal' ? n : 0}
             exerciseType={p.type}
             unit={p.unit}
+            distanceUnit={p.distanceUnit}
             previous={p.previous.get(s.id) ?? null}
             pr={(p.prsBySet.get(s.id)?.length ?? 0) > 0}
             effort={effort}

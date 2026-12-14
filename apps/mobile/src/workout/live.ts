@@ -26,7 +26,7 @@ import {
   pinnedNoteWrite,
   type NewCustomExercise,
 } from './library';
-import { routineExerciseFor, startFromRoutine, type TargetFn } from './plan';
+import { PLACEHOLDER_TITLE, routineExerciseFor, startFromRoutine, type TargetFn } from './plan';
 import { type RestTimer, REST_STEP_SECONDS, adjustRest, restAfter, restDone, startRest } from './rest';
 import * as ops from './session';
 import {
@@ -195,9 +195,10 @@ export class LiveWorkout {
 
   getSnapshot = () => this.snap;
 
-  private set(patch: Partial<LiveSnapshot>, rederive = false) {
+  /** `rederive`: true after a session change, 'full' after a history or library change. */
+  private set(patch: Partial<LiveSnapshot>, rederive: boolean | 'full' = false) {
     this.snap = { ...this.snap, ...patch };
-    if (rederive) this.rederive();
+    if (rederive) this.rederive(rederive === 'full');
     for (const fn of this.listeners) fn();
   }
 
@@ -253,9 +254,11 @@ export class LiveWorkout {
     );
     let rest = await this.deps.kv.get<RestTimer>(KV.rest);
     if (rest && (!session || rest.workoutId !== session.workout.id || restDone(rest, this.now()))) {
-      // Over while the app wasn't running (its notification already fired), or for another session.
+      // Over while the app wasn't running (its notification already fired), or for another
+      // session: its "Resting" notification may still be up.
       rest = null;
       await this.deps.kv.delete(KV.rest);
+      await this.alerts.restCancelled();
     }
     let stopwatch = await this.deps.kv.get<Stopwatch>(KV.stopwatch);
     if (stopwatch && !session?.sets.some((s) => s.id === stopwatch!.setId)) {
@@ -280,14 +283,37 @@ export class LiveWorkout {
     this.rederive(true);
     this.armRest();
     this.set({});
+    await this.retitle();
   }
 
   /** A newer catalog arrived (fetched in the background). */
-  setCatalog(catalog: CatalogCache) {
+  async setCatalog(catalog: CatalogCache): Promise<void> {
     this.catalog = catalog;
-    this.set({ library: buildLibrary(catalog.exercises, this.own), catalogVersion: catalog.version });
-    this.rederive(true);
-    this.set({});
+    this.set({ library: buildLibrary(catalog.exercises, this.own), catalogVersion: catalog.version }, 'full');
+    await this.retitle();
+  }
+
+  /** The library changed: what the stats know of each exercise (its type) follows. */
+  private setLibrary() {
+    this.set({ library: buildLibrary(this.catalog?.exercises ?? [], this.own) }, 'full');
+  }
+
+  /**
+   * Exercises the session started before the library knew them (the catalog
+   * wasn't cached yet) get their real title once it does. A failed write only
+   * reports: reloading here could loop.
+   */
+  private async retitle(): Promise<void> {
+    const s = this.snap.session;
+    if (!s) return;
+    const writes = ops.retitle(s, (id) => this.snap.library.get(id)?.title, PLACEHOLDER_TITLE);
+    if (writes.length === 0) return;
+    this.set({ session: ops.applyWrites(s, writes) });
+    try {
+      await this.deps.write(writes);
+    } catch (e) {
+      this.set({ error: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   // ── writing ──
@@ -415,7 +441,7 @@ export class LiveWorkout {
   private async writeLibrary(writes: LocalWrite[], rows: ExerciseRow[]) {
     const ids = new Set(rows.map((r) => r.id));
     this.own = [...this.own.filter((r) => !ids.has(r.id)), ...rows];
-    this.set({ library: buildLibrary(this.catalog?.exercises ?? [], this.own) });
+    this.setLibrary();
     try {
       await this.deps.write(writes);
     } catch (e) {
@@ -672,9 +698,12 @@ export class LiveWorkout {
     await this.endSession();
     try {
       await this.deps.write(ops.discardWorkout(s));
-    } finally {
+    } catch (e) {
       await this.load();
+      this.set({ error: e instanceof Error ? e.message : String(e) });
+      return;
     }
+    await this.load();
   }
 
   private async endSession() {

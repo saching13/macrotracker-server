@@ -149,6 +149,7 @@ function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
         {
           label: 'Swap exercise',
           onPress: () => setPicker({ mode: 'swap', exerciseId: menuEx.id }),
+          afterClose: true,
           disabled: setsOf(session, menuEx.id).some((s) => s.completed_at !== null),
         },
         { label: 'Remove exercise', tone: 'danger', onPress: () => void live.removeExercise(menuEx.id) },
@@ -232,6 +233,7 @@ function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
                 type={info.type}
                 sets={setsOf(session, e.id)}
                 unit={unit}
+                distanceUnit={snap.prefs.distance}
                 previous={snap.previous}
                 prsBySet={snap.prs.bySet}
                 sessionPrs={snap.prs.byExercise.get(e.id) ?? []}
