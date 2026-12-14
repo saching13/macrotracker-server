@@ -108,6 +108,7 @@ export function SetRow(p: SetRowProps) {
         {fields.includes('weight') ? (
           <NumberCell
             label={`${name} weight (${units.massLabel(unit)})`}
+            testID="set-weight"
             value={set.weight_kg === null ? '' : weightText(set.weight_kg, unit)}
             placeholder={
               set.target_weight_kg !== null
@@ -128,6 +129,7 @@ export function SetRow(p: SetRowProps) {
         {fields.includes('reps') ? (
           <NumberCell
             label={`${name} reps`}
+            testID="set-reps"
             width={44}
             keyboardType="number-pad"
             value={set.reps === null ? '' : String(set.reps)}
@@ -230,6 +232,7 @@ export function SetRow(p: SetRowProps) {
             accessibilityRole="checkbox"
             accessibilityState={{ checked: done }}
             accessibilityLabel={`Complete ${name.toLowerCase()}`}
+            testID="set-complete"
             onPress={() => {
               flushEdits(edits);
               p.onToggle?.();

@@ -1,0 +1,28 @@
+# Progress photos (M5b): add one from the library and see it upload.
+# Tagged `pending` (skipped by default) until M5b is merged and this flow has
+# been checked on a device. The system photo picker differs by OS version, so
+# picking the image taps the first grid cell by position.
+appId: com.macrotracker.fitness
+name: photo-add
+tags:
+  - pending
+  - photos
+---
+- addMedia:
+    - ../assets/icon.png
+- launchApp
+- tapOn:
+    id: tab-progress
+- tapOn: Measures.*
+- scrollUntilVisible:
+    element: Choose photo
+- tapOn: Choose photo
+- tapOn:
+    point: 20%,25%
+- extendedWaitUntil:
+    visible: Save
+    timeout: 15000
+- tapOn: Save
+- extendedWaitUntil:
+    notVisible: Try again
+    timeout: 60000

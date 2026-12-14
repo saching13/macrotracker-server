@@ -12,8 +12,10 @@
 #   make mobile-dev      Metro on :8081 for development builds on phones (LAN/tailnet)
 #   make mobile-apk-dev  a debug development build APK, built in Docker
 #   make mobile-apk      a signed release APK (MT_KEYSTORE=/path/outside/repo.jks …)
+#   make mobile-apk-preview  a release APK signed with the debug key (testing, Maestro)
 #   make mobile-ios      on the Mac only: a Release build onto a connected iPhone
 #   make mobile-export   bundle the JavaScript for Android (a quick "does it build")
+#   make mobile-e2e      Maestro flows on a connected phone/emulator (host; MT_E2E_* …)
 
 DC    := docker compose
 TEST  := docker compose -p mt-test --env-file .env.test
@@ -22,7 +24,8 @@ TOOLS := $(TEST) run --rm node
 .PHONY: help env up down logs ps admin shell install lint typecheck format \
         test test-unit test-int test-reset gen-migration gen-openapi check-openapi build \
         gen-api gen-tokens golden-fitness e2e web-dev backup-now restore-drill \
-        mobile-dev mobile-export mobile-doctor mobile-android-image mobile-apk-dev mobile-apk mobile-ios
+        mobile-dev mobile-export mobile-doctor mobile-android-image mobile-apk-dev mobile-apk \
+        mobile-apk-preview mobile-ios mobile-e2e
 
 help:
 	@grep -E '^#' Makefile | sed 's/^# \{0,1\}//'
@@ -143,6 +146,14 @@ mobile-doctor: install
 ANDROID_IMAGE := macrotracker/mobile-android
 ANDROID_RUN   := docker run --rm -v "$(CURDIR)":/work -v mt-gradle:/gradle -w /work/apps/mobile
 
+# Release numbering (app.config.ts): the build number (Android versionCode,
+# iOS buildNumber) is HEAD's commit count, so it only goes up along main; the
+# short commit shows under Settings › About. Computed here on the host: the
+# containers may not see the repository's .git (worktrees point outside it).
+MT_BUILD_NUMBER ?= $(shell git rev-list --count HEAD 2>/dev/null || echo 1)
+MT_GIT_COMMIT   ?= $(shell git rev-parse --short=10 HEAD 2>/dev/null)
+RELEASE_ENV   := -e MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) -e MT_GIT_COMMIT=$(MT_GIT_COMMIT) -e MT_HTTP_HOSTS
+
 mobile-android-image:
 	docker build -t $(ANDROID_IMAGE) docker/mobile-android
 
@@ -154,27 +165,58 @@ mobile-apk-dev: install mobile-android-image
 	  'node_modules/.bin/expo prebuild --platform android --no-install && cd android && ./gradlew --no-daemon assembleDebug'
 	@echo "APK: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
 
-# A signed release build. The keystore stays outside the repo and is mounted
-# read-only; the passwords reach Gradle as ORG_GRADLE_PROJECT_* environment
-# variables (`env` execs Gradle at once), never as -P arguments:
+# A signed release build with Expo's template defaults: the JavaScript bundled
+# in as Hermes bytecode, R8 shrinking the Java/Kotlin code (the template's
+# keep rules), resources not shrunk, all four ABIs. The keystore stays outside the repo
+# and is mounted read-only; the passwords reach Gradle as ORG_GRADLE_PROJECT_*
+# environment variables (`env` execs Gradle at once), never as -P arguments:
 #   MT_KEYSTORE=~/keys/mt-release.jks MT_KEY_ALIAS=mt \
 #   MT_KEYSTORE_PASSWORD=… MT_KEY_PASSWORD=… make mobile-apk
+# `prebuild --clean` regenerates android/ so nothing from a dev build lingers.
 mobile-apk: install mobile-android-image
 	@test -n "$(MT_KEYSTORE)" -a -f "$(MT_KEYSTORE)" || (echo "set MT_KEYSTORE to a keystore file outside the repo" && exit 2)
 	@test -n "$$MT_KEYSTORE_PASSWORD" -a -n "$$MT_KEY_ALIAS" -a -n "$$MT_KEY_PASSWORD" || \
 	  (echo "set MT_KEYSTORE_PASSWORD, MT_KEY_ALIAS and MT_KEY_PASSWORD" && exit 2)
-	$(ANDROID_RUN) -v "$(abspath $(MT_KEYSTORE))":/keystore/release.jks:ro \
+	$(ANDROID_RUN) -v "$(abspath $(MT_KEYSTORE))":/keystore/release.jks:ro $(RELEASE_ENV) \
 	  -e MT_KEYSTORE_PASSWORD -e MT_KEY_ALIAS -e MT_KEY_PASSWORD $(ANDROID_IMAGE) sh -c \
-	  'node_modules/.bin/expo prebuild --platform android --no-install && cd android && \
+	  'node_modules/.bin/expo prebuild --platform android --no-install --clean && cd android && \
 	    exec env "ORG_GRADLE_PROJECT_android.injected.signing.store.password=$$MT_KEYSTORE_PASSWORD" \
 	      "ORG_GRADLE_PROJECT_android.injected.signing.key.password=$$MT_KEY_PASSWORD" \
 	      ./gradlew --no-daemon assembleRelease \
 	      -Pandroid.injected.signing.store.file=/keystore/release.jks \
 	      -Pandroid.injected.signing.key.alias="$$MT_KEY_ALIAS"'
-	@echo "APK: apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+	@echo "APK: apps/mobile/android/app/build/outputs/apk/release/app-release.apk (build $(MT_BUILD_NUMBER))"
+
+# The same release build signed with the template's public debug key: for
+# trying a release build and for the Maestro flows, never for handing out
+# (anyone can sign an "update" with that key). Android won't update one with
+# the other: `adb uninstall com.macrotracker.fitness` when switching.
+mobile-apk-preview: install mobile-android-image
+	$(ANDROID_RUN) $(RELEASE_ENV) $(ANDROID_IMAGE) sh -c \
+	  'node_modules/.bin/expo prebuild --platform android --no-install --clean && cd android && \
+	    ./gradlew --no-daemon assembleRelease'
+	@echo "APK: apps/mobile/android/app/build/outputs/apk/release/app-release.apk (debug-signed, build $(MT_BUILD_NUMBER))"
 
 # iOS builds need Xcode, so this runs on the Mac host: the one exception to
-# Docker-only (see CLAUDE.md). It installs a Release build on the connected
-# iPhone (pnpm install on the Mac first).
+# Docker-only for builds. It installs a Release build on the connected
+# iPhone (pnpm install on the Mac first). Signing uses the Apple ID picked in
+# Xcode (docs/mobile-install.md).
 mobile-ios:
-	cd apps/mobile && npx expo run:ios --configuration Release --device
+	cd apps/mobile && MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) MT_GIT_COMMIT=$(MT_GIT_COMMIT) \
+	  npx expo run:ios --configuration Release --device
+
+# Maestro end-to-end flows (apps/mobile/.maestro) against the app installed on
+# a connected phone, emulator or simulator; a release build, so no Metro
+# (`make mobile-apk-preview`). Maestro drives the device through adb / the iOS
+# simulator, so it runs on the host like `make mobile-ios`, and can't run in
+# CI here. Use a throwaway account: the flows seed and change its data.
+#   MT_E2E_SERVER=http://100.64.0.7:8080 MT_E2E_EMAIL=e2e@example.com \
+#   MT_E2E_PASSWORD=… make mobile-e2e
+# iOS has no airplane-mode command: MAESTRO_EXCLUDE=pending,android-only.
+MAESTRO_EXCLUDE ?= pending
+mobile-e2e:
+	@command -v maestro >/dev/null || (echo "install Maestro first: docs/mobile-install.md#end-to-end-tests" && exit 2)
+	@test -n "$$MT_E2E_SERVER" -a -n "$$MT_E2E_EMAIL" -a -n "$$MT_E2E_PASSWORD" || \
+	  (echo "set MT_E2E_SERVER, MT_E2E_EMAIL and MT_E2E_PASSWORD (a throwaway account)" && exit 2)
+	cd apps/mobile && maestro test --exclude-tags="$(MAESTRO_EXCLUDE)" \
+	  -e MT_SERVER="$$MT_E2E_SERVER" -e MT_EMAIL="$$MT_E2E_EMAIL" -e MT_PASSWORD="$$MT_E2E_PASSWORD" .maestro

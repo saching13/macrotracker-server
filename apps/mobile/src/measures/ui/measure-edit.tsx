@@ -96,6 +96,7 @@ function Editor({
     <StackPage title={title}>
       <Field
         label="Date"
+        testID="measure-date"
         value={date}
         onChangeText={setDate}
         placeholder="YYYY-MM-DD"
@@ -111,6 +112,7 @@ function Editor({
         <Field
           key={m.key}
           label={`${m.label} (${unitLabel(m.kind, u)})`}
+          testID={`measure-${m.key}`}
           value={texts[m.key] ?? ''}
           onChangeText={(t) => setTexts((x) => ({ ...x, [m.key]: t }))}
           keyboardType="decimal-pad"

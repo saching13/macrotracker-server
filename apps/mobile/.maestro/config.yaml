@@ -1,0 +1,18 @@
+# Maestro end-to-end flows for the fitness app: `make mobile-e2e`
+# (docs/mobile-install.md, "End-to-end tests").
+# The flows share one signed-in phone and one throwaway account, so they run
+# in this order and stop at the first failure. common/ holds subflows and the
+# seed script; only the top-level files are flows.
+flows:
+  - '*'
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - sign-in
+    - schedule-move
+    - start-routine
+    - offline-kill-relaunch
+    - edit-past-workout
+    - measures-entry
+    - settings-units
+    - photo-add

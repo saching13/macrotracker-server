@@ -45,6 +45,21 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': ['error', { allow: ['/assets/'] }] },
   },
   {
+    // Maestro runScript files: plain scripts with Maestro's globals and the -e variables.
+    files: ['apps/mobile/.maestro/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        http: 'readonly',
+        json: 'readonly',
+        output: 'writable',
+        MT_SERVER: 'readonly',
+        MT_EMAIL: 'readonly',
+        MT_PASSWORD: 'readonly',
+      },
+    },
+  },
+  {
     files: ['apps/mobile/__tests__/**'],
     languageOptions: { globals: { ...globals.jest } },
   },

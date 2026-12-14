@@ -1,0 +1,26 @@
+# History → a finished workout → Edit: rename it and save.
+appId: com.macrotracker.fitness
+name: edit-past-workout
+---
+- launchApp
+- tapOn:
+    id: tab-history
+- tapOn:
+    text: Maestro Push, Today
+    index: 0
+- tapOn: Edit workout
+- tapOn:
+    id: edit-workout-title
+- eraseText
+- inputText: Maestro Edited
+- hideKeyboard
+- scrollUntilVisible:
+    element: Save changes
+- tapOn: Save changes
+- extendedWaitUntil:
+    visible: Maestro Edited
+    timeout: 10000
+- back
+- tapOn:
+    id: tab-history
+- assertVisible: Maestro Edited, Today
