@@ -129,10 +129,17 @@ const fitnessRoutes = [
     getParentRoute: () => fitness,
     path: '/workouts/new',
     component: NewWorkoutPage,
-    validateSearch: (s: Record<string, unknown>): { routine?: string; date?: string } => ({
-      ...(typeof s.routine === 'string' ? { routine: s.routine } : {}),
-      ...(typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? { date: s.date } : {}),
-    }),
+    validateSearch: (s: Record<string, unknown>): { routine?: string; date?: string; slot?: number } => {
+      // The schedule slot the session fills (`slot` from schedule/next).
+      const slot = typeof s.slot === 'string' && /^\d{1,7}$/.test(s.slot) ? Number(s.slot) : s.slot;
+      return {
+        ...(typeof s.routine === 'string' ? { routine: s.routine } : {}),
+        ...(typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? { date: s.date } : {}),
+        ...(typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot <= 1_000_000
+          ? { slot }
+          : {}),
+      };
+    },
   }),
   createRoute({ getParentRoute: () => fitness, path: '/workouts/$id', component: WorkoutDetailPage }),
   createRoute({ getParentRoute: () => fitness, path: '/workouts/$id/edit', component: EditWorkoutPage }),

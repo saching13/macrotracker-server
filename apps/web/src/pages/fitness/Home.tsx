@@ -95,7 +95,11 @@ export function FitnessHomePage() {
             <Link
               className="button tonal"
               to="/fitness/workouts/new"
-              search={{ routine: next.data.next.routine_id, date: next.data.next.date }}
+              search={{
+                routine: next.data.next.routine_id,
+                date: next.data.next.date,
+                slot: next.data.next.slot,
+              }}
             >
               Log it
             </Link>

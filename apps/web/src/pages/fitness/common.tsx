@@ -56,21 +56,79 @@ export function useWeekStart(): WeekStart {
 /** Whether a module is on (unknown and missing ones are on). */
 export const moduleOn = (s: FitSettings, m: string) => s.modules[m] !== false;
 
-/** Library exercises by id (a workout row carries only the id and a title snapshot). */
-export function useExerciseMap(ids: string[]): Map<string, FitExercise> {
+/**
+ * Library exercises by id (a workout row carries only the id and a title
+ * snapshot). `settled` is true once an id's lookup answered either way: a
+ * deleted or unreadable exercise fails, and callers must not wait on it.
+ */
+export function useExerciseLookup(ids: string[]): {
+  exercises: Map<string, FitExercise>;
+  settled: (id: string) => boolean;
+  failed: string[];
+} {
   const unique = [...new Set(ids)];
   const results = useQueries({
     queries: unique.map((id) => ({
       queryKey: ['fitness', 'exercise', id],
       queryFn: () => unwrap(api.GET('/fitness/v1/exercises/{id}', { params: { path: { id } } })),
       staleTime: 5 * 60_000,
+      // A failed lookup stays failed for this page: refetching it whenever another component
+      // mounts would put it back to pending, and a page waiting on it would never settle.
+      retryOnMount: false,
     })),
   });
-  const map = new Map<string, FitExercise>();
-  results.forEach((r) => {
-    if (r.data) map.set(r.data.id, r.data);
+  const exercises = new Map<string, FitExercise>();
+  const done = new Set<string>();
+  const failed: string[] = [];
+  results.forEach((r, i) => {
+    if (r.data) exercises.set(r.data.id, r.data);
+    if (!r.isPending) done.add(unique[i]!);
+    if (r.isError) failed.push(unique[i]!);
   });
-  return map;
+  return { exercises, settled: (id) => done.has(id), failed };
+}
+
+/** Library exercises by id; ids whose lookup failed are just missing. */
+export function useExerciseMap(ids: string[]): Map<string, FitExercise> {
+  return useExerciseLookup(ids).exercises;
+}
+
+/**
+ * Link exercise `i` with the one before it, or unlink it. Unlinking splits
+ * the superset there: the exercises after it in the same group stay linked
+ * to each other under a new group. Groups left with one member are cleared.
+ */
+export function toggleSupersetAt<T extends { superset_group: number | null }>(list: T[], i: number): T[] {
+  const xs = [...list];
+  const cur = xs[i];
+  const prev = xs[i - 1];
+  if (!cur || !prev) return list;
+  const nextGroup = () => Math.max(-1, ...xs.map((x) => x.superset_group ?? -1)) + 1;
+  const g = cur.superset_group;
+  if (g != null && g === prev.superset_group) {
+    xs[i] = { ...cur, superset_group: null };
+    const fresh = nextGroup();
+    for (let j = i + 1; j < xs.length && xs[j]!.superset_group === g; j++)
+      xs[j] = { ...xs[j]!, superset_group: fresh };
+  } else {
+    const group = prev.superset_group ?? nextGroup();
+    xs[i - 1] = { ...prev, superset_group: group };
+    xs[i] = { ...cur, superset_group: group };
+  }
+  return dropLoneSupersets(xs);
+}
+
+/**
+ * Superset groups left with one member (after an unlink or a removal) are no
+ * superset: clear them.
+ */
+export function dropLoneSupersets<T extends { superset_group: number | null }>(xs: T[]): T[] {
+  const counts = new Map<number, number>();
+  for (const x of xs)
+    if (x.superset_group != null) counts.set(x.superset_group, (counts.get(x.superset_group) ?? 0) + 1);
+  return xs.map((x) =>
+    x.superset_group != null && counts.get(x.superset_group) === 1 ? { ...x, superset_group: null } : x,
+  );
 }
 
 /** Everything fitness: invalidate after a write. */
@@ -109,6 +167,35 @@ export function fmtDuration(s: number | null | undefined): string {
   const h = Math.floor(m / 60);
   return h > 0 ? `${h}h ${m % 60}m` : `${m}m`;
 }
+
+/** A decimal typed by hand ("1,5" too); null when empty or not a number. */
+export const parseDecimal = (s: string): number | null => {
+  const t = s.trim().replace(',', '.');
+  const n = Number(t);
+  return t === '' || !Number.isFinite(n) ? null : n;
+};
+
+/**
+ * A stored (metric) value behind a text input in the user's units. The text
+ * is null until the user edits it: the input shows the stored value
+ * converted, and saving sends the stored value back untouched, so values
+ * shown rounded (80 kg as 176.37 lb) never drift by being re-saved. Only an
+ * edited input is converted back.
+ */
+export interface StoredInput {
+  stored: number | null;
+  text: string | null;
+}
+export const storedInput = (stored: number | null | undefined): StoredInput => ({
+  stored: stored ?? null,
+  text: null,
+});
+/** What the input shows. */
+export const inputText = (v: StoredInput, show: (stored: number) => string): string =>
+  v.text ?? (v.stored == null ? '' : show(v.stored));
+/** What to save: the stored value, or the edited text parsed and converted. */
+export const inputValue = (v: StoredInput, parse: (text: string) => number | null): number | null =>
+  v.text == null ? v.stored : parse(v.text);
 
 /** "1:30" for set durations. */
 export function fmtClock(s: number): string {

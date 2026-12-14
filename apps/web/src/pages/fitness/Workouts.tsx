@@ -138,11 +138,22 @@ export function WorkoutDetailPage() {
   if (workout.isPending) return <OrbLoader message="Loading the workout…" />;
   if (workout.isError) return <p className="error">{workout.error.message}</p>;
   const w = workout.data;
+  // Records by set id; a session record (no set) goes on the first entry of its exercise, so an
+  // exercise logged twice gets one badge.
+  const firstEntry = new Map<string, string>();
+  for (const e of w.exercises) if (!firstEntry.has(e.exercise_id)) firstEntry.set(e.exercise_id, e.id);
+  const sessionKey = (workoutExerciseId: string) => `session:${workoutExerciseId}`;
   const setPrs = new Map<string, Schemas['FitWorkoutPr'][]>();
   for (const p of w.prs) {
-    const key = p.set_id ?? `session:${p.exercise_id}`;
+    const key = p.set_id ?? sessionKey(firstEntry.get(p.exercise_id) ?? p.exercise_id);
     setPrs.set(key, [...(setPrs.get(key) ?? []), p]);
   }
+  const prTitle = (p: Schemas['FitWorkoutPr']) => {
+    const owner = p.set_id
+      ? w.exercises.find((e) => e.sets.some((s) => s.id === p.set_id))
+      : w.exercises.find((e) => e.exercise_id === p.exercise_id);
+    return owner?.exercise_title ?? p.exercise_id;
+  };
   return (
     <>
       <p>
@@ -158,13 +169,11 @@ export function WorkoutDetailPage() {
       {w.notes && <p>{w.notes}</p>}
       {w.prs.length > 0 && (
         <Section header={`${w.prs.length} record${w.prs.length === 1 ? '' : 's'}`}>
-          {w.prs.map((p) => (
-            <div className="row" key={`${p.exercise_id}-${p.kind}`} data-testid="workout-pr">
+          {w.prs.map((p, i) => (
+            <div className="row" key={`${p.set_id ?? p.exercise_id}-${p.kind}-${i}`} data-testid="workout-pr">
               <span className="badge pr">PR</span>
               <span className="grow">
-                <div className="name">
-                  {w.exercises.find((e) => e.exercise_id === p.exercise_id)?.exercise_title ?? p.exercise_id}
-                </div>
+                <div className="name">{prTitle(p)}</div>
                 <div className="secondary small">{RECORD_LABELS[p.kind]}</div>
               </span>
               <strong className="numeric">{recordValue(p.kind, p.value, units)}</strong>
@@ -174,15 +183,22 @@ export function WorkoutDetailPage() {
       )}
       {w.exercises.map((e) => {
         let working = 0;
-        const sessionPr = setPrs.get(`session:${e.exercise_id}`);
+        const sessionPr = setPrs.get(sessionKey(e.id));
         return (
-          <section key={e.id}>
+          <section key={e.id} data-testid="workout-exercise">
             <h2 className="section-header">
               {e.superset_group != null && <span className="badge">Superset {e.superset_group + 1}</span>}{' '}
               <Link to="/fitness/exercises/$id" params={{ id: e.exercise_id }}>
                 {e.exercise_title}
               </Link>
-              {sessionPr && <span className="badge pr"> Session volume PR</span>}
+              {sessionPr && (
+                <>
+                  {' '}
+                  <span className="badge pr" data-testid="session-pr">
+                    Session volume PR
+                  </span>
+                </>
+              )}
             </h2>
             <div className="card">
               {e.notes && <div className="row secondary small">{e.notes}</div>}

@@ -9,7 +9,7 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
-import { api, type Schemas, unwrap } from '../../api/client';
+import { api, ApiError, type Schemas, unwrap } from '../../api/client';
 import { LineChart } from '../../components/charts';
 import { Icon, OrbLoader, Section, Sheet } from '../../components/ui';
 import { today } from '../../format';
@@ -19,7 +19,12 @@ import {
   fmtDateYear,
   fmtWeight,
   FitnessNav,
+  inputText,
+  inputValue,
   label,
+  parseDecimal,
+  type StoredInput,
+  storedInput,
   useInvalidateFitness,
   useUnits,
 } from './common';
@@ -201,35 +206,54 @@ function MeasurementSheet({
   const units = useUnits();
   const invalidate = useInvalidateFitness();
   const [date, setDate] = useState(measurement?.date ?? today());
-  const [values, setValues] = useState<Record<MetricKey, string>>(
+  // Untouched values go back exactly as stored: only edited ones are converted (no lb/in drift).
+  const [values, setValues] = useState<Record<MetricKey, StoredInput>>(
     () =>
-      Object.fromEntries(
-        METRICS.map((m) => {
-          const v = measurement?.[m];
-          return [m, v == null ? '' : String(Math.round(display(m, v, units) * 100) / 100)];
-        }),
-      ) as Record<MetricKey, string>,
+      Object.fromEntries(METRICS.map((m) => [m, storedInput(measurement?.[m])])) as Record<
+        MetricKey,
+        StoredInput
+      >,
   );
+  const [confirmReplace, setConfirmReplace] = useState(false);
   const parsed = Object.fromEntries(
-    METRICS.map((m) => {
-      const t = values[m].trim().replace(',', '.');
-      const n = Number(t);
-      return [m, t === '' || !Number.isFinite(n) ? null : stored(m, n, units)];
-    }),
+    METRICS.map((m) => [
+      m,
+      inputValue(values[m], (t) => {
+        const n = parseDecimal(t);
+        return n == null ? null : stored(m, n, units);
+      }),
+    ]),
   ) as Record<MetricKey, number | null>;
   const any = METRICS.some((m) => parsed[m] != null);
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const moving = date !== measurement?.date;
+  // A measurement is one per date: saving onto a date that has one replaces it.
+  const existing = useQuery({
+    queryKey: ['fitness', 'body', 'date', date],
+    queryFn: async () => {
+      try {
+        return await unwrap(api.GET('/fitness/v1/body-measurements/{date}', { params: { path: { date } } }));
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }
+    },
+    enabled: moving && validDate,
+  });
+  const conflict = moving && existing.data != null;
   const save = useMutation({
     mutationFn: async () => {
-      // A new date: drop the old one (a measurement is one per date).
+      const saved = await unwrap(
+        api.PUT('/fitness/v1/body-measurements/{date}', { params: { path: { date } }, body: parsed }),
+      );
+      // Moved to a new date: drop the old one only once the new one is safe.
       if (measurement && measurement.date !== date)
         await unwrap(
           api.DELETE('/fitness/v1/body-measurements/{date}', {
             params: { path: { date: measurement.date } },
           }),
         );
-      return unwrap(
-        api.PUT('/fitness/v1/body-measurements/{date}', { params: { path: { date } }, body: parsed }),
-      );
+      return saved;
     },
     onSuccess: async () => {
       await invalidate();
@@ -246,12 +270,15 @@ function MeasurementSheet({
       onClose();
     },
   });
+  const show = (m: MetricKey) => (v: number) => String(Math.round(display(m, v, units) * 100) / 100);
   return (
     <Sheet title={measurement ? 'Edit measurement' : 'Add measurement'} onClose={onClose}>
       <form
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
-          if (any) save.mutate();
+          if (!any || (moving && existing.isFetching)) return;
+          if (conflict && !confirmReplace) setConfirmReplace(true);
+          else save.mutate();
         }}
       >
         <label className="field">
@@ -262,7 +289,10 @@ function MeasurementSheet({
             required
             value={date}
             max={today()}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setConfirmReplace(false);
+            }}
           />
         </label>
         <div className="measure-grid">
@@ -274,16 +304,31 @@ function MeasurementSheet({
               <input
                 className="input"
                 inputMode="decimal"
-                value={values[m]}
-                onChange={(e) => setValues({ ...values, [m]: e.target.value })}
+                value={inputText(values[m], show(m))}
+                onChange={(e) => setValues({ ...values, [m]: { ...values[m], text: e.target.value } })}
               />
             </label>
           ))}
         </div>
+        {conflict && (
+          <p
+            className={confirmReplace ? 'error' : 'secondary small'}
+            role="status"
+            data-testid="replace-warning"
+          >
+            {confirmReplace
+              ? `${fmtDateYear(date)} already has a measurement. Replace it with these values?`
+              : `${fmtDateYear(date)} already has a measurement; saving replaces it.`}
+          </p>
+        )}
         {(save.error ?? remove.error) && <p className="error">{(save.error ?? remove.error)!.message}</p>}
         <p className="actions">
-          <button className="button" type="submit" disabled={!any || save.isPending}>
-            Save
+          <button
+            className="button"
+            type="submit"
+            disabled={!any || save.isPending || (moving && existing.isFetching)}
+          >
+            {confirmReplace ? 'Replace' : 'Save'}
           </button>
           {measurement && (
             <button className="button danger" type="button" onClick={() => remove.mutate()}>

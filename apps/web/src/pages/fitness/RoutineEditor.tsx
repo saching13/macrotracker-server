@@ -6,21 +6,34 @@ import {
   SET_TYPES,
   type SetType,
 } from '@macrotracker/shared/fitness';
-import { displayToKg, massLabel } from '@macrotracker/shared/units';
+import {
+  displayDistanceToMeters,
+  displayToKg,
+  distanceLabel,
+  massLabel,
+  metersToDisplayDistance,
+} from '@macrotracker/shared/units';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { api, newId, type Schemas, unwrap } from '../../api/client';
 import { Icon, OrbLoader, Sheet } from '../../components/ui';
 import {
+  dropLoneSupersets,
   type FitExercise,
   type FitSettings,
   fmtClock,
+  inputText,
+  inputValue,
   label,
   moduleOn,
+  parseDecimal,
   SET_TYPE_LABELS,
   setFields,
-  useExerciseMap,
+  type StoredInput,
+  storedInput,
+  toggleSupersetAt,
+  useExerciseLookup,
   useInvalidateFitness,
   useUnits,
   weightInput,
@@ -30,15 +43,26 @@ import { parseClock } from './WorkoutEditor';
 
 type Progression = NonNullable<Schemas['FitRoutineExercise']['progression']>;
 
+/*
+ * Values are typed in the user's units and saved in metric; values the user
+ * didn't touch go back exactly as stored (see StoredInput). Saving replaces
+ * the whole routine, so columns without an input (the RIR target) are
+ * carried through.
+ */
 interface DraftSet {
   key: string;
   id?: string;
   type: SetType;
   reps_min: string;
   reps_max: string;
-  weight: string;
-  duration: string;
+  /** kg */
+  weight: StoredInput;
+  /** seconds */
+  duration: StoredInput;
+  /** meters */
+  distance: StoredInput;
   rpe: string;
+  rir_target: number | null;
 }
 interface DraftExercise {
   key: string;
@@ -63,21 +87,24 @@ const newSet = (): DraftSet => ({
   type: 'normal',
   reps_min: '8',
   reps_max: '12',
-  weight: '',
-  duration: '',
+  weight: storedInput(null),
+  duration: storedInput(null),
+  distance: storedInput(null),
   rpe: '',
+  rir_target: null,
 });
 
 const int = (s: string) => {
   const n = Number(s.trim());
   return s.trim() === '' || !Number.isInteger(n) ? null : n;
 };
-const dec = (s: string) => {
-  const n = Number(s.trim().replace(',', '.'));
-  return s.trim() === '' || !Number.isFinite(n) ? null : n;
-};
+const dec = parseDecimal;
 
-function toDraft(r: Schemas['FitRoutine'], units: FitSettings): Draft {
+/** A short distance (`short_distance_weight`) is in meters; others in the user's km or mi. */
+const isShort = (t: ExerciseType | null) => t === 'short_distance_weight';
+const round3 = (x: number) => String(Math.round(x * 1000) / 1000);
+
+function toDraft(r: Schemas['FitRoutine']): Draft {
   return {
     title: r.title,
     folder_id: r.folder_id,
@@ -103,9 +130,11 @@ function toDraft(r: Schemas['FitRoutine'], units: FitSettings): Draft {
             type: s.type,
             reps_min: s.reps_min == null ? '' : String(s.reps_min),
             reps_max: s.reps_max == null ? '' : String(s.reps_max),
-            weight: weightInput(s.weight_kg, units.unit_weight),
-            duration: s.duration_s == null ? '' : fmtClock(s.duration_s),
+            weight: storedInput(s.weight_kg),
+            duration: storedInput(s.duration_s),
+            distance: storedInput(s.distance_m),
             rpe: s.rpe_target == null ? '' : String(s.rpe_target),
+            rir_target: s.rir_target,
           })),
       })),
   };
@@ -117,14 +146,13 @@ export function NewRoutinePage() {
 
 export function EditRoutinePage() {
   const { id } = useParams({ from: '/fitness/routines/$id' });
-  const units = useUnits();
   const routine = useQuery({
     queryKey: ['fitness', 'routine', id],
     queryFn: () => unwrap(api.GET('/fitness/v1/routines/{id}', { params: { path: { id } } })),
   });
   if (routine.isPending) return <OrbLoader message="Loading the routine…" />;
   if (routine.isError) return <p className="error">{routine.error.message}</p>;
-  return <RoutineEditor id={id} initial={toDraft(routine.data, units)} position={routine.data.position} />;
+  return <RoutineEditor id={id} initial={toDraft(routine.data)} position={routine.data.position} />;
 }
 
 function defaultProgression(units: FitSettings, type: ExerciseType | undefined): Progression {
@@ -145,7 +173,13 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
   const [routineId] = useState(() => id ?? newId());
   const [picking, setPicking] = useState<{ alternateFor?: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const library = useExerciseMap(draft.exercises.flatMap((e) => [e.exercise_id, ...e.alternates]));
+  const lookup = useExerciseLookup(draft.exercises.flatMap((e) => [e.exercise_id, ...e.alternates]));
+  const library = lookup.exercises;
+  const typeOf = (e: DraftExercise): ExerciseType | null => library.get(e.exercise_id)?.type ?? null;
+  const titleOf = (id: string) => library.get(id)?.title ?? (lookup.settled(id) ? id : '…');
+  // Saving waits for every type: fields are kept or cleared by it. A failed lookup is settled
+  // (its sets go back as stored).
+  const typesPending = draft.exercises.some((e) => typeOf(e) === null && !lookup.settled(e.exercise_id));
   const folders = useQuery({
     queryKey: ['fitness', 'routine-folders'],
     queryFn: () => unwrap(api.GET('/fitness/v1/routine-folders')),
@@ -164,7 +198,9 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
         notes: draft.notes.trim() || null,
         ...(position !== undefined ? { position } : {}),
         exercises: draft.exercises.map((e) => {
-          const f = setFields(library.get(e.exercise_id)?.type ?? 'weight_reps');
+          const type = typeOf(e);
+          // An unknown type (its exercise couldn't be read): every value goes back as it is.
+          const f = type ? setFields(type) : null;
           return {
             ...(e.id ? { id: e.id } : {}),
             exercise_id: e.exercise_id,
@@ -173,18 +209,33 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
             rest_seconds: int(e.rest),
             notes: e.notes.trim() || null,
             progression: e.progression,
-            sets: e.sets.map((s) => {
-              const w = dec(s.weight);
-              return {
-                ...(s.id ? { id: s.id } : {}),
-                type: s.type,
-                reps_min: f.reps ? int(s.reps_min) : null,
-                reps_max: f.reps ? int(s.reps_max) : null,
-                weight_kg: f.weight && w != null ? displayToKg(w, units.unit_weight) : null,
-                duration_s: f.duration ? parseClock(s.duration) : null,
-                rpe_target: dec(s.rpe),
-              };
-            }),
+            sets: e.sets.map((s) => ({
+              ...(s.id ? { id: s.id } : {}),
+              type: s.type,
+              reps_min: !f || f.reps ? int(s.reps_min) : null,
+              reps_max: !f || f.reps ? int(s.reps_max) : null,
+              weight_kg:
+                !f || f.weight
+                  ? inputValue(s.weight, (t) => {
+                      const w = dec(t);
+                      return w == null ? null : displayToKg(w, units.unit_weight);
+                    })
+                  : null,
+              duration_s: !f || f.duration ? inputValue(s.duration, parseClock) : null,
+              distance_m:
+                !f || f.distance
+                  ? inputValue(s.distance, (t) => {
+                      const d = dec(t);
+                      return d == null
+                        ? null
+                        : isShort(type)
+                          ? d
+                          : displayDistanceToMeters(d, units.unit_distance);
+                    })
+                  : null,
+              rpe_target: dec(s.rpe),
+              rir_target: s.rir_target,
+            })),
           };
         }),
       };
@@ -240,7 +291,7 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
       <form
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
-          if (draft.title.trim()) save.mutate();
+          if (draft.title.trim() && !typesPending) save.mutate();
         }}
       >
         <p>
@@ -287,7 +338,9 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
 
         {draft.exercises.map((e, i) => {
           const x = library.get(e.exercise_id);
-          const f = setFields(x?.type ?? 'weight_reps');
+          const type = typeOf(e);
+          const title = titleOf(e.exercise_id);
+          const f = setFields(type ?? 'weight_reps');
           const linked =
             i > 0 && e.superset_group != null && e.superset_group === draft.exercises[i - 1]!.superset_group;
           return (
@@ -295,27 +348,14 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
               <div className="exercise-head">
                 <h2 className="section-header grow">
                   {e.superset_group != null && <span className="badge">Superset {e.superset_group + 1}</span>}{' '}
-                  {x?.title ?? '…'}
+                  {title}
                 </h2>
                 {i > 0 && (
                   <button
                     className="button plain small-button"
                     type="button"
                     aria-pressed={linked}
-                    onClick={() =>
-                      setDraft((d) => {
-                        const xs = [...d.exercises];
-                        const prev = xs[i - 1]!;
-                        if (linked) xs[i] = { ...e, superset_group: null };
-                        else {
-                          const g =
-                            prev.superset_group ?? Math.max(-1, ...xs.map((y) => y.superset_group ?? -1)) + 1;
-                          xs[i - 1] = { ...prev, superset_group: g };
-                          xs[i] = { ...e, superset_group: g };
-                        }
-                        return { ...d, exercises: xs };
-                      })
-                    }
+                    onClick={() => setDraft((d) => ({ ...d, exercises: toggleSupersetAt(d.exercises, i) }))}
                   >
                     {linked ? 'Unlink' : 'Superset'}
                   </button>
@@ -323,20 +363,28 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
                 <button
                   className="icon-button"
                   type="button"
-                  aria-label={`Remove ${x?.title ?? 'exercise'}`}
+                  aria-label={`Remove ${title}`}
                   onClick={() =>
-                    setDraft((d) => ({ ...d, exercises: d.exercises.filter((y) => y.key !== e.key) }))
+                    setDraft((d) => ({
+                      ...d,
+                      exercises: dropLoneSupersets(d.exercises.filter((y) => y.key !== e.key)),
+                    }))
                   }
                 >
                   <Icon name="close" />
                 </button>
               </div>
               <div className="card">
-                <div className="set-grid" role="table" aria-label={`${x?.title ?? 'Exercise'} sets`}>
+                <div className="set-grid" role="table" aria-label={`${title} sets`}>
                   <div className="set-grid-row head secondary small" role="row">
                     <span role="columnheader">Set</span>
                     {f.reps && <span role="columnheader">Reps</span>}
                     {f.weight && <span role="columnheader">{massLabel(units.unit_weight)}</span>}
+                    {f.distance && (
+                      <span role="columnheader">
+                        {isShort(type) ? 'm' : distanceLabel(units.unit_distance)}
+                      </span>
+                    )}
                     {f.duration && <span role="columnheader">Time</span>}
                     <span role="columnheader">RPE</span>
                     <span role="columnheader" />
@@ -379,8 +427,23 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
                           className="input compact"
                           inputMode="decimal"
                           aria-label={`Set ${n + 1} weight`}
-                          value={s.weight}
-                          onChange={(v) => setSet(e.key, s.key, { weight: v.target.value })}
+                          value={inputText(s.weight, (kg) => weightInput(kg, units.unit_weight))}
+                          onChange={(v) =>
+                            setSet(e.key, s.key, { weight: { ...s.weight, text: v.target.value } })
+                          }
+                        />
+                      )}
+                      {f.distance && (
+                        <input
+                          className="input compact"
+                          inputMode="decimal"
+                          aria-label={`Set ${n + 1} distance`}
+                          value={inputText(s.distance, (m) =>
+                            round3(isShort(type) ? m : metersToDisplayDistance(m, units.unit_distance)),
+                          )}
+                          onChange={(v) =>
+                            setSet(e.key, s.key, { distance: { ...s.distance, text: v.target.value } })
+                          }
                         />
                       )}
                       {f.duration && (
@@ -388,8 +451,10 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
                           className="input compact"
                           placeholder="m:ss"
                           aria-label={`Set ${n + 1} time`}
-                          value={s.duration}
-                          onChange={(v) => setSet(e.key, s.key, { duration: v.target.value })}
+                          value={inputText(s.duration, fmtClock)}
+                          onChange={(v) =>
+                            setSet(e.key, s.key, { duration: { ...s.duration, text: v.target.value } })
+                          }
                         />
                       )}
                       <select
@@ -438,7 +503,7 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
                   <input
                     className="input compact"
                     inputMode="numeric"
-                    aria-label={`${x?.title ?? 'Exercise'} rest seconds`}
+                    aria-label={`${title} rest seconds`}
                     value={e.rest}
                     onChange={(v) => setExercise(e.key, (y) => ({ ...y, rest: v.target.value }))}
                   />
@@ -447,9 +512,7 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
                   <span className="grow">
                     Backups{' '}
                     <span className="secondary small">
-                      {e.alternates.length
-                        ? e.alternates.map((a) => library.get(a)?.title ?? '…').join(', ')
-                        : 'none'}
+                      {e.alternates.length ? e.alternates.map(titleOf).join(', ') : 'none'}
                     </span>
                   </span>
                   {e.alternates.length > 0 && (
@@ -474,7 +537,7 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
                     value={e.progression}
                     onChange={(p) => setExercise(e.key, (y) => ({ ...y, progression: p }))}
                     fallback={() => defaultProgression(units, x?.type)}
-                    name={x?.title ?? 'Exercise'}
+                    name={title}
                   />
                 )}
               </div>
@@ -489,7 +552,11 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
         </p>
         {save.isError && <p className="error">{save.error.message}</p>}
         <p className="actions">
-          <button className="button" type="submit" disabled={!draft.title.trim() || save.isPending}>
+          <button
+            className="button"
+            type="submit"
+            disabled={!draft.title.trim() || save.isPending || typesPending}
+          >
             {save.isPending ? 'Saving…' : 'Save routine'}
           </button>
           {id &&

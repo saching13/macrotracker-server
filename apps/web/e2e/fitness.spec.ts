@@ -213,3 +213,298 @@ test('adds a body measurement', async () => {
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('measurement').first()).toContainText('Waist 81.5 cm');
 });
+
+// ── Editing keeps what the forms don't show (review of F6) ──
+
+/** Arranges and checks data through the API as the signed-in user. */
+async function call<T = unknown>(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  data?: unknown,
+) {
+  const res = await page.request.fetch(path, {
+    method,
+    headers: auth,
+    ...(data !== undefined ? { data } : {}),
+  });
+  expect(res.ok(), `${method} ${path}: ${res.status()} ${await res.text()}`).toBe(true);
+  return (res.status() === 204 ? null : await res.json()) as T;
+}
+const setUnits = (u: Record<string, string>) => call('PATCH', '/fitness/v1/settings', u);
+const metricUnits = { unit_weight: 'kg', unit_distance: 'km', unit_length: 'cm' };
+
+interface WireSet {
+  id: string;
+  weight_kg: number | null;
+  reps: number | null;
+  duration_s: number | null;
+  distance_m: number | null;
+  rpe: number | null;
+  rir: number | null;
+  custom_metric: number | null;
+  completed_at: string | null;
+  target_weight_kg: number | null;
+  target_reps: number | null;
+  target_reason: string | null;
+  rir_target?: number | null;
+}
+interface WireWorkout {
+  id: string;
+  started_at: string;
+  ended_at: string | null;
+  schedule_slot: string | null;
+  exercises: {
+    exercise_id: string;
+    exercise_title: string;
+    substituted_for: string | null;
+    superset_group: number | null;
+    sets: WireSet[];
+  }[];
+}
+
+async function newExercise(title: string, type: string) {
+  const id = randomUUID();
+  await call('POST', '/fitness/v1/exercises', {
+    id,
+    title,
+    type,
+    equipment: type === 'distance_duration' ? 'none' : 'barbell',
+    primary_muscle: type === 'distance_duration' ? 'cardio' : 'chest',
+  });
+  return id;
+}
+
+test('editing a workout in pounds keeps its targets, times and exact weights', async () => {
+  const p = test.info().project.name;
+  await setUnits({ unit_weight: 'lb' });
+  try {
+    const exerciseId = await newExercise(`E2E Row ${p}`, 'weight_reps');
+    const plannedId = await newExercise(`E2E Planned row ${p}`, 'weight_reps');
+    const baseStart = new Date(`${daysAgo(9)}T18:00:00`);
+    await call('POST', '/fitness/v1/workouts', {
+      id: randomUUID(),
+      title: `E2E row baseline ${p}`,
+      local_date: daysAgo(9),
+      started_at: baseStart.toISOString(),
+      ended_at: new Date(baseStart.getTime() + 3_600_000).toISOString(),
+      exercises: [{ exercise_id: exerciseId, sets: [{ type: 'normal', weight_kg: 20, reps: 5 }] }],
+    });
+    // Seconds and milliseconds the start field can't show; a length that isn't whole minutes.
+    const started = new Date(new Date(`${daysAgo(8)}T07:05:00`).getTime() + 13_500);
+    const ended = new Date(started.getTime() + 2_850_250);
+    const completed = new Date(started.getTime() + 600_000).toISOString();
+    const workoutId = randomUUID();
+    const title = `E2E row session ${p}`;
+    await call('POST', '/fitness/v1/workouts', {
+      id: workoutId,
+      title,
+      local_date: daysAgo(8),
+      started_at: started.toISOString(),
+      ended_at: ended.toISOString(),
+      exercises: [
+        {
+          exercise_id: exerciseId,
+          exercise_title: 'Row (as logged)',
+          substituted_for: plannedId,
+          superset_group: 0,
+          sets: [
+            {
+              type: 'normal',
+              weight_kg: 80,
+              reps: 5,
+              rpe: 8,
+              rir: 2,
+              custom_metric: 1.5,
+              completed_at: completed,
+              target_weight_kg: 80,
+              target_reps: 5,
+              target_reason: 'Hit 5 last time',
+            },
+            { type: 'normal', weight_kg: 81.3, reps: 5 },
+          ],
+        },
+        // The same exercise again: one session-volume badge, not two.
+        { exercise_id: exerciseId, superset_group: 0, sets: [{ type: 'normal', weight_kg: 50, reps: 10 }] },
+      ],
+    });
+    const before = await call<WireWorkout>('GET', `/fitness/v1/workouts/${workoutId}`);
+
+    await open(`/fitness/workouts/${workoutId}/edit`);
+    const first = page.getByTestId('editor-exercise').nth(0);
+    const second = page.getByTestId('editor-exercise').nth(1);
+    await expect(first.getByLabel('Set 1 weight (lb)')).toHaveValue('176.37');
+    await expect(first.getByLabel('Set 1 RIR')).toHaveValue('2');
+    await first.getByLabel('Set 1 reps').fill('6');
+    await first.getByLabel('Set 2 RIR').selectOption('1');
+    // Unlinking a two-exercise superset leaves no superset behind.
+    await second.getByRole('button', { name: 'Unlink' }).click();
+    await expect(page.getByText('Superset 1')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save workout' }).click();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(page.getByTestId('workout-exercise')).toHaveCount(2);
+    await expect(page.getByTestId('session-pr')).toHaveCount(1);
+
+    const after = await call<WireWorkout>('GET', `/fitness/v1/workouts/${workoutId}`);
+    expect(Date.parse(after.started_at)).toBe(Date.parse(before.started_at));
+    expect(Date.parse(after.ended_at!)).toBe(Date.parse(before.ended_at!));
+    const [a, b] = after.exercises;
+    expect(a!.exercise_title).toBe('Row (as logged)');
+    expect(a!.substituted_for).toBe(plannedId);
+    expect([a!.superset_group, b!.superset_group]).toEqual([null, null]);
+    expect(a!.sets[0]).toMatchObject({
+      weight_kg: 80,
+      reps: 6,
+      rpe: 8,
+      rir: 2,
+      custom_metric: 1.5,
+      target_weight_kg: 80,
+      target_reps: 5,
+      target_reason: 'Hit 5 last time',
+    });
+    expect(Date.parse(a!.sets[0]!.completed_at!)).toBe(Date.parse(completed));
+    expect(a!.sets[1]).toMatchObject({ weight_kg: 81.3, reps: 5, rir: 1 });
+    expect(b!.sets[0]).toMatchObject({ weight_kg: 50, reps: 10 });
+
+    // Changing the start time does move it, read in the browser's zone.
+    await open(`/fitness/workouts/${workoutId}/edit`);
+    await page.getByLabel('Start').fill('09:30');
+    await page.getByRole('button', { name: 'Save workout' }).click();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    const moved = await call<WireWorkout>('GET', `/fitness/v1/workouts/${workoutId}`);
+    const expectStart = new Date(`${daysAgo(8)}T09:30:00`).getTime();
+    expect(Date.parse(moved.started_at)).toBe(expectStart);
+    expect(Date.parse(moved.ended_at!) - Date.parse(moved.started_at)).toBe(2_850_250);
+  } finally {
+    await setUnits(metricUnits);
+  }
+});
+
+test('editing a routine keeps distances and RIR targets, and waits for exercise types', async () => {
+  const p = test.info().project.name;
+  await setUnits({ unit_weight: 'lb', unit_distance: 'km' });
+  try {
+    const runId = await newExercise(`E2E Run ${p}`, 'distance_duration');
+    const rowId = await newExercise(`E2E Routine row ${p}`, 'weight_reps');
+    const routineId = randomUUID();
+    await call('POST', '/fitness/v1/routines', {
+      id: routineId,
+      title: `E2E Run day ${p}`,
+      exercises: [
+        { exercise_id: runId, sets: [{ type: 'normal', distance_m: 5000, duration_s: 1500.5 }] },
+        {
+          exercise_id: rowId,
+          sets: [{ type: 'normal', reps_min: 5, reps_max: 8, weight_kg: 80, rir_target: 2 }],
+        },
+      ],
+    });
+
+    // Hold the run's lookup: Save waits until every exercise's type is known.
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(`**/fitness/v1/exercises/${runId}`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await open(`/fitness/routines/${routineId}`);
+    const save = page.getByRole('button', { name: 'Save routine' });
+    await expect(save).toBeDisabled();
+    release();
+    await expect(save).toBeEnabled();
+    await page.unroute(`**/fitness/v1/exercises/${runId}`);
+
+    const run = page.getByTestId('routine-exercise').nth(0);
+    await expect(run.getByLabel('Set 1 distance')).toHaveValue('5');
+    await expect(page.getByTestId('routine-exercise').nth(1).getByLabel('Set 1 weight')).toHaveValue(
+      '176.37',
+    );
+    await run.getByLabel('Set 1 distance').fill('6');
+    await save.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Routines' })).toBeVisible();
+
+    const r = await call<{ exercises: { sets: WireSet[] }[] }>('GET', `/fitness/v1/routines/${routineId}`);
+    expect(r.exercises[0]!.sets[0]).toMatchObject({ distance_m: 6000, duration_s: 1500.5 });
+    expect(r.exercises[1]!.sets[0]).toMatchObject({ weight_kg: 80, reps_min: 5, reps_max: 8, rir_target: 2 });
+  } finally {
+    await setUnits(metricUnits);
+  }
+});
+
+test('Log it fills the schedule slot and survives an exercise that fails to load', async () => {
+  const date = daysAgo(0);
+  const { next } = await call<{
+    next: { routine_id: string; slot: number; date: string; routine_title: string } | null;
+  }>('GET', `/fitness/v1/schedule/next?today=${date}`);
+  expect(next).not.toBeNull();
+  const routine = await call<{ exercises: { exercise_id: string }[] }>(
+    'GET',
+    `/fitness/v1/routines/${next!.routine_id}`,
+  );
+  const broken = routine.exercises[0]!.exercise_id;
+  const pattern = `**/fitness/v1/exercises/${broken}`;
+  await page.route(pattern, (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: { code: 'not_found', message: 'Not found', request_id: 'e2e' } }),
+    }),
+  );
+  try {
+    await open('/fitness');
+    await page.getByRole('link', { name: 'Log it' }).click();
+    await expect(page.getByRole('heading', { name: 'Add past workout' })).toBeVisible();
+    await expect(page.getByText(/Couldn’t load/)).toBeVisible();
+    if (next!.date > date) await page.getByLabel('Date').fill(date);
+    await page.getByRole('button', { name: 'Save workout' }).click();
+    await expect(page.getByRole('heading', { name: next!.routine_title })).toBeVisible();
+  } finally {
+    await page.unroute(pattern);
+  }
+  const id = /\/fitness\/workouts\/([^/?#]+)$/.exec(new URL(page.url()).pathname)![1]!;
+  const w = await call<WireWorkout>('GET', `/fitness/v1/workouts/${id}`);
+  expect(w.schedule_slot).toBe(String(next!.slot));
+  // The server snapshotted the title the page couldn't read.
+  expect(w.exercises[0]!.exercise_title).not.toBe(broken);
+  // Out of the way of the later tests, which read the newest workout.
+  await call('DELETE', `/fitness/v1/workouts/${id}`);
+});
+
+test('moving a measurement onto a taken date asks first and keeps exact values', async () => {
+  const p = test.info().project.name;
+  const from = daysAgo(p === 'desktop' ? 20 : 30);
+  const to = daysAgo(p === 'desktop' ? 21 : 31);
+  await setUnits({ unit_weight: 'lb', unit_length: 'in' });
+  try {
+    await call('PUT', `/fitness/v1/body-measurements/${from}`, { lean_mass_kg: 60.3, waist_cm: 80.3 });
+    await call('PUT', `/fitness/v1/body-measurements/${to}`, { waist_cm: 95 });
+    await open('/fitness/measures');
+    const fromLabel = new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(`${from}T00:00:00Z`));
+    await page
+      .getByTestId('measurement')
+      .filter({ hasText: fromLabel })
+      .filter({ hasText: 'Waist 31.6 in' })
+      .click();
+    const sheet = page.getByRole('dialog', { name: 'Edit measurement' });
+    await expect(sheet.getByLabel('Lean body mass (lb)')).toHaveValue('132.94');
+    await sheet.getByLabel('Date').fill(to);
+    await expect(sheet.getByTestId('replace-warning')).toBeVisible();
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(sheet.getByTestId('replace-warning')).toContainText('Replace it');
+    await sheet.getByRole('button', { name: 'Replace' }).click();
+    await expect(sheet).toBeHidden();
+
+    const moved = await call<{ lean_mass_kg: number; waist_cm: number }>(
+      'GET',
+      `/fitness/v1/body-measurements/${to}`,
+    );
+    expect(moved).toMatchObject({ lean_mass_kg: 60.3, waist_cm: 80.3 });
+    const old = await page.request.get(`/fitness/v1/body-measurements/${from}`, { headers: auth });
+    expect(old.status()).toBe(404);
+  } finally {
+    await setUnits(metricUnits);
+  }
+});
