@@ -48,9 +48,10 @@ export function WorkoutDetail({ id }: { id: string }) {
   const w = session.workout;
   const totals = pastTotals(session, data.ctx);
   const unit = snap.prefs.unit;
-  const typeOf = (exerciseId: string): ExerciseType => snap.library.get(exerciseId)?.type ?? 'weight_reps';
+  // Archived exercises too: a past workout still shows them as they were logged.
+  const typeOf = (exerciseId: string): ExerciseType => snap.exercises.get(exerciseId)?.type ?? 'weight_reps';
   const titleOf = (exerciseId: string) =>
-    snap.library.get(exerciseId)?.title ??
+    snap.exercises.get(exerciseId)?.title ??
     session.exercises.find((e) => e.exercise_id === exerciseId)?.exercise_title ??
     'Exercise';
   const exercises = exercisesOf(session);

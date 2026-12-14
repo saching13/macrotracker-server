@@ -130,6 +130,8 @@ export interface LiveSnapshot {
   /** The same workouts as rows. */
   past: PastRows;
   library: Map<string, LibraryExercise>;
+  /** The library with archived exercises too: what statistics and exercise history know. */
+  exercises: Map<string, LibraryExercise>;
   prefs: Prefs;
   routines: RoutineRow[];
   routineExercises: RoutineExerciseRow[];
@@ -186,6 +188,7 @@ export class LiveWorkout {
       history: [],
       past: { workouts: [], exercises: [], sets: [] },
       library: new Map(),
+      exercises: new Map(),
       prefs: DEFAULT_PREFS,
       routines: [],
       routineExercises: [],
@@ -224,9 +227,9 @@ export class LiveWorkout {
 
   /** Previous and PRs follow the session; prior bests follow the history and library. */
   private rederive(full = false) {
-    const { session, history, library } = this.snap;
+    const { session, history, exercises } = this.snap;
     if (full) {
-      this.ctx = libraryContext(library);
+      this.ctx = libraryContext(exercises);
       this.prior = session ? priorBests(session, history, this.ctx) : new Map();
     }
     this.snap = {
@@ -298,7 +301,7 @@ export class LiveWorkout {
       session,
       history,
       past,
-      library: buildLibrary(this.catalog?.exercises ?? [], own),
+      ...this.libraries(own),
       prefs: prefsFrom(settings.find((s) => s.id === 'me')),
       routines: ops.byPosition(routines),
       routineExercises: rex,
@@ -353,13 +356,19 @@ export class LiveWorkout {
   /** A newer catalog arrived (fetched in the background). */
   async setCatalog(catalog: CatalogCache): Promise<void> {
     this.catalog = catalog;
-    this.set({ library: buildLibrary(catalog.exercises, this.own), catalogVersion: catalog.version }, 'full');
+    this.set({ ...this.libraries(this.own), catalogVersion: catalog.version }, 'full');
     await this.retitle();
   }
 
   /** The library changed: what the stats know of each exercise (its type) follows. */
   private setLibrary() {
-    this.set({ library: buildLibrary(this.catalog?.exercises ?? [], this.own) }, 'full');
+    this.set(this.libraries(this.own), 'full');
+  }
+
+  /** The library to add from, and every exercise the statistics know (archived ones too). */
+  private libraries(own: readonly ExerciseRow[]): Pick<LiveSnapshot, 'library' | 'exercises'> {
+    const catalog = this.catalog?.exercises ?? [];
+    return { library: buildLibrary(catalog, own), exercises: buildLibrary(catalog, own, { archived: true }) };
   }
 
   /**

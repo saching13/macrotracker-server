@@ -17,6 +17,10 @@ const PUSHED = [
   'calendar',
   'routines/index',
   'routines/[id]',
+  'exercises/index',
+  'exercises/[id]',
+  'statistics',
+  'report',
 ] as const;
 
 function Root() {

@@ -40,16 +40,21 @@ export async function refreshCatalog(api: ApiClient, kv: KeyValue): Promise<Cata
   return next;
 }
 
-/** The catalog with the account's overrides applied, plus its custom exercises (archived ones left out). */
+/**
+ * The catalog with the account's overrides applied, plus its custom
+ * exercises. Archived ones are left out unless `archived` (the statistics and
+ * exercise history still know them, as the server's library does).
+ */
 export function buildLibrary(
   catalog: readonly CachedCatalogExercise[],
   own: readonly ExerciseRow[],
+  { archived = false }: { archived?: boolean } = {},
 ): Map<string, LibraryExercise> {
   const out = new Map<string, LibraryExercise>();
   const ownById = new Map(own.map((r) => [r.id, r]));
   for (const c of catalog) {
     const o = ownById.get(c.id) ?? null;
-    if (o?.archived) continue;
+    if (o?.archived && !archived) continue;
     out.set(c.id, {
       id: c.id,
       title: c.title,
@@ -65,7 +70,7 @@ export function buildLibrary(
     });
   }
   for (const r of own) {
-    if (out.has(r.id) || r.archived) continue;
+    if (out.has(r.id) || (r.archived && !archived)) continue;
     // An override whose catalog exercise isn't cached yet still works from its own copy.
     out.set(r.id, {
       id: r.id,
