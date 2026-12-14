@@ -5,9 +5,12 @@ import { useAuth } from '../auth';
 import { OrbLoader, Section } from '../components/ui';
 
 const SCOPE_LABELS: Record<string, string> = {
-  'mcp:read': 'Read',
-  'mcp:write': 'Log and edit',
-  'mcp:destroy': 'Delete',
+  'mcp:read': 'Diary: read',
+  'mcp:write': 'Diary: log and edit',
+  'mcp:destroy': 'Diary: delete',
+  'fitness:read': 'Fitness: read',
+  'fitness:write': 'Fitness: log and edit',
+  'fitness:destroy': 'Fitness: delete',
 };
 
 const when = (iso: string | null) =>

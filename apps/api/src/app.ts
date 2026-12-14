@@ -23,6 +23,7 @@ import { authRoutes } from './routes/auth.js';
 import { pageRoutes } from './routes/pages.js';
 import { dataRoutes } from './routes/data.js';
 import { libraryRoutes } from './routes/library.js';
+import { fitnessMcpRoutes } from './routes/fitness-mcp.js';
 import { fitnessRoutes } from './routes/fitness/index.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { oauthRoutes } from './routes/oauth.js';
@@ -145,7 +146,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         title: 'MacroTracker server API',
         version,
         description:
-          'REST API for the MacroTracker app, web app and agents. MCP is served separately at /macro/mcp.',
+          'REST API for the MacroTracker app, web app and agents. MCP is served separately at /macro/mcp and /fitness/mcp.',
         license: { name: 'MIT', identifier: 'MIT' },
       },
       components: {
@@ -177,6 +178,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     await app.register(fitnessRoutes, { prefix: '/fitness/v1', ...(opts.hevy ? { hevy: opts.hevy } : {}) });
   }
   await app.register(mcpRoutes, { config });
+  await app.register(fitnessMcpRoutes, { config });
   await app.register(oauthRoutes, { config });
   await app.register(pageRoutes);
   await app.register(webRoutes);

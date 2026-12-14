@@ -8,10 +8,17 @@ import {
   updateBodyMeasurementBody,
 } from '@macrotracker/shared';
 import { z } from 'zod';
-import { actorOf, errors, fitnessAuth, security, type FitnessApp, type FitnessRouteDeps } from './common.js';
+import {
+  actorOf,
+  errors,
+  fitnessGuards,
+  security,
+  type FitnessApp,
+  type FitnessRouteDeps,
+} from './common.js';
 
 export function bodyRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
-  const auth = fitnessAuth(app);
+  const guard = fitnessGuards(app);
   const tags = ['fitness body'];
   const onePerDate =
     'One measurement per date. Sync can’t promise that (two offline phones may each add one), so a date with ' +
@@ -20,7 +27,7 @@ export function bodyRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.get(
     '/body-measurements',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'Body measurements, oldest first',
@@ -38,7 +45,7 @@ export function bodyRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.get(
     '/body-measurements/:date',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'A day’s body measurement',
@@ -54,7 +61,7 @@ export function bodyRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.put(
     '/body-measurements/:date',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Set a day’s body measurement',
@@ -74,7 +81,7 @@ export function bodyRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.patch(
     '/body-measurements/:date',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Change some of a day’s body measurements',
@@ -91,7 +98,7 @@ export function bodyRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.delete(
     '/body-measurements/:date',
     {
-      preHandler: auth,
+      preHandler: guard.destroy,
       schema: {
         tags,
         summary: 'Delete a day’s body measurement',

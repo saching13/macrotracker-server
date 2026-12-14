@@ -1,0 +1,752 @@
+{
+  "first time: the routine's values": [
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "Routine target"
+    }
+  ],
+  "first time, double: the bottom of the range": [
+    {
+      "weight_kg": null,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": null,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": null,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "Routine target"
+    }
+  ],
+  "linear: hit, +2.5 kg (warm-up untouched)": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 5/5/6 last time"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 5/5/6 last time"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 5/5/6 last time"
+    }
+  ],
+  "linear: hit without stored targets": [
+    {
+      "weight_kg": 62.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 62.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 62.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    }
+  ],
+  "linear: a missed rep, same weight": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    }
+  ],
+  "linear: under the target weight is a miss": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    }
+  ],
+  "linear: a set left out is a miss": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 100,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    }
+  ],
+  "linear: stalled 3×, deload −10%": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 90,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×"
+    },
+    {
+      "weight_kg": 90,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×"
+    },
+    {
+      "weight_kg": 90,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×"
+    }
+  ],
+  "linear: a miss after a deload starts the count again": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 90,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 90,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 90,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    }
+  ],
+  "linear: a hit in between resets the stalls": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "same weight: missed 3×5 last time (stall 1 of 3)"
+    }
+  ],
+  "linear: an unfinished newer workout doesn't count": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    }
+  ],
+  "linear, lb user: +5 lb from 172.18 lb rounds to 175 lb": [
+    {
+      "weight_kg": 79.37875915123695,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+5 lb: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 79.37875915123695,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+5 lb: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 79.37875915123695,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+5 lb: hit 3×8 last time"
+    }
+  ],
+  "linear, lb user with a kg increment: +2.5 kg is +5 lb after rounding": [
+    {
+      "weight_kg": 79.37875915123695,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+5 lb: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 79.37875915123695,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+5 lb: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 79.37875915123695,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+5 lb: hit 3×8 last time"
+    }
+  ],
+  "linear, lb user: deload rounds in lb": [
+    {
+      "weight_kg": 92.98654643430615,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×"
+    },
+    {
+      "weight_kg": 92.98654643430615,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×"
+    },
+    {
+      "weight_kg": 92.98654643430615,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×"
+    }
+  ],
+  "linear: an increment under the step still moves one step": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    }
+  ],
+  "linear: back-off sets move from their own weight": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    },
+    {
+      "weight_kg": 92.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    },
+    {
+      "weight_kg": 82.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    }
+  ],
+  "greyskull: hit, last set as many reps as possible": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 62.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 5/5/7 last time"
+    },
+    {
+      "weight_kg": 62.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 5/5/7 last time"
+    },
+    {
+      "weight_kg": 62.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 5/5/7 last time; as many reps as possible"
+    }
+  ],
+  "greyskull: twice the reps on the last set doubles the jump": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 65,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+5 kg: hit 5/5/10 last time, 10 reps on the last set"
+    },
+    {
+      "weight_kg": 65,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+5 kg: hit 5/5/10 last time, 10 reps on the last set"
+    },
+    {
+      "weight_kg": 65,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+5 kg: hit 5/5/10 last time, 10 reps on the last set; as many reps as possible"
+    }
+  ],
+  "greyskull: stalled 2×, deload": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 55,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 2×"
+    },
+    {
+      "weight_kg": 55,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 2×"
+    },
+    {
+      "weight_kg": 55,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 2×"
+    }
+  ],
+  "double: building reps, one more per set": [
+    {
+      "weight_kg": 80,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "+1 rep: did 9 at 80 kg last time (8–12)"
+    },
+    {
+      "weight_kg": 80,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "+1 rep: did 9 at 80 kg last time (8–12)"
+    },
+    {
+      "weight_kg": 80,
+      "reps": 9,
+      "duration_s": null,
+      "reason": "+1 rep: did 8 at 80 kg last time (8–12)"
+    }
+  ],
+  "double: one set short of the top, no weight yet": [
+    {
+      "weight_kg": 80,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "12 reps at 80 kg (8–12)"
+    },
+    {
+      "weight_kg": 80,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "12 reps at 80 kg (8–12)"
+    },
+    {
+      "weight_kg": 80,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "+1 rep: did 11 at 80 kg last time (8–12)"
+    }
+  ],
+  "double: every set at the top, +2.5 kg and back to 8": [
+    {
+      "weight_kg": 82.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×12 last time; back to 8 reps"
+    },
+    {
+      "weight_kg": 82.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×12 last time; back to 8 reps"
+    },
+    {
+      "weight_kg": 82.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×12 last time; back to 8 reps"
+    }
+  ],
+  "double: missed the targets, the same goal again": [
+    {
+      "weight_kg": 80,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "same weight: missed 3×10 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 80,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "same weight: missed 3×10 last time (stall 1 of 3)"
+    },
+    {
+      "weight_kg": 80,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "same weight: missed 3×10 last time (stall 1 of 3)"
+    }
+  ],
+  "double: stalled 3×, deload and back to 8": [
+    {
+      "weight_kg": 72.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×"
+    },
+    {
+      "weight_kg": 72.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×"
+    },
+    {
+      "weight_kg": 72.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×"
+    }
+  ],
+  "triple: each set moves on its own": [
+    {
+      "weight_kg": 82.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 12 last time; back to 8 reps"
+    },
+    {
+      "weight_kg": 80,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "+1 rep: did 11 at 80 kg last time (8–12)"
+    },
+    {
+      "weight_kg": 80,
+      "reps": 11,
+      "duration_s": null,
+      "reason": "+1 rep: did 10 at 80 kg last time (8–12)"
+    }
+  ],
+  "time: held every set, +5 s": [
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 65,
+      "reason": "+5 s: held 60/62 s last time"
+    },
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 67,
+      "reason": "+5 s: held 60/62 s last time"
+    }
+  ],
+  "time: short of the routine's time, same time": [
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 60,
+      "reason": "same time: missed 2×60 s last time (stall 1 of 2)"
+    },
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 60,
+      "reason": "same time: missed 2×60 s last time (stall 1 of 2)"
+    }
+  ],
+  "time: with no routine time, last time's is the goal": [
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 55,
+      "reason": "+5 s: held 2×50 s last time"
+    },
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 55,
+      "reason": "+5 s: held 2×50 s last time"
+    }
+  ],
+  "time: stalled 2×, deload −20%": [
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 48,
+      "reason": "deload −20%: stalled 2×"
+    },
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 48,
+      "reason": "deload −20%: stalled 2×"
+    }
+  ],
+  "time: holding the deloaded time is a hit, no second deload": [
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 53,
+      "reason": "+5 s: held 2×48 s last time"
+    },
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 53,
+      "reason": "+5 s: held 2×48 s last time"
+    }
+  ],
+  "time: missing the deloaded time starts the stall count again": [
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 48,
+      "reason": "same time: missed 2×48 s last time (stall 1 of 2)"
+    },
+    {
+      "weight_kg": null,
+      "reps": null,
+      "duration_s": 48,
+      "reason": "same time: missed 2×48 s last time (stall 1 of 2)"
+    }
+  ],
+  "double: each set at the top of its own range moves up": [
+    {
+      "weight_kg": 62.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 12/12/10 last time; back to 8 reps"
+    },
+    {
+      "weight_kg": 62.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 12/12/10 last time; back to 8 reps"
+    },
+    {
+      "weight_kg": 62.5,
+      "reps": 6,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 12/12/10 last time; back to 6 reps"
+    }
+  ],
+  "double: one set short of its own top holds every set": [
+    {
+      "weight_kg": 60,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "12 reps at 60 kg (8–12)"
+    },
+    {
+      "weight_kg": 60,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "+1 rep: did 11 at 60 kg last time (8–12)"
+    },
+    {
+      "weight_kg": 60,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "10 reps at 60 kg (6–10)"
+    }
+  ],
+  "no rule: the routine's weight": [
+    {
+      "weight_kg": 50,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 50,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    }
+  ],
+  "no rule and no routine weight: last time's": [
+    {
+      "weight_kg": 40,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Same as last time"
+    },
+    {
+      "weight_kg": 37.5,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Same as last time"
+    }
+  ],
+  "bodyweight with no load: reps only": [
+    {
+      "weight_kg": null,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "hit 3×8 last time"
+    },
+    {
+      "weight_kg": null,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "hit 3×8 last time"
+    },
+    {
+      "weight_kg": null,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "hit 3×8 last time"
+    }
+  ]
+}

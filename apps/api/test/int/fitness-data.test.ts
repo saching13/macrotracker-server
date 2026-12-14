@@ -75,7 +75,7 @@ const workoutBody = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('fitness auth', () => {
-  it('needs a password session; tokens wait for the fitness scopes', async () => {
+  it('needs a sign-in; the diary’s mcp scopes don’t reach workout data', async () => {
     expect((await app.inject({ url: '/fitness/v1/workouts' })).statusCode).toBe(401);
     const { headers } = await signedIn();
     const pat = await app.inject({
@@ -88,7 +88,7 @@ describe('fitness auth', () => {
     for (const url of ['/workouts', '/exercises', '/routines', '/routine-folders', '/body-measurements']) {
       const res = await call(token, 'GET', url);
       expect(res.statusCode, url).toBe(403);
-      expect(res.json().error.code).toBe('session_required');
+      expect(res.json().error.code).toBe('insufficient_scope');
     }
   });
 });

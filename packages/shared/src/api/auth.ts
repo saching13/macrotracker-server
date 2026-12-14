@@ -1,10 +1,15 @@
 import { z } from 'zod';
 
 /**
- * Personal-access-token scopes. A scope is added only when the endpoints that
- * check it ship; session (password) logins implicitly hold every scope.
+ * Personal-access-token (and OAuth) scopes. A scope is added only when the
+ * endpoints that check it ship; session (password) logins implicitly hold
+ * every scope. `mcp:*` cover the macro diary (its REST data routes and
+ * /macro/mcp); `fitness:*` cover workout data (the /fitness/v1 data routes
+ * and /fitness/mcp).
  */
-export const SCOPES = ['mcp:read', 'mcp:write', 'mcp:destroy'] as const;
+export const MACRO_SCOPES = ['mcp:read', 'mcp:write', 'mcp:destroy'] as const;
+export const FITNESS_SCOPES = ['fitness:read', 'fitness:write', 'fitness:destroy'] as const;
+export const SCOPES = [...MACRO_SCOPES, ...FITNESS_SCOPES] as const;
 export const scope = z.enum(SCOPES);
 export type Scope = z.infer<typeof scope>;
 

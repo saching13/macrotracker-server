@@ -9,10 +9,17 @@ import {
   workoutQuery,
 } from '@macrotracker/shared';
 import { z } from 'zod';
-import { actorOf, errors, fitnessAuth, security, type FitnessApp, type FitnessRouteDeps } from './common.js';
+import {
+  actorOf,
+  errors,
+  fitnessGuards,
+  security,
+  type FitnessApp,
+  type FitnessRouteDeps,
+} from './common.js';
 
 export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
-  const auth = fitnessAuth(app);
+  const guard = fitnessGuards(app);
   const tags = ['fitness workouts'];
   const previous =
     'Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) ' +
@@ -23,7 +30,7 @@ export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.get(
     '/workouts',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'The workout feed, newest first',
@@ -42,7 +49,7 @@ export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.post(
     '/workouts',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Log a workout, with its exercises and sets',
@@ -65,7 +72,7 @@ export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.get(
     '/workouts/:id',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'A workout with its exercises and sets',
@@ -81,7 +88,7 @@ export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.put(
     '/workouts/:id',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Replace a workout’s exercises and sets',
@@ -101,7 +108,7 @@ export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.patch(
     '/workouts/:id',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Change a workout’s title, notes, times or date',
@@ -117,7 +124,7 @@ export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.delete(
     '/workouts/:id',
     {
-      preHandler: auth,
+      preHandler: guard.destroy,
       schema: {
         tags,
         summary: 'Delete a workout with its exercises and sets',

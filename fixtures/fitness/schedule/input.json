@@ -1,0 +1,186 @@
+{
+  "schedules": {
+    "weekly": {
+      "mode": "weekly",
+      "slots": [
+        { "slot": 1, "routine_id": "A" },
+        { "slot": 3, "routine_id": "B" },
+        { "slot": 5, "routine_id": "C" },
+        { "slot": 7, "routine_id": null }
+      ]
+    },
+    "rest_only": {
+      "mode": "weekly",
+      "slots": [{ "slot": 2, "routine_id": null }]
+    },
+    "rotation": {
+      "mode": "rotation",
+      "slots": [
+        { "slot": 0, "routine_id": "A" },
+        { "slot": 1, "routine_id": "B" },
+        { "slot": 2, "routine_id": null },
+        { "slot": 3, "routine_id": "C" }
+      ]
+    },
+    "rotation_repeats": {
+      "mode": "rotation",
+      "slots": [
+        { "slot": 0, "routine_id": "A" },
+        { "slot": 1, "routine_id": "B" },
+        { "slot": 2, "routine_id": "A" },
+        { "slot": 3, "routine_id": "C" }
+      ]
+    }
+  },
+  "cases": [
+    { "name": "weekly: today's session (Monday)", "schedule": "weekly", "today": "2026-12-07" },
+    {
+      "name": "weekly: today's done, so Wednesday",
+      "schedule": "weekly",
+      "today": "2026-12-07",
+      "workouts": [{ "local_date": "2026-12-07", "routine_id": "A" }]
+    },
+    {
+      "name": "weekly: another routine done today doesn't count",
+      "schedule": "weekly",
+      "today": "2026-12-07",
+      "workouts": [{ "local_date": "2026-12-07", "routine_id": "B" }]
+    },
+    { "name": "weekly: Tuesday, so Wednesday", "schedule": "weekly", "today": "2026-12-08" },
+    {
+      "name": "weekly: Wednesday moved to Thursday",
+      "schedule": "weekly",
+      "today": "2026-12-08",
+      "moves": [{ "from_date": "2026-12-09", "to_date": "2026-12-10" }]
+    },
+    {
+      "name": "weekly: today's session moved to tomorrow",
+      "schedule": "weekly",
+      "today": "2026-12-07",
+      "moves": [{ "from_date": "2026-12-07", "to_date": "2026-12-08" }]
+    },
+    { "name": "weekly: Saturday, so next Monday", "schedule": "weekly", "today": "2026-12-12" },
+    {
+      "name": "weekly: a missed Friday moved onto Saturday",
+      "schedule": "weekly",
+      "today": "2026-12-12",
+      "moves": [{ "from_date": "2026-12-11", "to_date": "2026-12-12" }]
+    },
+    {
+      "name": "weekly: the last move for a day wins",
+      "schedule": "weekly",
+      "today": "2026-12-08",
+      "moves": [
+        { "from_date": "2026-12-09", "to_date": "2026-12-10" },
+        { "from_date": "2026-12-09", "to_date": "2026-12-11" }
+      ]
+    },
+    {
+      "name": "weekly: a moved session done on its new day",
+      "schedule": "weekly",
+      "today": "2026-12-10",
+      "moves": [{ "from_date": "2026-12-09", "to_date": "2026-12-10" }],
+      "workouts": [{ "local_date": "2026-12-10", "routine_id": "B" }]
+    },
+    {
+      "name": "weekly: a session moved into the past is gone",
+      "schedule": "weekly",
+      "today": "2026-12-08",
+      "moves": [{ "from_date": "2026-12-09", "to_date": "2026-12-01" }]
+    },
+    { "name": "weekly: only rest days", "schedule": "rest_only", "today": "2026-12-07" },
+    { "name": "no schedule", "schedule": null, "today": "2026-12-07" },
+    { "name": "rotation: nothing done yet", "schedule": "rotation", "today": "2026-12-07" },
+    {
+      "name": "rotation: A done today, B tomorrow",
+      "schedule": "rotation",
+      "today": "2026-12-07",
+      "workouts": [{ "local_date": "2026-12-07", "routine_id": "A" }]
+    },
+    {
+      "name": "rotation: B done, a rest day, then C",
+      "schedule": "rotation",
+      "today": "2026-12-08",
+      "workouts": [
+        { "local_date": "2026-12-07", "routine_id": "A" },
+        { "local_date": "2026-12-08", "routine_id": "B" }
+      ]
+    },
+    {
+      "name": "rotation: C overdue is due today",
+      "schedule": "rotation",
+      "today": "2026-12-13",
+      "workouts": [
+        { "local_date": "2026-12-07", "routine_id": "A" },
+        { "local_date": "2026-12-08", "routine_id": "B" }
+      ]
+    },
+    {
+      "name": "rotation: wraps around after C",
+      "schedule": "rotation",
+      "today": "2026-12-10",
+      "workouts": [
+        { "local_date": "2026-12-08", "routine_id": "B" },
+        { "local_date": "2026-12-10", "routine_id": "C" }
+      ]
+    },
+    {
+      "name": "rotation: two on one day, the later start counts",
+      "schedule": "rotation",
+      "today": "2026-12-07",
+      "workouts": [
+        { "local_date": "2026-12-07", "started_at": "2026-12-07T07:00:00Z", "routine_id": "A" },
+        { "local_date": "2026-12-07", "started_at": "2026-12-07T18:00:00Z", "routine_id": "B" }
+      ]
+    },
+    {
+      "name": "rotation: a repeated routine placed by schedule_slot",
+      "schedule": "rotation_repeats",
+      "today": "2026-12-09",
+      "workouts": [{ "local_date": "2026-12-09", "routine_id": "A", "schedule_slot": "2" }]
+    },
+    {
+      "name": "rotation: a repeated routine without its slot is the first",
+      "schedule": "rotation_repeats",
+      "today": "2026-12-09",
+      "workouts": [{ "local_date": "2026-12-09", "routine_id": "A" }]
+    },
+    {
+      "name": "rotation: routines outside the rotation and future workouts don't count",
+      "schedule": "rotation",
+      "today": "2026-12-07",
+      "workouts": [
+        { "local_date": "2026-12-06", "routine_id": "A" },
+        { "local_date": "2026-12-07", "routine_id": "X" },
+        { "local_date": "2026-12-09", "routine_id": "B" }
+      ]
+    },
+    {
+      "name": "rotation: the due day moved",
+      "schedule": "rotation",
+      "today": "2026-12-07",
+      "workouts": [{ "local_date": "2026-12-07", "routine_id": "A" }],
+      "moves": [{ "from_date": "2026-12-08", "to_date": "2026-12-09" }]
+    },
+    {
+      "name": "rotation: an overdue session moved from its past due day",
+      "schedule": "rotation",
+      "today": "2026-12-13",
+      "workouts": [
+        { "local_date": "2026-12-07", "routine_id": "A" },
+        { "local_date": "2026-12-08", "routine_id": "B" }
+      ],
+      "moves": [{ "from_date": "2026-12-10", "to_date": "2026-12-15" }]
+    },
+    {
+      "name": "rotation: an overdue session moved from today, where it shows",
+      "schedule": "rotation",
+      "today": "2026-12-13",
+      "workouts": [
+        { "local_date": "2026-12-07", "routine_id": "A" },
+        { "local_date": "2026-12-08", "routine_id": "B" }
+      ],
+      "moves": [{ "from_date": "2026-12-13", "to_date": "2026-12-14" }]
+    }
+  ]
+}

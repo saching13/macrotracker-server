@@ -58,9 +58,12 @@ service (`make mobile-dev`).
   client (`@macrotracker/api-client`, wrapped for the cookie session in `apps/web/src/api/client.ts`;
   `make gen-openapi`). Plain HTTP must keep working (tailnet): no secure-context-only browser APIs, no
   `upgrade-insecure-requests` without HTTPS.
-- **MCP tools (`routes/mcp.ts`) are thin wrappers over `DataService`**, never their own queries or writes. A tool is
-  registered only when the caller's scopes and the `MCP_*_ENABLED` flags allow it; anything that changes or deletes
-  takes `confirm: true`. Tool errors are `AppError`s returned as tool results, not protocol failures.
+- **MCP tools (`routes/mcp.ts`, `routes/fitness-mcp.ts`) are thin wrappers over `DataService`** (fitness:
+  `FitnessDataService` / `FitnessStatsService`), never their own queries or writes. A tool is registered only when the
+  caller's scopes (`mcp:*` for the diary, `fitness:*` for fitness) and the `MCP_*_ENABLED` flags allow it; anything that
+  changes or deletes takes `confirm: true` (fitness: every write; `log_workout` previews without it). Tool errors are
+  `AppError`s returned as tool results, not protocol failures. Both servers mount through `routes/mcp-common.ts`
+  (stateless Streamable HTTP, a 401 pointing at their own protected-resource metadata).
 - **Fitness (`/fitness/v1`, plan: `docs/fitness-server-plan.md`)** is its own sync domain (`FITNESS_SYNC` in
   `packages/shared/src/sync/fitness-rows.ts`, `FITNESS_DOMAIN`; schema `FITNESS_SYNC_SCHEMA`), served only when
   `FITNESS_ENABLED`. Its `fit_*` tables follow every synced-table rule above: the mobile app's SQLite tables mirror
@@ -72,10 +75,14 @@ service (`make mobile-dev`).
   as flat synced rows and serves them nested. A create with an existing id replaces it (never a duplicate), and a
   replace deletes the children it no longer lists. A `fit_exercises` row whose id is a catalog id is the account's
   override of that catalog exercise; deleting an exercise archives it. Body measurements are one per date over REST
-  (readers take a date's most recently changed row; a REST write folds the others in). Fitness data routes are
-  session-only until the `fitness:*` scopes ship (F5).
+  (readers take a date's most recently changed row; a REST write folds the others in). Fitness data routes take
+  sessions and tokens with `fitness:read` (GET) / `fitness:write` (POST, PUT, PATCH) / `fitness:destroy` (DELETE), via
+  `fitnessGuards` in `routes/fitness/common.ts`; sync, export and imports stay session-only (`fitnessAuth(app)`).
 - **`packages/shared/src/fitness` is shared by the server, web and mobile apps.** It stays pure (no I/O, no clock, no
-  React or Node APIs) so it runs in all three. A behavior change updates its golden fixtures in the same commit.
+  React or Node APIs) so it runs in all three. A behavior change updates its golden fixtures in the same commit
+  (`make golden-fitness`: statistics, `progression.ts` and `schedule.ts`). The server plans sessions with the same
+  `progressionTargets` the phone uses as its `TargetFn`; targets are snapshotted on the workout's sets
+  (`target_weight_kg`, `target_reps`, `target_reason`), like diary macros.
 - **Fitness units:** stored metric (`weight_kg`, `distance_m`, `duration_s`, `*_cm`). Weights are totals as entered (no
   per-hand or per-side doubling). Conversions go through `units.ts` (mass units are `kg` / `lb`, as there). Stats
   bucket by the workout's `local_date`, never UTC; `started_at` / `ended_at` are for duration and recovery.

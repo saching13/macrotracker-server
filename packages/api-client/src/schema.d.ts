@@ -737,7 +737,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
-                        scopes: ("mcp:read" | "mcp:write" | "mcp:destroy")[];
+                        scopes: ("mcp:read" | "mcp:write" | "mcp:destroy" | "fitness:read" | "fitness:write" | "fitness:destroy")[];
                         expires_in_days?: number;
                     };
                 };
@@ -4913,6 +4913,570 @@ export interface paths {
         };
         trace?: never;
     };
+    "/fitness/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fitness settings and modules
+         * @description Units, the weight rounding step, the default warm-up scheme and rest time, the body-weight goal range, and `modules`: areas of the app switched on or off (every known module is listed; on unless switched off). An account that never saved settings gets the defaults.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitSettings"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change fitness settings
+         * @description Changes the fields given (null clears a nullable one). `modules` merges: the modules named change, the rest stay as they are.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateFitSettingsInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitSettings"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/fitness/v1/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The active schedule and its moves */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitScheduleView"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set the active schedule (weekly or rotation)
+         * @description Weekly: each slot is an ISO weekday (1 = Monday … 7 = Sunday) with its routine. Rotation: slots are the order (0, 1, …), one per day, and a slot with no routine is a rest day; the next session is the routine after the last one done. Routines must be the account’s (422 `routine_not_found`). Any other schedule stops being active; moves stay.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutFitScheduleInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitScheduleView"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/schedule/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The next scheduled session
+         * @description From `today` (the caller’s local date): weekly, the first day with a routine not yet done that day; rotation, the first routine after the last one done, due as many days after it as slots were stepped. Moves apply. A slot whose routine was deleted is a rest day.
+         */
+        get: {
+            parameters: {
+                query: {
+                    today: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitScheduleNext"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/schedule/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move one session to another day
+         * @description Moves the session planned for `from_date` to `to_date` without changing the plan. Sending the same id again replaces that move (200). The latest move for a day wins.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateFitScheduleMoveInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitScheduleMove"];
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitScheduleMove"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/schedule/moves/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Undo a move */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/routines/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a workout from a routine
+         * @description A new live workout (no `ended_at`) with the routine’s exercises and sets. Each set is empty, with a target (`target_weight_kg`, `target_reps`) and its reason (`target_reason`) from the progression engine: the routine exercise’s rule, its recent sessions, and the account’s units and rounding step. Each set also carries `previous`. The id is the client’s: starting again with it returns that workout as it now is (200), never a second one; an id held by a workout of another routine is 409 `id_conflict`. The mobile app normally plans sessions offline with the same engine; this is the online fallback.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartFitRoutineInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitWorkout"];
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitWorkout"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fitness/v1/exercises/{id}/history": {
         parameters: {
             query?: never;
@@ -6762,7 +7326,7 @@ export interface components {
             id: string;
             name: string;
             prefix: string;
-            scopes: ("mcp:read" | "mcp:write" | "mcp:destroy")[];
+            scopes: ("mcp:read" | "mcp:write" | "mcp:destroy" | "fitness:read" | "fitness:write" | "fitness:destroy")[];
             created_at: string;
             last_used_at: string | null;
             expires_at: string | null;
@@ -6773,7 +7337,7 @@ export interface components {
             id: string;
             name: string;
             prefix: string;
-            scopes: ("mcp:read" | "mcp:write" | "mcp:destroy")[];
+            scopes: ("mcp:read" | "mcp:write" | "mcp:destroy" | "fitness:read" | "fitness:write" | "fitness:destroy")[];
             created_at: string;
             last_used_at: string | null;
             expires_at: string | null;
@@ -8101,6 +8665,113 @@ export interface components {
                 message: string;
             } | null;
         };
+        FitSettingsInput: {
+            modules: {
+                [key: string]: boolean;
+            };
+            /** @enum {string} */
+            unit_weight: "kg" | "lb";
+            /** @enum {string} */
+            unit_distance: "km" | "mi";
+            /** @enum {string} */
+            unit_length: "cm" | "in";
+            weight_step: number;
+            /** @enum {string} */
+            weight_step_unit: "kg" | "lb";
+            warmup_scheme: {
+                percent: number | null;
+                reps: number;
+            }[] | null;
+            goal_weight_min_kg: number | null;
+            goal_weight_max_kg: number | null;
+            default_rest_seconds: number | null;
+        };
+        UpdateFitSettingsInput: {
+            modules?: {
+                [key: string]: boolean;
+            };
+            /** @enum {string} */
+            unit_weight?: "kg" | "lb";
+            /** @enum {string} */
+            unit_distance?: "km" | "mi";
+            /** @enum {string} */
+            unit_length?: "cm" | "in";
+            weight_step?: number;
+            /** @enum {string} */
+            weight_step_unit?: "kg" | "lb";
+            warmup_scheme?: {
+                percent: number | null;
+                reps: number;
+            }[] | null;
+            goal_weight_min_kg?: number | null;
+            goal_weight_max_kg?: number | null;
+            default_rest_seconds?: number | null;
+        };
+        FitScheduleInput: {
+            id: string;
+            /** @enum {string} */
+            mode: "weekly" | "rotation";
+            /** @enum {string} */
+            week_start: "mon" | "sun";
+            slots: {
+                slot: number;
+                routine_id: string | null;
+            }[];
+            active: boolean;
+        };
+        FitScheduleMoveInput: {
+            id: string;
+            /** Format: date */
+            from_date: string;
+            /** Format: date */
+            to_date: string;
+        };
+        FitScheduleViewInput: {
+            schedule: components["schemas"]["FitScheduleInput"] | null;
+            moves: components["schemas"]["FitScheduleMoveInput"][];
+        };
+        PutFitScheduleInput: {
+            id?: string;
+            /** @enum {string} */
+            mode: "weekly" | "rotation";
+            /**
+             * @default mon
+             * @enum {string}
+             */
+            week_start: "mon" | "sun";
+            slots: {
+                slot: number;
+                routine_id: string | null;
+            }[];
+        };
+        CreateFitScheduleMoveInput: {
+            id?: string;
+            /** Format: date */
+            from_date: string;
+            /** Format: date */
+            to_date: string;
+        };
+        FitScheduledSessionInput: {
+            /** Format: date */
+            date: string;
+            slot: number;
+            routine_id: string;
+            routine_title: string;
+            moved_from: string | null;
+        };
+        /** @description Looks 28 days ahead. */
+        FitScheduleNextInput: {
+            next: components["schemas"]["FitScheduledSessionInput"] | null;
+        };
+        StartFitRoutineInput: {
+            id: string;
+            /** Format: date */
+            local_date: string;
+            /** Format: date-time */
+            started_at?: string;
+            title?: string;
+            schedule_slot?: number | (string | null);
+        };
         ConnectionInput: {
             /** Format: uuid */
             id: string;
@@ -8160,7 +8831,7 @@ export interface components {
             id: string;
             name: string;
             prefix: string;
-            scopes: ("mcp:read" | "mcp:write" | "mcp:destroy")[];
+            scopes: ("mcp:read" | "mcp:write" | "mcp:destroy" | "fitness:read" | "fitness:write" | "fitness:destroy")[];
             created_at: string;
             last_used_at: string | null;
             expires_at: string | null;
@@ -8171,7 +8842,7 @@ export interface components {
             id: string;
             name: string;
             prefix: string;
-            scopes: ("mcp:read" | "mcp:write" | "mcp:destroy")[];
+            scopes: ("mcp:read" | "mcp:write" | "mcp:destroy" | "fitness:read" | "fitness:write" | "fitness:destroy")[];
             created_at: string;
             last_used_at: string | null;
             expires_at: string | null;
@@ -9498,6 +10169,113 @@ export interface components {
                 code: string;
                 message: string;
             } | null;
+        };
+        FitSettings: {
+            modules: {
+                [key: string]: boolean;
+            };
+            /** @enum {string} */
+            unit_weight: "kg" | "lb";
+            /** @enum {string} */
+            unit_distance: "km" | "mi";
+            /** @enum {string} */
+            unit_length: "cm" | "in";
+            weight_step: number;
+            /** @enum {string} */
+            weight_step_unit: "kg" | "lb";
+            warmup_scheme: {
+                percent: number | null;
+                reps: number;
+            }[] | null;
+            goal_weight_min_kg: number | null;
+            goal_weight_max_kg: number | null;
+            default_rest_seconds: number | null;
+        };
+        UpdateFitSettings: {
+            modules?: {
+                [key: string]: boolean;
+            };
+            /** @enum {string} */
+            unit_weight?: "kg" | "lb";
+            /** @enum {string} */
+            unit_distance?: "km" | "mi";
+            /** @enum {string} */
+            unit_length?: "cm" | "in";
+            weight_step?: number;
+            /** @enum {string} */
+            weight_step_unit?: "kg" | "lb";
+            warmup_scheme?: {
+                percent: number | null;
+                reps: number;
+            }[] | null;
+            goal_weight_min_kg?: number | null;
+            goal_weight_max_kg?: number | null;
+            default_rest_seconds?: number | null;
+        };
+        FitSchedule: {
+            id: string;
+            /** @enum {string} */
+            mode: "weekly" | "rotation";
+            /** @enum {string} */
+            week_start: "mon" | "sun";
+            slots: {
+                slot: number;
+                routine_id: string | null;
+            }[];
+            active: boolean;
+        };
+        FitScheduleMove: {
+            id: string;
+            /** Format: date */
+            from_date: string;
+            /** Format: date */
+            to_date: string;
+        };
+        FitScheduleView: {
+            schedule: components["schemas"]["FitSchedule"] | null;
+            moves: components["schemas"]["FitScheduleMove"][];
+        };
+        PutFitSchedule: {
+            id?: string;
+            /** @enum {string} */
+            mode: "weekly" | "rotation";
+            /**
+             * @default mon
+             * @enum {string}
+             */
+            week_start: "mon" | "sun";
+            slots: {
+                slot: number;
+                routine_id: string | null;
+            }[];
+        };
+        CreateFitScheduleMove: {
+            id?: string;
+            /** Format: date */
+            from_date: string;
+            /** Format: date */
+            to_date: string;
+        };
+        FitScheduledSession: {
+            /** Format: date */
+            date: string;
+            slot: number;
+            routine_id: string;
+            routine_title: string;
+            moved_from: string | null;
+        };
+        /** @description Looks 28 days ahead. */
+        FitScheduleNext: {
+            next: components["schemas"]["FitScheduledSession"] | null;
+        };
+        StartFitRoutine: {
+            id: string;
+            /** Format: date */
+            local_date: string;
+            /** Format: date-time */
+            started_at?: string;
+            title?: string;
+            schedule_slot?: number | (string | null);
         };
         Connection: {
             /** Format: uuid */

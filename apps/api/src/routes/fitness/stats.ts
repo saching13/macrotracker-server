@@ -28,7 +28,7 @@ import {
   trendResponse,
 } from '@macrotracker/shared';
 import type { FitnessStatsService } from '../../services/fitness-stats.js';
-import { actorOf, errors, fitnessAuth, security, type FitnessApp } from './common.js';
+import { actorOf, errors, fitnessGuards, security, type FitnessApp } from './common.js';
 
 const DEFINITIONS =
   'Warm-ups never count. Volume is load × reps over working sets; the load is the weight as entered (a total), ' +
@@ -37,14 +37,14 @@ const DEFINITIONS =
 
 /** Records, charts, `stats/*`, reports, the calendar and the summary: all derived on each request. */
 export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsService }) {
-  const auth = fitnessAuth(app);
+  const guard = fitnessGuards(app);
   const tags = ['fitness stats'];
   const bad = { 400: errorBody, ...errors };
 
   app.get(
     '/exercises/:id/history',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'An exercise’s sessions, newest first',
@@ -64,7 +64,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/exercises/:id/records',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'An exercise’s all-time records and set records',
@@ -85,7 +85,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/exercises/:id/chart',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'One metric of an exercise, one point per session',
@@ -102,7 +102,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/exercises/:id/strength-level',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'Strength level against a standard (squat, bench press, deadlift)',
@@ -122,7 +122,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/records',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'All-time records for every exercise done',
@@ -137,7 +137,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/stats/overview',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'The profile header and the last 7 days',
@@ -156,7 +156,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/stats/trend',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'One metric per week, month or year (the profile bar chart)',
@@ -174,7 +174,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/stats/muscles/sets',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'Effective sets per muscle over time',
@@ -192,7 +192,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/stats/muscles/distribution',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'Share of sets, volume, workouts and time per muscle, against the previous period',
@@ -211,7 +211,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/stats/main-exercises',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'The most-logged exercises',
@@ -227,7 +227,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/stats/muscles/recovery',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'A 0–100 recovery score per muscle (the body graph’s recovery mode)',
@@ -246,7 +246,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/stats/report',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'The monthly report or the year in review, for any month or year',
@@ -265,7 +265,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/calendar',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'Training days (the heatmap) and the weekly streak',
@@ -281,7 +281,7 @@ export function statsRoutes(app: FitnessApp, { stats }: { stats: FitnessStatsSer
   app.get(
     '/summary',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'The last few weeks of training, with the diary joined in',

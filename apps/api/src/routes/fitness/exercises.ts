@@ -8,16 +8,23 @@ import {
   updateExerciseBody,
 } from '@macrotracker/shared';
 import { z } from 'zod';
-import { actorOf, errors, fitnessAuth, security, type FitnessApp, type FitnessRouteDeps } from './common.js';
+import {
+  actorOf,
+  errors,
+  fitnessGuards,
+  security,
+  type FitnessApp,
+  type FitnessRouteDeps,
+} from './common.js';
 
 export function exerciseRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
-  const auth = fitnessAuth(app);
+  const guard = fitnessGuards(app);
   const tags = ['fitness exercises'];
 
   app.get(
     '/exercises',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'Search the exercise library',
@@ -37,7 +44,7 @@ export function exerciseRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.post(
     '/exercises',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Create a custom exercise',
@@ -58,7 +65,7 @@ export function exerciseRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.get(
     '/exercises/:id',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'An exercise (catalog or custom; archived ones too)',
@@ -73,7 +80,7 @@ export function exerciseRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.patch(
     '/exercises/:id',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Change an exercise',
@@ -92,7 +99,7 @@ export function exerciseRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.delete(
     '/exercises/:id',
     {
-      preHandler: auth,
+      preHandler: guard.destroy,
       schema: {
         tags,
         summary: 'Archive an exercise',

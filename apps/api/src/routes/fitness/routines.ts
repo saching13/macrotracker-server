@@ -12,10 +12,17 @@ import {
   updateRoutineFolderBody,
 } from '@macrotracker/shared';
 import { z } from 'zod';
-import { actorOf, errors, fitnessAuth, security, type FitnessApp, type FitnessRouteDeps } from './common.js';
+import {
+  actorOf,
+  errors,
+  fitnessGuards,
+  security,
+  type FitnessApp,
+  type FitnessRouteDeps,
+} from './common.js';
 
 export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
-  const auth = fitnessAuth(app);
+  const guard = fitnessGuards(app);
   const tags = ['fitness routines'];
 
   // ── Folders ──
@@ -23,7 +30,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.get(
     '/routine-folders',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'Routine folders, in order',
@@ -37,7 +44,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.post(
     '/routine-folders',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Create a routine folder',
@@ -57,7 +64,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.get(
     '/routine-folders/:id',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'A routine folder',
@@ -72,7 +79,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.patch(
     '/routine-folders/:id',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Rename or move a routine folder',
@@ -88,7 +95,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.delete(
     '/routine-folders/:id',
     {
-      preHandler: auth,
+      preHandler: guard.destroy,
       schema: {
         tags,
         summary: 'Delete a routine folder',
@@ -109,7 +116,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.get(
     '/routines',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'Routines with their exercises and sets',
@@ -123,7 +130,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.post(
     '/routines',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Create a routine, with its exercises and sets',
@@ -144,7 +151,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.get(
     '/routines/:id',
     {
-      preHandler: auth,
+      preHandler: guard.read,
       schema: {
         tags,
         summary: 'A routine with its exercises and sets',
@@ -159,7 +166,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.put(
     '/routines/:id',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Replace a routine, its exercises and sets included',
@@ -177,7 +184,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.patch(
     '/routines/:id',
     {
-      preHandler: auth,
+      preHandler: guard.write,
       schema: {
         tags,
         summary: 'Change a routine’s title, notes, folder or position',
@@ -193,7 +200,7 @@ export function routineRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
   app.delete(
     '/routines/:id',
     {
-      preHandler: auth,
+      preHandler: guard.destroy,
       schema: {
         tags,
         summary: 'Delete a routine with its exercises and sets',

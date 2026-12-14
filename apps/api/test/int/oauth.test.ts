@@ -35,7 +35,7 @@ async function approve(
   user: TestUser,
   clientId: string,
   challenge: string,
-  opts: { password?: string; scope?: string } = {},
+  opts: { password?: string; scope?: string; resource?: string } = {},
 ) {
   const res = await app.inject({
     method: 'POST',
@@ -49,6 +49,7 @@ async function approve(
         code_challenge_method: 'S256',
         state: 'xyz',
         ...(opts.scope ? { scope: opts.scope } : {}),
+        ...(opts.resource ? { resource: opts.resource } : {}),
       },
       approve: true,
       email: user.email,
@@ -268,5 +269,100 @@ describe('OAuth for MCP connectors', () => {
     const ok = await token(body, basic(client.client_secret!));
     expect(ok.statusCode, ok.body).toBe(200);
     expect(ok.json()).toMatchObject({ scope: 'mcp:read' });
+  });
+
+  it('signs connectors in to the fitness MCP server with fitness scopes', async () => {
+    const user = await createUser();
+    const client = await register('none');
+    const { verifier, challenge } = pkce();
+    const info = await app.inject({
+      url: `/oauth/authorize/info?${new URLSearchParams({
+        response_type: 'code',
+        client_id: client.client_id,
+        redirect_uri: REDIRECT,
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        resource: `${BASE}/fitness/mcp`,
+      })}`,
+    });
+    expect(info.json<{ scopes: { scope: string; text: string }[] }>().scopes.map((x) => x.scope)).toEqual([
+      'fitness:read',
+      'fitness:write',
+    ]);
+    const code = new URL(
+      (await approve(user, client.client_id, challenge, { resource: `${BASE}/fitness/mcp` })).json<{
+        redirect: string;
+      }>().redirect,
+    ).searchParams.get('code')!;
+    const t = await token({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: REDIRECT,
+      client_id: client.client_id,
+      code_verifier: verifier,
+    });
+    expect(t.json()).toMatchObject({ scope: 'fitness:read fitness:write' });
+    const access = bearer(t.json<{ access_token: string }>().access_token);
+    const list = (url: string) =>
+      app.inject({
+        method: 'POST',
+        url,
+        headers: { ...access, accept: 'application/json, text/event-stream' },
+        payload: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+      });
+    const fitness = await list('/fitness/mcp');
+    expect(fitness.statusCode, fitness.body).toBe(200);
+    expect(fitness.body).toContain('log_workout');
+    expect((await list('/macro/mcp')).statusCode).toBe(403);
+    expect((await app.inject({ url: '/fitness/v1/workouts', headers: access })).statusCode).toBe(200);
+    // An explicit scope wins over the resource's defaults.
+    const both = await app.inject({
+      url: `/oauth/authorize/info?${new URLSearchParams({
+        response_type: 'code',
+        client_id: client.client_id,
+        redirect_uri: REDIRECT,
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        resource: `${BASE}/fitness/mcp`,
+        scope: 'fitness:read mcp:read',
+      })}`,
+    });
+    expect(both.json<{ scopes: { scope: string }[] }>().scopes.map((x) => x.scope)).toEqual([
+      'fitness:read',
+      'mcp:read',
+    ]);
+  });
+
+  it('picks the fitness defaults by the advertised resource, PUBLIC_URL path included', async () => {
+    const prefixed = await testApp({ PUBLIC_URL: `${BASE}/mt` });
+    const reg = await prefixed.inject({
+      method: 'POST',
+      url: '/oauth/register',
+      payload: { client_name: 'Claude', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none' },
+    });
+    const clientId = reg.json<{ client_id: string }>().client_id;
+    const advertised = (
+      await prefixed.inject({ url: '/.well-known/oauth-protected-resource/fitness/mcp' })
+    ).json<{ resource: string }>().resource;
+    expect(advertised).toBe(`${BASE}/mt/fitness/mcp`);
+    const scopesFor = async (resource: string) =>
+      (
+        await prefixed.inject({
+          url: `/oauth/authorize/info?${new URLSearchParams({
+            response_type: 'code',
+            client_id: clientId,
+            redirect_uri: REDIRECT,
+            code_challenge: pkce().challenge,
+            code_challenge_method: 'S256',
+            resource,
+          })}`,
+        })
+      )
+        .json<{ scopes: { scope: string }[] }>()
+        .scopes.map((x) => x.scope);
+    expect(await scopesFor(advertised)).toEqual(['fitness:read', 'fitness:write']);
+    expect(await scopesFor(`${advertised}/`)).toEqual(['fitness:read', 'fitness:write']);
+    // The bare path on another base isn't this server's fitness resource.
+    expect(await scopesFor(`${BASE}/fitness/mcp`)).toEqual(['mcp:read', 'mcp:write']);
   });
 });

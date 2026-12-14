@@ -137,6 +137,9 @@ export interface LoggedSet extends StatSet {
   /** Effort, shown in history; the statistics don't use it. */
   rpe?: number | null;
   rir?: number | null;
+  /** The target it was planned with (the progression engine reads these; the statistics don't). */
+  target_weight_kg?: number | null;
+  target_reps?: number | null;
 }
 
 export interface LoggedExercise extends StatExercise<LoggedSet> {

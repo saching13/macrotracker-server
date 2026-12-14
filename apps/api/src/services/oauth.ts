@@ -15,6 +15,8 @@ const CODE_TTL_MS = 10 * 60 * 1000;
 
 /** What a client gets when it asks for nothing in particular. */
 export const DEFAULT_SCOPES: Scope[] = ['mcp:read', 'mcp:write'];
+/** The same for a client signing in to the fitness MCP server (`resource` names it). */
+export const FITNESS_DEFAULT_SCOPES: Scope[] = ['fitness:read', 'fitness:write'];
 
 /** An OAuth error, sent as `{error, error_description}` (RFC 6749 §5.2). */
 export class OAuthError extends Error {
@@ -29,9 +31,29 @@ export class OAuthError extends Error {
 
 const token = (prefix: string) => prefix + randomBytes(32).toString('base64url');
 
-/** Scopes from a space-separated `scope` parameter; unknown ones are an error. */
-export function parseScopes(scope: string | undefined): Scope[] {
-  if (!scope?.trim()) return DEFAULT_SCOPES;
+/** A resource URL compared by origin and path (no trailing slash, query or fragment); null when it isn't a URL. */
+function resourceKey(resource: string | undefined): string | null {
+  if (!resource) return null;
+  try {
+    const u = new URL(resource);
+    return `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Scopes from a space-separated `scope` parameter; unknown ones are an error.
+ * Without one, the defaults for the resource asked for (RFC 8707): the
+ * fitness MCP server's when `resource` is `fitnessResource` (the URL its
+ * resource metadata advertises: PUBLIC_URL and its path), else the macro
+ * diary's.
+ */
+export function parseScopes(scope: string | undefined, resource?: string, fitnessResource?: string): Scope[] {
+  if (!scope?.trim()) {
+    const asked = resourceKey(resource);
+    return asked !== null && asked === resourceKey(fitnessResource) ? FITNESS_DEFAULT_SCOPES : DEFAULT_SCOPES;
+  }
   const asked = [...new Set(scope.trim().split(/\s+/))];
   const unknown = asked.filter((x) => !(SCOPES as readonly string[]).includes(x));
   if (unknown.length > 0) throw new OAuthError('invalid_scope', `Unknown scope: ${unknown.join(' ')}`);
