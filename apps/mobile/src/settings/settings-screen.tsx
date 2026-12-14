@@ -1,12 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { layout, space, typography } from '@macrotracker/design-tokens';
 import { units } from '@macrotracker/shared';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Loading, StackPage } from '../stack-page';
 import { Segmented } from '../stats/ui/charts';
 import { Divider } from '../stats/ui/parts';
-import type { LocalWrite } from '../sync/types';
 import { useTheme } from '../theme';
 import { Button, Card, Field, SectionHeader } from '../ui';
 import { clock } from '../workout/fields';
@@ -20,11 +19,11 @@ import {
   REST_CHOICES,
   STEP_CHOICES,
   WARMUP_PRESETS,
-  type SettingsPatch,
+  type SettingsChange,
   goalText,
   parseGoal,
   settingsBase,
-  settingsWrite,
+  settingsWriter,
   warmupPresetOf,
   weightUnitPatch,
 } from './settings';
@@ -59,15 +58,11 @@ function Settings({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
     setGoalMax(goalText(row.goal_weight_max_kg, unit));
   }
 
-  const write = (writes: LocalWrite[]) =>
-    live.save(writes).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  const apply = (patch: SettingsPatch) => {
+  // One write at a time, each from the row as it then stands (quick toggles don't undo each other).
+  const write = useMemo(() => settingsWriter(live), [live]);
+  const apply = (change: SettingsChange) => {
     setError(null);
-    try {
-      void write([settingsWrite(snap.settings, patch)]);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
+    write(change).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
   const saveGoal = () => {
     try {
@@ -138,7 +133,7 @@ function Settings({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
           options={['kg', 'lb'] as const}
           labels={{ kg: 'kg', lb: 'lb' }}
           value={unit}
-          onChange={(u) => apply(weightUnitPatch(snap.settings, u))}
+          onChange={(u) => apply((r) => weightUnitPatch(r, u))}
         />
         <Segmented
           name="Distance"

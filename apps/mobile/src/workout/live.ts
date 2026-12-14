@@ -504,11 +504,13 @@ export class LiveWorkout {
    * Starts a routine, each set with its progression target and reason.
    * `slot`: the schedule slot it fills (Today's planned session), recorded as
    * the workout's `schedule_slot` so the rotation advances by slot.
+   * Whether it started: false with a session already running, the routine
+   * gone, or the write failed (the snapshot's `error` says why).
    */
-  async startRoutine(routineId: string, opts: { slot?: number | null } = {}): Promise<void> {
-    if (this.snap.session) return;
+  async startRoutine(routineId: string, opts: { slot?: number | null } = {}): Promise<boolean> {
+    if (this.snap.session) return false;
     const routine = this.snap.routines.find((r) => r.id === routineId);
-    if (!routine) return;
+    if (!routine) return false;
     const now = this.now();
     const { session, writes } = startFromRoutine(
       {
@@ -525,7 +527,7 @@ export class LiveWorkout {
       },
       this.ctxOps(),
     );
-    await this.begin(session, writes);
+    return this.begin(session, writes);
   }
 
   /** A routine's next session as its targets stand now (nothing is written). */
@@ -543,15 +545,18 @@ export class LiveWorkout {
     });
   }
 
-  private async begin(session: Session, writes: LocalWrite[]) {
+  /** Whether the session's rows were written (else it's dropped and the error shown). */
+  private async begin(session: Session, writes: LocalWrite[]): Promise<boolean> {
     this.set({ session, finished: null, undo: null });
     this.rederive(true);
     this.set({});
     try {
       await this.deps.write(writes);
+      return true;
     } catch (e) {
       await this.load();
       this.set({ error: e instanceof Error ? e.message : String(e) });
+      return false;
     }
   }
 

@@ -8,6 +8,7 @@ import {
   moveWrites,
   orderedMoves,
   planToday,
+  putBackDay,
   undoMoveWrites,
 } from '../../src/routines/planned';
 import * as se from '../../src/routines/schedule-editor';
@@ -73,7 +74,7 @@ describe('planToday', () => {
 
   it('weekly: today’s slot is due today', () => {
     expect(planToday({ schedule: week, moves: [], routines, workouts: [], today: TUE })).toEqual({
-      today: { date: TUE, slot: 2, routine_id: 'push', moved_from: null },
+      today: { date: TUE, slot: 2, routine_id: 'push', moved_from: null, due: TUE },
       next: null,
       doneToday: false,
     });
@@ -82,7 +83,7 @@ describe('planToday', () => {
   it('weekly, rest day: when the next session is due', () => {
     expect(planToday({ schedule: week, moves: [], routines, workouts: [], today: '2026-12-02' })).toEqual({
       today: null,
-      next: { date: '2026-12-03', slot: 4, routine_id: 'pull', moved_from: null },
+      next: { date: '2026-12-03', slot: 4, routine_id: 'pull', moved_from: null, due: '2026-12-03' },
       doneToday: false,
     });
   });
@@ -122,7 +123,7 @@ describe('planToday', () => {
     });
     expect(q).toEqual({
       today: null,
-      next: { date: '2026-12-02', slot: 2, routine_id: 'pull', moved_from: null },
+      next: { date: '2026-12-02', slot: 2, routine_id: 'pull', moved_from: null, due: '2026-12-02' },
       doneToday: false,
     });
   });
@@ -147,7 +148,13 @@ describe('planToday', () => {
       workouts: [],
       today: '2026-12-02',
     });
-    expect(wed?.today).toEqual({ date: '2026-12-02', slot: 2, routine_id: 'push', moved_from: TUE });
+    expect(wed?.today).toEqual({
+      date: '2026-12-02',
+      slot: 2,
+      routine_id: 'push',
+      moved_from: TUE,
+      due: TUE,
+    });
   });
 
   it('the last move for a day wins, by when it changed', () => {
@@ -184,7 +191,7 @@ describe('planToday', () => {
 });
 
 describe('moving a session', () => {
-  const session = { date: TUE, slot: 2, routine_id: 'push', moved_from: null };
+  const session = { date: TUE, slot: 2, routine_id: 'push', moved_from: null, due: TUE };
   let n = 0;
   const id = () => `new${++n}`;
 
@@ -208,6 +215,56 @@ describe('moving a session', () => {
     ]);
     expect(undoMoveWrites(movedSession, moves)).toHaveLength(2);
     expect(undoMoveWrites(session, moves)).toEqual([]);
+  });
+
+  it('an overdue rotation session is moved by its due day, so the move holds the next day', () => {
+    // Push done Sunday: Pull was due Monday 11-30. On Wednesday it's overdue (shown today); move it to Friday.
+    const rot = rotation(['push', 'pull']);
+    const base = { schedule: rot, routines, workouts: [done('2026-11-29', 'push')] };
+    const wed = planToday({ ...base, moves: [], today: '2026-12-02' });
+    expect(wed?.today).toEqual({
+      date: '2026-12-02',
+      slot: 1,
+      routine_id: 'pull',
+      moved_from: null,
+      due: '2026-11-30',
+    });
+    const writes = moveWrites(wed!.today!, '2026-12-04', [], '2026-12-02', () => 'mv');
+    expect(writes).toEqual([
+      {
+        table: 'fit_schedule_moves',
+        op: 'upsert',
+        row: { id: 'mv', from_date: '2026-11-30', to_date: '2026-12-04' },
+      },
+    ]);
+    // Thursday: still on Friday.
+    const moves = [move('mv', '2026-11-30', '2026-12-04')];
+    expect(planToday({ ...base, moves, today: '2026-12-03' })).toEqual({
+      today: null,
+      next: { date: '2026-12-04', slot: 1, routine_id: 'pull', moved_from: '2026-11-30', due: '2026-11-30' },
+      doneToday: false,
+    });
+    // Moving it again replaces that move.
+    const fri = planToday({ ...base, moves, today: '2026-12-03' })!.next!;
+    expect(moveWrites(fri, '2026-12-05', moves, '2026-12-03', () => 'x')).toEqual([
+      {
+        table: 'fit_schedule_moves',
+        op: 'upsert',
+        row: { id: 'mv', from_date: '2026-11-30', to_date: '2026-12-05' },
+      },
+    ]);
+  });
+
+  it('puts a session back only where it can go: not into the past', () => {
+    const moved = (moved_from: string) => ({ ...session, date: '2026-12-04', moved_from, due: moved_from });
+    // Weekly: planned for yesterday, putting it back would drop it; for tomorrow, it goes back there.
+    expect(putBackDay(moved('2026-11-30'), 'weekly', TUE)).toBeNull();
+    expect(putBackDay(moved(TUE), 'weekly', TUE)).toBe(TUE);
+    expect(putBackDay(moved('2026-12-02'), 'weekly', TUE)).toBe('2026-12-02');
+    // Rotation: an overdue session goes back to today, where it shows.
+    expect(putBackDay(moved('2026-11-28'), 'rotation', TUE)).toBe(TUE);
+    expect(putBackDay(moved('2026-12-02'), 'rotation', TUE)).toBe('2026-12-02');
+    expect(putBackDay(session, 'weekly', TUE)).toBeNull();
   });
 
   it('never to a day before today', () => {

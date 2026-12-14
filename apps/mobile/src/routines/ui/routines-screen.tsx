@@ -62,7 +62,16 @@ export function RoutinesScreen() {
         {
           label: 'Start workout',
           disabled: !!snap.session,
-          onPress: () => void live.startRoutine(routineMenu.id).then(() => router.navigate('/workout')),
+          onPress: () => {
+            setError(null);
+            live
+              .startRoutine(routineMenu.id)
+              .then((started) => {
+                if (started) router.navigate('/workout');
+                else setError(live.getSnapshot().error ?? 'Couldn’t start the workout.');
+              })
+              .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+          },
         },
         { label: 'Edit', onPress: () => open(routineMenu.id) },
         {

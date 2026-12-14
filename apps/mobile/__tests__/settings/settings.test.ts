@@ -6,10 +6,12 @@ import {
   parseGoal,
   settingsBase,
   settingsWrite,
+  settingsWriter,
   warmupPresetOf,
   weightUnitPatch,
 } from '../../src/settings/settings';
 import { CARDIO_TYPE, DEFAULT_PREFS, moduleOn, pickable, prefsFrom } from '../../src/workout/types';
+import type { LocalWrite } from '../../src/sync/types';
 import type { LibraryExercise, SettingsRow } from '../../src/workout/types';
 
 const row = (over: Partial<SettingsRow> = {}): SettingsRow => ({ ...settingsBase(null), ...over });
@@ -84,6 +86,37 @@ describe('prefs and modules', () => {
     const lib = new Map([ex('bike', CARDIO_TYPE), ex('bench', 'weight_reps')]);
     expect(pickable(lib, DEFAULT_PREFS)).toBe(lib);
     expect([...pickable(lib, { modules: { cardio: false } }).keys()]).toEqual(['bench']);
+  });
+});
+
+describe('the settings writer', () => {
+  it('writes one change at a time, each from the row as it then stands', async () => {
+    let settings: SettingsRow | null = null;
+    const saved: unknown[] = [];
+    const live = {
+      getSnapshot: () => ({ settings }),
+      // A slow save: the row only changes once it's written and read back.
+      save: async (writes: LocalWrite[]) => {
+        await new Promise((r) => setTimeout(r, 5));
+        const w = writes[0]!;
+        if (w.op === 'upsert') settings = w.row as unknown as SettingsRow;
+        saved.push(w);
+      },
+    };
+    const write = settingsWriter(live);
+    const a = write((r) => weightUnitPatch(r, 'lb'));
+    const b = write({ modules: { cardio: false } });
+    const bad = write({ goal_weight_min_kg: 90, goal_weight_max_kg: 80 });
+    const c = write({ unit_length: 'in' });
+    await Promise.all([a, b, c]);
+    await expect(bad).rejects.toThrow('low end');
+    expect(saved).toHaveLength(3);
+    expect(settings).toMatchObject({
+      unit_weight: 'lb',
+      weight_step_unit: 'lb',
+      unit_length: 'in',
+      modules: { cardio: false },
+    });
   });
 });
 

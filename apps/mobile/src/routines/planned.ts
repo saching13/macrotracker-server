@@ -82,8 +82,24 @@ export const planToday: PlanToday = (input) => {
   return { today: null, next, doneToday };
 };
 
-/** The day a session's move is keyed by: the day it was planned for. */
-export const plannedDay = (s: ScheduledSession) => s.moved_from ?? s.date;
+/**
+ * The day a session's move is keyed by: the day it's due by the plan (the
+ * engine's `due`, an overdue rotation session's past due day rather than
+ * today, where it shows), so the move still holds on the days after.
+ */
+export const plannedDay = (s: ScheduledSession) => s.due;
+
+/**
+ * Where "Put back where planned" would put a moved session, or null when it
+ * can't: weekly, its planned day, only if that's today or later (an earlier
+ * one is past, so the session would be gone); rotation, its due day, or today
+ * for an overdue one (where it shows).
+ */
+export function putBackDay(s: ScheduledSession, mode: ScheduleRow['mode'], today: string): string | null {
+  if (s.moved_from === null) return null;
+  if (mode === 'rotation') return s.moved_from < today ? today : s.moved_from;
+  return s.moved_from >= today ? s.moved_from : null;
+}
 
 /** The days a session can move to: from today, the next `days` days but the one it's on. */
 export function moveChoices(s: ScheduledSession, today: string, days = 7): string[] {
@@ -126,11 +142,11 @@ export function moveWrites(
   ];
 }
 
-/** Puts a moved session back on the day it was planned for. */
+/** Puts a moved session back on the day it was planned for (see `putBackDay`). */
 export function undoMoveWrites(s: ScheduledSession, moves: readonly ScheduleMoveRow[]): LocalWrite[] {
   if (s.moved_from === null) return [];
   return moves
-    .filter((m) => m.from_date === s.moved_from)
+    .filter((m) => m.from_date === s.moved_from || m.from_date === s.due)
     .map((m): LocalWrite => ({ table: 'fit_schedule_moves', op: 'delete', id: m.id }));
 }
 

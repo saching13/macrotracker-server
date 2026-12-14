@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MeasureEditScreen } from '../../src/measures/ui/measure-edit';
@@ -112,6 +112,60 @@ describe('Today', () => {
     expect(screen.getByText('Moved from today')).toBeTruthy();
   });
 
+  it('Start goes to the workout only once it started, else says why on the card', async () => {
+    await p.seed([weeklyOnTuesday]);
+    await p.live.load();
+    await show(<TodayScreen />);
+    const start = jest.spyOn(p.live, 'startRoutine');
+    start.mockResolvedValueOnce(false);
+    await fireEvent.press(screen.getByText('Start Push A'));
+    await flush();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.getByText('Couldn’t start the workout.')).toBeTruthy();
+    start.mockRejectedValueOnce(new Error('The disk is full'));
+    await fireEvent.press(screen.getByText('Start Push A'));
+    await flush();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.getByText('The disk is full')).toBeTruthy();
+    start.mockRestore();
+  });
+
+  const weeklyOn = (slot: number): LocalWrite =>
+    ({
+      ...weeklyOnTuesday,
+      row: { ...weeklyOnTuesday.row, slots: [{ slot, routine_id: IDS.routine }] },
+    }) as LocalWrite;
+  const moveRow = (from_date: string, to_date: string): LocalWrite => ({
+    table: 'fit_schedule_moves',
+    op: 'upsert',
+    row: { id: `m-${from_date}`, from_date, to_date },
+  });
+
+  it('weekly: a session moved from a past day can’t be put back (it would be gone)', async () => {
+    // Monday's session moved to Wednesday; today is Tuesday.
+    await p.seed([weeklyOn(1), moveRow('2026-11-30', '2026-12-02')]);
+    await p.live.load();
+    await show(<TodayScreen />);
+    expect(screen.getByText('Next: Push A, tomorrow')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Move next session'));
+    expect(screen.queryByText(/Put back where planned/)).toBeNull();
+    expect(screen.getByText('Thu, Dec 3')).toBeTruthy();
+  });
+
+  it('weekly: a session moved from a day still ahead goes back there', async () => {
+    // Thursday's session moved to Saturday.
+    await p.seed([weeklyOn(4), moveRow('2026-12-03', '2026-12-05')]);
+    await p.live.load();
+    await show(<TodayScreen />);
+    await fireEvent.press(screen.getByText('Move next session'));
+    // Its planned day is offered once, as putting it back.
+    expect(screen.queryByText('Thu, Dec 3')).toBeNull();
+    await fireEvent.press(screen.getByText('Put back where planned (Thu, Dec 3)'));
+    await flush();
+    expect(snap().scheduleMoves).toEqual([]);
+    expect(await screen.findByText('Next: Push A, Thu, Dec 3')).toBeTruthy();
+  });
+
   it('on a rest day says when the next session is due', async () => {
     await p.seed([
       {
@@ -190,6 +244,23 @@ describe('Settings', () => {
     await fireEvent.press(screen.getByText('Save goal'));
     await flush();
     expect(snap().prefs.goalWeightKg.min).toBeCloseTo(77.11, 2);
+  });
+
+  it('two quick changes both stick', async () => {
+    // A slow disk: the second change comes before the first is written and read back.
+    const save = p.live.save.bind(p.live);
+    const slow = jest.spyOn(p.live, 'save').mockImplementation(async (w) => {
+      await new Promise((r) => setTimeout(r, 30));
+      return save(w);
+    });
+    await show(<SettingsScreen />);
+    await fireEvent.press(screen.getByLabelText('Weight: lb'));
+    await fireEvent(screen.getByLabelText('Cardio'), 'valueChange', false);
+    expect(snap().settings?.unit_weight ?? 'kg').toBe('kg');
+    await act(() => new Promise((r) => setTimeout(r, 150)));
+    expect(snap().settings).toMatchObject({ unit_weight: 'lb', modules: { cardio: false } });
+    expect(snap().prefs).toMatchObject({ unit: 'lb', modules: { cardio: false } });
+    slow.mockRestore();
   });
 
   it('picks the default rest from a list', async () => {
@@ -280,6 +351,51 @@ describe('Measures', () => {
     await fireEvent.press(screen.getAllByText('Delete measurement').at(-1)!);
     await flush();
     expect(snap().measurements).toEqual([]);
+  });
+});
+
+describe('Measures, one per date', () => {
+  const inches = (): LocalWrite => ({
+    table: 'fit_settings',
+    op: 'upsert',
+    row: {
+      ...(libraryAndRoutine().find((w) => w.table === 'fit_settings') as { row: object }).row,
+      unit_length: 'in',
+    },
+  });
+
+  it('adding to a date that has one keeps its values for the fields left empty', async () => {
+    await p.seed([row('a', TUE, { waist_cm: 82, bf_percent: 17 })]);
+    await p.live.load();
+    await show(<MeasureEditScreen date={null} />);
+    expect(screen.getByText(/That date already has a measurement/)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Chest (cm)'), '100');
+    await fireEvent.press(screen.getByText('Save'));
+    await flush();
+    expect(mockBack).toHaveBeenCalled();
+    expect(snap().measurements).toEqual([
+      expect.objectContaining({ id: 'a', date: TUE, waist_cm: 82, bf_percent: 17, chest_cm: 100 }),
+    ]);
+  });
+
+  it('editing in inches keeps the fields not touched exactly as stored', async () => {
+    await p.seed([inches(), row('a', '2026-11-30', { waist_cm: 81.3, chest_cm: 100 })]);
+    await p.live.load();
+    await show(<MeasureEditScreen date="2026-11-30" />);
+    expect(screen.getByLabelText('Waist (in)').props.value).toBe('32.01');
+    await fireEvent.changeText(screen.getByLabelText('Chest (in)'), '40');
+    await fireEvent.press(screen.getByText('Save'));
+    await flush();
+    const [m] = snap().measurements;
+    expect(m!.waist_cm).toBe(81.3);
+    expect(m!.chest_cm).toBeCloseTo(101.6, 4);
+  });
+
+  it('the latest value is the newest up to today, as the chart', async () => {
+    await p.seed([row('a', '2026-11-30', { waist_cm: 81 }), row('b', '2026-12-05', { waist_cm: 79 })]);
+    await p.live.load();
+    await show(<MeasuresScreen />);
+    expect(screen.getByLabelText('Latest Waist: 81 cm, 2026-11-30')).toBeTruthy();
   });
 });
 

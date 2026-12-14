@@ -47,10 +47,15 @@ function Editor({
   const u = { unit: snap.prefs.unit, length: snap.prefs.length };
   const dated = measurementsByDate(snap.measurements, snap.stamps.fit_body_measurements);
   const [date, setDate] = useState(() => original ?? localDateOf(Date.now()));
-  const [texts, setTexts] = useState<Partial<Record<MeasureKey, string>>>(() => {
+  // The row being edited and the text it was shown as: fields left as shown keep their stored value.
+  const [shown] = useState(() => {
     const row = original ? dated.find((r) => r.date === original) : undefined;
-    return Object.fromEntries(MEASURES.map((m) => [m.key, valueText(m.kind, row?.[m.key] ?? null, u)]));
+    const texts: Partial<Record<MeasureKey, string>> = Object.fromEntries(
+      MEASURES.map((m) => [m.key, valueText(m.kind, row?.[m.key] ?? null, u)]),
+    );
+    return { row, texts };
   });
+  const [texts, setTexts] = useState(shown.texts);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -78,11 +83,12 @@ function Editor({
     run(() =>
       measurementWrites({
         date: date.trim(),
-        values: parseValues(texts, u),
+        values: parseValues(texts, u, shown.row ? { row: shown.row, texts: shown.texts } : undefined),
         rows: snap.measurements,
         changedAt: snap.stamps.fit_body_measurements,
         newId: randomUUID,
         from: original,
+        merge: date.trim() !== original,
       }),
     );
 
@@ -98,7 +104,7 @@ function Editor({
       />
       {replaces ? (
         <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: space.s }]}>
-          That date already has a measurement; saving replaces it.
+          That date already has a measurement; saving updates it, and fields left empty keep its values.
         </Text>
       ) : null}
       {MEASURES.map((m) => (

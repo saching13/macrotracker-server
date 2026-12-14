@@ -120,11 +120,25 @@ export function measurementsByDate(
 
 export type MeasureValues = Partial<Record<MeasureKey, number | null>>;
 
-/** The form's text per field → stored values (null for empty). Throws naming a field that isn't a number. */
-export function parseValues(texts: Partial<Record<MeasureKey, string>>, u: MeasureUnits): MeasureValues {
+/**
+ * The form's text per field → stored values (null for empty). Throws naming
+ * a field that isn't a number. `unchanged`: the row the form was filled from
+ * and the text it showed; a field whose text wasn't touched keeps its stored
+ * value (a value shown rounded in lb or in isn't converted back and drifted).
+ */
+export function parseValues(
+  texts: Partial<Record<MeasureKey, string>>,
+  u: MeasureUnits,
+  unchanged?: { row: BodyMeasurementRow; texts: Partial<Record<MeasureKey, string>> },
+): MeasureValues {
   const out: MeasureValues = {};
   for (const m of MEASURES) {
-    const t = (texts[m.key] ?? '').trim().replace(',', '.');
+    const raw = texts[m.key] ?? '';
+    if (unchanged && raw === (unchanged.texts[m.key] ?? '')) {
+      out[m.key] = unchanged.row[m.key];
+      continue;
+    }
+    const t = raw.trim().replace(',', '.');
     if (t === '') {
       out[m.key] = null;
       continue;
@@ -144,8 +158,10 @@ const EMPTY: Omit<BodyMeasurementRow, 'id' | 'date'> = Object.fromEntries(
  * Sets a date's measurement to `values` (values left out are cleared): into
  * the row that counts for that date (a new one if there's none), with the
  * date's other rows removed. `from`: the date it was on, when editing moved
- * it to another date (that date's rows are removed too). Throws when there's
- * nothing to save or a value is out of range.
+ * it to another date (that date's rows are removed too). `merge`: values
+ * left empty keep what the date's measurement already has (adding to, or
+ * moving onto, a date that has one). Throws when there's nothing to save or
+ * a value is out of range.
  */
 export function measurementWrites(input: {
   date: string;
@@ -154,13 +170,17 @@ export function measurementWrites(input: {
   changedAt?: ReadonlyMap<string, string>;
   newId: () => string;
   from?: string | null;
+  merge?: boolean;
 }): LocalWrite[] {
   const { date, rows } = input;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isStatDate(date)) throw new Error('Enter a date as YYYY-MM-DD');
-  const row = { ...EMPTY, ...input.values };
-  if (!hasMeasurementValue(row)) throw new Error('Enter at least one value');
   const onDate = rows.filter((r) => r.date === date);
   const keep = measurementsByDate(onDate, input.changedAt)[0];
+  const row = { ...EMPTY, ...input.values };
+  if (input.merge && keep) {
+    for (const m of MEASURES) if (row[m.key] === null) row[m.key] = keep[m.key];
+  }
+  if (!hasMeasurementValue(row)) throw new Error('Enter at least one value');
   const parsed = fitnessRowSchemas.fit_body_measurements.safeParse({
     ...row,
     id: keep?.id ?? input.newId(),
@@ -217,7 +237,7 @@ export interface MeasureChart {
   metric: MetricInfo;
   /** Oldest first, within the range. */
   points: ChartPoint[];
-  /** The newest value at all (not only in range), shown above the chart. */
+  /** The newest value up to today (not only in range), shown above the chart. */
   latest: { date: string; text: string } | null;
   /** The goal range in the user's unit (weight only, from settings); either end may be open. */
   goal: { min: number | null; max: number | null } | null;
@@ -252,12 +272,14 @@ export function chartView(input: {
     const key = metric.key;
     all = input.measurements.flatMap((r) => (r[key] === null ? [] : [{ date: r.date, stored: r[key] }]));
   }
+  // Up to today, as the chart (a row dated ahead, typed by mistake, isn't the latest).
+  all = all.filter((p) => p.date <= input.today);
   all.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const newest = all.at(-1);
   const latest = newest ? { date: newest.date, text: formatValue(metric.kind, newest.stored, u) } : null;
   const from = input.range === 'all' ? null : addDays(input.today, -RANGE_DAYS[input.range]);
   const points = all
-    .filter((p) => (from === null || p.date >= from) && p.date <= input.today)
+    .filter((p) => from === null || p.date >= from)
     .map((p) => ({ date: p.date, value: toDisplay(metric.kind, p.stored, u) }));
   const g = metric.key === 'weight' ? input.goalWeightKg : undefined;
   const goal =

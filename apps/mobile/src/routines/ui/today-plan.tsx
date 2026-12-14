@@ -13,6 +13,7 @@ import {
   moveChoices,
   moveWrites,
   planToday,
+  putBackDay,
   slotTitle,
   undoMoveWrites,
 } from '../planned';
@@ -83,24 +84,33 @@ export function TodayPlan({
     return l === 'Today' || l === 'Tomorrow' ? l.toLowerCase() : l;
   };
   const movedNote = (s: ScheduledSession) => (s.moved_from ? `Moved from ${day(s.moved_from)}` : null);
+  const back = moving && snap.schedule ? putBackDay(moving, snap.schedule.mode, today) : null;
   const actions: SheetAction[] = moving
     ? [
-        ...moveChoices(moving, today).map((d) => ({
-          key: d,
-          label: d === moving.moved_from ? `${dayLabel(d, today)} (as planned)` : dayLabel(d, today),
-          onPress: () => move(moving, d),
-        })),
-        ...(moving.moved_from && moving.moved_from < today
+        ...moveChoices(moving, today)
+          .filter((d) => d !== back)
+          .map((d) => ({ key: d, label: dayLabel(d, today), onPress: () => move(moving, d) })),
+        ...(back
           ? [
               {
                 key: 'back',
-                label: 'Put back where planned',
+                label: `Put back where planned (${day(back)})`,
                 onPress: () => save(undoMoveWrites(moving, snap.scheduleMoves)),
               },
             ]
           : []),
       ]
     : [];
+  const start = (s: ScheduledSession) => {
+    setError(null);
+    live
+      .startRoutine(s.routine_id, { slot: s.slot })
+      .then((started) => {
+        if (started) onStarted();
+        else setError(live.getSnapshot().error ?? 'Couldn’t start the workout.');
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  };
 
   const s = plan.today;
   const n = plan.next;
@@ -117,11 +127,7 @@ export function TodayPlan({
               {movedNote(s) ? <Body secondary>{movedNote(s)}</Body> : null}
               <View style={styles.buttons}>
                 <View style={{ flex: 1 }}>
-                  <Button
-                    title={`Start ${title(s)}`}
-                    disabled={!!snap.session}
-                    onPress={() => void live.startRoutine(s.routine_id, { slot: s.slot }).then(onStarted)}
-                  />
+                  <Button title={`Start ${title(s)}`} disabled={!!snap.session} onPress={() => start(s)} />
                 </View>
                 <Button title="Move" tone="tonal" onPress={() => setMoving(s)} />
               </View>

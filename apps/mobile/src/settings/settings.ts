@@ -51,6 +51,30 @@ export function settingsWrite(row: SettingsRow | null | undefined, patch: Settin
   return { table: 'fit_settings', op: 'upsert', row: { ...parsed.data } };
 }
 
+/** A change: a patch, or one worked out from the row as it stands when it's written. */
+export type SettingsChange = SettingsPatch | ((row: SettingsRow | null) => SettingsPatch);
+
+/**
+ * Settings writes one at a time, each built from the row as it stands when
+ * its turn comes (after the previous write is read back), so quick changes
+ * (two toggles in a row) don't overwrite each other with a stale row. A
+ * failed change doesn't stop the ones after it.
+ */
+export function settingsWriter(live: {
+  getSnapshot(): { settings: SettingsRow | null };
+  save(writes: LocalWrite[]): Promise<void>;
+}) {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (change: SettingsChange): Promise<void> => {
+    const run = tail.then(async () => {
+      const row = live.getSnapshot().settings;
+      await live.save([settingsWrite(row, typeof change === 'function' ? change(row) : change)]);
+    });
+    tail = run.catch(() => undefined);
+    return run;
+  };
+}
+
 /** The rounding steps offered in each unit. */
 export const STEP_CHOICES: Record<WeightUnit, readonly number[]> = {
   kg: [0.5, 1, 1.25, 2.5, 5],
