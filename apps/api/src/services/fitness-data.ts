@@ -8,6 +8,7 @@ import {
   fitnessRowId,
   nextSession,
   progressionTargets,
+  scheduleSlotText,
   hasMeasurementValue,
   personalRecords,
   previousSets,
@@ -1267,17 +1268,104 @@ export class FitnessDataService {
   }
 
   async updateWorkout(actor: SyncActor, id: string, b: UpdateWorkoutBody): Promise<Workout> {
+    return this.editWorkout(actor, id, b);
+  }
+
+  /**
+   * Changes a workout's fields and, with `exercisesIn`, replaces its
+   * exercises and sets, in one transaction: a bad change saves nothing. The
+   * new exercises and sets line up with the old ones (`lineUp`), which keeps
+   * their ids, snapshots, targets and completion times.
+   */
+  async editWorkout(
+    actor: SyncActor,
+    id: string,
+    b: UpdateWorkoutBody,
+    exercisesIn?: CreateWorkoutBody['exercises'],
+  ): Promise<Workout> {
+    const userId = actor.userId;
     await this.write(actor, async (tx) => {
-      const row = await this.workoutRow(tx, actor.userId, id);
+      const row = await this.workoutRow(tx, userId, id);
       if (!row) throw missing('workout', 'workout_not_found');
-      const next = { ...wire('fit_workouts', row), ...definedOnly(b) };
+      const changes = definedOnly(b);
+      const next = { ...wire('fit_workouts', row), ...changes };
       if (next.ended_at != null && Date.parse(String(next.ended_at)) < Date.parse(String(next.started_at))) {
         throw invalid('invalid_change', 'ended_at is before started_at');
       }
-      await this.checkRoutine(tx, actor.userId, next.routine_id as string | null, row);
-      return { writes: [upsert('fit_workouts', next, 'update')], result: undefined };
+      const changed = Object.keys(changes).length > 0;
+      if (!exercisesIn) {
+        await this.checkRoutine(tx, userId, next.routine_id as string | null, row);
+        return { writes: [upsert('fit_workouts', next, 'update')], result: undefined };
+      }
+      const exercises = await this.lineUp(tx, userId, id, exercisesIn);
+      const { writes } = await this.workoutWrites(tx, userId, id, () => (changed ? next : null), exercises);
+      return { writes, result: undefined };
     });
     return this.workout(actor, id);
+  }
+
+  /**
+   * Lines replacement exercises and sets up with the workout's current ones,
+   * by id when given, else by position (an exercise only when it's the same
+   * exercise), and carries over what the replacement leaves out: row ids, the
+   * exercise's title and substitution snapshots, and each set's targets,
+   * custom metric and completion time.
+   */
+  private async lineUp(
+    tx: Tx,
+    userId: string,
+    id: string,
+    exercisesIn: CreateWorkoutBody['exercises'],
+  ): Promise<CreateWorkoutBody['exercises']> {
+    const old = await this.children(tx, userId, [id]);
+    const oldEx = byPosition(old.exercises);
+    const exById = new Map(oldEx.map((e) => [e.id, e]));
+    const takenEx = new Set(exercisesIn.flatMap((e) => (e.id && exById.has(e.id) ? [e.id] : [])));
+    return exercisesIn.map((e, i) => {
+      let prev = e.id ? exById.get(e.id) : undefined;
+      if (!e.id) {
+        const p = oldEx[i];
+        if (p && !takenEx.has(p.id) && p.exerciseId === e.exercise_id) {
+          prev = p;
+          takenEx.add(p.id);
+        }
+      }
+      if (!prev) return e;
+      const same = prev.exerciseId === e.exercise_id;
+      const prevSets = byPosition(old.sets.filter((x) => x.workoutExerciseId === prev.id));
+      const setById = new Map(prevSets.map((x) => [x.id, x]));
+      const takenSets = new Set(e.sets.flatMap((x) => (x.id && setById.has(x.id) ? [x.id] : [])));
+      return {
+        ...e,
+        id: prev.id,
+        exercise_title: e.exercise_title ?? (same ? prev.exerciseTitle : undefined),
+        substituted_for:
+          e.substituted_for !== undefined ? e.substituted_for : same ? prev.substitutedFor : undefined,
+        sets: e.sets.map((x, j) => {
+          let p = x.id ? setById.get(x.id) : undefined;
+          if (!x.id && same) {
+            const q = prevSets[j];
+            if (q && !takenSets.has(q.id)) {
+              p = q;
+              takenSets.add(q.id);
+            }
+          }
+          if (!p) return x;
+          const w = wire('fit_workout_sets', p);
+          const keep = <K extends keyof typeof x>(k: K) =>
+            x[k] !== undefined ? x[k] : (w[k as string] as (typeof x)[K]);
+          return {
+            ...x,
+            id: p.id,
+            custom_metric: keep('custom_metric'),
+            completed_at: keep('completed_at'),
+            target_weight_kg: keep('target_weight_kg'),
+            target_reps: keep('target_reps'),
+            target_reason: keep('target_reason'),
+          };
+        }),
+      };
+    });
   }
 
   /** Deletes the workout with its exercises and sets, as tombstones the phones pull. */
@@ -1975,7 +2063,7 @@ export class FitnessDataService {
         () => ({
           id: b.id,
           routine_id: routineId,
-          schedule_slot: b.schedule_slot ?? null,
+          schedule_slot: scheduleSlotText(b.schedule_slot),
           title: b.title ?? routine!.title,
           notes: null,
           started_at: startedAt,

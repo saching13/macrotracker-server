@@ -8770,7 +8770,7 @@ export interface components {
             /** Format: date-time */
             started_at?: string;
             title?: string;
-            schedule_slot?: string | null;
+            schedule_slot?: number | (string | null);
         };
         ConnectionInput: {
             /** Format: uuid */
@@ -10275,7 +10275,7 @@ export interface components {
             /** Format: date-time */
             started_at?: string;
             title?: string;
-            schedule_slot?: string | null;
+            schedule_slot?: number | (string | null);
         };
         Connection: {
             /** Format: uuid */

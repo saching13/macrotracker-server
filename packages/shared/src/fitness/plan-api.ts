@@ -105,7 +105,7 @@ export const scheduleNextQuery = z.object({
 export const scheduledSession = z
   .object({
     date: z.iso.date(),
-    /** A weekday (weekly, 1 = Monday) or a rotation position. */
+    /** A weekday (weekly, 1 = Monday) or a rotation position; pass it to `routines/:id/start` as `schedule_slot`. */
     slot: z.number().int(),
     routine_id: z.string(),
     routine_title: z.string(),
@@ -134,8 +134,17 @@ export const startRoutineBody = z
     started_at: rows.fit_workouts.shape.started_at.optional(),
     /** Defaults to the routine's title. */
     title: rows.fit_workouts.shape.title.optional(),
-    /** The schedule slot this session fills (from `schedule/next`). */
-    schedule_slot: rows.fit_workouts.shape.schedule_slot.optional(),
+    /**
+     * The schedule slot this session fills: `slot` from `schedule/next` (a
+     * number), or the same as text. Stored as text ("2").
+     */
+    schedule_slot: z
+      .union([z.number().int().min(0).max(1_000_000), rows.fit_workouts.shape.schedule_slot])
+      .optional(),
   })
   .meta({ id: 'StartFitRoutine' });
 export type StartRoutineBody = z.infer<typeof startRoutineBody>;
+
+/** A start's `schedule_slot` as stored: text ("2"), or null. */
+export const scheduleSlotText = (slot: StartRoutineBody['schedule_slot']): string | null =>
+  slot === undefined || slot === null ? null : String(slot);

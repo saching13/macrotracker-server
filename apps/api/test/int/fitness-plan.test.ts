@@ -325,14 +325,17 @@ describe('fitness schedule', () => {
     });
     expect(rotation.json<ScheduleView>().schedule!.id).toBe(view.schedule!.id);
     // Push was done on the 7th: a rest day, then legs on the 9th.
-    expect(await next('2026-12-08')).toMatchObject({ date: '2026-12-09', routine_id: legs, slot: 2 });
-    // Starting legs from the schedule counts it done.
-    await call(headers, 'POST', `/routines/${legs}/start`, {
+    const due = await next('2026-12-08');
+    expect(due).toMatchObject({ date: '2026-12-09', routine_id: legs, slot: 2 });
+    // Starting legs from the schedule counts it done; the slot goes back as schedule/next gave it.
+    const started = await call(headers, 'POST', `/routines/${legs}/start`, {
       id: randomUUID(),
       local_date: '2026-12-09',
       started_at: '2026-12-09T17:00:00.000Z',
-      schedule_slot: '2',
+      schedule_slot: due!.slot,
     });
+    expect(started.statusCode, started.body).toBe(201);
+    expect(started.json<Workout>().schedule_slot).toBe('2');
     expect(await next('2026-12-09')).toMatchObject({ date: '2026-12-10', routine_id: push, slot: 0 });
 
     const { rows } = await owner.query(

@@ -148,7 +148,9 @@ describe('progression engine', () => {
       stall_limit: 2,
       deload_percent: 20,
     };
-    const plank: PlannedSet[] = [{ type: 'normal', reps_min: null, reps_max: null, weight_kg: null, duration_s: 60 }];
+    const plank: PlannedSet[] = [
+      { type: 'normal', reps_min: null, reps_max: null, weight_kg: null, duration_s: 60 },
+    ];
     const held = (id: string, day: number, d: number): ProgressionWorkout => ({
       id,
       started_at: new Date(Date.UTC(2026, 10, day, 17)).toISOString(),
@@ -157,7 +159,9 @@ describe('progression engine', () => {
         {
           exercise_id: 'plank',
           position: 0,
-          sets: [{ type: 'normal', position: 0, weight_kg: null, reps: null, duration_s: d, distance_m: null }],
+          sets: [
+            { type: 'normal', position: 0, weight_kg: null, reps: null, duration_s: d, distance_m: null },
+          ],
         },
       ],
     });
@@ -197,7 +201,13 @@ describe('progression engine', () => {
       progressionTargets({
         routineExercise: { exercise_id: 'bench', progression: double },
         routineSets: plan,
-        history: [session('a', 1, reps.map((r) => [60, r]))],
+        history: [
+          session(
+            'a',
+            1,
+            reps.map((r) => [60, r]),
+          ),
+        ],
         prefs: kg,
       }).map((t) => [t.weight_kg, t.reps]);
     expect(run([12, 12, 10])).toEqual([

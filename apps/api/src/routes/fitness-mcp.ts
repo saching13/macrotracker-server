@@ -6,8 +6,12 @@ import {
   MUSCLE_GROUPS,
   SET_TYPES,
   createRoutineBody,
+  createScheduleMoveBody,
   createWorkoutBody,
   engine,
+  replaceWorkoutExercisesBody,
+  scheduleNextQuery,
+  updateWorkoutBody,
   exerciseHistoryQuery,
   fitnessRowSchemas,
   workoutQuery,
@@ -61,6 +65,9 @@ const id = rows.fit_workouts.shape.id;
 
 /** A set as an agent gives it: weights in `unit`. */
 const setInput = z.object({
+  id: id
+    .optional()
+    .describe('update_workout: the set’s id (from get_workout); else sets line up by position.'),
   type: z.enum(SET_TYPES).optional().describe('normal (default), warmup, dropset, failure or rest_pause'),
   weight: z.number().min(0).optional(),
   reps: rows.fit_workout_sets.shape.reps.optional(),
@@ -70,6 +77,11 @@ const setInput = z.object({
   rir: rows.fit_workout_sets.shape.rir.optional(),
 });
 const exerciseInput = z.object({
+  id: id
+    .optional()
+    .describe(
+      'update_workout: the workout exercise’s id (from get_workout); else it lines up by position with the same exercise.',
+    ),
   exercise_id: z.string().optional().describe('From search_exercises; preferred over name.'),
   name: z
     .string()
@@ -174,10 +186,12 @@ function buildServer(
   /** Workout exercises for the REST body: resolved ids, weights in kg. */
   const toKg = (exercises: ExerciseInput[], resolved: Resolved[], u: 'kg' | 'lb') =>
     exercises.map((e, i) => ({
+      id: e.id,
       exercise_id: resolved[i]!.exercise!.id,
       notes: e.notes,
       superset_group: e.superset_group,
       sets: e.sets.map((x) => ({
+        id: x.id,
         type: x.type ?? 'normal',
         weight_kg: x.weight === undefined ? undefined : displayToKg(x.weight, u),
         reps: x.reps,
@@ -358,7 +372,8 @@ function buildServer(
       },
       (a) =>
         run(async () => {
-          const next = a.routine_id ? null : await data.nextSession(actor, a.today ?? today());
+          const day = parsed(scheduleNextQuery, { today: a.today ?? today() }, 'invalid_query').today;
+          const next = a.routine_id ? null : await data.nextSession(actor, day);
           const routineId = a.routine_id ?? next?.routine_id;
           if (!routineId) return { next: null, plan: null, note: 'No schedule, or nothing scheduled soon.' };
           const plan = await data.sessionPlan(actor, routineId);
@@ -434,7 +449,8 @@ function buildServer(
               routine_id: a.routine_id,
               started_at: a.started_at,
               ended_at: a.ended_at,
-              local_date: a.local_date ?? engine.localToday(new Date(a.started_at), timeZone),
+              // The calendar day as written in started_at's own offset, not the server's timezone.
+              local_date: a.local_date ?? a.started_at.slice(0, 10),
               exercises: toKg(a.exercises, resolved, u),
             },
             'invalid_workout',
@@ -487,6 +503,12 @@ function buildServer(
       },
       ({ workout_id, unit: given, exercises, confirm: _confirm, ...meta }) =>
         run(async () => {
+          const changes = parsed(
+            updateWorkoutBody,
+            Object.fromEntries(Object.entries(meta).filter(([, v]) => v !== undefined)),
+            'invalid_change',
+          );
+          let body: CreateWorkoutBody['exercises'] | undefined;
           if (exercises) {
             const resolved = await resolve(exercises);
             const open = unresolved(resolved);
@@ -497,17 +519,15 @@ function buildServer(
                 `Resolve these exercises with an exercise_id first: ${open.map((x) => x.given).join(', ')}`,
               );
             }
-            const body = parsed(
-              createWorkoutBody.shape.exercises,
+            body = parsed(
+              replaceWorkoutExercisesBody.shape.exercises,
               toKg(exercises, resolved, await userUnit(given)),
               'invalid_workout',
             );
-            await data.replaceWorkoutExercises(actor, workout_id, { exercises: body });
           }
-          const changes = Object.fromEntries(Object.entries(meta).filter(([, v]) => v !== undefined));
-          return Object.keys(changes).length > 0
-            ? data.updateWorkout(actor, workout_id, changes)
-            : data.workout(actor, workout_id);
+          if (!body && Object.keys(changes).length === 0) return data.workout(actor, workout_id);
+          // One transaction: a bad change leaves the exercises as they were too.
+          return data.editWorkout(actor, workout_id, changes, body);
         }),
     );
     server.registerTool(
@@ -650,9 +670,8 @@ function buildServer(
       },
       ({ from_date, to_date }) =>
         run(async () => {
-          if (from_date === to_date)
-            throw new AppError(400, 'same_day', 'from_date and to_date are the same day');
-          return (await data.createMove(actor, { from_date, to_date })).move;
+          const body = parsed(createScheduleMoveBody, { from_date, to_date }, 'invalid_move');
+          return (await data.createMove(actor, body)).move;
         }),
     );
   }

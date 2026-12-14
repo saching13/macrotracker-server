@@ -372,7 +372,12 @@ export function progressionTargets(input: TargetInput): SetTarget[] {
         if (!success) {
           return { weight_kg: from, reps, duration_s: d, reason: missReason(secondsSummary(timed!.goals)) };
         }
-        return { weight_kg: from, reps, duration_s: d, reason: `+${num(rule.increment)} s: held ${held} last time` };
+        return {
+          weight_kg: from,
+          reps,
+          duration_s: d,
+          reason: `+${num(rule.increment)} s: held ${held} last time`,
+        };
       }
 
       case 'linear':

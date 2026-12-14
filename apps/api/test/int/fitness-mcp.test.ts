@@ -397,6 +397,208 @@ describe('fitness MCP tools', () => {
     expect(list.routines.map((r) => r.id)).toEqual([routineId]);
   });
 
+  it('update_workout keeps ids, snapshots, targets and completion times it isn’t given', async () => {
+    const a = await account(['fitness:read', 'fitness:write']);
+    const { call } = await connect(a.token);
+    const id = randomUUID();
+    const [ex1, ex2, s1, s2, s3] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const made = await main.app.inject({
+      method: 'POST',
+      url: '/fitness/v1/workouts',
+      headers: a.phone,
+      payload: {
+        id,
+        title: 'Push',
+        started_at: '2026-11-02T17:00:00Z',
+        ended_at: '2026-11-02T18:00:00Z',
+        local_date: '2026-11-02',
+        exercises: [
+          {
+            id: ex1,
+            exercise_id: BENCH,
+            exercise_title: 'Bench (as logged)',
+            substituted_for: 'Standing_Military_Press',
+            sets: [
+              {
+                id: s1,
+                type: 'normal',
+                weight_kg: 80,
+                reps: 8,
+                custom_metric: 3,
+                completed_at: '2026-11-02T17:10:00.000Z',
+                target_weight_kg: 80,
+                target_reps: 8,
+                target_reason: '+2.5 kg: hit 2×8 last time',
+              },
+              {
+                id: s2,
+                type: 'normal',
+                weight_kg: 80,
+                reps: 7,
+                completed_at: '2026-11-02T17:15:00.000Z',
+                target_weight_kg: 80,
+                target_reps: 8,
+                target_reason: '+2.5 kg: hit 2×8 last time',
+              },
+            ],
+          },
+          {
+            id: ex2,
+            exercise_id: 'Barbell_Squat',
+            sets: [
+              {
+                id: s3,
+                type: 'normal',
+                weight_kg: 100,
+                reps: 5,
+                target_reps: 5,
+                target_reason: 'Routine target',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(made.statusCode, made.body).toBe(201);
+
+    // Positions for the bench, the squat by id given after it; a fix to one weight.
+    const res = await call('update_workout', {
+      workout_id: id,
+      unit: 'kg',
+      exercises: [
+        {
+          exercise_id: BENCH,
+          sets: [
+            { weight: 80, reps: 8 },
+            { weight: 80, reps: 8 },
+          ],
+        },
+        { id: ex2, exercise_id: 'Barbell_Squat', sets: [{ id: s3, weight: 102.5, reps: 5 }] },
+      ],
+      confirm: true,
+    });
+    expect(res.isError, res.text).toBe(false);
+    const { rows: exRows } = await owner.query<{
+      id: string;
+      exercise_title: string;
+      substituted_for: string | null;
+    }>(
+      `select id, exercise_title, substituted_for from app.fit_workout_exercises
+       where user_id = $1 and workout_id = $2 and deleted_at is null order by position`,
+      [a.user.id, id],
+    );
+    expect(exRows).toEqual([
+      { id: ex1, exercise_title: 'Bench (as logged)', substituted_for: 'Standing_Military_Press' },
+      { id: ex2, exercise_title: expect.any(String), substituted_for: null },
+    ]);
+    const { rows: setRows } = await owner.query(
+      `select s.id, s.weight_kg::float8 as weight_kg, s.reps, s.custom_metric::float8 as custom_metric,
+              s.completed_at, s.target_weight_kg::float8 as target_weight_kg, s.target_reps, s.target_reason
+       from app.fit_workout_sets s join app.fit_workout_exercises e on e.user_id = s.user_id and e.id = s.workout_exercise_id
+       where s.user_id = $1 and e.workout_id = $2 and s.deleted_at is null order by e.position, s.position`,
+      [a.user.id, id],
+    );
+    expect(setRows).toEqual([
+      {
+        id: s1,
+        weight_kg: 80,
+        reps: 8,
+        custom_metric: 3,
+        completed_at: '2026-11-02T17:10:00.000Z',
+        target_weight_kg: 80,
+        target_reps: 8,
+        target_reason: '+2.5 kg: hit 2×8 last time',
+      },
+      {
+        id: s2,
+        weight_kg: 80,
+        reps: 8,
+        custom_metric: null,
+        completed_at: '2026-11-02T17:15:00.000Z',
+        target_weight_kg: 80,
+        target_reps: 8,
+        target_reason: '+2.5 kg: hit 2×8 last time',
+      },
+      {
+        id: s3,
+        weight_kg: 102.5,
+        reps: 5,
+        custom_metric: null,
+        completed_at: null,
+        target_weight_kg: null,
+        target_reps: 5,
+        target_reason: 'Routine target',
+      },
+    ]);
+
+    // A different exercise in the bench's place starts fresh.
+    const swapped = await call('update_workout', {
+      workout_id: id,
+      exercises: [{ exercise_id: 'Barbell_Squat', sets: [{ weight: 60, reps: 10 }] }],
+      confirm: true,
+    });
+    const after = swapped.json<{
+      exercises: { id: string; sets: { id: string; target_reps: number | null }[] }[];
+    }>();
+    expect(after.exercises).toHaveLength(1);
+    expect(after.exercises[0]!.id).not.toBe(ex1);
+    expect(after.exercises[0]!.sets[0]!.target_reps).toBeNull();
+  });
+
+  it('update_workout changes nothing when part of the change is bad', async () => {
+    const a = await account(['fitness:read', 'fitness:write']);
+    const { call } = await connect(a.token);
+    const id = randomUUID();
+    await call('log_workout', { ...workoutArgs(id), confirm: true });
+    const before = (await call('get_workout', { workout_id: id })).json();
+    const bad = await call('update_workout', {
+      workout_id: id,
+      ended_at: '2026-11-02T16:00:00Z',
+      exercises: [{ exercise_id: BENCH, sets: [{ weight: 100, reps: 1 }] }],
+      confirm: true,
+    });
+    expect(bad.isError).toBe(true);
+    expect(bad.text).toContain('ended_at is before started_at');
+    const worse = await call('update_workout', {
+      workout_id: id,
+      started_at: '2026-11-02T19:00:00Z',
+      ended_at: '2026-11-02T18:00:00Z',
+      confirm: true,
+    });
+    expect(worse.isError).toBe(true);
+    expect((await call('get_workout', { workout_id: id })).json()).toEqual(before);
+  });
+
+  it('log_workout dates a workout by started_at’s own offset', async () => {
+    const a = await account(['fitness:read', 'fitness:write']);
+    const { call } = await connect(a.token);
+    const { local_date: _ld, ...args } = workoutArgs(randomUUID(), {
+      // 2026-11-03T03:30Z in UTC, but the user's evening of the 2nd.
+      started_at: '2026-11-02T19:30:00-08:00',
+      ended_at: '2026-11-02T20:30:00-08:00',
+    });
+    const saved = await call('log_workout', { ...args, confirm: true });
+    expect(saved.json()).toMatchObject({ saved: true, workout: { local_date: '2026-11-02' } });
+  });
+
+  it('bounds move_session and suggest_next_session dates like the REST API', async () => {
+    const a = await account(['fitness:read', 'fitness:write']);
+    const { call } = await connect(a.token);
+    const far = await call('move_session', { from_date: '0001-01-01', to_date: '2026-12-10', confirm: true });
+    expect(far.isError).toBe(true);
+    expect(far.text).toContain('invalid_move');
+    const same = await call('move_session', {
+      from_date: '2026-12-10',
+      to_date: '2026-12-10',
+      confirm: true,
+    });
+    expect(same.isError).toBe(true);
+    expect(same.text).toContain('same day');
+    const next = await call('suggest_next_session', { today: '9999-12-31' });
+    expect(next.isError).toBe(true);
+    expect(next.text).toContain('invalid_query');
+  });
+
   it('reads history, records, the summary and training nutrition', async () => {
     const a = await account(['fitness:read', 'fitness:write']);
     const { call } = await connect(a.token);
