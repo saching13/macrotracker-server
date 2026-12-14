@@ -13,7 +13,7 @@ import { AppState } from 'react-native';
 import { openFitnessDb } from '../db/client';
 import { useSession } from '../session';
 import { SyncEngine, type SyncSnapshot } from './engine';
-import { SqliteStore } from './sqlite-store';
+import { SqliteStore, type SyncDb } from './sqlite-store';
 import { apiTransport } from './transport';
 import type { LocalWrite } from './types';
 
@@ -34,6 +34,8 @@ const database = () => (dbOnce ??= openFitnessDb());
 
 interface SyncContext {
   store: SqliteStore | null;
+  /** The local database the store is on (device-only state lives there too). */
+  db: SyncDb | null;
   engine: SyncEngine | null;
   /** The signed-in account, to tag local writes with. */
   accountId: string | null;
@@ -41,18 +43,29 @@ interface SyncContext {
   dbError: string | null;
 }
 
-const Ctx = createContext<SyncContext>({ store: null, engine: null, accountId: null, dbError: null });
+const Ctx = createContext<SyncContext>({
+  store: null,
+  db: null,
+  engine: null,
+  accountId: null,
+  dbError: null,
+});
 
 export function SyncProvider({ children }: { children: ReactNode }) {
   const { signedIn, api, userId } = useSession();
   const [store, setStore] = useState<SqliteStore | null>(null);
+  const [db, setDb] = useState<SyncDb | null>(null);
   const [dbError, setDbError] = useState<string | null>(null);
   const [engine, setEngine] = useState<SyncEngine | null>(null);
 
   useEffect(() => {
     let live = true;
     database().then(
-      (db) => live && setStore(new SqliteStore(db, { uuid: randomUUID })),
+      (opened) => {
+        if (!live) return;
+        setDb(opened);
+        setStore(new SqliteStore(opened, { uuid: randomUUID }));
+      },
       (e: unknown) => live && setDbError(e instanceof Error ? e.message : String(e)),
     );
     return () => {
@@ -80,7 +93,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [store, signedIn, api, userId]);
 
   const accountId = signedIn ? userId : null;
-  const value = useMemo(() => ({ store, engine, accountId, dbError }), [store, engine, accountId, dbError]);
+  const value = useMemo(
+    () => ({ store, db, engine, accountId, dbError }),
+    [store, db, engine, accountId, dbError],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -130,4 +146,10 @@ export function useLocalWrite(): ((writes: LocalWrite[]) => Promise<void>) | nul
         : null,
     [store, engine, accountId],
   );
+}
+
+/** The local store and database (null until open), for screens that read local data. */
+export function useLocalData(): { store: SqliteStore | null; db: SyncDb | null } {
+  const { store, db } = useContext(Ctx);
+  return { store, db };
 }

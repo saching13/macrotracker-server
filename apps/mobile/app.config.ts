@@ -56,6 +56,6 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     android: {
       package: 'com.macrotracker.fitness',
     },
-    plugins: ['expo-router', 'expo-secure-store'],
+    plugins: ['expo-router', 'expo-secure-store', 'expo-notifications'],
     experiments: { typedRoutes: true },
   });
