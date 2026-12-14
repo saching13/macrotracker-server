@@ -8,7 +8,29 @@ import type { FastifyPluginAsync } from 'fastify';
 export const webDir = new URL('../../web/', import.meta.url);
 
 /** The web app's pages; each serves the same document and the app routes itself. */
-export const WEB_PAGES = ['/', '/diary', '/recipes', '/weight', '/settings'];
+export const WEB_PAGES = [
+  '/',
+  '/diary',
+  '/recipes',
+  '/weight',
+  '/settings',
+  // Fitness (the app shows "switched off" when FITNESS_ENABLED is false).
+  '/fitness',
+  '/fitness/workouts',
+  '/fitness/workouts/new',
+  '/fitness/workouts/:id',
+  '/fitness/workouts/:id/edit',
+  '/fitness/routines',
+  '/fitness/routines/new',
+  '/fitness/routines/:id',
+  '/fitness/exercises',
+  '/fitness/exercises/:id',
+  '/fitness/progress',
+  '/fitness/reports/:period/:date',
+  '/fitness/measures',
+  '/fitness/import',
+  '/fitness/settings',
+];
 
 /**
  * Serves the React web app from the same origin as the API, so its session

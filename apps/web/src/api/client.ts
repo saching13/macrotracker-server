@@ -57,9 +57,10 @@ export function refreshSession(): Promise<Session | null> {
 
 /**
  * A random v4 UUID. `crypto.randomUUID` needs a secure context, and a server
- * on a tailnet or LAN address may be plain HTTP.
+ * on a tailnet or LAN address may be plain HTTP. Request ids, and the ids of
+ * rows the web makes (a retried create is then an upsert, never a duplicate).
  */
-function requestId(): string {
+export function newId(): string {
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6]! & 0x0f) | 0x40;
   b[8] = (b[8]! & 0x3f) | 0x80;
@@ -69,7 +70,7 @@ function requestId(): string {
 
 const withRequestId: Middleware = {
   onRequest({ request }) {
-    request.headers.set('x-request-id', requestId());
+    request.headers.set('x-request-id', newId());
     return request;
   },
 };
