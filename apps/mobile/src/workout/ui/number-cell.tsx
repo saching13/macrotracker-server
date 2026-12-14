@@ -1,5 +1,5 @@
 import { radius, typography } from '@macrotracker/design-tokens';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 import { useTheme } from '../../theme';
 
@@ -13,6 +13,34 @@ export type PendingEdits = Set<() => void>;
 /** Commits every cell of the row that has typed text not committed yet. */
 export function flushEdits(edits: PendingEdits) {
   for (const flush of [...edits]) flush();
+}
+
+/**
+ * The fields of a whole screen (an editor), so its Save can commit what's
+ * being typed first: with the keyboard open (`keyboardShouldPersistTaps`)
+ * Save arrives before, or without, the field's blur. Every NumberCell joins
+ * it, and so does any blur-committed text field (`usePendingEdit`).
+ */
+export const ScreenEdits = createContext<PendingEdits | null>(null);
+
+/**
+ * Registers a field's commit with its row (`row`, when given) and with the
+ * screen's registry, for as long as the field is mounted. `commit` may change
+ * every render: the latest one runs.
+ */
+export function usePendingEdit(commit: () => void, row?: PendingEdits) {
+  const screen = useContext(ScreenEdits);
+  const latest = useRef(commit);
+  latest.current = commit;
+  const flush = useCallback(() => latest.current(), []);
+  useEffect(() => {
+    row?.add(flush);
+    screen?.add(flush);
+    return () => {
+      row?.delete(flush);
+      screen?.delete(flush);
+    };
+  }, [row, screen, flush]);
 }
 
 /**
@@ -57,16 +85,7 @@ export function NumberCell({
     if (t === null || t === value) return;
     if (onCommit(t) === false) setText(value);
   };
-  const latest = useRef(commit);
-  latest.current = commit;
-  const flush = useCallback(() => latest.current(), []);
-  useEffect(() => {
-    if (!edits) return;
-    edits.add(flush);
-    return () => {
-      edits.delete(flush);
-    };
-  }, [edits, flush]);
+  usePendingEdit(commit, edits);
 
   const end = () => {
     setEditing(false);

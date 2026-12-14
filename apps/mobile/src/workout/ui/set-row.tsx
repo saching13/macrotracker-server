@@ -48,7 +48,8 @@ export interface SetRowProps {
   /** For timed exercises: the stopwatch on this set, if running, and its elapsed seconds. */
   stopwatch?: { running: boolean; elapsedS: number } | null;
   onChange: (patch: SetPatch) => void;
-  onToggle: () => void;
+  /** ✓ (the live session); without it the row has no check (editing a past workout). */
+  onToggle?: () => void;
   /** Set type, copy, delete. */
   onActions: () => void;
   onStopwatch?: () => void;
@@ -64,7 +65,9 @@ export function SetRow(p: SetRowProps) {
   // Typed values not committed yet; ✓ commits them before toggling.
   const edits = useRef<PendingEdits>(new Set()).current;
   const fields = FIELDS[type];
-  const done = set.completed_at !== null;
+  const live = p.onToggle !== undefined;
+  // Done sets are shaded in the live session; in a past workout every set is done.
+  const done = live && set.completed_at !== null;
   const name = set.type === 'normal' ? `Set ${p.number}` : `${SET_TYPE_NAME[set.type]} set`;
   const badge = set.type === 'normal' ? String(p.number) : SET_TYPE_LABEL[set.type];
   const badgeColor =
@@ -222,18 +225,20 @@ export function SetRow(p: SetRowProps) {
             p.onChange(p.effort === 'rpe' ? { rpe: v } : { rir: v });
           }}
         />
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: done }}
-          accessibilityLabel={`Complete ${name.toLowerCase()}`}
-          onPress={() => {
-            flushEdits(edits);
-            p.onToggle();
-          }}
-          style={[styles.check, { backgroundColor: done ? colors.carb : colors.fill }]}
-        >
-          <Ionicons name="checkmark" size={20} color={done ? '#fff' : colors.secondaryLabel} />
-        </Pressable>
+        {p.onToggle ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: done }}
+            accessibilityLabel={`Complete ${name.toLowerCase()}`}
+            onPress={() => {
+              flushEdits(edits);
+              p.onToggle?.();
+            }}
+            style={[styles.check, { backgroundColor: done ? colors.carb : colors.fill }]}
+          >
+            <Ionicons name="checkmark" size={20} color={done ? '#fff' : colors.secondaryLabel} />
+          </Pressable>
+        ) : null}
       </View>
       {target || p.pr ? (
         <View style={styles.meta}>

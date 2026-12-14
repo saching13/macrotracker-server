@@ -59,7 +59,7 @@ export function TodayScreen() {
       <Card>
         {snap.routines.length === 0 ? (
           <View style={{ padding: space.l }}>
-            <Body secondary>No routines yet. Make one on the web; it syncs to this phone.</Body>
+            <Body secondary>No routines yet. Make one under Manage routines, or on the web.</Body>
           </View>
         ) : (
           snap.routines.map((r, i) => (
@@ -90,6 +90,13 @@ export function TodayScreen() {
           ))
         )}
       </Card>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/routines')}
+        style={({ pressed }) => [styles.manage, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Text style={[typography.body, { color: colors.kcal, fontWeight: '600' }]}>Manage routines</Text>
+      </Pressable>
       {snap.catalogVersion === null && snap.routines.length > 0 ? (
         <Text style={[typography.footnote, styles.hint, { color: colors.secondaryLabel }]}>
           The exercise catalog hasn’t downloaded yet. You can still start a routine; its catalog exercises
@@ -115,4 +122,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.l,
   },
   hint: { marginTop: space.s, marginHorizontal: space.l },
+  manage: { minHeight: layout.minTouch, justifyContent: 'center', marginHorizontal: space.l },
 });

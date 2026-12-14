@@ -22,6 +22,7 @@ export interface ExerciseCardProps {
   prsBySet: ReadonlyMap<string, RecordKind[]>;
   /** Session-wide records of this exercise (session volume). */
   sessionPrs: readonly RecordKind[];
+  /** Shown and edited in place when `onPinnedNote` is given (the live session). */
   pinnedNote: string | null;
   /** "Superset A" when grouped; the card shows a colored edge. */
   superset: string | null;
@@ -29,13 +30,15 @@ export interface ExerciseCardProps {
   substitutedFor: string | null;
   stopwatch: { setId: string; elapsedS: number } | null;
   onSetChange: (setId: string, patch: SetPatch) => void;
-  onToggleSet: (setId: string) => void;
+  /** ✓ on each set (the live session); left out when editing a past workout. */
+  onToggleSet?: (setId: string) => void;
   onSetActions: (setId: string) => void;
-  onStopwatch: (setId: string) => void;
-  onAddSet: () => void;
-  onWarmups: () => void;
+  onStopwatch?: (setId: string) => void;
+  /** Null hides "+ Add set" (at the set limit). */
+  onAddSet: (() => void) | null;
+  onWarmups?: () => void;
   onMenu: () => void;
-  onPinnedNote: (note: string | null) => void;
+  onPinnedNote?: (note: string | null) => void;
 }
 
 /** A card per exercise: its pinned note (edited in place), set rows, and add set / warm-ups. */
@@ -84,24 +87,26 @@ export function ExerciseCard(p: ExerciseCardProps) {
         </Pressable>
       </View>
 
-      <TextInput
-        accessibilityLabel={`${p.title} pinned note`}
-        value={note}
-        placeholder="Pinned note (seat height, grip…)"
-        placeholderTextColor={colors.tertiaryLabel}
-        keyboardAppearance={scheme}
-        onFocus={() => setEditingNote(true)}
-        onChangeText={setNote}
-        onBlur={() => {
-          setEditingNote(false);
-          if (note.trim() !== (p.pinnedNote ?? '')) p.onPinnedNote(note.trim() || null);
-        }}
-        style={[
-          typography.footnote,
-          styles.note,
-          { color: colors.label, backgroundColor: colors.tertiaryFill },
-        ]}
-      />
+      {p.onPinnedNote ? (
+        <TextInput
+          accessibilityLabel={`${p.title} pinned note`}
+          value={note}
+          placeholder="Pinned note (seat height, grip…)"
+          placeholderTextColor={colors.tertiaryLabel}
+          keyboardAppearance={scheme}
+          onFocus={() => setEditingNote(true)}
+          onChangeText={setNote}
+          onBlur={() => {
+            setEditingNote(false);
+            if (note.trim() !== (p.pinnedNote ?? '')) p.onPinnedNote?.(note.trim() || null);
+          }}
+          style={[
+            typography.footnote,
+            styles.note,
+            { color: colors.label, backgroundColor: colors.tertiaryFill },
+          ]}
+        />
+      ) : null}
 
       {p.sessionPrs.length ? (
         <View style={styles.sessionPr}>
@@ -142,9 +147,9 @@ export function ExerciseCard(p: ExerciseCardProps) {
             effort={effort}
             stopwatch={p.stopwatch?.setId === s.id ? { running: true, elapsedS: p.stopwatch.elapsedS } : null}
             onChange={(patch) => p.onSetChange(s.id, patch)}
-            onToggle={() => p.onToggleSet(s.id)}
+            {...(p.onToggleSet ? { onToggle: () => p.onToggleSet?.(s.id) } : {})}
             onActions={() => p.onSetActions(s.id)}
-            onStopwatch={() => p.onStopwatch(s.id)}
+            {...(p.onStopwatch ? { onStopwatch: () => p.onStopwatch?.(s.id) } : {})}
           />
         );
       })}
@@ -152,12 +157,14 @@ export function ExerciseCard(p: ExerciseCardProps) {
       <View style={styles.footer}>
         <Pressable
           accessibilityRole="button"
-          onPress={p.onAddSet}
-          style={[styles.footerButton, { backgroundColor: colors.fill }]}
+          accessibilityState={{ disabled: !p.onAddSet }}
+          disabled={!p.onAddSet}
+          onPress={p.onAddSet ?? undefined}
+          style={[styles.footerButton, { backgroundColor: colors.fill, opacity: p.onAddSet ? 1 : 0.4 }]}
         >
           <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]}>+ Add set</Text>
         </Pressable>
-        {weighted ? (
+        {weighted && p.onWarmups ? (
           <Pressable
             accessibilityRole="button"
             onPress={p.onWarmups}
