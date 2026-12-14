@@ -89,3 +89,21 @@ export function formatHeight(cm: number, unitMass: string): string {
   const [ft, inch] = cmToFeetInches(cm);
   return `${ft} ft ${inch} in`;
 }
+
+// Distances (fitness): stored in meters; shown in kilometers or miles (the
+// user's distance unit, 'km' | 'mi'), or in meters for short distances.
+export const METERS_PER_KM = 1000;
+export const METERS_PER_MILE = 1609.344;
+
+export const metersToKm = (m: number) => m / METERS_PER_KM;
+export const kmToMeters = (km: number) => km * METERS_PER_KM;
+export const metersToMiles = (m: number) => m / METERS_PER_MILE;
+export const milesToMeters = (mi: number) => mi * METERS_PER_MILE;
+
+/** Meters in the user's distance unit (kilometers unless 'mi'). */
+export const metersToDisplayDistance = (m: number, unit: string) =>
+  unit === 'mi' ? metersToMiles(m) : metersToKm(m);
+/** A distance in the user's unit back to meters. */
+export const displayDistanceToMeters = (value: number, unit: string) =>
+  unit === 'mi' ? milesToMeters(value) : kmToMeters(value);
+export const distanceLabel = (unit: string) => (unit === 'mi' ? 'mi' : 'km');

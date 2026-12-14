@@ -90,6 +90,7 @@ export type WeekStart = (typeof WEEK_STARTS)[number];
 export const WEIGHT_UNITS = ['kg', 'lb'] as const;
 export type WeightUnit = (typeof WEIGHT_UNITS)[number];
 export const DISTANCE_UNITS = ['km', 'mi'] as const;
+export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
 export const LENGTH_UNITS = ['cm', 'in'] as const;
 
 /** Progression rules (see the plan's "Progression engine"; the engine itself lands in F5). */
