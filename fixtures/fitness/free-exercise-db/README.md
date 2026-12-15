@@ -14,7 +14,7 @@ then add a new migration (never edit an applied one):
 ```sh
 make gen-migration NAME=fit_catalog_vN CUSTOM=1
 docker compose -p mt-test --env-file .env.test run --rm node \
-  sh -c 'cd apps/api && pnpm exec tsx scripts/gen-fit-catalog.ts drizzle/<that migration>.sql'
+  sh -c 'cd apps/api && pnpm exec tsx --conditions=development scripts/gen-fit-catalog.ts drizzle/<that migration>.sql'
 ```
 
 The migration replaces the whole catalog, so it can be re-generated from any later version.
