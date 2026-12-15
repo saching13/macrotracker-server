@@ -4,6 +4,7 @@ import { useDeferredValue, useState } from 'react';
 import { api, unwrap } from '../../api/client';
 import { SmallOrb } from '../../components/ui';
 import { type FitExercise, label, moduleOn, useUnits } from './common';
+import { ExerciseThumb } from './ExerciseMedia';
 
 export type ExerciseFilter = {
   q: string;
@@ -111,6 +112,7 @@ export function ExercisePicker({ onPick }: { onPick: (e: FitExercise) => void })
             data-testid="exercise-option"
             onClick={() => onPick(e)}
           >
+            <ExerciseThumb media={e.media} />
             <span className="grow">
               <div className="name">{e.title}</div>
               <div className="secondary small">
