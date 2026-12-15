@@ -28,3 +28,26 @@ export async function audit(db: Db | Tx, req: FastifyRequest, entry: AuditEntry)
     req.log.error({ err, event: entry.event }, 'audit write failed');
   }
 }
+
+/**
+ * `audit` for events with no request behind them (the webhook worker): no
+ * IP, user agent or request id. Same error handling: logged and swallowed.
+ * Don't call it with a transaction whose work must commit: a failed insert
+ * aborts the transaction it runs in.
+ */
+export async function auditSystem(
+  db: Db | Tx,
+  log: { error(obj: object, msg: string): void },
+  entry: AuditEntry,
+): Promise<void> {
+  try {
+    await db.insert(auditEvents).values({
+      event: entry.event,
+      userId: entry.userId ?? null,
+      actorId: entry.actorId ?? null,
+      details: entry.details ?? null,
+    });
+  } catch (err) {
+    log.error({ err, event: entry.event }, 'audit write failed');
+  }
+}

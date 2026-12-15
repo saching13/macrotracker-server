@@ -30,10 +30,15 @@ import { oauthRoutes } from './routes/oauth.js';
 import { syncRoutes, type SyncedChange } from './routes/sync.js';
 import { webRoutes } from './routes/web.js';
 import { systemRoutes } from './routes/system.js';
+import { webhookRoutes } from './routes/webhooks.js';
 import type { HevyOptions } from './services/fitness-import/hevy.js';
 import { GoTrue } from './services/gotrue.js';
 import { fsErrorFields, PhotoStore } from './services/photos.js';
+import { FitnessCatalog } from './services/fitness-catalog.js';
+import { FitnessDataService } from './services/fitness-data.js';
 import { FITNESS_DOMAIN, SYNC_DOMAINS } from './services/sync.js';
+import { setWebhookEvents } from './services/webhook-events.js';
+import { WebhookService, webhookKey } from './services/webhooks.js';
 import { version } from './version.js';
 
 export interface Deps {
@@ -42,6 +47,8 @@ export interface Deps {
   gotrue: GoTrue;
   /** Progress photo files (PHOTOS_DIR); account deletion and sync clean them up even with PHOTOS_ENABLED off. */
   photos: PhotoStore;
+  /** Webhook subscriptions and delivery (the worker is started by index.ts). */
+  webhooks: WebhookService;
 }
 
 declare module 'fastify' {
@@ -103,7 +110,20 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     db: database.db,
     gotrue: opts.gotrue ?? new GoTrue(config.GOTRUE_URL, config.JWT_SECRET, config.JWT_ISSUER),
     photos: new PhotoStore(database.db, config.PHOTOS_DIR),
+    webhooks: new WebhookService(
+      database.db,
+      new FitnessDataService(database.db, new FitnessCatalog(database.db)),
+      {
+        key: webhookKey(config.WEBHOOK_SECRET_KEY ?? config.JWT_SECRET),
+        allowPrivate: config.WEBHOOK_ALLOW_PRIVATE,
+        timeoutMs: config.WEBHOOK_TIMEOUT_MS,
+        log: app.log,
+      },
+    ),
   });
+  app.addHook('onClose', () => app.deps.webhooks.stop());
+  // Off: writes record no webhook events (nothing to send later).
+  setWebhookEvents(database.db, config.WEBHOOKS_ENABLED);
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -172,6 +192,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(authRoutes, { prefix: '/v1/auth' });
   await app.register(accountRoutes, { prefix: '/v1' });
   await app.register(adminRoutes, { prefix: '/v1/admin' });
+  if (config.WEBHOOKS_ENABLED) await app.register(webhookRoutes, { prefix: '/v1/webhooks' });
   for (const domain of SYNC_DOMAINS) {
     if (domain === FITNESS_DOMAIN && !config.FITNESS_ENABLED) continue;
     await app.register(syncRoutes, {

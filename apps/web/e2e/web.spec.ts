@@ -170,3 +170,42 @@ test('logs a weigh-in and makes an access token', async ({ page }) => {
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('new-token')).toContainText('mt_pat_');
 });
+
+test('webhooks: secrets stay shown per hook; delete and a new secret ask first', async ({ page }) => {
+  await signIn(page);
+  await tab(page, 'Settings');
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Webhooks' }) });
+  const run = randomUUID().slice(0, 8);
+  // Private addresses on the stack's network: allowed by default.
+  const urls = [`http://auth:9999/hook-${run}-a`, `http://auth:9999/hook-${run}-b`];
+  for (const url of urls) {
+    await section.getByLabel('Webhook URL').fill(url);
+    await section.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByTestId('webhook').filter({ hasText: url })).toBeVisible();
+  }
+  // Both secrets still shown: adding the second didn't hide the first.
+  const secrets = page.getByTestId('webhook-secret');
+  await expect(secrets).toHaveCount(2);
+  const first = await secrets.first().textContent();
+
+  // A new secret asks first; cancelling changes nothing.
+  await page.getByRole('button', { name: `New secret for ${urls[0]}` }).click();
+  const confirm = page.getByTestId('webhook-confirm');
+  await expect(confirm).toContainText('Replace the signing secret?');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(secrets.first()).toHaveText(first!);
+  await page.getByRole('button', { name: `New secret for ${urls[0]}` }).click();
+  await confirm.getByRole('button', { name: 'Replace secret' }).click();
+  await expect(secrets.first()).not.toHaveText(first!);
+  await expect(secrets).toHaveCount(2);
+
+  // Delete asks first too.
+  for (const url of urls) {
+    await page.getByRole('button', { name: `Delete the webhook to ${url}` }).click();
+    await expect(confirm).toContainText('Delete this webhook?');
+    await expect(page.getByTestId('webhook').filter({ hasText: url })).toBeVisible();
+    await confirm.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByTestId('webhook').filter({ hasText: url })).toHaveCount(0);
+  }
+});

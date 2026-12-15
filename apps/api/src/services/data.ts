@@ -603,7 +603,7 @@ export class DataService {
     entries: { id: string; date: string; weight_kg: number }[],
   ): Promise<{ written: number; kept: number }> {
     if (entries.length === 0) return { written: 0, kept: 0 };
-    return this.sync.writeWith(actor, async (tx) => {
+    return this.sync.writeImported(actor, async (tx) => {
       const w = s.weightEntries;
       const have = await tx
         .select({ id: w.id, date: w.localDate })

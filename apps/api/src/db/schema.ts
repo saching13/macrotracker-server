@@ -1072,3 +1072,144 @@ export const oauthCodes = app
     ],
   )
   .enableRLS();
+
+// ── Webhooks (F8) ──
+//
+// Account-owned and not synced. Events are recorded by the sync write path
+// (services/webhook-events.ts) in the same transaction as the write that
+// caused them, so they are as durable as the data; the delivery worker
+// (services/webhooks.ts) turns them into signed POSTs. The worker finds due
+// work across accounts through security-definer functions in the custom
+// migration, then works on each account inside its own RLS context.
+
+/** A subscription: where to POST which events, signed with its secret. */
+export const webhooks = app
+  .table(
+    'webhooks',
+    {
+      id: uuid('id').primaryKey(),
+      userId: uuid('user_id')
+        .notNull()
+        .references(() => appUsers.userId, { onDelete: 'cascade' }),
+      url: text('url').notNull(),
+      description: text('description'),
+      /** WEBHOOK_EVENTS this hook receives. */
+      events: text('events').array().notNull(),
+      /**
+       * The signing secret (`whsec_…`), AES-256-GCM encrypted with a key
+       * derived from WEBHOOK_SECRET_KEY (or JWT_SECRET), bound to the hook's
+       * id. Encrypted, not hashed: signing needs the secret itself.
+       */
+      secretEnc: text('secret_enc').notNull(),
+      active: boolean('active').notNull().default(true),
+      /** `failing` when the server turned the hook off; null while active. */
+      disabledReason: text('disabled_reason'),
+      /** Deliveries in a row that failed for good. */
+      consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+      createdAt: ts('created_at').notNull().defaultNow(),
+      updatedAt: ts('updated_at').notNull().defaultNow(),
+      lastDeliveryAt: ts('last_delivery_at'),
+      /** succeeded | failed */
+      lastDeliveryStatus: text('last_delivery_status'),
+      lastResponseStatus: integer('last_response_status'),
+    },
+    (t) => [
+      index('webhooks_user_idx').on(t.userId),
+      pgPolicy('webhooks_owner', {
+        for: 'all',
+        using: sql`${t.userId} = ${currentUserId}`,
+        withCheck: sql`${t.userId} = ${currentUserId}`,
+      }),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * The outbox: something happened (a workout finished, a weigh-in was
+ * logged). Written with the change; `body` (the exact JSON sent) is filled in
+ * when the worker processes it and fans it out to deliveries. Pruned after
+ * the retention period (deliveries go with it).
+ */
+export const webhookEvents = app
+  .table(
+    'webhook_events',
+    {
+      /** The `webhook-id` header and the body's `id`. */
+      id: uuid('id').primaryKey(),
+      userId: uuid('user_id')
+        .notNull()
+        .references(() => appUsers.userId, { onDelete: 'cascade' }),
+      type: text('type').notNull(),
+      /** The synced row it is about (a workout or weight entry id). */
+      subjectId: text('subject_id').notNull(),
+      createdAt: ts('created_at').notNull(),
+      /** When it was built into deliveries (or given up on). */
+      processedAt: ts('processed_at'),
+      body: text('body'),
+      /** Builds that threw; after a few the event is given up on (processed, no body). */
+      buildFailures: integer('build_failures').notNull().default(0),
+      /** The last build error's message, kept when the event is given up on. */
+      buildError: text('build_error'),
+    },
+    (t) => [
+      index('webhook_events_pending_idx')
+        .on(t.createdAt)
+        .where(sql`${t.processedAt} is null`),
+      index('webhook_events_user_idx').on(t.userId, t.createdAt),
+      // One pending finish per workout, however many paths report it: a
+      // finish, reopen and finish again before the worker builds it is one
+      // event. Once built, the next finish (after a reopen) is a new one.
+      uniqueIndex('webhook_events_workout_pending')
+        .on(t.userId, t.subjectId)
+        .where(sql`${t.type} = 'workout.finished' and ${t.processedAt} is null`),
+      pgPolicy('webhook_events_owner', {
+        for: 'all',
+        using: sql`${t.userId} = ${currentUserId}`,
+        withCheck: sql`${t.userId} = ${currentUserId}`,
+      }),
+    ],
+  )
+  .enableRLS();
+
+/** One event to one hook: attempts, backoff and the last result. Never holds the body or secret. */
+export const webhookDeliveries = app
+  .table(
+    'webhook_deliveries',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      userId: uuid('user_id')
+        .notNull()
+        .references(() => appUsers.userId, { onDelete: 'cascade' }),
+      webhookId: uuid('webhook_id')
+        .notNull()
+        .references(() => webhooks.id, { onDelete: 'cascade' }),
+      eventId: uuid('event_id')
+        .notNull()
+        .references(() => webhookEvents.id, { onDelete: 'cascade' }),
+      /** pending | succeeded | failed */
+      status: text('status').notNull().default('pending'),
+      attempts: integer('attempts').notNull().default(0),
+      /** Due time while pending (also the lease while an attempt is in flight). */
+      nextAttemptAt: ts('next_attempt_at'),
+      lastAttemptAt: ts('last_attempt_at'),
+      responseStatus: integer('response_status'),
+      error: text('error'),
+      /** A test delivery: tried once, and never counts toward turning the hook off. */
+      test: boolean('test').notNull().default(false),
+      createdAt: ts('created_at').notNull(),
+    },
+    (t) => [
+      uniqueIndex('webhook_deliveries_once').on(t.webhookId, t.eventId),
+      index('webhook_deliveries_due_idx')
+        .on(t.nextAttemptAt)
+        .where(sql`${t.status} = 'pending'`),
+      index('webhook_deliveries_hook_idx').on(t.webhookId, t.createdAt),
+      check('webhook_deliveries_status_check', sql`${t.status} in ('pending', 'succeeded', 'failed')`),
+      pgPolicy('webhook_deliveries_owner', {
+        for: 'all',
+        using: sql`${t.userId} = ${currentUserId}`,
+        withCheck: sql`${t.userId} = ${currentUserId}`,
+      }),
+    ],
+  )
+  .enableRLS();

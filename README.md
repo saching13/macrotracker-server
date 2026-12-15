@@ -97,18 +97,22 @@ Then add a public hostname to the tunnel pointing at `http://macrotracker-api:80
 All settings come from the environment (`.env`); the API refuses to start if any are invalid. See
 [`.env.example`](.env.example) for the list. The ones you may change:
 
-| Variable               | Meaning                                                                                    |
-| ---------------------- | ------------------------------------------------------------------------------------------ |
-| `PUBLIC_URL`           | The address people open the server at. Invite/reset links and cookie security use it.      |
-| `WEB_ORIGINS`          | Comma-separated browser origins allowed to call the API with credentials.                  |
-| `TRUST_PROXY`          | `true` (or proxy CIDRs) when behind tailscale serve / a tunnel.                            |
-| `API_BIND`, `API_PORT` | Where the API is published on the host (default `127.0.0.1:8080`).                         |
-| `LOG_LEVEL`            | `info` by default. Logs are JSON, carry `request_id`, and never include tokens or cookies. |
-| `SIGNUP`               | `invite` (default): admins invite people. `open`: anyone can create an account on the web. |
-| `FITNESS_ENABLED`      | `true` (default): serve the fitness API (`/fitness/v1`). `false`: no `/fitness` routes.    |
-| `PHOTOS_ENABLED`       | `true` (default): progress photo uploads and downloads. `false`: no photo routes.          |
-| `PHOTO_MAX_BYTES`      | The largest photo upload (default 15 MiB), separate from the JSON body limit.              |
-| `PHOTO_RATE_LIMIT_MAX` | Photo uploads per client per minute (default 60).                                          |
+| Variable                | Meaning                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `PUBLIC_URL`            | The address people open the server at. Invite/reset links and cookie security use it.      |
+| `WEB_ORIGINS`           | Comma-separated browser origins allowed to call the API with credentials.                  |
+| `TRUST_PROXY`           | `true` (or proxy CIDRs) when behind tailscale serve / a tunnel.                            |
+| `API_BIND`, `API_PORT`  | Where the API is published on the host (default `127.0.0.1:8080`).                         |
+| `LOG_LEVEL`             | `info` by default. Logs are JSON, carry `request_id`, and never include tokens or cookies. |
+| `SIGNUP`                | `invite` (default): admins invite people. `open`: anyone can create an account on the web. |
+| `FITNESS_ENABLED`       | `true` (default): serve the fitness API (`/fitness/v1`). `false`: no `/fitness` routes.    |
+| `PHOTOS_ENABLED`        | `true` (default): progress photo uploads and downloads. `false`: no photo routes.          |
+| `PHOTO_MAX_BYTES`       | The largest photo upload (default 15 MiB), separate from the JSON body limit.              |
+| `PHOTO_RATE_LIMIT_MAX`  | Photo uploads per client per minute (default 60).                                          |
+| `WEBHOOKS_ENABLED`      | `true` (default): signed webhooks (`/v1/webhooks`) and their delivery worker.              |
+| `WEBHOOK_ALLOW_PRIVATE` | `true` (default): webhooks may call LAN/tailnet addresses. `false` on public servers.      |
+| `WEBHOOK_SECRET_KEY`    | Encrypts stored webhook secrets (32+ chars). Default: derived from `JWT_SECRET`.           |
+| `WEBHOOK_TIMEOUT_MS`    | How long a delivery waits for the receiver (default 10000, at most 30000).                 |
 
 ## API
 
@@ -278,6 +282,44 @@ claude mcp add --transport http fitness https://your-server/fitness/mcp --header
   converted to kg, the PRs it would set) and saves nothing; the confirming call reuses the preview's `id`, so a retry
   never logs the workout twice.
 - OAuth connectors that name `resource=…/fitness/mcp` and ask for no scope get `fitness:read fitness:write`.
+
+### Webhooks
+
+Settings › Webhooks (or `POST /v1/webhooks`, password sessions only) sends signed POSTs to your own endpoint when
+something happens:
+
+| Event              | When                                                                         | `data`                                                     |
+| ------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `workout.finished` | A workout gets an end time (or arrives finished), from the phone, web or MCP | `{workout}`: as `GET /fitness/v1/workouts/{id}` returns it |
+| `pr.set`           | A finished workout set records (the same PRs the API shows)                  | `{workout_id, title, local_date, records}`                 |
+| `weight.logged`    | A weigh-in is added, or its weight or date changes, by any path              | `{weight}`: `{id, date, weight_kg, source}`                |
+
+- Imports (Hevy, Strong, FitNotes, weigh-in imports) and an app's first upload (bootstrap) raise no events, so old
+  history doesn't arrive as a burst. Deletes raise none.
+- `workout.finished` fires once per finish: more devices reporting the same finish, or editing the end time, send
+  nothing more. A workout reopened and finished again within the few seconds before it's sent goes out once, as it
+  ended up; one reopened after it was sent fires again when it's finished again (with a new `webhook-id`). A workout
+  reopened or deleted before it was sent sends nothing.
+- Bodies are `{id, type, created_at, data}` with the [Standard Webhooks](https://www.standardwebhooks.com) headers
+  `webhook-id` (the event id: the same on every retry, so deduplicate on it), `webhook-timestamp` (Unix seconds) and
+  `webhook-signature`: `v1,` + base64 of HMAC-SHA256 over `{webhook-id}.{webhook-timestamp}.{body}`, keyed by the
+  base64-decoded part of the secret after `whsec_`. Any Standard Webhooks library verifies it; by hand (Node):
+
+  ```js
+  const key = Buffer.from(secret.slice('whsec_'.length), 'base64');
+  const expected = 'v1,' + createHmac('sha256', key).update(`${id}.${timestamp}.${rawBody}`).digest('base64');
+  // Compare with each space-separated entry of webhook-signature (timing-safe), and reject old timestamps.
+  ```
+
+- The secret is shown once (when added and when replaced with `rotate-secret`) and kept encrypted.
+- A 2xx within `WEBHOOK_TIMEOUT_MS` is a success; anything else is retried after 30 s, 2 min, 10 min, 1 h, 3 h, 8 h and
+  12 h (8 attempts over about a day). Redirects aren't followed. After 3 deliveries in a row fail for good, the hook is
+  turned off (shown in Settings; turning it back on resets the count). `POST /v1/webhooks/{id}/test` sends a
+  `webhook.test` event at once; `GET /v1/webhooks/{id}/deliveries` lists the latest attempts (kept 14 days).
+- Targets: `http` or `https`. Loopback, link-local and cloud metadata addresses are always refused, when the hook is
+  saved and again at each connection. LAN and tailnet addresses (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7)
+  are allowed by default so a receiver on your tailnet works; set `WEBHOOK_ALLOW_PRIVATE=false` on a server strangers
+  can sign up to.
 
 ## Develop
 

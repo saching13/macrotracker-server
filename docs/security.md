@@ -20,6 +20,7 @@ someone on the internet, another account on the same server, a leaked token, and
 | `/fitness/v1/*` data                                     | signed-in sessions, tokens with scopes | `fitness:read` / `fitness:write` / `fitness:destroy` (the diary's `mcp:*` scopes don't reach it); sync, export and imports need a password session. Off with `FITNESS_ENABLED=false`.                          |
 | `/fitness/v1/photos/*`                                   | password sessions                      | Each account's own files only (the path is built from the caller's id and a validated hash); no tokens, so agents never get photos; `PHOTO_MAX_BYTES` and its own rate limit; off with `PHOTOS_ENABLED=false`. |
 | `/fitness/mcp`                                           | tokens (or sessions)                   | `fitness:*` scopes, plus `MCP_*_ENABLED` and `FITNESS_ENABLED`; every change needs `confirm: true`; photos never reach it.                                                                                     |
+| `/v1/webhooks`                                           | password sessions                      | Account management: no tokens or agents (`sessionOnly`); each change audited (`webhook.*`, host only, never the URL or secret); up to 25 hooks per account; off with `WEBHOOKS_ENABLED=false`.                 |
 | `/oauth/*`                                               | anyone (MCP connectors)                | OAuth 2.1 authorization server shared by every MCP server: PKCE (S256) only; people approve on the consent page with their password; rate-limited like sign-in.                                                |
 | Web app, invite pages                                    | anyone                                 | Static files only (no wildcard routes); CSP `'self'`, frame-ancestors none; HSTS over HTTPS.                                                                                                                   |
 
@@ -45,8 +46,16 @@ someone on the internet, another account on the same server, a leaked token, and
   comments, trailing data) are refused, so stored images have none; the format is checked by magic bytes. Photo
   routes authenticate before reading the body. A deleted photo's file goes when its tombstone syncs; other files no
   live row names are swept a week after their last upload; deleting an account removes its folder at once.
-- The server makes no outbound requests except to GoTrue (no SSRF surface until a food-lookup proxy exists; when it
-  does, it needs the SSRF guard in plan-11).
+- Outbound requests: GoTrue, the Hevy API (an import, with the key the person types, never stored), and webhooks.
+  Webhooks are the SSRF surface: only `http`/`https`, no credentials in the URL, redirects not followed, the response
+  body discarded (a delivery log shows only the status code or an error code), 10 s timeout. Loopback (127/8, ::1),
+  link-local and metadata (169.254/16, fe80::/10, 100.100.100.200, fd00:ec2::254), unspecified, multicast and reserved
+  addresses are always refused, when a hook is saved and again for every address the host resolves to as the
+  delivery connects (so DNS can't be re-pointed after the check). Private ranges are allowed by default; see _Choices_.
+- Webhook signing secrets must be readable to sign, so they're stored AES-256-GCM encrypted (bound to the hook's id)
+  with a key derived by HKDF from `WEBHOOK_SECRET_KEY`, or from `JWT_SECRET` when that isn't set; a database dump
+  alone doesn't reveal them. They're shown once. Delivery logs and audit entries carry ids, the event type, the status
+  and an error code: never the secret, the signature, the body or the URL (it may carry a receiver's token).
 - INDB data never reaches the server, so it can't be redistributed through it.
 
 ## Findings
@@ -68,3 +77,8 @@ someone on the internet, another account on the same server, a leaked token, and
   anyone can make accounts and store data, so turn it on knowingly.
 - Deleting an account deletes all its data (cascades), including what it shared to the library.
 - MCP deletes are off by default (`MCP_DESTROY_ENABLED=false`).
+- Webhooks may call private addresses (`WEBHOOK_ALLOW_PRIVATE=true`, the default), because a self-hosted receiver
+  usually lives on the LAN or tailnet. That lets any account make the server send a fixed, signed JSON body to an
+  internal address and learn its status code (a blind SSRF, e.g. to the Docker network's `auth` service). With
+  invite-only accounts that's acceptable; on a server with `SIGNUP=open` or people you don't trust, set it to `false`
+  and use public receivers.
