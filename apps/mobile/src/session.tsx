@@ -126,8 +126,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const refresh = (s: Stored): Promise<string | null> =>
       (refreshing.current ??= (async () => {
         try {
-          // TODO(M0): once the auth move to /v1/auth merges on main, regenerate
-          // the client (make gen-openapi) and re-check these paths.
           const next = await unwrap(
             anon.POST('/v1/auth/refresh', { body: { refresh_token: s.refreshToken } }),
           );

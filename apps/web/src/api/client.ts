@@ -16,6 +16,12 @@ export { ApiError, type Schemas, type Session, unwrap } from '@macrotracker/api-
 let accessToken: string | null = null;
 let expiresAt = 0;
 let refreshing: Promise<Session | null> | null = null;
+/**
+ * The last refresh found no session (signed out). Calls then go without a
+ * token instead of refreshing again; a 401 still refreshes, in case another
+ * tab signed in meanwhile.
+ */
+let signedOut = false;
 const listeners = new Set<(s: Session | null) => void>();
 
 export function onSessionChange(fn: (s: Session | null) => void): () => void {
@@ -26,6 +32,7 @@ export function onSessionChange(fn: (s: Session | null) => void): () => void {
 export function setSession(s: Session | null): void {
   accessToken = s?.access_token ?? null;
   expiresAt = s ? s.expires_at * 1000 : 0;
+  signedOut = !s;
   for (const fn of listeners) fn(s);
 }
 
@@ -84,6 +91,7 @@ export const api = createApiClient({
   baseUrl: '',
   credentials: 'include',
   getAccessToken: async () => {
+    if (!accessToken && signedOut) return null;
     if (!accessToken || Date.now() > expiresAt - 60_000) await refreshSession();
     return accessToken;
   },
