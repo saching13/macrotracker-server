@@ -44,6 +44,9 @@ async function main() {
       );
   setTimeout(sweep, 60_000).unref();
   setInterval(sweep, 60 * 60_000).unref();
+
+  // Webhook deliveries every few seconds (with WEBHOOKS_ENABLED), and hourly pruning.
+  app.deps.webhooks.start({ deliver: config.WEBHOOKS_ENABLED });
 }
 
 main().catch((err) => {

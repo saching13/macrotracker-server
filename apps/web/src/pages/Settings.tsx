@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { api, type Schemas, unwrap } from '../api/client';
 import { useAuth } from '../auth';
 import { OrbLoader, Section } from '../components/ui';
+import { Webhooks } from './Webhooks';
 
 const SCOPE_LABELS: Record<string, string> = {
   'mcp:read': 'Diary: read',
@@ -28,6 +29,7 @@ export function SettingsPage() {
       <Devices />
       <Tokens />
       <Connections />
+      <Webhooks />
       <Password />
       {session?.user.role === 'admin' && <Admin />}
       <p>

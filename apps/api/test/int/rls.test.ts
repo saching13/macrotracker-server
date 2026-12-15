@@ -32,7 +32,7 @@ async function as<T>(
 const pgTable = (t: SyncTable) => (t === 'app_meta' ? 'user_meta' : t);
 const SYNCED = [...SYNC_TABLES.map(pgTable), ...FITNESS_TABLES, 'sync_state', 'sync_receipts'];
 /** User-data tables that aren't synced. */
-const OWN = ['fit_import_jobs'];
+const OWN = ['fit_import_jobs', 'webhooks', 'webhook_events', 'webhook_deliveries'];
 
 /** jsonb columns: node-pg would send JS arrays as Postgres arrays. */
 const JSONB = new Set(['warmup_scheme', 'progression', 'slots', 'modules']);
@@ -73,6 +73,18 @@ beforeAll(async () => {
     await owner.query(
       "insert into app.fit_import_jobs (user_id, source, status, expires_at) values ($1, 'strong', 'ready', now() + interval '1 day')",
       [u.id],
+    );
+    const hook = await owner.query<{ id: string }>(
+      "insert into app.webhooks (id, user_id, url, events, secret_enc) values (gen_random_uuid(), $1, 'http://10.0.0.1/', '{weight.logged}', 'v1.x.y.z') returning id",
+      [u.id],
+    );
+    const event = await owner.query<{ id: string }>(
+      "insert into app.webhook_events (id, user_id, type, subject_id, created_at) values (gen_random_uuid(), $1, 'weight.logged', 'w', now()) returning id",
+      [u.id],
+    );
+    await owner.query(
+      'insert into app.webhook_deliveries (user_id, webhook_id, event_id, created_at) values ($1, $2, $3, now())',
+      [u.id, hook.rows[0]!.id, event.rows[0]!.id],
     );
   }
 });
@@ -139,6 +151,25 @@ describe('row-level security for mt_api', () => {
       as(a.id, (c) =>
         c.query(
           "insert into app.fit_import_jobs (user_id, source, status, expires_at) values ($1, 'hevy', 'ready', now())",
+          [b.id],
+        ),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("won't add a webhook or queue an event for another user", async () => {
+    await expect(
+      as(a.id, (c) =>
+        c.query(
+          "insert into app.webhooks (id, user_id, url, events, secret_enc) values (gen_random_uuid(), $1, 'http://10.0.0.1/', '{pr.set}', 'v1.x.y.z')",
+          [b.id],
+        ),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      as(a.id, (c) =>
+        c.query(
+          "insert into app.webhook_events (id, user_id, type, subject_id, created_at) values (gen_random_uuid(), $1, 'pr.set', 'w', now())",
           [b.id],
         ),
       ),

@@ -24,6 +24,7 @@ import type { z } from 'zod';
 import { withContext, type Db, type Tx } from '../db/client.js';
 import * as s from '../db/schema.js';
 import { AppError, conflict } from '../errors.js';
+import { EventWatch } from './webhook-events.js';
 
 /** How long change ids are remembered for deduplicating retried pushes. */
 const RECEIPT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -264,6 +265,15 @@ export function wireRow<T extends string = SyncTable>(
   return wire;
 }
 
+/** Options for `writeWith`. */
+export interface WriteOptions {
+  /**
+   * Raise webhook events (default true). Imports pass false: they write old
+   * history, which shouldn't arrive at receivers as a burst of new events.
+   */
+  events?: boolean;
+}
+
 /** A write made on the server (web app, agents), in wire form. */
 export interface ServerWrite<T extends string = SyncTable> {
   table: T;
@@ -405,7 +415,7 @@ export class SyncService<T extends string = SyncTable> {
     checkSchemaVersion(body.schema_version, this.domain.def.schema);
     const now = this.clock();
     return withContext(this.db, { userId: actor.userId }, async (tx) =>
-      this.pushLocked(tx, actor, body, now, await lockCounter(tx, actor.userId)),
+      this.pushLocked(tx, actor, body, now, await lockCounter(tx, actor.userId), true),
     );
   }
 
@@ -416,6 +426,7 @@ export class SyncService<T extends string = SyncTable> {
     body: SyncPushBody<string>,
     now: Date,
     rev: number,
+    events: boolean,
   ): Promise<SyncPushResponse<T>> {
     await tx
       .delete(s.syncReceipts)
@@ -443,6 +454,15 @@ export class SyncService<T extends string = SyncTable> {
           ).map((r) => [r.changeId, r]),
     );
 
+    // Webhook events raised by this push's applied changes, written with them.
+    const watch = events
+      ? await EventWatch.open(
+          tx,
+          actor.userId,
+          body.changes.filter((c) => c.op !== 'delete').map((c) => c.table),
+        )
+      : null;
+
     const results: SyncResult<string>[] = [];
     for (const change of body.changes) {
       const sp = this.domain.specs.get(change.table);
@@ -469,7 +489,7 @@ export class SyncService<T extends string = SyncTable> {
         continue;
       }
 
-      const result = await this.applyChange(tx, sp, actor, change, body, now, () => ++rev);
+      const result = await this.applyChange(tx, sp, actor, change, body, now, () => ++rev, watch);
       results.push(result);
       seen.set(change.change_id, {
         userId: actor.userId,
@@ -489,6 +509,7 @@ export class SyncService<T extends string = SyncTable> {
     }
 
     await saveCounter(tx, actor.userId, rev);
+    await watch?.flush(tx, actor.userId, now);
     return { results: results as SyncResult<T>[], rev, server_now: now.toISOString() };
   }
 
@@ -500,6 +521,7 @@ export class SyncService<T extends string = SyncTable> {
     body: SyncPushBody<string>,
     now: Date,
     nextRev: () => number,
+    watch: EventWatch | null,
   ): Promise<SyncResult<string>> {
     const base = { change_id: change.change_id, duplicate: false };
     const changedAt = serverTime(change.changed_at, body.client_now, now);
@@ -545,6 +567,7 @@ export class SyncService<T extends string = SyncTable> {
       return { ...base, result: 'rejected', error: { code: err.code, message: err.message } };
     }
 
+    const prior = watch?.watches(sp.name) ? await watch.prior(tx, sp.name, actor.userId, parsed.key) : null;
     const rev = nextRev();
     // An update never brings back a deleted row; only an insert (the app
     // re-creating it) does. Either way the newer timestamp wins, and on a tie
@@ -562,7 +585,10 @@ export class SyncService<T extends string = SyncTable> {
         setWhere: mayReplace,
       })
       .returning({ rev: sp.cols.rev });
-    if (done.length > 0) return { ...base, result: 'applied', rev };
+    if (done.length > 0) {
+      if (watch?.watches(sp.name)) watch.applied(sp.name, parsed.key, prior, parsed.values);
+      return { ...base, result: 'applied', rev };
+    }
     return { ...base, result: 'stale', current: await readState(tx, sp, actor.userId, change.id) };
   }
 
@@ -593,6 +619,7 @@ export class SyncService<T extends string = SyncTable> {
   async writeWith<R>(
     actor: SyncActor,
     build: (tx: Tx) => Promise<{ writes: ServerWrite<T>[]; result: R }>,
+    opts: WriteOptions = {},
   ): Promise<R> {
     return withContext(this.db, { userId: actor.userId }, async (tx) => {
       const rev = await lockCounter(tx, actor.userId);
@@ -600,7 +627,14 @@ export class SyncService<T extends string = SyncTable> {
       if (writes.length === 0) return result;
       // The clock is read under the lock, so no stored row is newer than these writes.
       const now = this.clock();
-      const res = await this.pushLocked(tx, actor, serverPush(this.domain, writes, now), now, rev);
+      const res = await this.pushLocked(
+        tx,
+        actor,
+        serverPush(this.domain, writes, now),
+        now,
+        rev,
+        opts.events ?? true,
+      );
       refuseRejected(res);
       const stale = res.results.find((r) => r.result === 'stale');
       if (stale) {
@@ -608,6 +642,14 @@ export class SyncService<T extends string = SyncTable> {
       }
       return result;
     });
+  }
+
+  /** `writeWith` for imported history: raises no webhook events (old data shouldn't arrive as a burst of new ones). */
+  writeImported<R>(
+    actor: SyncActor,
+    build: (tx: Tx) => Promise<{ writes: ServerWrite<T>[]; result: R }>,
+  ): Promise<R> {
+    return this.writeWith(actor, build, { events: false });
   }
 
   /**

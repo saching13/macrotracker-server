@@ -205,7 +205,7 @@ These are reimplemented from openGym's descriptions; none of its code is used.
 7. **Imports:** Strong and FitNotes alongside Hevy.
 8. **Modules on and off:** a `fit_settings.modules` switch read by the web and the app to hide whole areas.
 
-**Deferred:** plate math with gyms (F7), signed webhooks (F8), and leaderboards (social, single-owner server). Progress photos moved up to F6b.
+**Deferred:** plate math with gyms (F7) and leaderboards (social, single-owner server). Progress photos moved up to F6b.
 **Not taken:** openGym's exercise images, its whole-document sync, its AI coach (MCP covers that), passkeys (they need HTTPS).
 
 ## Statistics (Hevy parity, and more)
@@ -319,7 +319,7 @@ This follows DESIGN.md: glass only on the nav bar and tab bar, solid cards for c
 - **F5:** Schedule (weekly, rotation, moves), the progression engine with golden fixtures, `routines/:id/start`, settings and modules, MCP tools, and scopes.
 - **F6:** Web pages. The mobile app ([fitness-mobile-plan.md](fitness-mobile-plan.md)) can start once F1 and F2 exist; its phases are in that plan.
 - **F7 (later):** gyms and plate math: each gym's plates, dumbbells, bars and machine stacks, and target weights rounded to what can be loaded.
-- **F8 (later):** signed webhooks (HMAC) for workout finished, PR set, and weigh-in logged.
+- **F8:** signed webhooks (HMAC) for workout finished, PR set, and weigh-in logged. As built: see "Signed webhooks (F8)" below.
 - **F6b:** progress photos: local file storage, upload, a gallery and a before/after slider. Added because you use them in Hevy today; the Hevy API doesn't export photos, so they're re-uploaded by hand or from a bulk folder import.
 
 ## Operations
@@ -368,3 +368,13 @@ This follows DESIGN.md: glass only on the nav bar and tab bar, solid cards for c
 - **Limits:** `PHOTO_MAX_BYTES` (default 15 MiB) and `PHOTO_RATE_LIMIT_MAX` uploads per minute (default 60), separate from the JSON limits.
 - **Flag:** `PHOTOS_ENABLED=false` registers no photo routes; rows still sync (rejecting them would fail the phones' pushes), files are still swept and removed with the account, and the export lists no photos.
 - **Export:** `GET /fitness/v1/export` (JSON) has the rows as usual plus `photos`: each stored image a live row names, with its size and download URL (same session). Images aren't inlined.
+
+## Signed webhooks (F8)
+
+- **Tables (not synced, account-owned, RLS, gone with the account):** `webhooks` (url, events, the encrypted secret, `active`, `disabled_reason`, `consecutive_failures`, the last delivery), `webhook_events` (the outbox: type, the row it's about, the exact body once built) and `webhook_deliveries` (one event to one hook: status, attempts, next attempt, last status code or error). Two security-definer functions are the worker's only view across accounts: `webhook_due_users` (which accounts have work) and `webhook_prune` (events older than 14 days, deliveries with them).
+- **Detection:** at the sync write layer (`services/webhook-events.ts`, called from `SyncService`), so phone pushes, REST, MCP and every other server write are covered once. When the account has an active hook for an event a push's tables can raise, the stored row is read before each applied insert or update: `fit_workouts` going from no `ended_at` (or no row, or a tombstone) to one raises `workout.finished`; `weight_entries` new, or with a changed weight or date, raises `weight.logged`. Events are inserted in the write's own transaction (durable, never for a rolled-back write); a unique index keeps a workout to one `workout.finished` however many devices report it. Bootstraps, imports (`writeWith(…, { events: false })`) and deletes raise nothing.
+- **Building:** the worker (`services/webhooks.ts`, in-process, every 5 s, started by `index.ts`) builds an event 10 s after it was recorded, so the rest of a phone's upload lands first, from the data as it then is (a deleted or reopened workout, or a deleted weigh-in, sends nothing). `workout.finished` carries the workout as the REST API returns it; when it set records, a `pr.set` event follows with the same `prs` (the shared PR code, against every earlier workout). Each event fans out to the active hooks subscribed to it.
+- **Delivery:** Standard Webhooks headers and signature, the body stored once and re-signed per attempt with a fresh timestamp; the event id is the idempotency key. Attempts lease the delivery for a minute, so two runs never send it together. Retries after 30 s, 2 min, 10 min, 1 h, 3 h, 8 h and 12 h; after 3 deliveries in a row fail for good the hook is turned off (audited `webhook.disabled`) and its queued deliveries fail with it.
+- **Routes:** `GET`/`POST /v1/webhooks`, `PATCH`/`DELETE /v1/webhooks/{id}`, `POST /v1/webhooks/{id}/rotate-secret`, `POST /v1/webhooks/{id}/test`, `GET /v1/webhooks/{id}/deliveries`; password sessions only, audited. No MCP tools (account management).
+- **Flags:** `WEBHOOKS_ENABLED` (default true; off: no routes and no deliveries, and events existing hooks still raise are pruned unsent), `WEBHOOK_ALLOW_PRIVATE` (default true, for tailnet receivers), `WEBHOOK_SECRET_KEY`, `WEBHOOK_TIMEOUT_MS`.
+- **Web:** Settings › Webhooks: add with event checkboxes (the secret shown once), send a test, recent deliveries, a new secret, turn on or off, delete.

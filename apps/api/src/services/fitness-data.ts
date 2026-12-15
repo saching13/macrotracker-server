@@ -208,6 +208,15 @@ export class FitnessDataService {
     return this.sync.writeWith(actor, build);
   }
 
+  /** `write` for imported history: raises no webhook events. */
+  private async writeImported<R>(
+    actor: SyncActor,
+    build: (tx: Tx) => Promise<{ writes: Write[]; result: R }>,
+  ): Promise<R> {
+    await this.catalog.get(actor.userId);
+    return this.sync.writeImported(actor, build);
+  }
+
   /**
    * The statistics context for workouts: their exercises from the library,
    * the account's weigh-ins and week start. `weights` come from the macro
@@ -1406,7 +1415,7 @@ export class FitnessDataService {
   async importBatch(actor: SyncActor, batch: ImportBatch): Promise<ImportBatchResult> {
     const userId = actor.userId;
     const { byId: catalog } = await this.catalog.get(userId);
-    return this.write(actor, async (tx) => {
+    return this.writeImported(actor, async (tx) => {
       const out: Write[] = [];
       const result: ImportBatchResult = {
         exercises: 0,

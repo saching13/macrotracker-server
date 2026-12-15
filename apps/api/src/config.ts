@@ -85,6 +85,23 @@ const configSchema = z.object({
         return false;
       }
     }, 'not an IANA timezone'),
+  /** Signed webhooks (`/v1/webhooks`, session only) and their delivery worker. */
+  WEBHOOKS_ENABLED: flag(true),
+  /**
+   * Let webhooks call private addresses: the LAN (10/8, 172.16/12,
+   * 192.168/16), a tailnet (100.64/10), IPv6 ULAs. On by default for
+   * self-hosting; turn off on a server strangers can sign up to. Loopback,
+   * link-local and cloud metadata addresses are always refused.
+   */
+  WEBHOOK_ALLOW_PRIVATE: flag(true),
+  /**
+   * Key material (32+ characters) for encrypting stored webhook signing
+   * secrets. Defaults to a key derived from JWT_SECRET; changing either
+   * makes stored secrets unreadable (rotate them).
+   */
+  WEBHOOK_SECRET_KEY: z.string().min(32).optional(),
+  /** How long a delivery waits for the receiver's response. */
+  WEBHOOK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
   /**
    * Who can create an account. `invite` (default): only admins, by invite
