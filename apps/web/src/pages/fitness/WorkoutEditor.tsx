@@ -289,11 +289,11 @@ function WorkoutEditor({
   id?: string;
   initial: Draft;
   scheduleSlot?: string | null;
-  /** The gym the workout was done at; the plate lines use it, else the active gym. */
+  /** The gym the workout was done at; the plate lines use it (a new workout: the active gym). */
   gymId?: string | null;
 }) {
   const units = useUnits();
-  const gym = useGymFor(gymId);
+  const gym = useGymFor(gymId, { isNew: !id });
   const navigate = useNavigate();
   const invalidate = useInvalidateFitness();
   const [draft, setDraft] = useState<Draft>(initial);
@@ -350,6 +350,8 @@ function WorkoutEditor({
         started_at: started,
         ended_at: ended,
         routine_id: draft.routine_id,
+        // A new workout is at the gym its plate lines showed (the active one); an edit keeps its own.
+        ...(id ? {} : { gym_id: gym?.id ?? null }),
         ...(scheduleSlot !== undefined ? { schedule_slot: scheduleSlot } : {}),
         exercises: draft.exercises.map((e) => {
           const type = typeOf(e);

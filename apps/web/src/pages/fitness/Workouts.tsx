@@ -136,8 +136,9 @@ export function WorkoutDetailPage() {
       await navigate({ to: '/fitness/workouts' });
     },
   });
-  // Plate lines: the gym it was done at (else the active one), and each exercise's equipment.
-  const gym = useGymFor(workout.data?.gym_id ?? null);
+  // Plate lines: the gym it was done at (a past workout never borrows the active one), and each
+  // exercise's equipment.
+  const gym = useGymFor(workout.data?.gym_id ?? null, { isNew: false });
   const library = useExerciseMap(workout.data?.exercises.map((e) => e.exercise_id) ?? []);
 
   if (workout.isPending) return <OrbLoader message="Loading the workout…" />;

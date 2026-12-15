@@ -1,4 +1,4 @@
-import { type Gym, gymLoader, gymOf, plateLine } from '@macrotracker/shared/fitness';
+import { type Gym, gymLoader, plateLine } from '@macrotracker/shared/fitness';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
@@ -21,13 +21,16 @@ export function useGyms() {
   return useQuery({ queryKey: gymsKey, queryFn: () => unwrap(api.GET('/fitness/v1/gyms')) });
 }
 
-/** The gym a workout's sets are loaded at: its own (when still there), else the active one. */
-export function useGymFor(gymId?: string | null): Gym | null {
+/**
+ * The gym a workout's sets are loaded at: its own, when still there. Only a
+ * new workout (`isNew`) falls back to the active gym; a past one without a
+ * gym (or whose gym was deleted) has none, as on the phone.
+ */
+export function useGymFor(gymId: string | null | undefined, { isNew }: { isNew: boolean }): GymOut | null {
   const gyms = useGyms();
-  const g =
-    gyms.data?.gyms.find((x) => x.id === gymId) ??
-    gyms.data?.gyms.find((x) => x.id === gyms.data?.active_gym_id);
-  return g ? gymOf(g) : null;
+  const own = gymId ? gyms.data?.gyms.find((x) => x.id === gymId) : undefined;
+  if (own) return own;
+  return isNew ? (gyms.data?.gyms.find((x) => x.id === gyms.data?.active_gym_id) ?? null) : null;
 }
 
 /** "20 + 2×(20, 5) kg" for a set, or null (no gym, no plate math for the exercise, no weight). */
@@ -37,6 +40,7 @@ export function setPlates(
   kg: number | null | undefined,
 ): string | null {
   if (!gym || !exercise) return null;
+  // The gym as the query holds it: the same object each render, so its loaders are reused.
   return plateLine(gymLoader(gym, { equipment: exercise.equipment, exercise_id: exercise.id }), kg);
 }
 
@@ -188,6 +192,9 @@ function bodyOf(d: Draft): Schemas['PutFitGym'] {
     kettlebells: parseList(d.kettlebells, 'Kettlebells'),
     machines: d.machines.map((m, i) => {
       const what = m.name.trim() || `Machine ${i + 1}`;
+      if (!m.min.trim() && !m.max.trim() && !m.pins.trim()) {
+        throw new Error(`${what}: give its stack (from, to, step) or pins`);
+      }
       return {
         id: m.id,
         name: what,
@@ -235,6 +242,8 @@ function GymEditor({ id, initial }: { id: string | null; initial: Draft }) {
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [picking, setPicking] = useState<{ key: 'bars' | 'machines'; i: number } | null>(null);
+  // A new gym's id, made once when the editor opens: a retried save replaces it, never duplicates it.
+  const [gymId] = useState(() => id ?? newId());
   const titles = useExerciseMap([...d.bars, ...d.machines].flatMap((x) => x.exercise_ids));
   /** Lists an exercise on one bar or machine (taking it off any other), or unlists it. */
   const toggle = (key: 'bars' | 'machines', i: number, exerciseId: string) =>
@@ -280,7 +289,7 @@ function GymEditor({ id, initial }: { id: string | null; initial: Draft }) {
     mutationFn: (body: Schemas['PutFitGym']) =>
       id
         ? unwrap(api.PUT('/fitness/v1/gyms/{id}', { params: { path: { id } }, body }))
-        : unwrap(api.POST('/fitness/v1/gyms', { body: { ...body, id: newId() } })),
+        : unwrap(api.POST('/fitness/v1/gyms', { body: { ...body, id: gymId } })),
     onSuccess: done,
   });
   const remove = useMutation({
@@ -372,10 +381,10 @@ function GymEditor({ id, initial }: { id: string | null; initial: Draft }) {
               {removeButton(`bar ${i + 1}`, () => drop('bars', i))}
             </div>
           ))}
-          {d.bars.slice(1).map((b, j) => (
-            <div key={j}>
-              <div className="row secondary small">{b.name || `Bar ${j + 2}`}</div>
-              {listed('bars', j + 1, b.exercise_ids)}
+          {d.bars.map((b, i) => (
+            <div key={i}>
+              <div className="row secondary small">{b.name || `Bar ${i + 1}`}</div>
+              {listed('bars', i, b.exercise_ids)}
             </div>
           ))}
           <button
