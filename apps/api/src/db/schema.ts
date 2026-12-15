@@ -1143,18 +1143,25 @@ export const webhookEvents = app
       /** The synced row it is about (a workout or weight entry id). */
       subjectId: text('subject_id').notNull(),
       createdAt: ts('created_at').notNull(),
+      /** When it was built into deliveries (or given up on). */
       processedAt: ts('processed_at'),
       body: text('body'),
+      /** Builds that threw; after a few the event is given up on (processed, no body). */
+      buildFailures: integer('build_failures').notNull().default(0),
+      /** The last build error's message, kept when the event is given up on. */
+      buildError: text('build_error'),
     },
     (t) => [
       index('webhook_events_pending_idx')
         .on(t.createdAt)
         .where(sql`${t.processedAt} is null`),
       index('webhook_events_user_idx').on(t.userId, t.createdAt),
-      // A workout finishes once, however many paths report it.
-      uniqueIndex('webhook_events_workout_once')
+      // One pending finish per workout, however many paths report it: a
+      // finish, reopen and finish again before the worker builds it is one
+      // event. Once built, the next finish (after a reopen) is a new one.
+      uniqueIndex('webhook_events_workout_pending')
         .on(t.userId, t.subjectId)
-        .where(sql`${t.type} = 'workout.finished'`),
+        .where(sql`${t.type} = 'workout.finished' and ${t.processedAt} is null`),
       pgPolicy('webhook_events_owner', {
         for: 'all',
         using: sql`${t.userId} = ${currentUserId}`,

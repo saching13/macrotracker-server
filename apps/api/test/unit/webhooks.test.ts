@@ -1,5 +1,6 @@
 import { webhookPayload } from '@macrotracker/shared';
 import { describe, expect, it } from 'vitest';
+import { auditSystem } from '../../src/services/audit.js';
 import { raised } from '../../src/services/webhook-events.js';
 import {
   addressAllowed,
@@ -217,5 +218,18 @@ describe('payload schema', () => {
         data: { webhook_id: '6f1c2f43-58a8-4c1d-9c55-1f1b9a0a0002', message: 'hi' },
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('auditSystem', () => {
+  it('logs and swallows a failed write, like audit()', async () => {
+    const errors: string[] = [];
+    const db = {
+      insert: () => ({ values: () => Promise.reject(new Error('db down')) }),
+    } as unknown as Parameters<typeof auditSystem>[0];
+    await expect(
+      auditSystem(db, { error: (_o, msg) => void errors.push(msg) }, { event: 'webhook.disabled' }),
+    ).resolves.toBeUndefined();
+    expect(errors).toEqual(['audit write failed']);
   });
 });

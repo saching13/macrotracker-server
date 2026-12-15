@@ -37,6 +37,7 @@ import { fsErrorFields, PhotoStore } from './services/photos.js';
 import { FitnessCatalog } from './services/fitness-catalog.js';
 import { FitnessDataService } from './services/fitness-data.js';
 import { FITNESS_DOMAIN, SYNC_DOMAINS } from './services/sync.js';
+import { setWebhookEvents } from './services/webhook-events.js';
 import { WebhookService, webhookKey } from './services/webhooks.js';
 import { version } from './version.js';
 
@@ -121,6 +122,8 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     ),
   });
   app.addHook('onClose', () => app.deps.webhooks.stop());
+  // Off: writes record no webhook events (nothing to send later).
+  setWebhookEvents(database.db, config.WEBHOOKS_ENABLED);
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);

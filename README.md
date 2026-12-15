@@ -112,7 +112,7 @@ All settings come from the environment (`.env`); the API refuses to start if any
 | `WEBHOOKS_ENABLED`      | `true` (default): signed webhooks (`/v1/webhooks`) and their delivery worker.              |
 | `WEBHOOK_ALLOW_PRIVATE` | `true` (default): webhooks may call LAN/tailnet addresses. `false` on public servers.      |
 | `WEBHOOK_SECRET_KEY`    | Encrypts stored webhook secrets (32+ chars). Default: derived from `JWT_SECRET`.           |
-| `WEBHOOK_TIMEOUT_MS`    | How long a delivery waits for the receiver (default 10000).                                |
+| `WEBHOOK_TIMEOUT_MS`    | How long a delivery waits for the receiver (default 10000, at most 30000).                 |
 
 ## API
 
@@ -288,14 +288,18 @@ claude mcp add --transport http fitness https://your-server/fitness/mcp --header
 Settings › Webhooks (or `POST /v1/webhooks`, password sessions only) sends signed POSTs to your own endpoint when
 something happens:
 
-| Event              | When                                                                               | `data`                                                     |
-| ------------------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `workout.finished` | A workout gets an end time (or arrives finished), from the phone, web or MCP; once | `{workout}`: as `GET /fitness/v1/workouts/{id}` returns it |
-| `pr.set`           | A finished workout set records (the same PRs the API shows)                        | `{workout_id, title, local_date, records}`                 |
-| `weight.logged`    | A weigh-in is added, or its weight or date changes, by any path                    | `{weight}`: `{id, date, weight_kg, source}`                |
+| Event              | When                                                                         | `data`                                                     |
+| ------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `workout.finished` | A workout gets an end time (or arrives finished), from the phone, web or MCP | `{workout}`: as `GET /fitness/v1/workouts/{id}` returns it |
+| `pr.set`           | A finished workout set records (the same PRs the API shows)                  | `{workout_id, title, local_date, records}`                 |
+| `weight.logged`    | A weigh-in is added, or its weight or date changes, by any path              | `{weight}`: `{id, date, weight_kg, source}`                |
 
 - Imports (Hevy, Strong, FitNotes, weigh-in imports) and an app's first upload (bootstrap) raise no events, so old
   history doesn't arrive as a burst. Deletes raise none.
+- `workout.finished` fires once per finish: more devices reporting the same finish, or editing the end time, send
+  nothing more. A workout reopened and finished again within the few seconds before it's sent goes out once, as it
+  ended up; one reopened after it was sent fires again when it's finished again (with a new `webhook-id`). A workout
+  reopened or deleted before it was sent sends nothing.
 - Bodies are `{id, type, created_at, data}` with the [Standard Webhooks](https://www.standardwebhooks.com) headers
   `webhook-id` (the event id: the same on every retry, so deduplicate on it), `webhook-timestamp` (Unix seconds) and
   `webhook-signature`: `v1,` + base64 of HMAC-SHA256 over `{webhook-id}.{webhook-timestamp}.{body}`, keyed by the

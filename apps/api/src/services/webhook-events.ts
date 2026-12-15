@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { WebhookEventType } from '@macrotracker/shared';
 import { and, eq } from 'drizzle-orm';
-import type { Tx } from '../db/client.js';
+import type { Db, Tx } from '../db/client.js';
 import * as s from '../db/schema.js';
 
 /**
@@ -15,6 +15,24 @@ import * as s from '../db/schema.js';
  * and imports (Hevy, Strong, FitNotes, weigh-in imports), which write old
  * history and would otherwise send a burst of stale events; tombstones.
  */
+
+/**
+ * Databases (one per app) on a server with WEBHOOKS_ENABLED=false: their
+ * writes record no events, so nothing piles up to be sent when webhooks are
+ * turned back on. Keyed by the app's `Db`, not a global, so apps with
+ * different settings can share a process (tests).
+ */
+const disabled = new WeakSet<Db>();
+
+/** Turns event detection off (or back on) for writes through `db`. */
+export function setWebhookEvents(db: Db, enabled: boolean): void {
+  if (enabled) disabled.delete(db);
+  else disabled.add(db);
+}
+
+export function webhookEventsEnabled(db: Db): boolean {
+  return !disabled.has(db);
+}
 
 /** The synced tables events come from, and the event types each can raise. */
 const SOURCES: Record<string, { types: readonly WebhookEventType[]; event: WebhookEventType }> = {
@@ -102,7 +120,7 @@ export class EventWatch {
           createdAt: now,
         })),
       )
-      // A workout that already finished once doesn't finish again (webhook_events_workout_once).
+      // A finish already waiting to be built covers this one (webhook_events_workout_pending).
       .onConflictDoNothing();
     this.found.clear();
   }

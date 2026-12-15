@@ -20,10 +20,11 @@ import {
   type WebhookEventType,
   type WebhookPayload,
 } from '@macrotracker/shared';
-import { and, asc, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { withContext, type Db, type Tx } from '../db/client.js';
 import * as s from '../db/schema.js';
 import { AppError, badRequest, conflict, notFound } from '../errors.js';
+import { auditSystem } from './audit.js';
 import { live } from './engine.js';
 import type { FitnessDataService } from './fitness-data.js';
 
@@ -287,8 +288,20 @@ export const RETENTION_MS = 14 * 24 * 3600 * 1000;
  * upload (a finished workout's last sets) lands first.
  */
 export const SETTLE_MS = 10_000;
-/** How long an attempt holds a delivery (longer than the request timeout). */
-const LEASE_MS = 60_000;
+/** The longest a receiver may take to answer (WEBHOOK_TIMEOUT_MS is capped here). */
+export const MAX_TIMEOUT_MS = 30_000;
+/**
+ * How long an attempt holds its delivery: taken just before the attempt, and
+ * well over the longest it can take, so no other run (another instance, or a
+ * later tick) sends it again meanwhile.
+ */
+export const LEASE_MS = 4 * MAX_TIMEOUT_MS;
+/** Builds that throw before an event is given up on. */
+export const BUILD_ATTEMPTS = 5;
+/** Per account per run, so one slow or black-holed receiver can't hold up the rest. */
+export const ACCOUNT_ATTEMPTS_PER_RUN = 10;
+/** Accounts worked on at once in a run. */
+export const ACCOUNT_CONCURRENCY = 4;
 const MAX_HOOKS = 25;
 const BATCH = 50;
 
@@ -311,6 +324,12 @@ export interface WebhookOptions {
   retryDelaysMs?: readonly number[];
   disableAfter?: number;
   settleMs?: number;
+  /**
+   * Real time an account's deliveries may take in one run before the rest
+   * wait for the next (an attempt already started finishes). Defaults to the
+   * request timeout.
+   */
+  accountBudgetMs?: number;
 }
 
 type HookRow = typeof s.webhooks.$inferSelect;
@@ -330,6 +349,8 @@ export class WebhookService {
   private readonly delays: readonly number[];
   private readonly disableAfter: number;
   private readonly settleMs: number;
+  private readonly timeoutMs: number;
+  private readonly accountBudgetMs: number;
   private timers: NodeJS.Timeout[] = [];
   private running: Promise<unknown> | null = null;
 
@@ -339,8 +360,9 @@ export class WebhookService {
     private readonly opts: WebhookOptions,
   ) {
     this.clock = opts.clock ?? (() => new Date());
-    this.send =
-      opts.send ?? httpSender({ allowPrivate: opts.allowPrivate, timeoutMs: opts.timeoutMs ?? 10_000 });
+    this.timeoutMs = Math.min(opts.timeoutMs ?? 10_000, MAX_TIMEOUT_MS);
+    this.accountBudgetMs = opts.accountBudgetMs ?? this.timeoutMs;
+    this.send = opts.send ?? httpSender({ allowPrivate: opts.allowPrivate, timeoutMs: this.timeoutMs });
     this.log = opts.log ?? silent;
     this.delays = opts.retryDelaysMs ?? RETRY_DELAYS_MS;
     this.disableAfter = opts.disableAfter ?? DISABLE_AFTER;
@@ -497,6 +519,8 @@ export class WebhookService {
       return { hook, delivery: delivery! };
     });
     const { row } = await this.attempt(userId, { delivery, hook, body, eventId, type: WEBHOOK_TEST_EVENT });
+    // Deleted while the request was out.
+    if (!row) throw notFound('No such webhook');
     return toDelivery(row, WEBHOOK_TEST_EVENT);
   }
 
@@ -504,8 +528,9 @@ export class WebhookService {
 
   /**
    * Runs the worker: due work every `intervalMs`, pruning hourly. With
-   * `deliver` false (WEBHOOKS_ENABLED off) it only prunes: events existing
-   * hooks still raise are dropped after the retention period, never sent.
+   * `deliver` false (WEBHOOKS_ENABLED off) it only prunes, and drops events
+   * not yet built (writes record none meanwhile), so nothing stale is sent
+   * when webhooks come back on.
    */
   start({ deliver = true, intervalMs = 5_000 }: { deliver?: boolean; intervalMs?: number } = {}): void {
     if (this.timers.length > 0) return;
@@ -516,7 +541,7 @@ export class WebhookService {
         .finally(() => (this.running = null));
     };
     const prune = () =>
-      this.prune().then(
+      this.prune({ dropPending: !deliver }).then(
         (n) => n > 0 && this.log.info({ events: n }, 'webhook events pruned'),
         (err: unknown) => this.log.error({ err }, 'webhook prune failed'),
       );
@@ -532,36 +557,54 @@ export class WebhookService {
     await this.running;
   }
 
-  /** Drops events (and their deliveries) past the retention period, across accounts. */
-  async prune(): Promise<number> {
+  /**
+   * Drops events (and their deliveries) past the retention period, across
+   * accounts; with `dropPending`, also every event not yet built.
+   */
+  async prune({ dropPending = false }: { dropPending?: boolean } = {}): Promise<number> {
     const before = new Date(this.clock().getTime() - RETENTION_MS);
     const res = await this.db.execute<{ n: number }>(
-      sql`select app.webhook_prune(${before.toISOString()}::timestamptz) as n`,
+      sql`select app.webhook_prune(${before.toISOString()}::timestamptz, ${dropPending}) as n`,
     );
     return Number(res.rows[0]?.n ?? 0);
   }
 
-  /** One pass: builds settled events into deliveries and makes the attempts that are due. */
+  /**
+   * One pass: builds settled events into deliveries and makes the attempts
+   * that are due. Accounts are taken longest-waiting first, a few at once,
+   * each with a cap on attempts and time, so a receiver that never answers
+   * holds up only its own account.
+   */
   async runOnce(): Promise<{ events: number; attempts: number }> {
     const now = this.clock();
     const settled = new Date(now.getTime() - this.settleMs);
     const res = await this.db.execute<{ user_id: string }>(
       sql`select app.webhook_due_users(${now.toISOString()}::timestamptz, ${settled.toISOString()}::timestamptz, 100) as user_id`,
     );
+    const queue = res.rows.map((r) => r.user_id);
     let events = 0;
     let attempts = 0;
-    for (const { user_id: userId } of res.rows) {
-      try {
-        events += await this.processEvents(userId, now, settled);
-        attempts += await this.deliverDue(userId);
-      } catch (err) {
-        this.log.error({ userId, err }, 'webhook run failed for an account');
+    const lane = async () => {
+      for (let userId = queue.shift(); userId !== undefined; userId = queue.shift()) {
+        try {
+          events += await this.processEvents(userId, now, settled);
+          attempts += await this.deliverDue(userId);
+        } catch (err) {
+          this.log.error({ userId, err }, 'webhook run failed for an account');
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(ACCOUNT_CONCURRENCY, queue.length) }, lane));
     return { events, attempts };
   }
 
-  /** Builds each settled event's body and queues it for every active hook that wants it. */
+  /**
+   * Builds each settled event's body and queues it for every active hook
+   * that wants it. An event that builds to nothing (its workout was reopened
+   * or deleted, its weigh-in deleted) is dropped, so a later finish records
+   * a new one. One that keeps failing is given up on after BUILD_ATTEMPTS;
+   * events that failed before are read last, so they can't hold up newer ones.
+   */
   private async processEvents(userId: string, now: Date, settled: Date): Promise<number> {
     const e = s.webhookEvents;
     const pending = await this.as(userId, (tx) =>
@@ -569,7 +612,7 @@ export class WebhookService {
         .select()
         .from(e)
         .where(and(eq(e.userId, userId), isNull(e.processedAt), lte(e.createdAt, settled)))
-        .orderBy(asc(e.createdAt))
+        .orderBy(asc(e.buildFailures), asc(e.createdAt))
         .limit(BATCH),
     );
     for (const ev of pending) {
@@ -577,18 +620,20 @@ export class WebhookService {
         const built = await this.build(userId, ev);
         await this.as(userId, async (tx) => {
           const main = built.find((b) => b.type === ev.type);
-          const mainBody = main
-            ? JSON.stringify({
-                id: ev.id,
-                type: ev.type,
-                created_at: ev.createdAt.toISOString(),
-                data: main.data,
-              })
-            : null;
+          if (!main) {
+            await tx.delete(e).where(and(eq(e.userId, userId), eq(e.id, ev.id), isNull(e.processedAt)));
+            return;
+          }
+          const mainBody = JSON.stringify({
+            id: ev.id,
+            type: ev.type,
+            created_at: ev.createdAt.toISOString(),
+            data: main.data,
+          });
           const [claimed] = await tx
             .update(e)
-            .set({ processedAt: now, body: mainBody })
-            .where(and(eq(e.id, ev.id), isNull(e.processedAt)))
+            .set({ processedAt: now, body: mainBody, buildError: null })
+            .where(and(eq(e.userId, userId), eq(e.id, ev.id), isNull(e.processedAt)))
             .returning({ id: e.id });
           if (!claimed) return; // Another worker got it.
           const hooks = await tx
@@ -632,11 +677,36 @@ export class WebhookService {
           }
         });
       } catch (err) {
-        // Left unprocessed for the next run; it doesn't hold up the account's other events.
-        this.log.error({ userId, event_id: ev.id, err }, 'webhook event build failed');
+        await this.buildFailed(userId, ev, err, now);
       }
     }
     return pending.length;
+  }
+
+  /** Counts a failed build; the last allowed one gives the event up (processed, no body), logged once. */
+  private async buildFailed(
+    userId: string,
+    ev: typeof s.webhookEvents.$inferSelect,
+    err: unknown,
+    now: Date,
+  ): Promise<void> {
+    const e = s.webhookEvents;
+    const failures = ev.buildFailures + 1;
+    const giveUp = failures >= BUILD_ATTEMPTS;
+    const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
+    try {
+      await this.as(userId, (tx) =>
+        tx
+          .update(e)
+          .set({ buildFailures: failures, buildError: message, ...(giveUp ? { processedAt: now } : {}) })
+          .where(and(eq(e.userId, userId), eq(e.id, ev.id), isNull(e.processedAt))),
+      );
+    } catch (recordErr) {
+      this.log.error({ userId, event_id: ev.id, err: recordErr }, 'webhook event build failure not recorded');
+    }
+    const fields = { userId, event_id: ev.id, event_type: ev.type, failures, err };
+    if (giveUp) this.log.error(fields, 'webhook event given up after repeated build failures');
+    else this.log.warn(fields, 'webhook event build failed; trying again next run');
   }
 
   /**
@@ -692,52 +762,55 @@ export class WebhookService {
     return [];
   }
 
-  /** Claims the account's due deliveries (a lease, so no other run sends them meanwhile) and attempts each. */
+  /**
+   * The account's due deliveries, oldest first, each leased just before its
+   * attempt; up to ACCOUNT_ATTEMPTS_PER_RUN of them, and no new attempt once
+   * the account's time budget for this run is spent.
+   */
   private async deliverDue(userId: string): Promise<number> {
+    const deadline = performance.now() + this.accountBudgetMs;
+    let attempts = 0;
+    while (attempts < ACCOUNT_ATTEMPTS_PER_RUN && performance.now() < deadline) {
+      const c = await this.claimNext(userId);
+      if (!c) break;
+      attempts++;
+      await this.attempt(userId, { ...c, body: c.body ?? '', eventId: c.delivery.eventId });
+    }
+    return attempts;
+  }
+
+  /** Leases the account's next due delivery (so no other run sends it meanwhile), with its hook and event. */
+  private async claimNext(userId: string) {
     const d = s.webhookDeliveries;
     const now = this.clock();
-    const claimed = await this.as(userId, async (tx) => {
-      const due = await tx
+    return this.as(userId, async (tx) => {
+      const [due] = await tx
         .select({ id: d.id })
         .from(d)
         .where(and(eq(d.userId, userId), eq(d.status, 'pending'), lte(d.nextAttemptAt, now)))
-        .orderBy(asc(d.nextAttemptAt))
-        .limit(BATCH)
+        .orderBy(asc(d.nextAttemptAt), asc(d.createdAt))
+        .limit(1)
         .for('update', { skipLocked: true });
-      if (due.length === 0) return [];
-      const ids = due.map((x) => x.id);
+      if (!due) return null;
       await tx
         .update(d)
         .set({ nextAttemptAt: new Date(now.getTime() + LEASE_MS) })
-        .where(inArray(d.id, ids));
-      return tx
+        .where(and(eq(d.userId, userId), eq(d.id, due.id)));
+      const [c] = await tx
         .select({ delivery: d, hook: s.webhooks, body: s.webhookEvents.body, type: s.webhookEvents.type })
         .from(d)
         .innerJoin(s.webhooks, eq(s.webhooks.id, d.webhookId))
         .innerJoin(s.webhookEvents, eq(s.webhookEvents.id, d.eventId))
-        .where(inArray(d.id, ids))
-        .orderBy(asc(d.createdAt));
+        .where(and(eq(d.userId, userId), eq(d.id, due.id)));
+      return c ?? null;
     });
-    // Hooks this run turned off: their later deliveries in the batch aren't sent.
-    const off = new Set<string>();
-    for (const c of claimed) {
-      const hook = off.has(c.hook.id) ? { ...c.hook, active: false } : c.hook;
-      const { disabled } = await this.attempt(userId, {
-        ...c,
-        hook,
-        body: c.body ?? '',
-        eventId: c.delivery.eventId,
-      });
-      if (disabled) off.add(c.hook.id);
-    }
-    return claimed.length;
   }
 
-  /** One attempt: sign, send, record. */
+  /** One attempt: sign, send, record. `row` is null when the hook was deleted meanwhile. */
   private async attempt(
     userId: string,
     c: { delivery: DeliveryRow; hook: HookRow; body: string; eventId: string; type: string },
-  ): Promise<{ row: DeliveryRow; disabled: boolean }> {
+  ): Promise<{ row: DeliveryRow | null }> {
     const { delivery, hook } = c;
     if (!hook.active && !delivery.test) {
       return this.record(
@@ -777,10 +850,11 @@ export class WebhookService {
       delivery_id: delivery.id,
       event_id: c.eventId,
       event_type: c.type,
-      attempt: result.row.attempts,
+      attempt: delivery.attempts + 1,
       response_status: outcome!.status,
     };
-    if (outcome!.error === null) this.log.info(fields, 'webhook delivered');
+    if (!result.row) this.log.info(fields, 'webhook deleted during its delivery');
+    else if (outcome!.error === null) this.log.info(fields, 'webhook delivered');
     else this.log.warn({ ...fields, error: outcome!.error }, 'webhook delivery failed');
     return result;
   }
@@ -788,14 +862,15 @@ export class WebhookService {
   /**
    * Records an attempt: success; a retry after the next backoff step; or,
    * with no retries left (or `final`), a failure for good, which counts
-   * toward turning the hook off (unless `count` is false).
+   * toward turning the hook off (unless `count` is false). A hook deleted
+   * meanwhile took its deliveries with it: nothing to record (`row` null).
    */
   private async record(
     userId: string,
     delivery: DeliveryRow,
     outcome: Outcome,
     opts: { final: boolean; count: boolean },
-  ): Promise<{ row: DeliveryRow; disabled: boolean }> {
+  ): Promise<{ row: DeliveryRow | null }> {
     const now = this.clock();
     const attempts = delivery.attempts + (outcome.error === 'webhook_disabled' ? 0 : 1);
     const ok = outcome.error === null;
@@ -803,7 +878,7 @@ export class WebhookService {
     const status = ok ? 'succeeded' : retry ? 'pending' : 'failed';
     const d = s.webhookDeliveries;
     const h = s.webhooks;
-    return this.as(userId, async (tx) => {
+    const { row, disabled } = await this.as(userId, async (tx) => {
       const [row] = await tx
         .update(d)
         .set({
@@ -816,7 +891,7 @@ export class WebhookService {
         })
         .where(and(eq(d.userId, userId), eq(d.id, delivery.id)))
         .returning();
-      if (outcome.error === 'webhook_disabled') return { row: row!, disabled: false };
+      if (!row || outcome.error === 'webhook_disabled') return { row: row ?? null, disabled: null };
       const [hook] = await tx
         .update(h)
         .set({
@@ -838,10 +913,24 @@ export class WebhookService {
         hook.consecutiveFailures >= this.disableAfter
       ) {
         await this.disable(tx, userId, hook, now);
-        return { row: row!, disabled: true };
+        return { row, disabled: hook };
       }
-      return { row: row!, disabled: false };
+      return { row, disabled: null };
     });
+    if (disabled) {
+      // After the commit: a failed audit insert must not roll the turning-off back.
+      await auditSystem(this.db, this.log, {
+        event: 'webhook.disabled',
+        userId,
+        details: {
+          webhook_id: disabled.id,
+          reason: 'failing',
+          consecutive_failures: disabled.consecutiveFailures,
+        },
+      });
+      this.log.warn({ webhook_id: disabled.id, userId }, 'webhook turned off after repeated failures');
+    }
+    return { row };
   }
 
   /** Turns a hook off after repeated failures; its queued deliveries fail with it. */
@@ -860,13 +949,6 @@ export class WebhookService {
           eq(s.webhookDeliveries.status, 'pending'),
         ),
       );
-    await tx.insert(s.auditEvents).values({
-      event: 'webhook.disabled',
-      userId,
-      actorId: null,
-      details: { webhook_id: hook.id, reason: 'failing', consecutive_failures: hook.consecutiveFailures },
-    });
-    this.log.warn({ webhook_id: hook.id, userId }, 'webhook turned off after repeated failures');
   }
 }
 

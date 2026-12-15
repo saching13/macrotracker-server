@@ -24,7 +24,7 @@ import type { z } from 'zod';
 import { withContext, type Db, type Tx } from '../db/client.js';
 import * as s from '../db/schema.js';
 import { AppError, conflict } from '../errors.js';
-import { EventWatch } from './webhook-events.js';
+import { EventWatch, webhookEventsEnabled } from './webhook-events.js';
 
 /** How long change ids are remembered for deduplicating retried pushes. */
 const RECEIPT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -455,13 +455,14 @@ export class SyncService<T extends string = SyncTable> {
     );
 
     // Webhook events raised by this push's applied changes, written with them.
-    const watch = events
-      ? await EventWatch.open(
-          tx,
-          actor.userId,
-          body.changes.filter((c) => c.op !== 'delete').map((c) => c.table),
-        )
-      : null;
+    const watch =
+      events && webhookEventsEnabled(this.db)
+        ? await EventWatch.open(
+            tx,
+            actor.userId,
+            body.changes.filter((c) => c.op !== 'delete').map((c) => c.table),
+          )
+        : null;
 
     const results: SyncResult<string>[] = [];
     for (const change of body.changes) {

@@ -11,10 +11,14 @@ import { DataService } from '../../src/services/data.js';
 import { FitnessCatalog } from '../../src/services/fitness-catalog.js';
 import { FitnessDataService } from '../../src/services/fitness-data.js';
 import {
+  BUILD_ATTEMPTS,
+  LEASE_MS,
+  MAX_TIMEOUT_MS,
   RETRY_DELAYS_MS,
   verifySignature,
   WebhookService,
   webhookKey,
+  type Sender,
   type WebhookOptions,
 } from '../../src/services/webhooks.js';
 import { fitSampleRow } from '../fixtures/fitness-rows.js';
@@ -34,20 +38,33 @@ interface Received {
   path: string;
   headers: http.IncomingHttpHeaders;
   body: string;
+  /** performance.now() when it arrived. */
+  at: number;
 }
 
-/** The receiver: records every request; `respond` picks the status per path (200 by default). */
+/**
+ * The receiver: records every request; `respond` picks the status per path
+ * (200 by default); `onReceive` runs before it answers.
+ */
 const received: Received[] = [];
 const respond = new Map<string, number | 'hang'>();
+const onReceive = new Map<string, () => Promise<unknown>>();
 const receiver = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on('data', (c: Buffer) => chunks.push(c));
   req.on('end', () => {
     const path = req.url ?? '/';
-    received.push({ path, headers: req.headers, body: Buffer.concat(chunks).toString('utf8') });
-    const status = respond.get(path) ?? 200;
-    if (status === 'hang') return; // Never answers.
-    res.writeHead(status).end('ok');
+    received.push({
+      path,
+      headers: req.headers,
+      body: Buffer.concat(chunks).toString('utf8'),
+      at: performance.now(),
+    });
+    void (onReceive.get(path)?.() ?? Promise.resolve()).then(() => {
+      const status = respond.get(path) ?? 200;
+      if (status === 'hang') return; // Never answers.
+      res.writeHead(status).end('ok');
+    });
   });
 });
 
@@ -77,9 +94,9 @@ afterAll(async () => {
 });
 
 /** A worker on a clock the test moves. */
-function worker(opts: Partial<WebhookOptions> = {}) {
+function worker(opts: Partial<WebhookOptions> = {}, data: FitnessDataService = fitness) {
   const clock = { now: new Date(Date.now() + 60_000) };
-  const service = new WebhookService(app.deps.db, fitness, {
+  const service = new WebhookService(app.deps.db, data, {
     key,
     allowPrivate: true,
     clock: () => clock.now,
@@ -131,6 +148,16 @@ async function restWorkout(a: Account, kg: number, date: string, over: Record<st
   expect(res.statusCode, res.body).toBe(201);
   return id;
 }
+
+/** A logger that keeps what it's given. */
+function capture() {
+  const lines: { level: string; msg: string; fields: Record<string, unknown> }[] = [];
+  const at = (level: string) => (fields: object, msg: string) =>
+    void lines.push({ level, msg, fields: fields as Record<string, unknown> });
+  return { lines, log: { info: at('info'), warn: at('warn'), error: at('error') } };
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function eventRows(userId: string) {
   const { rows } = await owner.query<{ type: string; subject_id: string }>(
@@ -748,6 +775,285 @@ describe('delivery-time address checks', () => {
     expect(at(h.path)).toEqual([]);
     const [d] = (await a.call('GET', `/v1/webhooks/${h.id}/deliveries`)).json<Record<string, unknown>[]>();
     expect(d).toMatchObject({ error: 'blocked_address' });
+  });
+});
+
+describe('finishing a workout again', () => {
+  const FIRST = '2026-10-30T07:35:12.250Z';
+  const SECOND = '2026-10-30T08:00:00.000Z';
+  const endedAt = (path: string) =>
+    payloads(path).flatMap((p) => (p.type === 'workout.finished' ? [p.data.workout.ended_at] : []));
+
+  it('a workout reopened and finished again before it is sent goes out once, as it ended up', async () => {
+    const a = await account();
+    const h = await hook(a, ['workout.finished']);
+    const w = worker();
+    w.clock.now = new Date(Date.now() + 1000); // Not settled yet.
+    const row = fitSampleRow('fit_workouts', { routine_id: null, ended_at: FIRST });
+    expect((await push(a, 'fitness', 'fit_workouts', row)).statusCode).toBe(200);
+    expect((await push(a, 'fitness', 'fit_workouts', { ...row, ended_at: null }, 'update')).statusCode).toBe(
+      200,
+    );
+    expect(
+      (await push(a, 'fitness', 'fit_workouts', { ...row, ended_at: SECOND }, 'update')).statusCode,
+    ).toBe(200);
+    // The second finish is covered by the first, still waiting.
+    expect(await eventRows(a.user.id)).toHaveLength(1);
+    await w.run();
+    expect(at(h.path)).toEqual([]);
+    w.advance(20_000);
+    await w.run();
+    expect(endedAt(h.path).map((t) => new Date(t!).getTime())).toEqual([new Date(SECOND).getTime()]);
+    w.advance(60_000);
+    await w.run();
+    expect(at(h.path)).toHaveLength(1);
+  });
+
+  it('a workout reopened before it was sent sends nothing, and fires when it is finished again', async () => {
+    const a = await account();
+    const h = await hook(a, ['workout.finished']);
+    const w = worker();
+    const row = fitSampleRow('fit_workouts', { routine_id: null, ended_at: FIRST });
+    await push(a, 'fitness', 'fit_workouts', row);
+    await push(a, 'fitness', 'fit_workouts', { ...row, ended_at: null }, 'update');
+    await w.run();
+    expect(at(h.path)).toEqual([]);
+    // Built to nothing, the event is dropped rather than kept as processed...
+    expect(await eventRows(a.user.id)).toEqual([]);
+    // ...so finishing it again is a new event.
+    await push(a, 'fitness', 'fit_workouts', { ...row, ended_at: SECOND }, 'update');
+    w.advance(60_000);
+    await w.run();
+    expect(endedAt(h.path)).toHaveLength(1);
+  });
+
+  it('fires once per finish: again after a reopen once sent, never for exact retries', async () => {
+    const a = await account();
+    const h = await hook(a, ['workout.finished']);
+    const w = worker();
+    const row = fitSampleRow('fit_workouts', { routine_id: null, ended_at: null });
+    await push(a, 'fitness', 'fit_workouts', row);
+    // The phone's finish, retried as is (same change id) and re-sent as a fresh change with the same values.
+    const finish = {
+      schema_version: FITNESS_SYNC.schema.max,
+      client_now: new Date().toISOString(),
+      changes: [
+        {
+          change_id: randomUUID(),
+          table: 'fit_workouts',
+          id: row.id,
+          op: 'update',
+          changed_at: new Date().toISOString(),
+          row: { ...row, ended_at: FIRST },
+        },
+      ],
+    };
+    for (let i = 0; i < 2; i++) {
+      expect((await a.call('POST', '/fitness/v1/sync/push', finish)).statusCode).toBe(200);
+    }
+    await push(a, 'fitness', 'fit_workouts', { ...row, ended_at: FIRST }, 'update');
+    await w.run();
+    expect(at(h.path)).toHaveLength(1);
+
+    // Reopened after it was sent, then finished again: a second delivery, with its own id.
+    await push(a, 'fitness', 'fit_workouts', { ...row, ended_at: null }, 'update');
+    await push(a, 'fitness', 'fit_workouts', { ...row, ended_at: SECOND }, 'update');
+    w.advance(60_000);
+    await w.run();
+    expect(endedAt(h.path).map((t) => new Date(t!).getTime())).toEqual([
+      new Date(FIRST).getTime(),
+      new Date(SECOND).getTime(),
+    ]);
+    expect(new Set(at(h.path).map((r) => r.headers['webhook-id'])).size).toBe(2);
+  });
+});
+
+describe('the worker', () => {
+  it('caps the timeout well under the lease', () => {
+    expect(LEASE_MS).toBeGreaterThanOrEqual(2 * MAX_TIMEOUT_MS);
+    expect(testConfig({ WEBHOOK_TIMEOUT_MS: String(MAX_TIMEOUT_MS) }).WEBHOOK_TIMEOUT_MS).toBe(
+      MAX_TIMEOUT_MS,
+    );
+    expect(() => testConfig({ WEBHOOK_TIMEOUT_MS: String(MAX_TIMEOUT_MS + 1) })).toThrow();
+  });
+
+  it('leases each delivery just before its attempt: overlapping runs never send one twice', async () => {
+    const a = await account();
+    const h = await hook(a, ['weight.logged']);
+    for (let day = 1; day <= 8; day++) {
+      await a.call('POST', '/macro/v1/weights', { date: `2026-12-0${day}`, weight_kg: 80 + day });
+    }
+    // The workers' clock runs fast: 300 ms of real time is a whole lease, and
+    // each delivery takes 60 ms, so a run's eight in a row outlast one lease.
+    const t0 = performance.now();
+    const base = Date.now() + 60_000;
+    const clock = () => new Date(base + ((performance.now() - t0) * LEASE_MS) / 300);
+    const sent: string[] = [];
+    const send: Sender = async (r) => {
+      if (r.url.endsWith(h.path)) {
+        sent.push(r.headers['webhook-id']!);
+        await sleep(60);
+      }
+      return { status: 200, error: null };
+    };
+    const make = () => new WebhookService(app.deps.db, fitness, { key, allowPrivate: true, clock, send });
+    const [x, y] = [make(), make()];
+    let done = false;
+    const first = x.runOnce().finally(() => (done = true));
+    while (!done) await y.runOnce();
+    await first;
+    await x.runOnce();
+    expect(sent).toHaveLength(8);
+    expect(new Set(sent).size).toBe(8);
+    const deliveries = (await a.call('GET', `/v1/webhooks/${h.id}/deliveries`)).json<{ status: string }[]>();
+    expect(deliveries.map((d) => d.status)).toEqual(Array(8).fill('succeeded'));
+  });
+
+  it('copes with a hook deleted while its delivery is out: /test is a 404, the worker carries on', async () => {
+    const a = await account();
+    const gone = await hook(a, ['weight.logged']);
+    onReceive.set(gone.path, () => owner.query('delete from app.webhooks where id = $1', [gone.id]));
+    const res = await a.call('POST', `/v1/webhooks/${gone.id}/test`);
+    expect(res.statusCode, res.body).toBe(404);
+    expect(res.json().error.code).toBe('not_found');
+
+    const doomed = await hook(a, ['weight.logged']);
+    const kept = await hook(a, ['weight.logged']);
+    respond.set(doomed.path, 503);
+    respond.set(kept.path, 503);
+    const { lines, log } = capture();
+    const w = worker({ log });
+    await a.call('POST', '/macro/v1/weights', { date: '2026-12-01', weight_kg: 80 });
+    await w.run();
+    // The retries: the doomed hook's first, deleted mid-request; the kept one's after it.
+    await owner.query(
+      `update app.webhook_deliveries set next_attempt_at = next_attempt_at + interval '1 second'
+       where webhook_id = $1`,
+      [kept.id],
+    );
+    respond.delete(doomed.path);
+    respond.delete(kept.path);
+    onReceive.set(doomed.path, () => owner.query('delete from app.webhooks where id = $1', [doomed.id]));
+    w.advance(60_000);
+    await w.run();
+    expect(at(doomed.path)).toHaveLength(2);
+    expect(at(kept.path)).toHaveLength(2);
+    const [d] = (await a.call('GET', `/v1/webhooks/${kept.id}/deliveries`)).json<Record<string, unknown>[]>();
+    expect(d).toMatchObject({ status: 'succeeded', attempts: 2 });
+    expect(lines.filter((l) => l.level === 'error')).toEqual([]);
+    expect(lines.some((l) => l.msg === 'webhook deleted during its delivery')).toBe(true);
+  });
+
+  it('gives up on an event whose build keeps failing, without holding up newer ones', async () => {
+    const a = await account();
+    const h = await hook(a, ['workout.finished']);
+    const bad = await restWorkout(a, 60, '2026-11-01');
+    const good = await restWorkout(a, 70, '2026-11-02');
+    const flaky = {
+      workout: (actor: { userId: string; deviceId: string | null }, id: string) =>
+        id === bad ? Promise.reject(new Error('boom')) : fitness.workout(actor, id),
+    } as unknown as FitnessDataService;
+    const { lines, log } = capture();
+    const w = worker({ log }, flaky);
+    const state = async () =>
+      (
+        await owner.query<{
+          id: string;
+          build_failures: number;
+          build_error: string | null;
+          processed_at: Date | null;
+        }>(
+          'select id, build_failures, build_error, processed_at from app.webhook_events where subject_id = $1',
+          [bad],
+        )
+      ).rows[0]!;
+
+    await w.run();
+    expect(payloads(h.path).map((p) => (p.type === 'workout.finished' ? p.data.workout.id : null))).toEqual([
+      good,
+    ]);
+    expect(await state()).toMatchObject({ build_failures: 1, build_error: 'boom', processed_at: null });
+    for (let i = 1; i < BUILD_ATTEMPTS + 2; i++) {
+      w.advance(5_000);
+      await w.run();
+    }
+    const ev = await state();
+    expect(ev).toMatchObject({ build_failures: BUILD_ATTEMPTS, build_error: 'boom' });
+    expect(ev.processed_at).not.toBeNull();
+    const about = lines.filter((l) => l.fields.event_id === ev.id);
+    expect(about.filter((l) => l.level === 'warn')).toHaveLength(BUILD_ATTEMPTS - 1);
+    expect(about.filter((l) => l.level === 'error').map((l) => l.msg)).toEqual([
+      'webhook event given up after repeated build failures',
+    ]);
+    expect(at(h.path)).toHaveLength(1);
+  });
+
+  it("serves the longest-waiting accounts first, and a black-holed receiver doesn't hold up others", async () => {
+    const slow = await account();
+    const black = await hook(slow, ['weight.logged']);
+    respond.set(black.path, 'hang');
+    for (const date of ['2026-12-01', '2026-12-02', '2026-12-03']) {
+      await slow.call('POST', '/macro/v1/weights', { date, weight_kg: 80 });
+    }
+    const fast = await account();
+    const ok = await hook(fast, ['weight.logged']);
+    await fast.call('POST', '/macro/v1/weights', { date: '2026-12-01', weight_kg: 80 });
+
+    const w = worker({ timeoutMs: 1000 });
+    const due = await owner.query<{ user_id: string }>(
+      `select app.webhook_due_users($1::timestamptz, $1::timestamptz, 1000) as user_id`,
+      [w.clock.now.toISOString()],
+    );
+    const order = due.rows.map((r) => r.user_id);
+    expect(order.indexOf(slow.user.id)).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf(slow.user.id)).toBeLessThan(order.indexOf(fast.user.id));
+
+    const start = performance.now();
+    await w.run();
+    const took = performance.now() - start;
+    expect(at(ok.path)).toHaveLength(1);
+    expect(at(ok.path)[0]!.at - start).toBeLessThan(1000);
+    // The black hole got one attempt this run (its time budget), not three.
+    expect(at(black.path)).toHaveLength(1);
+    expect(took).toBeLessThan(2500);
+    await slow.call('DELETE', `/v1/webhooks/${black.id}`);
+  });
+
+  it('with WEBHOOKS_ENABLED=false records no events, and drops ones not yet built', async () => {
+    const a = await account();
+    const h = await hook(a, ['weight.logged', 'workout.finished']);
+    const off = await testApp({ WEBHOOKS_ENABLED: 'false' });
+    const headers = bearer((await session(off, a.user)).access_token);
+    const weighIn = await off.inject({
+      method: 'POST',
+      url: '/macro/v1/weights',
+      headers,
+      payload: { date: '2026-12-01', weight_kg: 80 },
+    });
+    expect(weighIn.statusCode, weighIn.body).toBe(201);
+    const workout = await off.inject({
+      method: 'POST',
+      url: '/fitness/v1/workouts',
+      headers,
+      payload: {
+        id: randomUUID(),
+        title: 'Off',
+        started_at: '2026-12-01T17:00:00Z',
+        ended_at: '2026-12-01T18:00:00Z',
+        local_date: '2026-12-01',
+        exercises: [{ exercise_id: BENCH, sets: [{ type: 'normal', weight_kg: 60, reps: 5 }] }],
+      },
+    });
+    expect(workout.statusCode, workout.body).toBe(201);
+    expect(await eventRows(a.user.id)).toEqual([]);
+
+    // One recorded while webhooks were on, not yet built: the off server's pruning drops it.
+    await a.call('POST', '/macro/v1/weights', { date: '2026-12-02', weight_kg: 81 });
+    expect(await eventRows(a.user.id)).toHaveLength(1);
+    expect(await off.deps.webhooks.prune({ dropPending: true })).toBeGreaterThanOrEqual(1);
+    expect(await eventRows(a.user.id)).toEqual([]);
+    await worker().run();
+    expect(at(h.path)).toEqual([]);
   });
 });
 

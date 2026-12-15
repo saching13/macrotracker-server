@@ -100,8 +100,11 @@ const configSchema = z.object({
    * makes stored secrets unreadable (rotate them).
    */
   WEBHOOK_SECRET_KEY: z.string().min(32).optional(),
-  /** How long a delivery waits for the receiver's response. */
-  WEBHOOK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
+  /**
+   * How long a delivery waits for the receiver's response. At most 30 s,
+   * well under the worker's lease on a delivery (services/webhooks.ts).
+   */
+  WEBHOOK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30_000).default(10_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
   /**
    * Who can create an account. `invite` (default): only admins, by invite
