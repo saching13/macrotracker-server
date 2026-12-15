@@ -1,8 +1,111 @@
 {
-  "about": "Progression engine cases (packages/shared/src/fitness/progression.ts). Sets are short: t type (normal when left out), w weight_kg, r reps, d duration_s, tw target_weight_kg, tr target_reps. Plan sets: t, min reps_min, max reps_max, w weight_kg, d duration_s. Sessions are oldest first, one day apart; `live` adds a newer unfinished workout, which must not count.",
+  "about": "Progression engine cases (packages/shared/src/fitness/progression.ts). Sets are short: t type (normal when left out), w weight_kg, r reps, d duration_s, tw target_weight_kg, tr target_reps. Plan sets: t, min reps_min, max reps_max, w weight_kg, d duration_s. Sessions are oldest first, one day apart; `live` adds a newer unfinished workout, which must not count. Cases with a gym (prefs `*gym*`, F7) give the exercise's `equipment`; targets that move round to what the gym can load (plates.ts). Cases without a gym are unchanged by F7.",
   "prefs": {
     "kg": { "unit": "kg", "step": { "step": 2.5, "stepUnit": "kg" } },
-    "lb": { "unit": "lb", "step": { "step": 5, "stepUnit": "lb" } }
+    "lb": { "unit": "lb", "step": { "step": 5, "stepUnit": "lb" } },
+    "kg_gym_no_small_plates": {
+      "unit": "kg",
+      "step": { "step": 2.5, "stepUnit": "kg" },
+      "gym": {
+        "unit": "kg",
+        "bars": [{ "name": "Olympic bar", "weight": 20, "exercise_ids": [] }],
+        "plates": [
+          { "weight": 25, "unit": "kg", "count": 8 },
+          { "weight": 20, "unit": "kg", "count": 4 },
+          { "weight": 15, "unit": "kg", "count": 2 },
+          { "weight": 10, "unit": "kg", "count": 4 },
+          { "weight": 5, "unit": "kg", "count": 4 }
+        ],
+        "dumbbells": [
+          { "min": 2, "max": 10, "step": 2 },
+          { "min": 12.5, "max": 30, "step": 2.5 }
+        ],
+        "kettlebells": [],
+        "machines": []
+      }
+    },
+    "kg_gym_full": {
+      "unit": "kg",
+      "step": { "step": 2.5, "stepUnit": "kg" },
+      "gym": {
+        "unit": "kg",
+        "bars": [{ "name": "Olympic bar", "weight": 20, "exercise_ids": [] }],
+        "plates": [
+          { "weight": 25, "unit": "kg", "count": 8 },
+          { "weight": 20, "unit": "kg", "count": 4 },
+          { "weight": 15, "unit": "kg", "count": 2 },
+          { "weight": 10, "unit": "kg", "count": 4 },
+          { "weight": 5, "unit": "kg", "count": 4 },
+          { "weight": 2.5, "unit": "kg", "count": 4 },
+          { "weight": 1.25, "unit": "kg", "count": 4 }
+        ],
+        "dumbbells": [
+          { "min": 2, "max": 10, "step": 2 },
+          { "min": 12.5, "max": 30, "step": 2.5 }
+        ],
+        "kettlebells": [],
+        "machines": []
+      }
+    },
+    "lb_gym": {
+      "unit": "lb",
+      "step": { "step": 5, "stepUnit": "lb" },
+      "gym": {
+        "unit": "lb",
+        "bars": [{ "name": "Bar", "weight": 45, "exercise_ids": [] }],
+        "plates": [
+          { "weight": 45, "unit": "lb", "count": 10 },
+          { "weight": 35, "unit": "lb", "count": 2 },
+          { "weight": 25, "unit": "lb", "count": 4 },
+          { "weight": 10, "unit": "lb", "count": 4 },
+          { "weight": 5, "unit": "lb", "count": 4 },
+          { "weight": 2.5, "unit": "lb", "count": 2 }
+        ],
+        "dumbbells": [],
+        "kettlebells": [],
+        "machines": []
+      }
+    },
+    "kg_user_lb_gym": {
+      "unit": "kg",
+      "step": { "step": 2.5, "stepUnit": "kg" },
+      "gym": {
+        "unit": "lb",
+        "bars": [{ "name": "Bar", "weight": 45, "exercise_ids": [] }],
+        "plates": [
+          { "weight": 45, "unit": "lb", "count": 10 },
+          { "weight": 35, "unit": "lb", "count": 2 },
+          { "weight": 25, "unit": "lb", "count": 4 },
+          { "weight": 10, "unit": "lb", "count": 4 },
+          { "weight": 5, "unit": "lb", "count": 4 },
+          { "weight": 2.5, "unit": "lb", "count": 2 }
+        ],
+        "dumbbells": [],
+        "kettlebells": [],
+        "machines": []
+      }
+    },
+    "kg_machine_gym": {
+      "unit": "kg",
+      "step": { "step": 2.5, "stepUnit": "kg" },
+      "gym": {
+        "unit": "kg",
+        "bars": [],
+        "plates": [],
+        "dumbbells": [],
+        "kettlebells": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Cable stack",
+            "stack": [],
+            "range": { "min": 5, "max": 95, "step": 7.5 },
+            "add_ons": [2.5],
+            "exercise_ids": ["x"]
+          }
+        ]
+      }
+    }
   },
   "rules": {
     "linear": {
@@ -524,6 +627,142 @@
       "rule": "linear",
       "plan": "8x3",
       "sessions": [[{ "r": 8 }, { "r": 8 }, { "r": 8 }]]
+    },
+    {
+      "name": "gym: all plates, +2.5 kg loads exactly (no note)",
+      "rule": "linear",
+      "prefs": "kg_gym_full",
+      "equipment": "barbell",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "gym without small plates: +2.5 kg can't load, the next loadable is 110 kg",
+      "rule": "linear",
+      "prefs": "kg_gym_no_small_plates",
+      "equipment": "barbell",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "gym without small plates: deload to the closest loadable",
+      "rule": "linear",
+      "prefs": "kg_gym_no_small_plates",
+      "equipment": "barbell",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 120, "r": 4, "tr": 5 },
+          { "w": 120, "r": 4, "tr": 5 },
+          { "w": 120, "r": 4, "tr": 5 }
+        ],
+        [
+          { "w": 120, "r": 4, "tr": 5 },
+          { "w": 120, "r": 4, "tr": 5 },
+          { "w": 120, "r": 4, "tr": 5 }
+        ],
+        [
+          { "w": 120, "r": 4, "tr": 5 },
+          { "w": 120, "r": 4, "tr": 5 },
+          { "w": 120, "r": 4, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "lb gym, lb user: +5 lb from 225 lb loads exactly",
+      "rule": "linear_5lb",
+      "prefs": "lb_gym",
+      "equipment": "barbell",
+      "plan": "8x3",
+      "sessions": [
+        [
+          { "w": 102.05840462301894, "r": 8 },
+          { "w": 102.05840462301894, "r": 8 },
+          { "w": 102.05840462301894, "r": 8 }
+        ]
+      ]
+    },
+    {
+      "name": "lb gym, kg user: +2.5 kg rounds to the closest lb load",
+      "rule": "linear",
+      "prefs": "kg_user_lb_gym",
+      "equipment": "barbell",
+      "plan": "5x3",
+      "sessions": [
+        [
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 },
+          { "w": 100, "r": 5, "tr": 5 }
+        ]
+      ]
+    },
+    {
+      "name": "gym dumbbells: the heaviest pair can't go up",
+      "rule": "double",
+      "prefs": "kg_gym_full",
+      "equipment": "dumbbell",
+      "plan": "8to12x3",
+      "sessions": [
+        [
+          { "w": 30, "r": 12 },
+          { "w": 30, "r": 12 },
+          { "w": 30, "r": 12 }
+        ]
+      ]
+    },
+    {
+      "name": "gym dumbbells: +2.5 kg from 10 kg is the 12.5 kg pair",
+      "rule": "linear",
+      "prefs": "kg_gym_full",
+      "equipment": "dumbbell",
+      "plan": "8x3",
+      "sessions": [
+        [
+          { "w": 10, "r": 8 },
+          { "w": 10, "r": 8 },
+          { "w": 10, "r": 8 }
+        ]
+      ]
+    },
+    {
+      "name": "gym machine listing the exercise: pin plus add-on",
+      "rule": "linear",
+      "prefs": "kg_machine_gym",
+      "equipment": "machine",
+      "plan": "8x3",
+      "sessions": [
+        [
+          { "w": 42.5, "r": 8 },
+          { "w": 42.5, "r": 8 },
+          { "w": 42.5, "r": 8 }
+        ]
+      ]
+    },
+    {
+      "name": "gym without plate math for bands: the rounding step",
+      "rule": "linear",
+      "prefs": "kg_gym_no_small_plates",
+      "equipment": "resistance_band",
+      "plan": "8x3",
+      "sessions": [
+        [
+          { "w": 10, "r": 8 },
+          { "w": 10, "r": 8 },
+          { "w": 10, "r": 8 }
+        ]
+      ]
     }
   ]
 }

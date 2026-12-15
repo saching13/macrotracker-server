@@ -748,5 +748,209 @@
       "duration_s": null,
       "reason": "hit 3×8 last time"
     }
+  ],
+  "gym: all plates, +2.5 kg loads exactly (no note)": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    },
+    {
+      "weight_kg": 102.5,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×5 last time"
+    }
+  ],
+  "gym without small plates: +2.5 kg can't load, the next loadable is 110 kg": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 110,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+10 kg: hit 3×5 last time; rounded to 110 kg (next loadable)"
+    },
+    {
+      "weight_kg": 110,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+10 kg: hit 3×5 last time; rounded to 110 kg (next loadable)"
+    },
+    {
+      "weight_kg": 110,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+10 kg: hit 3×5 last time; rounded to 110 kg (next loadable)"
+    }
+  ],
+  "gym without small plates: deload to the closest loadable": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 110,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×; rounded to 110 kg (closest loadable)"
+    },
+    {
+      "weight_kg": 110,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×; rounded to 110 kg (closest loadable)"
+    },
+    {
+      "weight_kg": 110,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×; rounded to 110 kg (closest loadable)"
+    }
+  ],
+  "lb gym, lb user: +5 lb from 225 lb loads exactly": [
+    {
+      "weight_kg": 104.32636917019714,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+5 lb: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 104.32636917019714,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+5 lb: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 104.32636917019714,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+5 lb: hit 3×8 last time"
+    }
+  ],
+  "lb gym, kg user: +2.5 kg rounds to the closest lb load": [
+    {
+      "weight_kg": 20,
+      "reps": 10,
+      "duration_s": null,
+      "reason": "Routine target"
+    },
+    {
+      "weight_kg": 102.05840462301894,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.27 kg: hit 3×5 last time; rounded to 102.06 kg (closest loadable)"
+    },
+    {
+      "weight_kg": 102.05840462301894,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.27 kg: hit 3×5 last time; rounded to 102.06 kg (closest loadable)"
+    },
+    {
+      "weight_kg": 102.05840462301894,
+      "reps": 5,
+      "duration_s": null,
+      "reason": "+2.27 kg: hit 3×5 last time; rounded to 102.06 kg (closest loadable)"
+    }
+  ],
+  "gym dumbbells: the heaviest pair can't go up": [
+    {
+      "weight_kg": 30,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "hit 3×12 last time; 12 reps again; rounded to 30 kg (heaviest loadable)"
+    },
+    {
+      "weight_kg": 30,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "hit 3×12 last time; 12 reps again; rounded to 30 kg (heaviest loadable)"
+    },
+    {
+      "weight_kg": 30,
+      "reps": 12,
+      "duration_s": null,
+      "reason": "hit 3×12 last time; 12 reps again; rounded to 30 kg (heaviest loadable)"
+    }
+  ],
+  "gym dumbbells: +2.5 kg from 10 kg is the 12.5 kg pair": [
+    {
+      "weight_kg": 12.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 12.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 12.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    }
+  ],
+  "gym machine listing the exercise: pin plus add-on": [
+    {
+      "weight_kg": 45,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 45,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 45,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    }
+  ],
+  "gym without plate math for bands: the rounding step": [
+    {
+      "weight_kg": 12.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 12.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    },
+    {
+      "weight_kg": 12.5,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "+2.5 kg: hit 3×8 last time"
+    }
   ]
 }

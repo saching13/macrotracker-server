@@ -41,7 +41,7 @@ import { defineSyncDomain } from './domain.js';
  */
 
 /** The mobile app's local schema versions whose rows this server understands. */
-export const FITNESS_SYNC_SCHEMA = { min: 1, max: 1 } as const;
+export const FITNESS_SYNC_SCHEMA = { min: 1, max: 2 } as const;
 
 /** A fitness row id: client-made (UUIDs), or a catalog id for catalog exercises. */
 export const fitnessRowId = z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/, 'not a valid row id');
@@ -160,6 +160,8 @@ const fitWorkouts = z.object({
   ended_at: stamp.nullable(),
   /** The user's local day when it started: every day/week/month bucket uses this. */
   local_date: localDate,
+  /** The gym it was done at (fit_gyms), when known. Added in schema 2. */
+  gym_id: id.nullable().optional(),
 });
 
 const fitWorkoutExercises = z.object({
@@ -267,6 +269,69 @@ const fitSettings = z.object({
   goal_weight_min_kg: qty.max(1000).nullable(),
   goal_weight_max_kg: qty.max(1000).nullable(),
   default_rest_seconds: restSeconds.nullable(),
+  /** The gym targets are rounded for (fit_gyms); null: the rounding step. Added in schema 2. */
+  active_gym_id: id.nullable().optional(),
+});
+
+/*
+ * Gyms (F7): what each gym can load, for plate math (`fitness/plates.ts`).
+ * Equipment weights are in the gym's `unit` (plates carry their own, since a
+ * lb gym may have kg change plates), not converted to kg: plate math works in
+ * the gym's unit, and a 45 lb plate must stay exactly 45.
+ */
+const gymWeight = z.number().positive().max(1000);
+/** A run of weights: `min`, `min + step`, … up to `max`. One weight is `min = max`. */
+export const gymRange = z
+  .object({ min: gymWeight, max: gymWeight, step: z.number().positive().max(100) })
+  .refine((r) => r.min <= r.max, 'min is more than max')
+  .refine((r) => (r.max - r.min) / r.step <= 500, 'more than 500 weights in a range');
+export type GymRange = z.infer<typeof gymRange>;
+
+export const gymBar = z.object({
+  name: z.string().min(1).max(100),
+  /** The empty bar (or sled, or carriage), in the gym's unit; 0 for none. */
+  weight: z.number().min(0).max(1000),
+  /** Exercises loaded on this bar (a trap bar, an EZ bar, a leg press sled); others use the first bar. */
+  exercise_ids: ids(100),
+});
+export type GymBar = z.infer<typeof gymBar>;
+
+export const gymPlate = z.object({
+  weight: z.number().positive().max(100),
+  unit: z.enum(WEIGHT_UNITS),
+  /** Plates of this weight in the gym; they load in pairs, so an odd one out is never used. */
+  count: z.number().int().min(1).max(200),
+});
+export type GymPlate = z.infer<typeof gymPlate>;
+
+export const gymMachine = z.object({
+  /** Stable within the gym (client-made). */
+  id,
+  name: z.string().min(1).max(100),
+  /** The stack's pin weights, when they're irregular. */
+  stack: z.array(gymWeight).max(200),
+  /** A regular stack: `min`, `min + step`, … `max`. */
+  range: gymRange.nullable(),
+  /** Small weights that add to any pin (each used at most once), e.g. a 2.5 lb magnet. */
+  add_ons: z.array(gymWeight).max(10),
+  /** Exercises done on this machine. */
+  exercise_ids: ids(100),
+});
+export type GymMachine = z.infer<typeof gymMachine>;
+
+const fitGyms = z.object({
+  id,
+  name: title,
+  /** The unit the gym's equipment is labeled in. */
+  unit: z.enum(WEIGHT_UNITS),
+  /** Barbells; the first is the default bar. */
+  bars: z.array(gymBar).max(20),
+  plates: z.array(gymPlate).max(30),
+  /** Dumbbells, as runs (5–50 by 2.5) or single weights (`min = max`). Per dumbbell, as entered. */
+  dumbbells: z.array(gymRange).max(30),
+  kettlebells: z.array(gymWeight).max(50),
+  machines: z.array(gymMachine).max(100),
+  notes,
 });
 
 export const fitnessRowSchemas = {
@@ -283,6 +348,7 @@ export const fitnessRowSchemas = {
   fit_schedule: fitSchedule,
   fit_schedule_moves: fitScheduleMoves,
   fit_settings: fitSettings,
+  fit_gyms: fitGyms,
 } as const;
 
 export type FitnessTable = keyof typeof fitnessRowSchemas;

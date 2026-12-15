@@ -62,6 +62,7 @@ export function fitSampleRow(
       started_at: '2026-10-30T06:30:00.000Z',
       ended_at: '2026-10-30T07:35:12.250Z',
       local_date: '2026-10-29',
+      gym_id: randomUUID(),
     },
     fit_workout_exercises: {
       id,
@@ -144,6 +145,37 @@ export function fitSampleRow(
       goal_weight_min_kg: 75,
       goal_weight_max_kg: 80,
       default_rest_seconds: 90,
+      active_gym_id: randomUUID(),
+    },
+    fit_gyms: {
+      id,
+      name: 'Garage',
+      unit: 'lb',
+      bars: [
+        { name: 'Olympic bar', weight: 45, exercise_ids: [] },
+        { name: 'Trap bar', weight: 55, exercise_ids: [randomUUID()] },
+      ],
+      plates: [
+        { weight: 45, unit: 'lb', count: 6 },
+        { weight: 2.5, unit: 'lb', count: 2 },
+        { weight: 1.25, unit: 'kg', count: 2 },
+      ],
+      dumbbells: [
+        { min: 5, max: 50, step: 5 },
+        { min: 62.5, max: 62.5, step: 1 },
+      ],
+      kettlebells: [35, 53],
+      machines: [
+        {
+          id: randomUUID(),
+          name: 'Cable',
+          stack: [],
+          range: { min: 10, max: 200, step: 10 },
+          add_ons: [2.5, 5],
+          exercise_ids: [randomUUID()],
+        },
+      ],
+      notes: 'Bumpers only',
     },
   };
   return { ...rows[table], ...overrides };

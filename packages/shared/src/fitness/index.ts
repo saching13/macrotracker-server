@@ -15,3 +15,5 @@ export * from './progression.js';
 export * from './schedule.js';
 export * from './plan-api.js';
 export * from './photo.js';
+export * from './plates.js';
+export * from './gym-api.js';

@@ -1,20 +1,27 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { displayToKg } from '../src/units.js';
 import {
+  formatLoad,
   nextSession,
+  plateLoad,
   progressionTargets,
+  type Equipment,
+  type Gym,
+  type LoadPolicy,
   type PlannedSet,
   type ProgressionPrefs,
   type ProgressionWorkout,
   type ScheduleInput,
   type SetType,
+  type WeightUnit,
 } from '../src/fitness/index.js';
 import type { Progression } from '../src/sync/fitness-rows.js';
 
 /**
- * Golden outputs of the progression engine (progression.ts) and the schedule
- * (schedule.ts) for hand-made cases (fixtures/fitness/{progression,schedule}/
- * input.json). They pin the behavior the server, web and mobile apps share.
+ * Golden outputs of the progression engine (progression.ts), the schedule
+ * (schedule.ts) and plate math (plates.ts) for hand-made cases
+ * (fixtures/fitness/{progression,schedule,plates}/input.json). They pin the behavior the server, web and mobile apps share.
  * After a deliberate change, regenerate with `make golden-fitness` and review
  * the diff of each expected.json in the same commit.
  */
@@ -45,6 +52,7 @@ const progression = load<{
     name: string;
     rule: string | null;
     prefs?: string;
+    equipment?: Equipment;
     plan: string;
     live?: boolean;
     sessions: ShortSet[][];
@@ -118,6 +126,7 @@ const progressionActual = Object.fromEntries(
       routineSets: plan(progression.plans[c.plan]!),
       history: workouts(c.sessions, c.live ?? false),
       prefs: progression.prefs[c.prefs ?? 'kg']!,
+      equipment: c.equipment ?? null,
     }),
   ]),
 );
@@ -144,6 +153,35 @@ const scheduleActual = Object.fromEntries(
   ]),
 );
 
+const plates = load<{
+  gyms: Record<string, Gym>;
+  cases: {
+    name: string;
+    gym: string;
+    weight: number;
+    unit: WeightUnit;
+    equipment: Equipment;
+    exercise_id?: string;
+    policy?: LoadPolicy;
+  }[];
+}>('plates/input.json');
+
+const platesActual = Object.fromEntries(
+  plates.cases.map((c) => {
+    const load = plateLoad(plates.gyms[c.gym]!, {
+      weight_kg: displayToKg(c.weight, c.unit),
+      equipment: c.equipment,
+      exercise_id: c.exercise_id ?? null,
+      ...(c.policy ? { policy: c.policy } : {}),
+    });
+    // weight_kg rounded so a units.ts float change doesn't churn every case.
+    return [
+      c.name,
+      load && { ...load, weight_kg: Number(load.weight_kg.toFixed(6)), text: formatLoad(load) },
+    ];
+  }),
+);
+
 function golden(path: string, actual: unknown) {
   const url = new URL(path, fixtures);
   const plain = JSON.parse(JSON.stringify(actual)) as unknown;
@@ -157,5 +195,8 @@ describe('fitness planning golden outputs', () => {
   });
   it('schedule matches fixtures/fitness/schedule/expected.json', () => {
     golden('schedule/expected.json', scheduleActual);
+  });
+  it('plate math matches fixtures/fitness/plates/expected.json', () => {
+    golden('plates/expected.json', platesActual);
   });
 });
