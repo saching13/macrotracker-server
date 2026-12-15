@@ -276,7 +276,7 @@ export function httpSender(opts: { allowPrivate: boolean; timeoutMs: number }): 
 
 // ── The service ──
 
-/** Seconds between attempts: 8 in all, the last about 24 hours after the first. */
+/** The waits before each retry: 8 attempts in all, the last about 24 hours after the first. */
 export const RETRY_DELAYS_MS = [30, 120, 600, 3600, 3 * 3600, 8 * 3600, 12 * 3600].map((sec) => sec * 1000);
 /** Deliveries in a row that fail for good before a hook is turned off. */
 export const DISABLE_AFTER = 3;
