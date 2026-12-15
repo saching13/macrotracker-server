@@ -59,6 +59,7 @@ export default function TabsLayout() {
           name={t.name}
           options={{
             title: t.title,
+            tabBarButtonTestID: `tab-${t.name}`,
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? t.icon : (`${t.icon}-outline` as Icon)}

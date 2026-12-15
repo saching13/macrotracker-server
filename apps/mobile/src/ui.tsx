@@ -65,10 +65,10 @@ export function Card({ children }: { children: ReactNode }) {
   );
 }
 
-export function Row({ label, detail }: { label: string; detail?: string }) {
+export function Row({ label, detail, testID }: { label: string; detail?: string; testID?: string }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.row}>
+    <View style={styles.row} testID={testID}>
       <Text style={[typography.body, { color: colors.label, flex: 1 }]} numberOfLines={1}>
         {label}
       </Text>
@@ -95,11 +95,14 @@ export function Button({
   onPress,
   disabled,
   tone = 'filled',
+  testID,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
   tone?: 'filled' | 'tonal' | 'danger';
+  /** For the Maestro flows (apps/mobile/.maestro). */
+  testID?: string;
 }) {
   const { colors } = useTheme();
   const bg = tone === 'filled' ? colors.label : tone === 'tonal' ? colors.fill : 'transparent';
@@ -111,6 +114,7 @@ export function Button({
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
+      testID={testID}
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },

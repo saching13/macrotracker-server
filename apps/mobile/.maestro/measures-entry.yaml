@@ -1,0 +1,19 @@
+# Progress → Measures → Add measurement: today's body fat.
+appId: com.macrotracker.fitness
+name: measures-entry
+---
+- launchApp
+- tapOn:
+    id: tab-progress
+- tapOn: Measures.*
+- tapOn: Add measurement
+- tapOn:
+    id: measure-bf_percent
+- inputText: '18.5'
+- hideKeyboard
+- scrollUntilVisible:
+    element: Save
+- tapOn: Save
+- extendedWaitUntil:
+    visible: Latest Body fat.*
+    timeout: 10000

@@ -268,7 +268,7 @@ function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
 
         <View style={{ gap: space.m, marginTop: space.s }}>
           <Button title="Add exercise" tone="tonal" onPress={() => setPicker({ mode: 'add' })} />
-          <Button title="Finish workout" onPress={() => setFinishing(true)} />
+          <Button title="Finish workout" testID="finish-workout" onPress={() => setFinishing(true)} />
           <Button title="Discard workout" tone="danger" onPress={() => setConfirmDiscard(true)} />
         </View>
       </ScrollView>
@@ -409,6 +409,7 @@ function FinishSheet({
           <Button title="Keep going" tone="tonal" onPress={onClose} />
           <Button
             title="Save workout"
+            testID="save-workout"
             disabled={busy}
             onPress={() => {
               setBusy(true);

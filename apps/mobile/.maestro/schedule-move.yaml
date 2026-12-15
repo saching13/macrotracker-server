@@ -1,0 +1,22 @@
+# Today's session (a one-day rotation of Maestro Push) moves to tomorrow and
+# back. Runs before any workout, so today's session is still due.
+appId: com.macrotracker.fitness
+name: schedule-move
+---
+- launchApp
+- tapOn:
+    id: tab-index
+- extendedWaitUntil:
+    visible: TODAY.S SESSION
+    timeout: 15000
+- tapOn: Move
+- tapOn: Tomorrow
+- extendedWaitUntil:
+    visible: REST DAY
+    timeout: 10000
+- assertVisible: Moved from today
+- tapOn: Move next session
+- tapOn: Put back where planned \(today\)
+- extendedWaitUntil:
+    visible: TODAY.S SESSION
+    timeout: 10000

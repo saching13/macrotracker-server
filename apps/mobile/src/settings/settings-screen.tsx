@@ -27,12 +27,14 @@ import {
   warmupPresetOf,
   weightUnitPatch,
 } from './settings';
+import { SettingsMore } from './more-sections';
 
 /**
  * Fitness settings: units, the rounding step targets use, the default rest
  * and warm-up, the body-weight goal and which areas of the app are on. Each
  * change writes the account's `fit_settings` row at once (it syncs to the
- * web and other phones).
+ * web and other phones). Then the account, sync, import and export, and
+ * About (`SettingsMore`).
  */
 export function SettingsScreen() {
   const { live, snap } = useLiveWorkout();
@@ -222,9 +224,8 @@ function Settings({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
           </View>
         ))}
       </Card>
-      <Text style={[typography.footnote, styles.hint, { color: colors.secondaryLabel }]}>
-        Importing from Hevy, Strong or FitNotes, and exporting, are on the web app for now.
-      </Text>
+
+      <SettingsMore />
 
       <ActionSheet
         visible={menu !== null}

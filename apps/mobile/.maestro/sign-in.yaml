@@ -1,0 +1,30 @@
+# Seeds the account, then signs in from a clean install with the server URL
+# as typed (plain HTTP on a tailnet works) and waits for the first sync.
+appId: com.macrotracker.fitness
+name: sign-in
+tags:
+  - smoke
+---
+- runScript: common/seed.js
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- tapOn:
+    id: sign-in-server
+- inputText: ${MT_SERVER}
+- tapOn:
+    id: sign-in-email
+- inputText: ${MT_EMAIL}
+- tapOn:
+    id: sign-in-password
+- inputText: ${MT_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: sign-in-submit
+- extendedWaitUntil:
+    visible: Today
+    timeout: 30000
+# The routine arrives with the first sync.
+- extendedWaitUntil:
+    visible: Maestro Push
+    timeout: 60000

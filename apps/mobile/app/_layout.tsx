@@ -24,6 +24,7 @@ const PUSHED = [
   'report',
   'schedule',
   'settings',
+  'licenses',
   'measures/index',
   'measures/edit',
   'photos/add',

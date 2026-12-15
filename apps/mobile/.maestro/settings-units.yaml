@@ -1,0 +1,29 @@
+# Profile → Settings: weight in lb (the rounding step follows), then back to
+# kg; About shows the version and Licenses opens.
+appId: com.macrotracker.fitness
+name: settings-units
+tags:
+  - smoke
+---
+- launchApp
+- tapOn:
+    id: tab-profile
+- tapOn: Settings.*
+- tapOn: 'Weight: lb'
+- assertVisible:
+    text: 'Weight: lb'
+    selected: true
+- assertVisible: 'Rounding step: .* lb'
+- tapOn: 'Weight: kg'
+- assertVisible:
+    text: 'Weight: kg'
+    selected: true
+- scrollUntilVisible:
+    element:
+      id: settings-licenses
+- assertVisible:
+    id: settings-version
+- tapOn:
+    id: settings-licenses
+- assertVisible: Figtree
+- back

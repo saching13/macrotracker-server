@@ -195,14 +195,20 @@ These start once server phases F-1, F1 and F2 exist.
 - **M4:** exercises and statistics (charts, the body graph with Volume / Frequency / Recovery, reports), all computed locally.
 - **M5:** measures and progress photos (camera, EXIF stripped, background upload, before/after slider).
 - **M6:** settings, units, modules, import status and export; release builds (`make mobile-apk` in Docker, `make mobile-ios` on the Mac) and install docs; the Maestro end-to-end suite.
+  - Settings ends with the account (server, email, sign out), sync (links to Profile › Sync), import and export, and About (version, build number, commit, Licenses: the app, Figtree's OFL with its text, free-exercise-db, and the libraries, with a test that every dependency is listed). There's no list of import jobs on the server (`GET import/{job}` reads one), so Import and Export open the web app's `/fitness/import` page on the signed-in server instead of running on the phone.
+  - Release builds: the build number (`versionCode` / `buildNumber`) is `HEAD`'s commit count, passed by the Makefile as `MT_BUILD_NUMBER` with the commit as `MT_GIT_COMMIT`; Expo's template defaults (Hermes, R8 with its keep rules); plain HTTP still allowed; `prebuild --clean` for releases. `make mobile-apk-preview` is the same release build signed with the public debug key, for testing and Maestro. Original placeholder icon and adaptive icon (`scripts/gen-icons.py`); no splash image, so no `expo-splash-screen`.
+  - Install, update and troubleshooting: `docs/mobile-install.md`.
+  - Maestro: `apps/mobile/.maestro/` (sign-in with an API seed, schedule move, start a routine → log sets → finish, airplane mode with a kill and relaunch, editing a past workout, a measurement, units in Settings; photo add is tagged `pending` until checked on a device). `make mobile-e2e` runs them on the host against a connected device; they can't run in CI.
+  - Exit criteria: the checks pass in Docker (lint, typecheck, unit tests, `mobile-export`), a release APK builds in Docker, and the Maestro flows pass on an Android emulator or phone and, without the airplane-mode flow, on an iOS simulator.
 
 ## Verification
 
 - Unit tests (Jest) for the sync engine, the session store and unit display, plus the shared logic's golden fixtures, which already run on the server.
-- Maestro flows on a simulator:
-  - Start a routine, log sets offline, kill the app, reopen it, finish, then go online and see the workout on the web.
-  - A lbs user sees +5 lb targets.
-  - A photo uploads with no GPS data.
+- Maestro flows (`apps/mobile/.maestro`, `make mobile-e2e`; see `docs/mobile-install.md`) on an emulator, simulator or phone:
+  - Start a routine, log sets offline, kill the app, reopen it, finish, then go online and sync (`offline-kill-relaunch`; seeing the workout on the web is by hand).
+  - Switching to lb switches the rounding step to lb (`settings-units`); the +5 lb targets themselves are unit-tested (`__tests__/plan`).
+  - A photo uploads (`photo-add`, `pending` until checked on a device); that it carries no GPS data is unit-tested with the photo pipeline.
+  - Also: sign-in from a clean install, moving a scheduled session, editing a past workout, and a measurement.
 - By hand on a real phone over the tailnet: plain HTTP sign-in, a rest-timer notification with the screen locked, and keep-awake.
 
 ## Sync contract

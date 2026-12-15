@@ -22,6 +22,20 @@ const httpHosts = ['ts.net', ...(process.env.MT_HTTP_HOSTS ?? '').split(',')]
   .map((h) => h.trim())
   .filter(Boolean);
 
+/*
+ * Release numbering. `version` is the user-facing version (bump it for a
+ * release). The build number (Android `versionCode`, iOS `buildNumber`) must
+ * only go up between installs of the same app: `make mobile-apk` and
+ * `make mobile-ios` pass the commit count of HEAD as `MT_BUILD_NUMBER`, and
+ * the short commit as `MT_GIT_COMMIT` (shown under Settings › About). Builds
+ * that don't (Metro, `expo export`) are build 1.
+ */
+const VERSION = '0.1.0';
+const buildNumber = /^[1-9]\d{0,8}$/.test(process.env.MT_BUILD_NUMBER ?? '')
+  ? Number(process.env.MT_BUILD_NUMBER)
+  : 1;
+const commit = /^[0-9a-f]{7,40}$/.test(process.env.MT_GIT_COMMIT ?? '') ? process.env.MT_GIT_COMMIT! : null;
+
 const withCleartextTraffic: ConfigPlugin = (config) =>
   withAndroidManifest(config, (c) => {
     const app = c.modResults.manifest.application?.[0];
@@ -35,10 +49,16 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     name: 'MacroTracker Fitness',
     slug: 'macrotracker-fitness',
     scheme: 'mtfitness',
-    version: '0.1.0',
+    version: VERSION,
     orientation: 'portrait',
     userInterfaceStyle: 'automatic',
+    // Original placeholder art (scripts/gen-icons.py). No splash image (no
+    // expo-splash-screen): a plain launch screen (Android 12+ shows the icon),
+    // then the app's own loading orb.
+    icon: './assets/icon.png',
+    extra: { commit },
     ios: {
+      buildNumber: String(buildNumber),
       bundleIdentifier: 'com.macrotracker.fitness',
       supportsTablet: false,
       infoPlist: {
@@ -54,6 +74,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       },
     },
     android: {
+      versionCode: buildNumber,
+      adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#3f82f0' },
       package: 'com.macrotracker.fitness',
     },
     plugins: [

@@ -1,0 +1,253 @@
+# Installing the fitness app
+
+The fitness app (`apps/mobile`) isn't in an app store. You build it yourself and install it on your own phones:
+Android builds run in Docker on any Linux machine, and iOS builds run on a Mac with Xcode. Nothing here needs a paid
+service. The plan behind it is in `docs/fitness-mobile-plan.md`.
+
+There are three kinds of build:
+
+| Build                         | Command                   | For                                                                        |
+| ----------------------------- | ------------------------- | -------------------------------------------------------------------------- |
+| Release, signed with your key | `make mobile-apk`         | Your phones. Updates install over it and keep your data                    |
+| Release, debug-signed         | `make mobile-apk-preview` | Trying a release build, and the Maestro flows. Never hand it out           |
+| Development build             | `make mobile-apk-dev`     | Working on the app: it loads the JavaScript from Metro (`make mobile-dev`) |
+
+A release build carries its JavaScript as Hermes bytecode, so it runs without Metro or this machine.
+
+## Before you start: reach the server from the phone
+
+The phone talks only to the API, at the server URL you type when signing in. By default the API listens on
+`127.0.0.1:8080`, which a phone can't reach. Pick one of these:
+
+- **Tailscale with HTTPS (recommended):** `tailscale serve --bg --https=443 http://127.0.0.1:8080`, then
+  `PUBLIC_URL=https://<machine>.<tailnet>.ts.net` and `TRUST_PROXY=true` in `.env`, and `make up`. The server URL is
+  `https://<machine>.<tailnet>.ts.net`.
+- **Tailscale with plain HTTP:** `API_BIND=<the machine's 100.x address>` in `.env`, and `make up`. The server URL is
+  `http://100.x.y.z:8080`. WireGuard already encrypts the hop, and both platforms allow plain HTTP to tailnet
+  addresses and `*.ts.net` names (see Troubleshooting for other hostnames).
+- **A public hostname** behind a Cloudflare Tunnel (README, "Behind a Cloudflare Tunnel"): `https://health.example.com`.
+
+The phone needs Tailscale running (the Tailscale app, signed in to the same tailnet) for the first two.
+
+## Android
+
+### One-time: make a signing key
+
+Android only installs an update over an app signed with the same key, so make one key and keep it, with a backup,
+outside the repo. If you lose it, the next install needs an uninstall, and an uninstall deletes anything on that phone
+that hasn't synced yet. The JDK in Docker can make it:
+
+```bash
+mkdir -p ~/keys
+docker run --rm -it -v ~/keys:/keys eclipse-temurin:17-jdk \
+  keytool -genkeypair -v -keystore /keys/mt-release.jks -alias mt -keyalg RSA -keysize 4096 -validity 10000
+```
+
+It asks for a password. The keystore is PKCS12 (keytool's default), where the key has the same password, so
+`MT_KEYSTORE_PASSWORD` and `MT_KEY_PASSWORD` below are the same value.
+
+### Build
+
+```bash
+MT_KEYSTORE=~/keys/mt-release.jks MT_KEY_ALIAS=mt \
+MT_KEYSTORE_PASSWORD='…' MT_KEY_PASSWORD='…' make mobile-apk
+```
+
+The first run builds the `mobile-android` image (JDK 17 and the Android SDK) and fills the `mt-gradle` cache volume,
+which takes a while; later builds are much faster. The keystore is mounted read-only, and the passwords reach Gradle
+through environment variables, never on a command line. The APK lands in
+`apps/mobile/android/app/build/outputs/apk/release/app-release.apk`.
+
+What the build does:
+
+- `expo prebuild --clean` regenerates `apps/mobile/android/` from `app.config.ts` (it isn't committed).
+- **Version and build number:** the version (`0.1.0`) is set in `app.config.ts`; bump it for a release you want to
+  tell apart. The build number (`versionCode`) is the commit count of `HEAD` (`git rev-list --count HEAD`), so it goes
+  up with every commit on `main`. Settings › About shows both, and the commit.
+- **Release builds come from `main`:** a branch's commit count can be higher than the next `main` build's, and a phone
+  won't install a lower build number over a higher one. So `make mobile-apk` stops when `HEAD` isn't contained in
+  `origin/main` or `main`. To build a branch anyway, either set the number yourself, higher than any build already on
+  your phones (`MT_BUILD_NUMBER=1000 make mobile-apk …`; it must be a whole number up to 2100000000, and every later
+  build needs a higher one), or accept the commit count with `MT_ALLOW_BRANCH_BUILD=1 make mobile-apk …`.
+  `make mobile-apk-preview`, `make mobile-apk-dev` and `make mobile-ios` aren't checked; `MT_BUILD_NUMBER` works for
+  all of them.
+- **Release settings:** Expo's template defaults: Hermes, R8 shrinking of the Java and Kotlin code with the template's
+  keep rules, and all four ABIs (phones and emulators). Plain HTTP stays allowed (`usesCleartextTraffic`), because the
+  server URL is typed at sign-in and may be a tailnet address.
+- **Icon:** original placeholder art (`apps/mobile/assets/icon.png` and the adaptive icon's foreground, made by
+  `apps/mobile/scripts/gen-icons.py`). There's no custom splash image: the launch screen is plain (Android 12 and later
+  show the icon), then the app's loading orb.
+
+### Install
+
+**With adb over USB.** Turn on Developer options and USB debugging on the phone (Settings › About phone, tap Build
+number seven times; then Settings › System › Developer options), plug it in, and accept the prompt. Then:
+
+```bash
+adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+```
+
+No adb on the host? The build image has it:
+
+```bash
+docker run --rm --privileged -v /dev/bus/usb:/dev/bus/usb -v "$PWD":/work macrotracker/mobile-android \
+  adb install -r /work/apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+```
+
+**With adb over Wi-Fi** (Android 11 and later): Developer options › Wireless debugging › Pair device with pairing
+code, then `adb pair <ip>:<pairing port>` and `adb connect <ip>:<port>`, and `adb install -r …` as above. From Docker,
+add `--network host` to the command.
+
+**By sideloading.** Copy the APK to the phone (a file share, Syncthing, a USB cable), open it in Files, and allow
+"Install unknown apps" for that app when asked.
+
+### Update
+
+Build again with the same keystore and install over the old app (`adb install -r`, or open the new APK). Your data
+stays. Android refuses a lower build number (`INSTALL_FAILED_VERSION_DOWNGRADE`): build from a newer commit, or set
+`MT_BUILD_NUMBER` higher.
+
+## iOS
+
+iOS builds need a Mac with Xcode, so they run on the host instead of in Docker.
+
+### One-time setup on the Mac
+
+1. Install Xcode from the App Store, open it once to install its components, and add your Apple ID under Xcode ›
+   Settings › Accounts.
+2. Install Node and pnpm (`corepack enable`), clone the repo, and run `pnpm install` at its root.
+3. On the iPhone, turn on Developer Mode (Settings › Privacy & Security › Developer Mode; the phone restarts), then
+   connect it to the Mac with a cable and tap Trust.
+
+### Build and install
+
+```bash
+make mobile-ios
+```
+
+It runs `expo prebuild --platform ios --no-install --clean`, which regenerates `apps/mobile/ios/` from
+`app.config.ts` (so the build number and `MT_HTTP_HOSTS` reach `Info.plist` every time), then
+`expo run:ios --configuration Release --device`, which asks which connected iPhone to use, builds a Release app (the
+JavaScript bundled in) and installs it. The build number is the commit count, as on Android (`MT_BUILD_NUMBER=…`
+sets it).
+
+The first build may stop at signing. Open `apps/mobile/ios/*.xcworkspace` in Xcode, pick the app target › Signing &
+Capabilities, turn on "Automatically manage signing", choose your team (your Apple ID), and build again from Xcode
+(Product › Run, with the Release scheme) or with `cd apps/mobile && npx expo run:ios --configuration Release --device`.
+`make mobile-ios` regenerates `ios/` and forgets the team picked in Xcode; to keep it across `make mobile-ios`
+runs, set `ios.appleTeamId` in `app.config.ts` on your Mac (the team id is under Xcode › Settings › Accounts). On the phone, the first launch says "Untrusted Developer": allow it under Settings › General › VPN & Device
+Management.
+
+### Free Apple ID or paid account
+
+- **Free Apple ID:** enough for everything here. The app's provisioning lasts **7 days**; after that it won't open
+  until you run `make mobile-ios` again (your data stays). A free account can have at most three such apps on a phone.
+- **Paid Apple Developer Program ($99/year):** provisioning lasts a year, and you can archive in Xcode for TestFlight
+  or ad hoc installs on other people's phones. Nothing in the app needs it.
+
+### Update
+
+Run `make mobile-ios` again with the phone connected. The data stays.
+
+## First run
+
+1. Open the app. The sign-in screen asks for the **server URL**, your **email** and **password** (the same account as
+   MacroTracker and the web app; an admin invites you, or anyone can sign up on the web with `SIGNUP=open`).
+2. Type the server URL as in "Before you start", for example `100.64.0.7:8080` (the app adds `http://`) or
+   `https://box.tailnet.ts.net`. A trailing `/fitness` or `/v1` is dropped.
+3. After signing in, the first sync downloads the exercise catalog and your routines, workouts and settings. Profile ›
+   Sync shows its state; everything works offline from then on and syncs when the server is reachable.
+
+Settings (Profile › Settings) has units, defaults, modules, the account (server, email, sign out), sync, import and
+export (they open the web app on the same server), and About (version, build, licenses).
+
+## Development builds
+
+For working on the app: install a development build once, then Metro serves the JavaScript.
+
+```bash
+make mobile-apk-dev    # Android, in Docker
+adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+make mobile-dev        # Metro on :8081, advertised on this machine's tailnet (or LAN) address
+```
+
+On iOS, `cd apps/mobile && npx expo run:ios --device` on the Mac builds and installs the development build.
+
+**Rebuild and reinstall the development build whenever native code changes:** a new Expo module or native dependency
+in `apps/mobile/package.json`, or a change to `app.config.ts` (permissions, plugins, the plain-HTTP settings). A
+development build that's behind shows a red screen like "Cannot find native module 'ExpoImagePicker'". JavaScript
+changes never need a rebuild. A development build and a release build share the app id, so installing one replaces the
+other; Android also needs an uninstall between differently signed builds (see Troubleshooting).
+
+## Troubleshooting
+
+**"Network request failed" or "Could not reach the server" at sign-in.**
+
+- Try the server URL in the phone's browser (`…/healthz`). If that fails too, it's the network: is Tailscale on, and
+  does `API_BIND` publish the API where the phone can reach it?
+- **iOS and plain HTTP to a hostname:** App Transport Security blocks plain HTTP except to IP addresses, local names
+  and `*.ts.net`. For another hostname, rebuild with `MT_HTTP_HOSTS=nas.example.lan,other.host make mobile-ios`, or
+  use HTTPS.
+- **Android "CLEARTEXT communication not permitted":** the build didn't come from this repo's `app.config.ts`
+  (`usesCleartextTraffic`). Rebuild with `make mobile-apk`, which regenerates `android/`.
+
+**The development build can't load the JavaScript (Metro).**
+
+- `make mobile-dev` prints the address it advertises. The phone must reach that address on port 8081: set
+  `MOBILE_HOST=<an address the phone can reach>` if the printed one is wrong, and check the host firewall.
+- Over USB on Android, `adb reverse tcp:8081 tcp:8081` and `MOBILE_HOST=127.0.0.1` avoid the network entirely.
+- In the development build's launcher, enter `http://<host>:8081` by hand if the server isn't listed.
+
+**`INSTALL_FAILED_UPDATE_INCOMPATIBLE` (signatures don't match).** The installed app was signed with another key (a
+preview or development build, or a lost keystore). Sync first (Profile › Sync says "Up to date"), then
+`adb uninstall com.macrotracker.fitness` and install again. Uninstalling deletes anything not yet synced.
+
+**iOS: the app stopped opening after a week.** The free Apple ID's 7-day provisioning ran out; run `make mobile-ios`
+again.
+
+**iOS: "the bundle identifier is not available".** Free accounts register the app id to one team. Change
+`ios.bundleIdentifier` in `apps/mobile/app.config.ts` on your Mac (for example add your initials) and build again.
+
+## End-to-end tests
+
+The Maestro flows in `apps/mobile/.maestro/` drive the real app on a phone, emulator or simulator:
+
+| Flow                    | Checks                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `sign-in`               | Seeds the account through the API (`common/seed.js`), signs in from a clean install, syncs |
+| `schedule-move`         | Moves today's scheduled session to tomorrow and back                                       |
+| `start-routine`         | Starts a routine, logs two sets, finishes                                                  |
+| `edit-past-workout`     | Renames a finished workout from History (a new title each run)                             |
+| `measures-entry`        | Adds a body-fat measurement                                                                |
+| `settings-units`        | Switches weight to lb and back; About and Licenses                                         |
+| `offline-kill-relaunch` | A session in airplane mode with the app killed mid-way; syncs once back online (Android)   |
+| `photo-add`             | Adds a progress photo; tagged `pending` and skipped until checked on a device              |
+
+They need:
+
+1. **Maestro** on the host (it drives the device through adb or the iOS simulator, so like `make mobile-ios` it
+   doesn't run in Docker): `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java 17 or later). The flows
+   use `setAirplaneMode`, `addMedia` and JavaScript (`runScript`), so use a current Maestro (2.x).
+2. **A release build on the device:** `make mobile-apk-preview` and `adb install -r …` for Android (an emulator works;
+   so does a phone with USB debugging), or on the Mac
+   `cd apps/mobile && npx expo prebuild --platform ios --no-install --clean && npx expo run:ios --configuration Release`
+   for a simulator. Development builds open their launcher first, which the flows don't expect.
+3. **A throwaway account** on a server the device can reach, used for nothing else: the flows replace its
+   "Maestro Push" routine, schedule and schedule moves, reset its units and add workouts and measurements. Its
+   password is passed to Maestro with `-e`, so it shows in the process list (`ps`) while the flows run and in
+   Maestro's logs and debug output (`~/.maestro/tests/`), where the sign-in flow types it. Never use a real account's
+   password here.
+
+```bash
+MT_E2E_SERVER=http://100.64.0.7:8080 MT_E2E_EMAIL=e2e@example.com MT_E2E_PASSWORD='…' make mobile-e2e
+# iOS simulator: Maestro can't switch airplane mode there
+MAESTRO_EXCLUDE=pending,android-only MT_E2E_SERVER=… MT_E2E_EMAIL=… MT_E2E_PASSWORD=… make mobile-e2e
+```
+
+The flows in `config.yaml`'s `flowsOrder` run first, in that order, and stop at the first failure. That list holds
+only flows that run on every platform: Maestro filters flows by tag before it orders them, and an excluded flow in
+the list silently ends the ordered part there, the rest running unordered and even after a failure. The flows tagged
+`android-only` and `pending` run afterwards as separate passes, one per tag, unless `MAESTRO_EXCLUDE` (default
+`pending`) names that tag; a failed pass stops the run. They find elements by `testID` where
+text is ambiguous (the tab bar, the set cells, the sign-in fields, the finish buttons, Settings rows); keep those ids when changing
+the screens. They can't run in this repo's CI, which has no device.

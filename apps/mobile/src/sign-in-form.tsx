@@ -51,6 +51,7 @@ export function SignInForm({
     <View>
       <Field
         label="Server"
+        testID="sign-in-server"
         value={serverUrl}
         onChangeText={setServerUrl}
         placeholder="http://100.64.0.7:8080"
@@ -61,6 +62,7 @@ export function SignInForm({
       />
       <Field
         label="Email"
+        testID="sign-in-email"
         value={email}
         onChangeText={setEmail}
         placeholder="you@example.com"
@@ -72,6 +74,7 @@ export function SignInForm({
       />
       <Field
         label="Password"
+        testID="sign-in-password"
         value={password}
         onChangeText={setPassword}
         secureTextEntry
@@ -88,7 +91,12 @@ export function SignInForm({
         </Text>
       ) : null}
       <View style={{ marginTop: space.xl }}>
-        <Button title={busy ? 'Signing in…' : 'Sign in'} disabled={busy} onPress={() => void submit()} />
+        <Button
+          title={busy ? 'Signing in…' : 'Sign in'}
+          disabled={busy}
+          testID="sign-in-submit"
+          onPress={() => void submit()}
+        />
       </View>
     </View>
   );

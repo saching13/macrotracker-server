@@ -1,0 +1,43 @@
+# Logs both sets of Maestro Push (5 × 60 kg) on the open workout. The set
+# cells are matched by testID, in order (set-weight, set-reps and
+# set-complete in src/workout/ui/set-row.tsx).
+appId: com.macrotracker.fitness
+---
+- extendedWaitUntil:
+    visible:
+      id: set-weight
+    timeout: 15000
+- tapOn:
+    id: set-weight
+    index: 0
+- eraseText
+- inputText: '60'
+- tapOn:
+    id: set-reps
+    index: 0
+- eraseText
+- inputText: '5'
+- hideKeyboard
+- tapOn:
+    id: set-complete
+    index: 0
+- tapOn:
+    text: Skip rest
+    optional: true
+- tapOn:
+    id: set-weight
+    index: 1
+- eraseText
+- inputText: '60'
+- tapOn:
+    id: set-reps
+    index: 1
+- eraseText
+- inputText: '5'
+- hideKeyboard
+- tapOn:
+    id: set-complete
+    index: 1
+- tapOn:
+    text: Skip rest
+    optional: true

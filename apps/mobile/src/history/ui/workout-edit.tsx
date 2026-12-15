@@ -221,6 +221,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
       >
         <TextInput
           accessibilityLabel="Workout title"
+          testID="edit-workout-title"
           value={draft.workout.title}
           maxLength={200}
           onChangeText={(title) => change((d) => ({ ...d, workout: { ...d.workout, title } }))}
