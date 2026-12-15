@@ -1122,7 +1122,13 @@ export class FitnessDataService {
     return out;
   }
 
-  /** Creates a workout, or replaces the one with this id (a retry): never a duplicate. */
+  /**
+   * Creates a workout, or replaces the one with this id (a retry): never a duplicate.
+   * Without `gym_id` it keeps the workout's own gym when it's a replace; a new
+   * live workout (no `ended_at`) is at the active gym, and a new one logged
+   * after the fact is at no gym (where it was done isn't known). An explicit
+   * `gym_id` (null included) is taken as it is.
+   */
   async createWorkout(
     actor: SyncActor,
     b: CreateWorkoutBody,
@@ -1137,9 +1143,8 @@ export class FitnessDataService {
       started_at: b.started_at,
       ended_at: b.ended_at ?? null,
       local_date: b.local_date,
-      gym_id: b.gym_id ?? null,
     };
-    const created = await this.writeWorkout(actor, id, () => row, b.exercises);
+    const created = await this.writeWorkout(actor, id, () => ({ ...row, gym_id: b.gym_id }), b.exercises);
     return { workout: await this.workout(actor, id), created };
   }
 
@@ -1184,6 +1189,15 @@ export class FitnessDataService {
   ): Promise<{ writes: Write[]; result: boolean }> {
     const existing = await this.workoutRow(tx, userId, id);
     const row = meta(existing);
+    if (row && row.gym_id === undefined) {
+      // Left out: see createWorkout.
+      row.gym_id = existing
+        ? existing.gymId
+        : row.ended_at == null
+          ? ((await this.activeGymRow(tx, userId, this.settingsOut(await this.settingsRow(tx, userId))))
+              ?.id ?? null)
+          : null;
+    }
     if (row) {
       await this.checkRoutine(tx, userId, row.routine_id as string | null, existing);
       await this.checkGym(tx, userId, (row.gym_id as string | null | undefined) ?? null, existing);

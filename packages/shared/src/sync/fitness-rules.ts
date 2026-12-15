@@ -38,5 +38,16 @@ export function fitnessRowRule(table: string, row: Record<string, unknown>): str
   ) {
     return 'weekly slots are ISO weekdays, 1 (Monday) to 7';
   }
+  if (table === 'fit_gyms' && Array.isArray(row.machines)) {
+    const machines = row.machines as { id?: unknown; name?: unknown; stack?: unknown; range?: unknown }[];
+    const ids = machines.map((m) => m?.id).filter((x) => typeof x === 'string');
+    if (new Set(ids).size !== ids.length) return 'machine ids repeat';
+    const empty = machines.find(
+      (m) =>
+        m && Array.isArray(m.stack) && m.stack.length === 0 && (m.range === null || m.range === undefined),
+    );
+    if (empty)
+      return `machine ${typeof empty.name === 'string' ? `"${empty.name}" ` : ''}has no stack or range`;
+  }
   return null;
 }

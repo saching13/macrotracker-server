@@ -315,10 +315,21 @@ function weights(prefs: ProgressionPrefs, loader: Loader | null) {
       }
       return { kg: toKg(next), shown: next - base, note: note(base + inc, next, how) };
     },
-    /** `kg` less `percent`, rounded. */
+    /**
+     * `kg` less `percent`, rounded. At a gym, a deload is always lighter: when
+     * the closest loadable weight isn't, it's the next lighter one, and with
+     * none lighter the weight stays and the note says so.
+     */
     down(kg: number, percent: number): { kg: number; note: string | null } {
-      const ideal = Math.max(0, show(kg) * (1 - percent / 100));
+      const from = show(kg);
+      const ideal = Math.max(0, from * (1 - percent / 100));
       const next = Math.max(0, round(ideal));
+      if (loader && next >= from - EPS) {
+        const lighter = loader.below(kg);
+        if (!lighter) return { kg, note: `no lighter load at this gym than ${num(from)} ${unit}` };
+        const got = show(lighter.weight_kg);
+        return { kg: toKg(got), note: note(ideal, got, 'next lighter loadable') };
+      }
       return { kg: toKg(next), note: note(ideal, next, 'closest loadable') };
     },
   };

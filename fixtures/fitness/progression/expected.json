@@ -952,5 +952,45 @@
       "duration_s": null,
       "reason": "+2.5 kg: hit 3×8 last time"
     }
+  ],
+  "gym kettlebells: a deload from 24 kg is the 16 kg bell (the closest, 24, isn't lighter)": [
+    {
+      "weight_kg": 16,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×; rounded to 16 kg (next lighter loadable)"
+    },
+    {
+      "weight_kg": 16,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×; rounded to 16 kg (next lighter loadable)"
+    },
+    {
+      "weight_kg": 16,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×; rounded to 16 kg (next lighter loadable)"
+    }
+  ],
+  "gym kettlebells: no bell lighter than 16 kg, the deload stays and says so": [
+    {
+      "weight_kg": 16,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×; no lighter load at this gym than 16 kg"
+    },
+    {
+      "weight_kg": 16,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×; no lighter load at this gym than 16 kg"
+    },
+    {
+      "weight_kg": 16,
+      "reps": 8,
+      "duration_s": null,
+      "reason": "deload −10%: stalled 3×; no lighter load at this gym than 16 kg"
+    }
   ]
 }

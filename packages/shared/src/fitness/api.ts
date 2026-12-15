@@ -324,6 +324,9 @@ export const createWorkoutBody = workoutMeta
   .extend({
     /** Client-made; re-sending the same id replaces that workout, never duplicates it. */
     id: fitnessRowId.optional(),
+    gym_id: rows.fit_workouts.shape.gym_id.describe(
+      'The gym it was done at (plate lines use it). Left out: a replace keeps the workout’s own gym, a new live workout (no ended_at) is at the active gym, and one logged after the fact is at none. null clears it.',
+    ),
     exercises: workoutExercisesInput.default([]),
   })
   .refine(endsAfterStart, 'ended_at is before started_at')

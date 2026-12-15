@@ -99,6 +99,52 @@ describe('gyms', () => {
       gym_id: randomUUID(),
     });
     expect(workout.statusCode).toBe(422);
+    // The domain rules (fitnessRowRule): a machine needs a stack or a range, and machine ids are unique.
+    const empty = await call(headers, 'POST', '/gyms', {
+      ...noSmallPlates,
+      machines: [{ name: 'Nothing', exercise_ids: [] }],
+    });
+    expect(empty.statusCode, empty.body).toBe(422);
+    expect(empty.json<{ error: { code: string } }>().error.code).toBe('invalid_row');
+    const machine = { name: 'Cable', range: { min: 5, max: 50, step: 5 } };
+    const twice = await call(headers, 'POST', '/gyms', {
+      ...noSmallPlates,
+      machines: [
+        { id: 'm1', ...machine },
+        { id: 'm1', ...machine },
+      ],
+    });
+    expect(twice.statusCode).toBe(400);
+  });
+
+  it('defaults a workout’s gym: the active one when live, none when logged after the fact', async () => {
+    const { headers } = await signedIn();
+    const gymId = randomUUID();
+    await call(headers, 'POST', '/gyms', { id: gymId, ...noSmallPlates, active: true });
+    const base = { title: 'x', started_at: '2026-11-02T17:00:00.000Z', local_date: '2026-11-02' };
+
+    const live = await call(headers, 'POST', '/workouts', { id: randomUUID(), ...base });
+    expect(live.statusCode, live.body).toBe(201);
+    expect(live.json<Workout>().gym_id).toBe(gymId);
+
+    const pastId = randomUUID();
+    const past = await call(headers, 'POST', '/workouts', {
+      id: pastId,
+      ...base,
+      ended_at: '2026-11-02T18:00:00.000Z',
+    });
+    expect(past.json<Workout>().gym_id).toBeNull();
+    // An explicit null stays null, even for a live one.
+    const none = await call(headers, 'POST', '/workouts', { ...base, gym_id: null });
+    expect(none.json<Workout>().gym_id).toBeNull();
+
+    // A replace without gym_id keeps the workout's own gym (here: set, then the active gym changes).
+    const otherId = randomUUID();
+    await call(headers, 'POST', '/gyms', { id: otherId, ...noSmallPlates, name: 'Other' });
+    await call(headers, 'POST', '/workouts', { id: pastId, ...base, gym_id: otherId });
+    const replaced = await call(headers, 'POST', '/workouts', { id: pastId, ...base, title: 'renamed' });
+    expect(replaced.statusCode, replaced.body).toBe(200);
+    expect(replaced.json<Workout>()).toMatchObject({ title: 'renamed', gym_id: otherId });
   });
 
   it('is private to the account', async () => {

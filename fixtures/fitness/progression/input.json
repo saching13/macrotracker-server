@@ -85,6 +85,18 @@
         "machines": []
       }
     },
+    "kg_kettlebells": {
+      "unit": "kg",
+      "step": { "step": 2.5, "stepUnit": "kg" },
+      "gym": {
+        "unit": "kg",
+        "bars": [],
+        "plates": [],
+        "dumbbells": [],
+        "kettlebells": [16, 24, 32],
+        "machines": []
+      }
+    },
     "kg_machine_gym": {
       "unit": "kg",
       "step": { "step": 2.5, "stepUnit": "kg" },
@@ -761,6 +773,54 @@
           { "w": 10, "r": 8 },
           { "w": 10, "r": 8 },
           { "w": 10, "r": 8 }
+        ]
+      ]
+    },
+    {
+      "name": "gym kettlebells: a deload from 24 kg is the 16 kg bell (the closest, 24, isn't lighter)",
+      "rule": "linear",
+      "prefs": "kg_kettlebells",
+      "equipment": "kettlebell",
+      "plan": "8x3",
+      "sessions": [
+        [
+          { "w": 24, "r": 6, "tr": 8 },
+          { "w": 24, "r": 6, "tr": 8 },
+          { "w": 24, "r": 6, "tr": 8 }
+        ],
+        [
+          { "w": 24, "r": 6, "tr": 8 },
+          { "w": 24, "r": 6, "tr": 8 },
+          { "w": 24, "r": 6, "tr": 8 }
+        ],
+        [
+          { "w": 24, "r": 6, "tr": 8 },
+          { "w": 24, "r": 6, "tr": 8 },
+          { "w": 24, "r": 6, "tr": 8 }
+        ]
+      ]
+    },
+    {
+      "name": "gym kettlebells: no bell lighter than 16 kg, the deload stays and says so",
+      "rule": "linear",
+      "prefs": "kg_kettlebells",
+      "equipment": "kettlebell",
+      "plan": "8x3",
+      "sessions": [
+        [
+          { "w": 16, "r": 6, "tr": 8 },
+          { "w": 16, "r": 6, "tr": 8 },
+          { "w": 16, "r": 6, "tr": 8 }
+        ],
+        [
+          { "w": 16, "r": 6, "tr": 8 },
+          { "w": 16, "r": 6, "tr": 8 },
+          { "w": 16, "r": 6, "tr": 8 }
+        ],
+        [
+          { "w": 16, "r": 6, "tr": 8 },
+          { "w": 16, "r": 6, "tr": 8 },
+          { "w": 16, "r": 6, "tr": 8 }
         ]
       ]
     }

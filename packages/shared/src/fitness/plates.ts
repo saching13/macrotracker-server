@@ -78,10 +78,14 @@ const num = (x: number) => String(Number(x.toFixed(2)));
 const convert = (w: number, from: WeightUnit, to: WeightUnit) =>
   from === to ? w : kgToDisplay(displayToKg(w, from), to);
 
+/** At most this many weights from one range (the row schema allows 501). */
+const MAX_RANGE = 1000;
+
 /** A range's weights, lightest first. */
 export function rangeWeights(r: GymRange): number[] {
   const out: number[] = [];
-  const n = Math.floor((r.max - r.min) / r.step + EPS);
+  if (!(r.step > 0) || !(r.max >= r.min)) return [r.min];
+  const n = Math.min(Math.floor((r.max - r.min) / r.step + EPS), MAX_RANGE);
   for (let i = 0; i <= n; i++) out.push(clean(r.min + i * r.step));
   if (out.at(-1)! < r.max - EPS) out.push(r.max);
   return out;
@@ -95,47 +99,121 @@ interface Option {
 
 const none = { bar: null, per_side: [], machine: null, stack: null, add_ons: [] };
 
-/** Plate sides: every per-side sum the gym's plate pairs reach, each its best loading. */
-function sides(gym: Gym): Map<string, { sum: number; plates: PlateOnBar[] }> {
+/**
+ * Bounds (F7 review): plate math must stay quick for any gym a row can hold,
+ * and for the hostile ones it can't (the engine doesn't trust its input).
+ * A side never holds more than half of MAX_LOAD (in the gym's unit), a plate
+ * weight is used at most MAX_PAIRS pairs a side, and the sums live on a grid
+ * of at most MAX_CELLS cells.
+ */
+export const MAX_LOAD = { kg: 500, lb: 1100 } as const satisfies Record<WeightUnit, number>;
+export const MAX_PAIRS = 20;
+/** Add-ons a machine's plate math combines (every subset of them). */
+export const MAX_ADD_ONS = 8;
+const MAX_CELLS = 1 << 15;
+const NONE = 0x7fffffff;
+
+/** The greatest common divisor of two non-negative integers. */
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/** One way to make a side: its exact sum (gym unit) and its plates, heaviest first. */
+interface Side {
+  sum: number;
+  plates: () => PlateOnBar[];
+}
+
+/**
+ * Plate sides: every per-side sum the gym's plate pairs reach (up to half of
+ * MAX_LOAD), each its best loading (fewest plates, then heavier plates first).
+ *
+ * A bounded knapsack on a grid: sums are counted in cells of the gym's
+ * smallest step (the plates' greatest common divisor in hundredths of the
+ * unit, coarser only when that would need more than MAX_CELLS cells). Each
+ * cell keeps its exact sum, so a lb gym's kg change plates still add up to
+ * what they weigh. Plate weights go lightest first, so when two loadings of a
+ * cell tie on plate count, the one with more of the heavier plate wins on
+ * the spot (the rest is the lighter plates' best, already settled).
+ */
+function sides(gym: Gym): Side[] {
   // Same weights (in the gym's unit) pool their plates.
   const pooled = new Map<string, { w: number; plate: PlateOnBar; count: number }>();
   for (const p of gym.plates) {
     const w = clean(convert(p.weight, p.unit, gym.unit));
+    if (!(w > 0)) continue;
     const k = key(w);
     const at = pooled.get(k);
     if (at) at.count += p.count;
     else pooled.set(k, { w, plate: { weight: p.weight, unit: p.unit }, count: p.count });
   }
-  const kinds = [...pooled.values()].sort((a, b) => b.w - a.w);
-  let states = new Map<string, { sum: number; plates: PlateOnBar[]; ws: number[] }>([
-    [key(0), { sum: 0, plates: [], ws: [] }],
-  ]);
-  for (const k of kinds) {
-    const pairs = Math.floor(k.count / 2);
-    if (pairs === 0) continue;
-    const next = new Map(states);
-    for (const st of states.values()) {
-      for (let n = 1; n <= pairs; n++) {
-        const sum = clean(st.sum + n * k.w);
-        const cand = {
-          sum,
-          plates: [...st.plates, ...Array<PlateOnBar>(n).fill(k.plate)],
-          ws: [...st.ws, ...Array<number>(n).fill(k.w)],
-        };
-        const at = next.get(key(sum));
-        if (!at || better(cand.ws, at.ws)) next.set(key(sum), cand);
+  const maxSide = MAX_LOAD[gym.unit] / 2;
+  const kinds = [...pooled.values()]
+    .filter((k) => k.count >= 2 && k.w <= maxSide + EPS)
+    .sort((a, b) => a.w - b.w);
+
+  // The grid: a cell is `res` hundredths of the gym's unit.
+  const hundredths = kinds.map((k) => Math.max(1, Math.round(k.w * 100)));
+  const span = Math.round(maxSide * 100);
+  const res = Math.max(hundredths.reduce((g, h) => gcd(g, h), 0) || 1, Math.ceil(span / MAX_CELLS));
+  const cells = Math.floor(span / res) + 1;
+  const steps = hundredths.map((h) => Math.max(1, Math.round(h / res)));
+
+  // count[c]: fewest plates for cell c (NONE: unreached); sum[c]: that loading's exact sum;
+  // chose[i][c]: how many pairs of kind i it takes.
+  const count = new Int32Array(cells).fill(NONE);
+  const sum = new Float64Array(cells);
+  count[0] = 0;
+  const chose: Uint8Array[] = [];
+  let top = 0;
+  kinds.forEach((k, i) => {
+    const q = steps[i]!;
+    const pairs = Math.min(Math.floor(k.count / 2), MAX_PAIRS, Math.floor((cells - 1) / q));
+    const n = new Uint8Array(cells);
+    chose.push(n);
+    if (pairs === 0) return;
+    const reach = Math.min(cells - 1, top + pairs * q);
+    // Downwards, so every read below `c` is still the lighter plates' answer.
+    for (let c = reach; c >= q; c--) {
+      let best = count[c]!;
+      let bestN = 0;
+      for (let m = 1; m <= pairs; m++) {
+        const from = c - m * q;
+        if (from < 0) break;
+        const was = count[from]!;
+        if (was === NONE) continue;
+        // `<=`: a tie goes to more of this (heavier) plate.
+        if (was + m <= best) {
+          best = was + m;
+          bestN = m;
+        }
+      }
+      if (bestN > 0) {
+        sum[c] = clean(sum[c - bestN * q]! + bestN * k.w);
+        count[c] = best;
+        n[c] = bestN;
       }
     }
-    states = next;
-  }
-  return new Map([...states].map(([k, v]) => [k, { sum: v.sum, plates: v.plates }]));
-}
+    top = reach;
+  });
 
-/** Fewer plates, then heavier plates first. */
-function better(a: number[], b: number[]): boolean {
-  if (a.length !== b.length) return a.length < b.length;
-  for (let i = 0; i < a.length; i++) if (Math.abs(a[i]! - b[i]!) > EPS) return a[i]! > b[i]!;
-  return false;
+  const out: Side[] = [];
+  for (let c = 0; c <= top; c++) {
+    if (count[c] === NONE) continue;
+    out.push({
+      sum: sum[c]!,
+      plates: () => {
+        // Heaviest kind first, back down the grid.
+        const plates: PlateOnBar[] = [];
+        let at = c;
+        for (let i = kinds.length - 1; i >= 0; i--) {
+          const m = chose[i]![at]!;
+          for (let j = 0; j < m; j++) plates.push(kinds[i]!.plate);
+          at -= m * steps[i]!;
+        }
+        return plates;
+      },
+    });
+  }
+  return out;
 }
 
 /** The options for `target` at `gym`, lightest first; null when the gym has no plate math for it. */
@@ -147,10 +225,10 @@ function options(gym: Gym, target: LoadTarget): { kind: LoadKind; options: Optio
 
   if (bar) {
     const out: Option[] = [];
-    for (const side of sides(gym).values()) {
+    for (const side of sides(gym)) {
       out.push({
         total: clean(bar.weight + 2 * side.sum),
-        make: () => ({ ...none, bar: { name: bar.name, weight: bar.weight }, per_side: side.plates }),
+        make: () => ({ ...none, bar: { name: bar.name, weight: bar.weight }, per_side: side.plates() }),
       });
     }
     return { kind: 'barbell', options: sorted(out) };
@@ -161,9 +239,9 @@ function options(gym: Gym, target: LoadTarget): { kind: LoadKind; options: Optio
     for (const w of [...machine.stack, ...(machine.range ? rangeWeights(machine.range) : [])]) {
       pins.set(key(w), w);
     }
-    // Every subset of the add-ons (at most 2^10), each used once.
+    // Every subset of the add-ons (at most 2^MAX_ADD_ONS), each used once.
     const extras = new Map<string, number[]>([[key(0), []]]);
-    for (const a of [...machine.add_ons].sort((x, y) => y - x)) {
+    for (const a of machine.add_ons.slice(0, MAX_ADD_ONS).sort((x, y) => y - x)) {
       for (const [, used] of [...extras]) {
         const sum = clean(used.reduce((t, x) => t + x, 0) + a);
         const cand = [...used, a];
@@ -171,26 +249,28 @@ function options(gym: Gym, target: LoadTarget): { kind: LoadKind; options: Optio
         if (!at || cand.length < at.length) extras.set(key(sum), cand);
       }
     }
-    const out = new Map<string, Option>();
+    const extraSums = [...extras.values()].map((used) => ({ used, sum: used.reduce((t, x) => t + x, 0) }));
+    const out = new Map<string, { total: number; pin: number; used: number[] }>();
     for (const pin of pins.values()) {
-      for (const used of extras.values()) {
-        const total = clean(pin + used.reduce((t, x) => t + x, 0));
+      for (const { used, sum } of extraSums) {
+        const total = clean(pin + sum);
         const k = key(total);
         const at = out.get(k);
         // Prefer the heavier pin (fewer add-ons) for the same total.
-        if (at && (at.make().stack ?? 0) >= pin) continue;
-        out.set(k, {
-          total,
-          make: () => ({
-            ...none,
-            machine: { id: machine.id, name: machine.name },
-            stack: pin,
-            add_ons: used,
-          }),
-        });
+        if (at && at.pin >= pin) continue;
+        out.set(k, { total, pin, used });
       }
     }
-    return { kind: 'machine', options: sorted([...out.values()]) };
+    const opts = [...out.values()].map(({ total, pin, used }): Option => ({
+      total,
+      make: () => ({
+        ...none,
+        machine: { id: machine.id, name: machine.name },
+        stack: pin,
+        add_ons: [...used],
+      }),
+    }));
+    return { kind: 'machine', options: sorted(opts) };
   }
 
   const singles = (kind: LoadKind, ws: number[]) => {
@@ -246,9 +326,7 @@ export interface Loader {
   below(weightKg: number): PlateLoad | null;
 }
 
-/** The gym's loader for an exercise; null when it has no plate math for it (round to the step instead). */
-export function gymLoader(gym: Gym | null | undefined, target: LoadTarget): Loader | null {
-  if (!gym) return null;
+function buildLoader(gym: Gym, target: LoadTarget): Loader | null {
   const found = options(gym, target);
   if (!found || found.options.length === 0) return null;
   const { kind, options: xs } = found;
@@ -265,7 +343,7 @@ export function gymLoader(gym: Gym | null | undefined, target: LoadTarget): Load
   return {
     kind,
     unit,
-    totals: xs.map((o) => o.total),
+    totals: Object.freeze(xs.map((o) => o.total)),
     load(weightKg, policy = 'nearest') {
       const t = inGym(weightKg);
       return out(pick(xs, t, policy)!, t);
@@ -281,6 +359,45 @@ export function gymLoader(gym: Gym | null | undefined, target: LoadTarget): Load
       return o ? out(o, t) : null;
     },
   };
+}
+
+/*
+ * Loaders are worked out once per gym and target, and kept: a web render or a
+ * session plan asks for the same ones over and over. By the gym object
+ * first, then by its equipment as JSON (so a copy, like `gymOf`'s, hits),
+ * for the last few gyms. A Loader is immutable, so sharing one is safe.
+ */
+const byObject = new WeakMap<object, Map<string, Loader | null>>();
+const byEquipment = new Map<string, Map<string, Loader | null>>();
+const MEMO_GYMS = 16;
+
+function loadersFor(gym: Gym): Map<string, Loader | null> {
+  const seen = byObject.get(gym);
+  if (seen) return seen;
+  const json = JSON.stringify([gym.unit, gym.bars, gym.plates, gym.dumbbells, gym.kettlebells, gym.machines]);
+  let loaders = byEquipment.get(json);
+  if (loaders) {
+    byEquipment.delete(json); // most recently used last
+  } else {
+    loaders = new Map();
+    if (byEquipment.size >= MEMO_GYMS) byEquipment.delete(byEquipment.keys().next().value!);
+  }
+  byEquipment.set(json, loaders);
+  byObject.set(gym, loaders);
+  return loaders;
+}
+
+/** The gym's loader for an exercise; null when it has no plate math for it (round to the step instead). */
+export function gymLoader(gym: Gym | null | undefined, target: LoadTarget): Loader | null {
+  if (!gym) return null;
+  const loaders = loadersFor(gym);
+  const k = `${target.equipment}\u0000${target.exercise_id ?? ''}`;
+  let loader = loaders.get(k);
+  if (loader === undefined) {
+    loader = buildLoader(gym, target);
+    loaders.set(k, loader);
+  }
+  return loader;
 }
 
 /** The load for one weight (see `gymLoader`); null without plate math for it. */

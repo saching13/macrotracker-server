@@ -299,8 +299,11 @@ export type GymBar = z.infer<typeof gymBar>;
 export const gymPlate = z.object({
   weight: z.number().positive().max(100),
   unit: z.enum(WEIGHT_UNITS),
-  /** Plates of this weight in the gym; they load in pairs, so an odd one out is never used. */
-  count: z.number().int().min(1).max(200),
+  /**
+   * Plates of this weight in the gym; they load in pairs, so an odd one out is never used.
+   * Plate math uses at most 20 pairs of one weight a side (MAX_PAIRS in fitness/plates.ts).
+   */
+  count: z.number().int().min(1).max(100),
 });
 export type GymPlate = z.infer<typeof gymPlate>;
 
@@ -313,7 +316,7 @@ export const gymMachine = z.object({
   /** A regular stack: `min`, `min + step`, … `max`. */
   range: gymRange.nullable(),
   /** Small weights that add to any pin (each used at most once), e.g. a 2.5 lb magnet. */
-  add_ons: z.array(gymWeight).max(10),
+  add_ons: z.array(gymWeight).max(8),
   /** Exercises done on this machine. */
   exercise_ids: ids(100),
 });
@@ -326,7 +329,8 @@ const fitGyms = z.object({
   unit: z.enum(WEIGHT_UNITS),
   /** Barbells; the first is the default bar. */
   bars: z.array(gymBar).max(20),
-  plates: z.array(gymPlate).max(30),
+  /** Plate weights (a mixed kg and lb gym has about 20). */
+  plates: z.array(gymPlate).max(24),
   /** Dumbbells, as runs (5–50 by 2.5) or single weights (`min = max`). Per dumbbell, as entered. */
   dumbbells: z.array(gymRange).max(30),
   kettlebells: z.array(gymWeight).max(50),
