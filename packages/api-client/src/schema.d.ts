@@ -7992,7 +7992,7 @@ export interface paths {
         };
         /**
          * The shared exercise catalog
-         * @description About 900 exercises from free-exercise-db (public domain), with Hevy’s exercise types, equipment and muscle groups. Cache it with its `version`: pass that back as `?version=` and an unchanged catalog comes back as `unchanged: true` with no exercises.
+         * @description About 900 exercises from free-exercise-db (public domain), with Hevy’s exercise types, equipment and muscle groups, and the pictures of each this server has (`media`, served by `catalog/media/{sha256}`). Cache it with its `version` (which changes when media are added too): pass that back as `?version=` and an unchanged catalog comes back as `unchanged: true` with no exercises.
          */
         get: {
             parameters: {
@@ -8034,6 +8034,97 @@ export interface paths {
                 };
                 /** @description Default Response */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/catalog/media/{sha256}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An exercise media file
+         * @description A picture (or GIF or video) the catalog lists in an exercise’s `media`, by its `sha256`, with its content type. The bytes behind a hash never change: `cache-control: private, max-age=31536000, immutable`. `404 media_not_found` for a hash the catalog doesn’t list or a file this server hasn’t fetched (`make catalog-media`): show a placeholder.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    sha256: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": string;
+                        "image/png": string;
+                        "image/webp": string;
+                        "image/gif": string;
+                        "video/mp4": string;
+                        "video/webm": string;
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8566,6 +8657,32 @@ export interface components {
             has_more: boolean;
             server_now: string;
         };
+        FitnessPhotoUploadInput: {
+            sha256: string;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/webp";
+            size_bytes: number;
+            width: number;
+            height: number;
+            created: boolean;
+        };
+        ExerciseMediaInput: {
+            /** @enum {string} */
+            kind: "image" | "gif" | "video";
+            /** @enum {string} */
+            role: "start" | "end" | "demo";
+            sha256: string;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif" | "video/mp4" | "video/webm";
+            width: number | null;
+            height: number | null;
+            bytes: number;
+            /** @enum {string} */
+            source: "free-exercise-db" | "local";
+            license: string;
+            attribution: string | null;
+            path: string;
+        };
         CatalogExerciseInput: {
             id: string;
             title: string;
@@ -8579,20 +8696,12 @@ export interface components {
             aliases: string[];
             category: string;
             instructions: string[];
+            media: components["schemas"]["ExerciseMediaInput"][];
         };
         CatalogResponseInput: {
             version: string;
             unchanged: boolean;
             exercises: components["schemas"]["CatalogExerciseInput"][];
-        };
-        FitnessPhotoUploadInput: {
-            sha256: string;
-            /** @enum {string} */
-            content_type: "image/jpeg" | "image/webp";
-            size_bytes: number;
-            width: number;
-            height: number;
-            created: boolean;
         };
         FitnessExportInput: {
             exported_at: string;
@@ -9175,6 +9284,7 @@ export interface components {
             catalog_id: string | null;
             archived: boolean;
             instructions: string[];
+            media: components["schemas"]["ExerciseMediaInput"][];
         };
         FitExerciseListInput: {
             exercises: components["schemas"]["FitExerciseInput"][];
@@ -10359,6 +10469,32 @@ export interface components {
             has_more: boolean;
             server_now: string;
         };
+        FitnessPhotoUpload: {
+            sha256: string;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/webp";
+            size_bytes: number;
+            width: number;
+            height: number;
+            created: boolean;
+        };
+        ExerciseMedia: {
+            /** @enum {string} */
+            kind: "image" | "gif" | "video";
+            /** @enum {string} */
+            role: "start" | "end" | "demo";
+            sha256: string;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif" | "video/mp4" | "video/webm";
+            width: number | null;
+            height: number | null;
+            bytes: number;
+            /** @enum {string} */
+            source: "free-exercise-db" | "local";
+            license: string;
+            attribution: string | null;
+            path: string;
+        };
         CatalogExercise: {
             id: string;
             title: string;
@@ -10372,20 +10508,12 @@ export interface components {
             aliases: string[];
             category: string;
             instructions: string[];
+            media: components["schemas"]["ExerciseMedia"][];
         };
         CatalogResponse: {
             version: string;
             unchanged: boolean;
             exercises: components["schemas"]["CatalogExercise"][];
-        };
-        FitnessPhotoUpload: {
-            sha256: string;
-            /** @enum {string} */
-            content_type: "image/jpeg" | "image/webp";
-            size_bytes: number;
-            width: number;
-            height: number;
-            created: boolean;
         };
         FitnessExport: {
             exported_at: string;
@@ -10968,6 +11096,7 @@ export interface components {
             catalog_id: string | null;
             archived: boolean;
             instructions: string[];
+            media: components["schemas"]["ExerciseMedia"][];
         };
         FitExerciseList: {
             exercises: components["schemas"]["FitExercise"][];

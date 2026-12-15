@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 
 /**
@@ -558,5 +558,73 @@ test('a gym: plates on a workout done there, and editing it on the gyms page', a
     for (const path of [`/fitness/v1/workouts/${workoutId}`, `/fitness/v1/gyms/${gymId}`]) {
       await page.request.delete(path, { headers: auth }).catch(() => undefined);
     }
+  }
+});
+
+test('exercise media: start/end videos alone, and credits for every file', async () => {
+  const p = test.info().project.name;
+  const id = await newExercise(`E2E Media ${p}`, 'weight_reps');
+  // Per project: the page keeps media by hash for its lifetime.
+  const hash = (c: string) => createHash('sha256').update(`${c} ${p}`).digest('hex');
+  const entry = (sha256: string, role: string, extra: Record<string, unknown> = {}) => ({
+    kind: 'image',
+    role,
+    sha256,
+    content_type: 'image/png',
+    width: 1,
+    height: 1,
+    bytes: 68,
+    source: 'local',
+    license: 'CC BY',
+    attribution: null,
+    path: `${id}/${role}.png`,
+    ...extra,
+  });
+  let media: unknown[] = [];
+  const exercise = `**/fitness/v1/exercises/${id}`;
+  const files = '**/fitness/v1/catalog/media/*';
+  await page.route(exercise, async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), media } });
+  });
+  await page.route(files, (route) =>
+    route.request().url().includes(hash('a'))
+      ? route.fulfill({ contentType: 'video/mp4', body: Buffer.from('not really a video') })
+      : route.fulfill({
+          contentType: 'image/png',
+          body: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+            'base64',
+          ),
+        }),
+  );
+  try {
+    // Only a start video: a player (that doesn't start by itself), not a crash.
+    media = [
+      entry(hash('a'), 'start', { kind: 'video', content_type: 'video/mp4', width: null, height: null }),
+    ];
+    await open(`/fitness/exercises/${id}`);
+    await expect(page.getByRole('heading', { name: `E2E Media ${p}` })).toBeVisible();
+    const video = page.getByTestId('exercise-media-video');
+    await expect(video).toBeVisible();
+    await expect(video).toHaveAttribute('controls', '');
+    await expect(video).not.toHaveAttribute('autoplay');
+    await expect(page.getByText('Pictures: this server’s owner (CC BY).')).toBeVisible();
+
+    // Two frames from different sources: the credits name both, whichever frame shows.
+    media = [
+      entry(hash('b'), 'start', { attribution: 'Photo: Sam' }),
+      entry(hash('c'), 'end', { source: 'free-exercise-db', license: 'Unlicense' }),
+    ];
+    await open(`/fitness/exercises/${id}`);
+    const credits = page.getByText('Pictures: Photo: Sam (CC BY); free-exercise-db (public domain).');
+    await expect(credits).toBeVisible();
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByRole('group', { name: 'Position' }).getByRole('button', { name: 'End' }).click();
+    await expect(page.getByTestId('exercise-media-image')).toHaveAttribute('alt', /End position/);
+    await expect(credits).toBeVisible();
+  } finally {
+    await page.unroute(exercise);
+    await page.unroute(files);
   }
 });

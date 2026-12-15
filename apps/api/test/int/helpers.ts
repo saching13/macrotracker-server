@@ -18,6 +18,8 @@ function env(name: string): string {
 
 /** Progress photo files for this test file's apps (PHOTOS_DIR). */
 export const photosDir = mkdtempSync(join(tmpdir(), 'mt-photos-'));
+/** Exercise media files for this test file's apps (CATALOG_MEDIA_DIR): empty unless a test fills it. */
+export const catalogMediaDir = mkdtempSync(join(tmpdir(), 'mt-catalog-media-'));
 
 export function testConfig(overrides: Record<string, string> = {}): Config {
   return loadConfig({
@@ -31,6 +33,7 @@ export function testConfig(overrides: Record<string, string> = {}): Config {
     RATE_LIMIT_MAX: '100000',
     AUTH_RATE_LIMIT_MAX: '100000',
     PHOTOS_DIR: photosDir,
+    CATALOG_MEDIA_DIR: catalogMediaDir,
     ...overrides,
   });
 }

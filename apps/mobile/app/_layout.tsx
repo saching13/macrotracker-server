@@ -7,6 +7,7 @@ import { useAppFonts } from '../src/fonts';
 import { SessionProvider, useSession } from '../src/session';
 import { SyncProvider } from '../src/sync/provider';
 import { useTheme } from '../src/theme';
+import { MediaProvider } from '../src/media/provider';
 import { PhotosProvider } from '../src/photos/provider';
 import { LiveWorkoutProvider } from '../src/workout/provider';
 import { Orb } from '../src/ui';
@@ -87,8 +88,10 @@ export default function RootLayout() {
         <SyncProvider>
           <LiveWorkoutProvider>
             <PhotosProvider>
-              <StatusBar style="auto" />
-              <Root />
+              <MediaProvider>
+                <StatusBar style="auto" />
+                <Root />
+              </MediaProvider>
             </PhotosProvider>
           </LiveWorkoutProvider>
         </SyncProvider>

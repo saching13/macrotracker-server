@@ -28,6 +28,7 @@ import {
   useInvalidateFitness,
   useUnits,
 } from './common';
+import { ExerciseMediaView, ExerciseThumb } from './ExerciseMedia';
 import { type ExerciseFilter, ExerciseFilters, useExercises } from './ExercisePicker';
 
 export function ExercisesPage() {
@@ -75,6 +76,7 @@ export function ExercisesPage() {
               params={{ id: e.id }}
               data-testid="exercise-row"
             >
+              <ExerciseThumb media={e.media} />
               <span className="grow">
                 <div className="name">{e.title}</div>
                 <div className="secondary small">
@@ -251,6 +253,7 @@ export function ExerciseDetailPage() {
         {e.is_custom ? ' · custom' : ''}
         {e.archived ? ' · archived' : ''}
       </p>
+      <ExerciseMediaView media={e.media} title={e.title} />
       <PinnedNote exercise={e} />
 
       <Section header="Records">

@@ -334,6 +334,7 @@ export class FitnessDataService {
         catalog_id: row.catalogId,
         archived: row.archived,
         instructions: [],
+        media: [],
       };
     }
     // A catalog exercise, with the account's own fields from its override if
@@ -357,6 +358,7 @@ export class FitnessDataService {
       catalog_id: c.id,
       archived: row?.archived ?? false,
       instructions: c.instructions,
+      media: c.media,
     };
   }
 

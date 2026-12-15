@@ -2,6 +2,7 @@ import { layout, radius, space, typography } from '@macrotracker/design-tokens';
 import { EQUIPMENT, EXERCISE_TYPES, MUSCLE_GROUPS } from '@macrotracker/shared';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ExerciseThumb } from '../../media/ui/exercise-media';
 import { useTheme } from '../../theme';
 import { Button } from '../../ui';
 import { type NewCustomExercise, searchLibrary } from '../library';
@@ -185,16 +186,19 @@ export function ExercisePicker({
                   setQuery('');
                   onPick(item);
                 }}
-                style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}
+                style={({ pressed }) => [styles.item, styles.row, { opacity: pressed ? 0.6 : 1 }]}
               >
-                <Text style={[typography.body, { color: colors.label }]} numberOfLines={1}>
-                  {item.title}
-                  {suggestions.includes(item) ? '  · backup' : ''}
-                </Text>
-                <Text style={[typography.footnote, { color: colors.secondaryLabel }]} numberOfLines={1}>
-                  {label(item.primary_muscle)} · {label(item.equipment)}
-                  {item.own && !item.catalog ? ' · custom' : ''}
-                </Text>
+                <ExerciseThumb media={item.catalog?.media ?? []} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[typography.body, { color: colors.label }]} numberOfLines={1}>
+                    {item.title}
+                    {suggestions.includes(item) ? '  · backup' : ''}
+                  </Text>
+                  <Text style={[typography.footnote, { color: colors.secondaryLabel }]} numberOfLines={1}>
+                    {label(item.primary_muscle)} · {label(item.equipment)}
+                    {item.own && !item.catalog ? ' · custom' : ''}
+                  </Text>
+                </View>
               </Pressable>
             )}
           />
@@ -212,6 +216,7 @@ const styles = StyleSheet.create({
     marginBottom: space.s,
   },
   hint: { marginBottom: space.s },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   item: {
     minHeight: layout.minTouch,
     justifyContent: 'center',

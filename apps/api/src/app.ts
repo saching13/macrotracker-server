@@ -32,6 +32,7 @@ import { webRoutes } from './routes/web.js';
 import { systemRoutes } from './routes/system.js';
 import { webhookRoutes } from './routes/webhooks.js';
 import type { HevyOptions } from './services/fitness-import/hevy.js';
+import { CatalogMediaStore } from './services/catalog-media.js';
 import { GoTrue } from './services/gotrue.js';
 import { fsErrorFields, PhotoStore } from './services/photos.js';
 import { FitnessCatalog } from './services/fitness-catalog.js';
@@ -49,6 +50,8 @@ export interface Deps {
   photos: PhotoStore;
   /** Webhook subscriptions and delivery (the worker is started by index.ts). */
   webhooks: WebhookService;
+  /** Exercise media files (CATALOG_MEDIA_DIR), shared by every FitnessCatalog. */
+  catalogMedia: CatalogMediaStore;
 }
 
 declare module 'fastify' {
@@ -105,6 +108,10 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
 
   const database = opts.database ?? createDatabase(config.DATABASE_URL, config.DB_POOL_MAX);
   if (!opts.database) app.addHook('onClose', () => database.close());
+  const catalogMedia = new CatalogMediaStore(config.CATALOG_MEDIA_DIR, {
+    recheckMs: config.CATALOG_MEDIA_RECHECK_MS,
+    warn: (message) => app.log.warn(message),
+  });
   app.decorate('deps', {
     config,
     db: database.db,
@@ -112,7 +119,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     photos: new PhotoStore(database.db, config.PHOTOS_DIR),
     webhooks: new WebhookService(
       database.db,
-      new FitnessDataService(database.db, new FitnessCatalog(database.db)),
+      new FitnessDataService(database.db, new FitnessCatalog(database.db, catalogMedia)),
       {
         key: webhookKey(config.WEBHOOK_SECRET_KEY ?? config.JWT_SECRET),
         allowPrivate: config.WEBHOOK_ALLOW_PRIVATE,
@@ -120,6 +127,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         log: app.log,
       },
     ),
+    catalogMedia,
   });
   app.addHook('onClose', () => app.deps.webhooks.stop());
   // Off: writes record no webhook events (nothing to send later).
@@ -138,7 +146,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:'],
+        // blob: for exercise media, which the web app fetches with its token and shows from blob URLs.
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        mediaSrc: ["'self'", 'blob:'],
         connectSrc: ["'self'"],
         frameAncestors: ["'none'"],
         formAction: ["'self'"],

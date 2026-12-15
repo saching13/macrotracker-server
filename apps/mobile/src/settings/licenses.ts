@@ -30,7 +30,7 @@ export const PROJECT_LICENSES: LicenseEntry[] = [
     title: 'free-exercise-db',
     license: 'The Unlicense (public domain)',
     detail:
-      'The exercise catalog’s names, muscles and equipment come from github.com/yuhonas/free-exercise-db. Only the data is used, not the images.',
+      'The exercise catalog’s names, muscles and equipment, and its start and end position pictures, come from github.com/yuhonas/free-exercise-db. The pictures download from your server when shown; none are bundled. Pictures your server’s owner added carry their own license.',
   },
   {
     title: 'Body graph',
