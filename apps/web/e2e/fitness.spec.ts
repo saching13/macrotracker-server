@@ -64,7 +64,8 @@ test('the Fitness tab opens the fitness home', async () => {
 });
 
 test('logs a past workout and sees its records in the feed', async ({ request }, info) => {
-  const name = `E2E Press ${info.project.name}`;
+  // Unique per attempt: a retry would otherwise find two exercises by this name.
+  const name = `E2E Press ${info.project.name} ${randomUUID().slice(0, 8)}`;
   // A custom exercise and an earlier session to beat (a first session sets no records).
   const exerciseId = randomUUID();
   const ex = await request.post('/fitness/v1/exercises', {
@@ -89,7 +90,7 @@ test('logs a past workout and sees its records in the feed', async ({ request },
   await open('/fitness/workouts');
   await page.getByRole('link', { name: 'Add past workout' }).click();
   await expect(page.getByRole('heading', { name: 'Add past workout' })).toBeVisible();
-  const title = `E2E backfill ${info.project.name}`;
+  const title = `E2E backfill ${name.slice(10)}`;
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Date').fill(daysAgo(2));
   await page.getByRole('button', { name: 'Add exercise' }).click();
