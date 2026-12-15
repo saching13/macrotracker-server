@@ -30,6 +30,8 @@ export const WEB_PAGES = [
   '/fitness/measures',
   '/fitness/import',
   '/fitness/settings',
+  '/fitness/gyms',
+  '/fitness/gyms/:id',
 ];
 
 /**

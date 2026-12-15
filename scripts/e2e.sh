@@ -10,7 +10,7 @@ PW_VERSION=$(node -p 'require("./apps/web/node_modules/@playwright/test/package.
 export PUBLIC_URL=http://api:8080 API_PORT=18081 SIGNUP=open
 # Both projects run from one address: many sign-ins in the 15-minute window,
 # and more requests a minute than one person makes.
-export AUTH_RATE_LIMIT_MAX=1000 RATE_LIMIT_MAX=5000
+export AUTH_RATE_LIMIT_MAX=1000 REFRESH_RATE_LIMIT_MAX=5000 RATE_LIMIT_MAX=5000
 dc() { docker compose -p mt-e2e --env-file .env.test "$@"; }
 trap 'dc down -v >/dev/null 2>&1 || true' EXIT
 

@@ -107,6 +107,8 @@ services:
       SIGNUP: ${SIGNUP:-invite}
       # Sign-in, sign-up and password attempts per address per 15 minutes.
       AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-20}
+      # Session refreshes per address per minute.
+      REFRESH_RATE_LIMIT_MAX: ${REFRESH_RATE_LIMIT_MAX:-60}
       # Requests per address per minute.
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
       TRUST_PROXY: ${TRUST_PROXY:-}
