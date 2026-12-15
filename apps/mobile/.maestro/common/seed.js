@@ -1,5 +1,6 @@
 // Puts the throwaway e2e account in a known state through the API (Maestro's
-// runScript: `http`, `json` and the -e variables are globals here):
+// runScript: `http`, `json`, the -e variables and MAESTRO_-prefixed environment
+// variables are globals here; the password comes in as MAESTRO_MT_PASSWORD):
 //   - one routine, "Maestro Push": Bench Press, 2 sets of 5 at 60 kg (older
 //     "Maestro Push" routines are deleted, and the new one gets a fresh id, so
 //     workouts from earlier runs don't count as today's session);
@@ -28,7 +29,7 @@ function call(method, path, token, body) {
 
 const session = call('POST', '/v1/auth/login', null, {
   email: MT_EMAIL,
-  password: MT_PASSWORD,
+  password: MAESTRO_MT_PASSWORD,
   client: 'app',
   device: { name: 'Maestro seed', platform: 'cli' },
 });

@@ -223,31 +223,101 @@ The Maestro flows in `apps/mobile/.maestro/` drive the real app on a phone, emul
 | `offline-kill-relaunch` | A session in airplane mode with the app killed mid-way; syncs once back online (Android)   |
 | `photo-add`             | Adds a progress photo; tagged `pending` and skipped until checked on a device              |
 
-They need:
+On Android, Maestro and adb run in Docker (`docker/maestro`: Java, Maestro 2.13.0 and platform-tools, both downloads
+pinned and checksummed), so nothing is installed on the host. iOS needs the simulator, which only runs on a Mac with
+Xcode: `make mobile-e2e-ios` there is the one exception (below).
 
-1. **Maestro** on the host (it drives the device through adb or the iOS simulator, so like `make mobile-ios` it
-   doesn't run in Docker): `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java 17 or later). The flows
-   use `setAirplaneMode`, `addMedia` and JavaScript (`runScript`), so use a current Maestro (2.x).
-2. **A release build on the device:** `make mobile-apk-preview` and `adb install -r …` for Android (an emulator works;
-   so does a phone with USB debugging), or on the Mac
-   `cd apps/mobile && npx expo prebuild --platform ios --no-install --clean && npx expo run:ios --configuration Release`
-   for a simulator. Development builds open their launcher first, which the flows don't expect.
-3. **A throwaway account** on a server the device can reach, used for nothing else: the flows replace its
+Every run needs:
+
+1. **A release build on the device**, from `make mobile-apk-preview`. Development builds open their launcher first,
+   which the flows don't expect. `make mobile-e2e` installs it for you with
+   `MT_E2E_APK=android/app/build/outputs/apk/release/app-release.apk` (the path is relative to `apps/mobile`), and
+   stops with a hint if the app isn't on the device.
+2. **A throwaway account** on a server the device can reach, used for nothing else: the flows replace its
    "Maestro Push" routine, schedule and schedule moves, reset its units and add workouts and measurements. Its
-   password is passed to Maestro with `-e`, so it shows in the process list (`ps`) while the flows run and in
-   Maestro's logs and debug output (`~/.maestro/tests/`), where the sign-in flow types it. Never use a real account's
-   password here.
+   password reaches the container by name (`docker run -e MT_E2E_PASSWORD`, no value) and Maestro as an environment
+   variable (`MAESTRO_MT_PASSWORD`), so it isn't on any command line in `ps`; it does show in Maestro's logs and debug
+   output, where the sign-in flow types it. Never use a real account's password here.
+
+Maestro's reports, screenshots and logs land in `apps/mobile/.maestro-out/` (gitignored, owned by you), under
+`.maestro/tests/`. adb's key is kept there too (`.android/`), so a phone asks to allow USB debugging from this
+machine only once.
+
+### Android, in Docker
+
+The container uses the host's network, so `MT_E2E_SERVER` is whatever this machine uses to reach the server. A server
+on this machine's loopback (a local `make up`: `http://127.0.0.1:8080`) is forwarded to the device with `adb reverse`,
+so the app reaches it at the same URL; otherwise the device needs its own route there (the tailnet, for example).
+`adb reverse` runs over adb, which airplane mode doesn't cut, so `offline-kill-relaunch` is only truly offline with a
+server address the device reaches over its own network.
+
+**A phone on USB (Linux).** Turn on USB debugging (see "Install"), plug the phone in, and make sure no adb server runs
+on the host: the container starts its own, and only one can own the USB device (`adb kill-server`; quit Android
+Studio). The container is privileged with `/dev/bus/usb` mounted for that.
 
 ```bash
 MT_E2E_SERVER=http://100.64.0.7:8080 MT_E2E_EMAIL=e2e@example.com MT_E2E_PASSWORD='…' make mobile-e2e
-# iOS simulator: Maestro can't switch airplane mode there
-MAESTRO_EXCLUDE=pending,android-only MT_E2E_SERVER=… MT_E2E_EMAIL=… MT_E2E_PASSWORD=… make mobile-e2e
 ```
+
+The first run on a phone shows "Allow USB debugging?": accept it (and "Always allow from this computer"), then run
+again if it timed out.
+
+**A phone over Wi-Fi, or an emulator on another machine.** Set `ADB_CONNECT=host:port` and the container runs
+`adb connect` to it, without privileges. For wireless debugging (Android 11 and later), pair once from the container,
+which keeps the pairing in `apps/mobile/.maestro-out/.android`:
+
+```bash
+docker run --rm -it --network host --user "$(id -u):$(id -g)" -e HOME=/out \
+  -v "$PWD/apps/mobile/.maestro-out":/out macrotracker/maestro \
+  adb pair 192.168.1.20:37099        # Developer options › Wireless debugging › Pair device with pairing code
+ADB_CONNECT=192.168.1.20:41817 MT_E2E_SERVER=… MT_E2E_EMAIL=… MT_E2E_PASSWORD='…' make mobile-e2e
+```
+
+The port to connect to is the one on the Wireless debugging screen, not the pairing port, and it changes whenever
+wireless debugging restarts. (`make mobile-e2e` builds the `macrotracker/maestro` image; run it once first, or
+`make mobile-maestro-image`.)
+
+**An emulator in Docker, no phone.** `make mobile-emulator` starts a headless Android 15 emulator
+(`docker/mobile-emulator`) in the background. It needs KVM, so a Linux host with virtualization on (`/dev/kvm`);
+without it the emulator is far too slow, and the target stops with a message. The emulator uses the host's network,
+with its adb port on `127.0.0.1:5555` only, and keeps its disk (and the installed app) in the `mt-avd` volume.
+
+```bash
+make mobile-emulator              # boots in a minute or two: make mobile-emulator-logs
+make mobile-apk-preview
+ADB_CONNECT=emulator MT_E2E_APK=android/app/build/outputs/apk/release/app-release.apk \
+  MT_E2E_SERVER=http://127.0.0.1:8080 MT_E2E_EMAIL=e2e@example.com MT_E2E_PASSWORD='…' make mobile-e2e
+make mobile-emulator-stop
+```
+
+With several devices attached, pick one by its adb serial: `MT_E2E_DEVICE=emulator-5554`. `ADB_WAIT=60` waits longer
+for a device to appear (the default is 20 seconds, 60 for the emulator). With no device, `make mobile-e2e` stops with
+what it found and what to check.
+
+USB passthrough needs a Linux host. On a Mac, Docker can't reach USB devices; use `ADB_CONNECT` (Docker Desktop with
+host networking turned on) or the iOS flows below.
+
+### iOS, on the Mac
+
+Maestro drives the iOS simulator through Xcode's tools, so like `make mobile-ios` this runs on the Mac host, with
+Maestro installed there: `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java 17 or later; the flows
+use `setAirplaneMode`, `addMedia` and `runScript`, so a current 2.x). Put a Release build on a booted simulator
+(`cd apps/mobile && npx expo prebuild --platform ios --no-install --clean && npx expo run:ios --configuration Release`),
+then:
+
+```bash
+MT_E2E_SERVER=http://100.64.0.7:8080 MT_E2E_EMAIL=e2e@example.com MT_E2E_PASSWORD='…' make mobile-e2e-ios
+```
+
+Maestro can't switch airplane mode on iOS, so the `android-only` flows never run there. On Linux, `make mobile-e2e-ios`
+stops and points to `make mobile-e2e`. Its reports go to `~/.maestro/tests/` on the Mac.
+
+### Order and extra passes
 
 The flows in `config.yaml`'s `flowsOrder` run first, in that order, and stop at the first failure. That list holds
 only flows that run on every platform: Maestro filters flows by tag before it orders them, and an excluded flow in
 the list silently ends the ordered part there, the rest running unordered and even after a failure. The flows tagged
 `android-only` and `pending` run afterwards as separate passes, one per tag, unless `MAESTRO_EXCLUDE` (default
-`pending`) names that tag; a failed pass stops the run. They find elements by `testID` where
-text is ambiguous (the tab bar, the set cells, the sign-in fields, the finish buttons, Settings rows); keep those ids when changing
-the screens. They can't run in this repo's CI, which has no device.
+`pending`) names that tag; a failed pass stops the run (`MAESTRO_EXCLUDE= make mobile-e2e` runs `pending` too). They
+find elements by `testID` where text is ambiguous (the tab bar, the set cells, the sign-in fields, the finish buttons,
+Settings rows); keep those ids when changing the screens. They can't run in this repo's CI, which has no device.

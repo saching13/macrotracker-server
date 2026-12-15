@@ -15,3 +15,5 @@ backups/
 apps/mobile/android/
 apps/mobile/ios/
 apps/mobile/.expo/
+# Maestro reports and logs from make mobile-e2e (the password shows in them)
+apps/mobile/.maestro-out/

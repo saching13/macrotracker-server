@@ -17,7 +17,7 @@ tags:
 - inputText: ${MT_EMAIL}
 - tapOn:
     id: sign-in-password
-- inputText: ${MT_PASSWORD}
+- inputText: ${MAESTRO_MT_PASSWORD}
 - hideKeyboard
 - tapOn:
     id: sign-in-submit

@@ -15,7 +15,9 @@
 #   make mobile-apk-preview  a release APK signed with the debug key (testing, Maestro)
 #   make mobile-ios      on the Mac only: a Release build onto a connected iPhone
 #   make mobile-export   bundle the JavaScript for Android (a quick "does it build")
-#   make mobile-e2e      Maestro flows on a connected phone/emulator (host; MT_E2E_* …)
+#   make mobile-e2e      Maestro flows on an Android phone/emulator, in Docker (MT_E2E_* …)
+#   make mobile-emulator a headless Android emulator in Docker (KVM) for mobile-e2e
+#   make mobile-e2e-ios  on the Mac only: Maestro flows on the iOS simulator
 
 DC    := docker compose
 TEST  := docker compose -p mt-test --env-file .env.test
@@ -25,7 +27,8 @@ TOOLS := $(TEST) run --rm node
         test test-unit test-int test-reset gen-migration gen-openapi check-openapi build \
         gen-api gen-tokens golden-fitness e2e web-dev backup-now restore-drill \
         mobile-dev mobile-export mobile-doctor mobile-android-image mobile-apk-dev mobile-apk \
-        mobile-apk-preview mobile-ios mobile-e2e
+        mobile-apk-preview mobile-ios mobile-maestro-image mobile-e2e mobile-emulator \
+        mobile-emulator-logs mobile-emulator-stop mobile-e2e-ios
 
 help:
 	@grep -E '^#' Makefile | sed 's/^# \{0,1\}//'
@@ -224,27 +227,86 @@ mobile-ios:
 	  npx expo run:ios --configuration Release --device
 
 # Maestro end-to-end flows (apps/mobile/.maestro) against the app installed on
-# a connected phone, emulator or simulator; a release build, so no Metro
-# (`make mobile-apk-preview`). Maestro drives the device through adb / the iOS
-# simulator, so it runs on the host like `make mobile-ios`, and can't run in
-# CI here. Use a throwaway account: the flows seed and change its data, and
-# the password shows in Maestro's logs and the process list.
+# an Android phone or emulator; a release build, so no Metro
+# (`make mobile-apk-preview`). Maestro and adb run in Docker (docker/maestro),
+# with --network host so the seed script reaches MT_E2E_SERVER as this machine
+# does. The device, by ADB_CONNECT:
+#   unset       a phone on USB: the container runs its own adb server on
+#               /dev/bus/usb (privileged), so stop any host one: `adb kill-server`
+#   host:port   a phone with wireless debugging, or an emulator elsewhere
+#   emulator    the emulator from `make mobile-emulator`
+# An MT_E2E_SERVER on 127.0.0.1 or localhost (a local `make up`) is forwarded
+# to the device with `adb reverse`, so the app reaches it at the same URL.
+# MT_E2E_DEVICE=<serial> picks one of several; MT_E2E_APK=<path under
+# apps/mobile> installs that APK first. Can't run in CI here (no device). Use a
+# throwaway account: the flows seed and change its data. The password reaches
+# the container by name only (`-e MT_E2E_PASSWORD`) and Maestro as an
+# environment variable, so no command line shows it, but Maestro's logs do.
+# Reports and logs: apps/mobile/.maestro-out (gitignored, owned by you).
 #   MT_E2E_SERVER=http://100.64.0.7:8080 MT_E2E_EMAIL=e2e@example.com \
 #   MT_E2E_PASSWORD=… make mobile-e2e
 # The ordered suite (config.yaml's flowsOrder) runs first and always; then each
 # extra tag not in MAESTRO_EXCLUDE (android-only, pending) runs as its own
 # pass, so a skipped flow never cuts the ordered sequence short.
-# iOS has no airplane-mode command: MAESTRO_EXCLUDE=pending,android-only.
+MAESTRO_IMAGE  := macrotracker/maestro
+EMULATOR_IMAGE := macrotracker/mobile-emulator
+E2E_OUT        := apps/mobile/.maestro-out
 MAESTRO_EXCLUDE ?= pending
 E2E_EXTRA_TAGS  := android-only pending
 comma := ,
-E2E_EXTRA_RUN   := $(filter-out $(subst $(comma), ,$(MAESTRO_EXCLUDE)),$(E2E_EXTRA_TAGS))
-E2E_ENV         := -e MT_SERVER="$$MT_E2E_SERVER" -e MT_EMAIL="$$MT_E2E_EMAIL" -e MT_PASSWORD="$$MT_E2E_PASSWORD"
-mobile-e2e:
+e2e_passes = $(filter-out $(subst $(comma), ,$(1)),$(E2E_EXTRA_TAGS))
+E2E_CHECK := @test -n "$$MT_E2E_SERVER" -a -n "$$MT_E2E_EMAIL" -a -n "$$MT_E2E_PASSWORD" || \
+  (echo "set MT_E2E_SERVER, MT_E2E_EMAIL and MT_E2E_PASSWORD (a throwaway account)" && exit 2)
+
+mobile-maestro-image:
+	docker build -q -t $(MAESTRO_IMAGE) docker/maestro >/dev/null
+
+mobile-e2e: mobile-maestro-image
+	$(E2E_CHECK)
+	@mkdir -p $(E2E_OUT)
+	docker run --rm --init $$(test -t 1 && echo -t) --network host \
+	  $(if $(ADB_CONNECT),,--privileged -v /dev/bus/usb:/dev/bus/usb) \
+	  -v "$(CURDIR)/apps/mobile":/work:ro -v "$(CURDIR)/$(E2E_OUT)":/out \
+	  -e HOST_UID=$$(id -u) -e HOST_GID=$$(id -g) \
+	  -e MT_E2E_SERVER -e MT_E2E_EMAIL -e MT_E2E_PASSWORD -e ADB_CONNECT -e ADB_WAIT \
+	  -e MT_E2E_DEVICE -e MT_E2E_APK \
+	  -e E2E_EXTRA_TAGS="$(E2E_EXTRA_TAGS)" -e E2E_EXTRA_RUN="$(call e2e_passes,$(MAESTRO_EXCLUDE))" \
+	  $(MAESTRO_IMAGE) run-e2e
+
+# A headless Android 15 emulator in Docker for `make mobile-e2e` without a
+# phone (docker/mobile-emulator). Needs KVM (/dev/kvm) on a Linux host. It
+# runs in the background with --network host (adb on 127.0.0.1:5555 only);
+# a local `make up` is MT_E2E_SERVER=http://127.0.0.1:8080 (see mobile-e2e).
+# The AVD is the mt-avd volume.
+#   make mobile-emulator && make mobile-apk-preview
+#   ADB_CONNECT=emulator MT_E2E_APK=android/app/build/outputs/apk/release/app-release.apk \
+#   MT_E2E_SERVER=http://127.0.0.1:8080 MT_E2E_EMAIL=… MT_E2E_PASSWORD=… make mobile-e2e
+mobile-emulator:
+	@test -c /dev/kvm || (echo "mobile-emulator needs KVM and /dev/kvm is missing: turn on virtualization (VT-x/AMD-V) in the firmware and load kvm_intel or kvm_amd, or use a phone (docs/mobile-install.md)" && exit 2)
+	docker build -q -t $(EMULATOR_IMAGE) docker/mobile-emulator >/dev/null
+	docker run -d --rm --name mt-emulator --network host --device /dev/kvm -v mt-avd:/avd $(EMULATOR_IMAGE)
+	@echo "Booting (a minute or two: make mobile-emulator-logs). Then ADB_CONNECT=emulator make mobile-e2e"
+
+mobile-emulator-logs:
+	docker logs -f mt-emulator
+
+mobile-emulator-stop:
+	docker stop mt-emulator
+
+# The flows on an iOS simulator: Maestro drives it through Xcode's tools, so
+# this runs on the Mac host (like mobile-ios; the one exception to Docker for
+# the e2e flows), with Maestro installed there (docs/mobile-install.md). iOS
+# has no airplane-mode command, so android-only flows never run. A Release
+# build must be on the booted simulator.
+mobile-e2e-ios:
+	@test "$$(uname -s)" = Darwin || \
+	  (echo "mobile-e2e-ios needs a Mac with Xcode (the iOS simulator). For Android, in Docker: make mobile-e2e" && exit 2)
 	@command -v maestro >/dev/null || (echo "install Maestro first: docs/mobile-install.md#end-to-end-tests" && exit 2)
-	@test -n "$$MT_E2E_SERVER" -a -n "$$MT_E2E_EMAIL" -a -n "$$MT_E2E_PASSWORD" || \
-	  (echo "set MT_E2E_SERVER, MT_E2E_EMAIL and MT_E2E_PASSWORD (a throwaway account)" && exit 2)
-	cd apps/mobile && maestro test --exclude-tags="$(subst $(eval) ,$(comma),$(E2E_EXTRA_TAGS))" $(E2E_ENV) .maestro
-	cd apps/mobile && for tag in $(E2E_EXTRA_RUN); do \
-	  maestro test --include-tags="$$tag" $(E2E_ENV) .maestro || exit 1; \
-	done
+	$(E2E_CHECK)
+	cd apps/mobile && export MAESTRO_MT_PASSWORD="$$MT_E2E_PASSWORD" && \
+	  maestro test --platform ios --exclude-tags="$(subst $(eval) ,$(comma),$(E2E_EXTRA_TAGS))" \
+	    -e MT_SERVER="$$MT_E2E_SERVER" -e MT_EMAIL="$$MT_E2E_EMAIL" .maestro && \
+	  for tag in $(call e2e_passes,$(MAESTRO_EXCLUDE) android-only); do \
+	    maestro test --platform ios --include-tags="$$tag" \
+	      -e MT_SERVER="$$MT_E2E_SERVER" -e MT_EMAIL="$$MT_E2E_EMAIL" .maestro || exit 1; \
+	  done
