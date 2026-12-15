@@ -754,7 +754,7 @@ function routineExercisesKg(exercises: z.infer<typeof routineExerciseInput>[], u
  */
 export const fitnessMcpRoutes: FastifyPluginAsync<{ config: Config }> = async (app, { config }) => {
   if (!config.MCP_ENABLED || !config.FITNESS_ENABLED) return;
-  const data = new FitnessDataService(app.deps.db, new FitnessCatalog(app.deps.db));
+  const data = new FitnessDataService(app.deps.db, new FitnessCatalog(app.deps.db, app.deps.catalogMedia));
   const stats = new FitnessStatsService(data);
   mountMcp(app, {
     config,

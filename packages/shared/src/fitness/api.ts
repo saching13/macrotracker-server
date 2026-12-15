@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fitnessRowId, fitnessRowSchemas } from '../sync/fitness-rows.js';
 import { CIRCUMFERENCES, EQUIPMENT, EXERCISE_SOURCES, EXERCISE_TYPES, MUSCLE_GROUPS } from './enums.js';
+import { exerciseMedia } from './media.js';
 import { workoutPr } from './stats-api.js';
 
 /**
@@ -61,6 +62,8 @@ export const fitExercise = z
     archived: z.boolean(),
     /** The catalog's how-to (empty for custom exercises). */
     instructions: z.array(z.string()),
+    /** The catalog's pictures of it (see CatalogExercise); empty for custom exercises, for now. */
+    media: z.array(exerciseMedia),
   })
   .meta({ id: 'FitExercise' });
 export type FitExercise = z.infer<typeof fitExercise>;

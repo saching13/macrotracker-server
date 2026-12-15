@@ -100,6 +100,8 @@ services:
       PHOTOS_DIR: /data/fitness-photos
       PHOTO_MAX_BYTES: ${PHOTO_MAX_BYTES:-15728640}
       PHOTO_RATE_LIMIT_MAX: ${PHOTO_RATE_LIMIT_MAX:-60}
+      CATALOG_MEDIA_DIR: /data/catalog-media
+      CATALOG_MEDIA_RATE_LIMIT_MAX: ${CATALOG_MEDIA_RATE_LIMIT_MAX:-1200}
       MCP_ENABLED: ${MCP_ENABLED:-true}
       MCP_WRITE_ENABLED: ${MCP_WRITE_ENABLED:-true}
       MCP_DESTROY_ENABLED: ${MCP_DESTROY_ENABLED:-false}
@@ -115,6 +117,9 @@ services:
     volumes:
       # Progress photo files, <user_id>/<sha256>; the backup job archives them.
       - fitness-photos:/data/fitness-photos
+      # Exercise media (make catalog-media, make catalog-media-local): re-creatable reference data,
+      # so the backup job leaves it out.
+      - fit-catalog-media:/data/catalog-media:ro
     ports:
       - '${API_BIND:-127.0.0.1}:${API_PORT:-8080}:8080'
 
@@ -158,6 +163,8 @@ services:
     volumes:
       - .:/work
       - pnpm-store:/pnpm
+      # Written by make catalog-media / catalog-media-local, read by the api service.
+      - fit-catalog-media:/data/catalog-media
     # Node 25+ no longer bundles corepack: install the pnpm that packageManager
     # pins into the cached volume, once per version.
     entrypoint:
@@ -174,4 +181,5 @@ volumes:
   db-data:
   db-config:
   fitness-photos:
+  fit-catalog-media:
   pnpm-store:

@@ -78,3 +78,45 @@ export function webp(opts: { width?: number; height?: number; exif?: boolean } =
 }
 
 export const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+
+// ── Other exercise media formats (tiny, generated: never downloaded) ──
+
+/** A PNG header with its IHDR (as prepareMedia reads one). */
+export function png(width = 4, height = 3): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(13);
+  return Buffer.concat([
+    Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),
+    len,
+    Buffer.from('IHDR'),
+    ihdr,
+    Buffer.alloc(4),
+    Buffer.alloc(4),
+    Buffer.from('IEND'),
+    Buffer.alloc(4),
+  ]);
+}
+
+/** A one-frame GIF89a. */
+export function gif(width = 2, height = 2): Buffer {
+  const head = Buffer.from('GIF89a\0\0\0\0\x80\0\0', 'latin1');
+  head.writeUInt16LE(width, 6);
+  head.writeUInt16LE(height, 8);
+  return Buffer.concat([
+    head,
+    Buffer.from([0, 0, 0, 0xff, 0xff, 0xff]),
+    Buffer.from([0x2c, 0, 0, 0, 0, width, 0, height, 0, 0, 2, 2, 0x44, 0x01, 0, 0x3b]),
+  ]);
+}
+
+/** The start of an MP4 (its ftyp box). */
+export const mp4 = (): Buffer =>
+  Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypisom\0\0\x02\0isomiso2', 'latin1')]);
+
+/** The start of a WebM (an EBML header naming the webm DocType). */
+export const webm = (): Buffer =>
+  Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x82, 0x84]), Buffer.from('webm')]);

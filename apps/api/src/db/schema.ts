@@ -893,6 +893,11 @@ export const fitCatalog = app
       aliases: text('aliases').array().notNull(),
       category: text('category').notNull(),
       instructions: text('instructions').array().notNull(),
+      /**
+       * Seeded media (free-exercise-db's pictures), as `ExerciseMedia[]`; the files live in
+       * CATALOG_MEDIA_DIR, not here (services/catalog-media.ts).
+       */
+      media: jsonb('media').notNull().default([]),
     },
     () => [pgPolicy('fit_catalog_read', { for: 'select', using: sql`${currentUserId} is not null` })],
   )

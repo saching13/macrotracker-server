@@ -67,6 +67,16 @@ const configSchema = z.object({
     .default(15 * 1024 * 1024),
   /** Photo uploads per client per minute: their own limit, in place of RATE_LIMIT_MAX. */
   PHOTO_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
+  /**
+   * Exercise media files (a Docker volume in compose, filled by `make catalog-media` and `make
+   * catalog-media-local`): `<dir>/sha256/<sha256>` plus `<dir>/local.json`. Missing or empty: the
+   * catalog simply has no pictures.
+   */
+  CATALOG_MEDIA_DIR: z.string().min(1).default('/data/catalog-media'),
+  /** How often the catalog looks at CATALOG_MEDIA_DIR again for new files (ms). */
+  CATALOG_MEDIA_RECHECK_MS: z.coerce.number().int().min(0).default(10_000),
+  /** Catalog media downloads per client per minute (a picker shows many thumbnails), in place of RATE_LIMIT_MAX. */
+  CATALOG_MEDIA_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(1200),
   /** The MCP endpoint (/macro/mcp; /mcp still works) for AI agents, with personal access tokens. */
   MCP_ENABLED: flag(true),
   /** Lets agents log and edit (tokens also need mcp:write). */

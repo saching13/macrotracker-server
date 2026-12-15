@@ -7,6 +7,8 @@
 #   make restore-drill   back up, wipe and restore a throwaway stack
 #   make e2e     web end-to-end tests (Playwright) against a throwaway stack
 #   make web-dev the web app with hot reload on :5173 (needs `make up`)
+#   make catalog-media   exercise pictures (free-exercise-db, ~99 MB) into the media volume
+#   make catalog-media-local   register your own exercise media (CATALOG_MEDIA_LOCAL_DIR)
 #
 # Mobile app (apps/mobile, Expo):
 #   make mobile-dev      Metro on :8081 for development builds on phones (LAN/tailnet)
@@ -29,7 +31,8 @@ TOOLS := $(TEST) run --rm node
         gen-api gen-tokens golden-fitness e2e web-dev backup-now restore-drill \
         mobile-dev mobile-export mobile-doctor mobile-android-image mobile-apk-dev mobile-apk \
         mobile-apk-preview mobile-ios mobile-maestro-image mobile-e2e mobile-emulator \
-        mobile-emulator-logs mobile-emulator-stop mobile-e2e-ios mobile-adb-pair
+        mobile-emulator-logs mobile-emulator-stop mobile-e2e-ios mobile-adb-pair \
+        catalog-media catalog-media-local catalog-media-manifest
 
 help:
 	@grep -E '^#' Makefile | sed 's/^# \{0,1\}//'
@@ -126,6 +129,28 @@ backup-now:
 
 restore-drill:
 	scripts/restore-drill.sh
+
+# ── Exercise media (docs/fitness-server-plan.md, "Exercise media") ──
+# Files go into the stack's fit-catalog-media volume (the api reads it; backups leave it out) and show up
+# in the catalog within seconds, no restart. `make catalog-media` fetches free-exercise-db's pictures
+# (public domain) at the pinned commit and checks each against
+# fixtures/fitness/free-exercise-db/media-manifest.json; run it again any time (VERIFY=1 re-hashes what's
+# there). `make catalog-media-local` registers your own files from CATALOG_MEDIA_LOCAL_DIR (you need the
+# rights to them): <catalog id>/<start|end|demo>.<jpg|png|webp|gif|mp4|webm>, plus an optional
+# manifest.json. `make catalog-media-manifest` rewrites the manifest (after changing the pin).
+CATALOG_MEDIA_LOCAL_DIR ?= catalog-media-local
+MEDIA_TSX := cd apps/api && pnpm exec tsx --conditions=development scripts/catalog-media.ts
+
+catalog-media: install
+	$(DC) run --rm --no-deps node sh -c '$(MEDIA_TSX) fetch /data/catalog-media $(if $(VERIFY),--verify)'
+
+catalog-media-local: install
+	@test -d "$(CATALOG_MEDIA_LOCAL_DIR)" || (echo "no $(CATALOG_MEDIA_LOCAL_DIR)/ (set CATALOG_MEDIA_LOCAL_DIR)" && exit 2)
+	$(DC) run --rm --no-deps -v "$(abspath $(CATALOG_MEDIA_LOCAL_DIR))":/local-media:ro node \
+	  sh -c '$(MEDIA_TSX) local /local-media /data/catalog-media'
+
+catalog-media-manifest: install
+	$(TOOLS) sh -c '$(MEDIA_TSX) manifest ../../fixtures/fitness/free-exercise-db/media-manifest.json'
 
 # ── Mobile app (apps/mobile) ──
 

@@ -17,3 +17,4 @@ export * from './plan-api.js';
 export * from './photo.js';
 export * from './plates.js';
 export * from './gym-api.js';
+export * from './media.js';

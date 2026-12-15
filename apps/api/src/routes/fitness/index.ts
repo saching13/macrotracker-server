@@ -1,6 +1,15 @@
-import { catalogQuery, catalogResponse, errorBody, exportQuery, fitnessExport } from '@macrotracker/shared';
+import {
+  catalogMediaParams,
+  catalogQuery,
+  catalogResponse,
+  errorBody,
+  exportQuery,
+  fitnessExport,
+  MEDIA_CONTENT_TYPES,
+} from '@macrotracker/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { AppError } from '../../errors.js';
 import { authOf } from '../../plugins/auth.js';
 import { audit } from '../../services/audit.js';
 import { DataService } from '../../services/data.js';
@@ -25,8 +34,8 @@ import { workoutRoutes } from './workouts.js';
  * Registered only when FITNESS_ENABLED.
  */
 export const fitnessRoutes: FastifyPluginAsyncZod<{ hevy?: HevyOptions }> = async (app, opts) => {
-  const { config, db, photos } = app.deps;
-  const catalog = new FitnessCatalog(db);
+  const { config, db, photos, catalogMedia } = app.deps;
+  const catalog = new FitnessCatalog(db, catalogMedia);
   const data = new FitnessDataService(db, catalog);
   const macro = new DataService(db);
   const imports = new ImportService(db, data, macro, {
@@ -64,7 +73,8 @@ export const fitnessRoutes: FastifyPluginAsyncZod<{ hevy?: HevyOptions }> = asyn
         summary: 'The shared exercise catalog',
         description:
           'About 900 exercises from free-exercise-db (public domain), with Hevy’s exercise types, equipment and ' +
-          'muscle groups. Cache it with its `version`: pass that back as `?version=` and an unchanged catalog comes ' +
+          'muscle groups, and the pictures of each this server has (`media`, served by `catalog/media/{sha256}`). ' +
+          'Cache it with its `version` (which changes when media are added too): pass that back as `?version=` and an unchanged catalog comes ' +
           'back as `unchanged: true` with no exercises.',
         security,
         querystring: catalogQuery,
@@ -76,6 +86,54 @@ export const fitnessRoutes: FastifyPluginAsyncZod<{ hevy?: HevyOptions }> = asyn
       reply.header('cache-control', 'private, no-cache');
       if (req.query.version === version) return { version, unchanged: true, exercises: [] };
       return { version, unchanged: false, exercises };
+    },
+  );
+
+  app.get(
+    '/catalog/media/:sha256',
+    {
+      // Like the catalog: any signed-in caller, any token. Not public, since the owner's own media
+      // (`make catalog-media-local`) may not be theirs to redistribute.
+      preHandler: app.requireAuth(),
+      config: { rateLimit: { max: config.CATALOG_MEDIA_RATE_LIMIT_MAX, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['fitness'],
+        summary: 'An exercise media file',
+        description:
+          'A picture (or GIF or video) the catalog lists in an exercise’s `media`, by its `sha256`, with its ' +
+          'content type. The bytes behind a hash never change: `cache-control: private, max-age=31536000, ' +
+          'immutable`. `404 media_not_found` for a hash the catalog doesn’t list or a file this server ' +
+          'hasn’t fetched (`make catalog-media`): show a placeholder.',
+        security,
+        params: catalogMediaParams,
+        response: {
+          200: {
+            description: 'The file',
+            content: Object.fromEntries(
+              MEDIA_CONTENT_TYPES.map((t) => [t, { schema: z.string().meta({ format: 'binary' }) }]),
+            ),
+          },
+          400: errorBody,
+          401: errorBody,
+          403: errorBody,
+          404: errorBody,
+          429: errorBody,
+        },
+      },
+    },
+    async (req, reply) => {
+      const { media } = await catalog.get(authOf(req).userId);
+      const entry = media.get(req.params.sha256);
+      const found = entry ? await catalogMedia.open(req.params.sha256) : null;
+      if (!entry || !found) throw new AppError(404, 'media_not_found', 'No such exercise media');
+      return (
+        reply
+          .type(entry.content_type)
+          .header('content-length', found.size)
+          .header('cache-control', 'private, max-age=31536000, immutable')
+          // A stream: Fastify pipes it as it is (the schema above documents the bytes).
+          .send(found.stream as unknown as string)
+      );
     },
   );
 

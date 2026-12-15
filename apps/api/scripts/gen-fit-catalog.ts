@@ -3,14 +3,19 @@
 // Usage: tsx scripts/gen-fit-catalog.ts <migration.sql>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { mediaManifest } from '../src/services/catalog-media.js';
 import { buildCatalog, catalogSql, type SourceExercise } from './fit-catalog.js';
 
 const out = process.argv[2];
 if (!out) throw new Error('usage: tsx scripts/gen-fit-catalog.ts <migration.sql>');
-const src = fileURLToPath(
-  new URL('../../../fixtures/fitness/free-exercise-db/exercises.json', import.meta.url),
+const fixture = (name: string) =>
+  fileURLToPath(new URL(`../../../fixtures/fitness/free-exercise-db/${name}`, import.meta.url));
+const manifest = mediaManifest.parse(JSON.parse(readFileSync(fixture('media-manifest.json'), 'utf8')));
+const catalog = buildCatalog(
+  JSON.parse(readFileSync(fixture('exercises.json'), 'utf8')) as SourceExercise[],
+  manifest,
 );
-const catalog = buildCatalog(JSON.parse(readFileSync(src, 'utf8')) as SourceExercise[]);
 writeFileSync(out, catalogSql(catalog));
 const aliases = catalog.reduce((n, x) => n + x.aliases.length, 0);
-console.log(`wrote ${out}: ${catalog.length} exercises, ${aliases} aliases`);
+const media = catalog.reduce((n, x) => n + x.media.length, 0);
+console.log(`wrote ${out}: ${catalog.length} exercises, ${aliases} aliases, ${media} media`);

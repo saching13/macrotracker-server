@@ -17,3 +17,5 @@ apps/mobile/ios/
 apps/mobile/.expo/
 # Maestro reports and logs from make mobile-e2e (the password shows in them)
 apps/mobile/.maestro-out/
+# The owner's own exercise media (make catalog-media-local): never committed
+/catalog-media-local/

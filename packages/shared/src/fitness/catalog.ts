@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EQUIPMENT, EXERCISE_TYPES, MUSCLE_GROUPS } from './enums.js';
+import { exerciseMedia } from './media.js';
 
 /**
  * The shared exercise catalog (`GET /fitness/v1/catalog`): reference data
@@ -23,6 +24,12 @@ export const catalogExercise = z
     /** free-exercise-db's category: strength, cardio, stretching, … */
     category: z.string(),
     instructions: z.array(z.string()),
+    /**
+     * Pictures (later GIFs and videos) of it, in display order, that this server has: start and end
+     * positions alternate as a two-frame animation. Empty when the server hasn't fetched any (`make
+     * catalog-media`); a file can still be missing (404), so show a placeholder then.
+     */
+    media: z.array(exerciseMedia),
   })
   .meta({ id: 'CatalogExercise' });
 export type CatalogExercise = z.infer<typeof catalogExercise>;

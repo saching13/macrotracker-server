@@ -97,22 +97,23 @@ Then add a public hostname to the tunnel pointing at `http://macrotracker-api:80
 All settings come from the environment (`.env`); the API refuses to start if any are invalid. See
 [`.env.example`](.env.example) for the list. The ones you may change:
 
-| Variable                | Meaning                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------ |
-| `PUBLIC_URL`            | The address people open the server at. Invite/reset links and cookie security use it.      |
-| `WEB_ORIGINS`           | Comma-separated browser origins allowed to call the API with credentials.                  |
-| `TRUST_PROXY`           | `true` (or proxy CIDRs) when behind tailscale serve / a tunnel.                            |
-| `API_BIND`, `API_PORT`  | Where the API is published on the host (default `127.0.0.1:8080`).                         |
-| `LOG_LEVEL`             | `info` by default. Logs are JSON, carry `request_id`, and never include tokens or cookies. |
-| `SIGNUP`                | `invite` (default): admins invite people. `open`: anyone can create an account on the web. |
-| `FITNESS_ENABLED`       | `true` (default): serve the fitness API (`/fitness/v1`). `false`: no `/fitness` routes.    |
-| `PHOTOS_ENABLED`        | `true` (default): progress photo uploads and downloads. `false`: no photo routes.          |
-| `PHOTO_MAX_BYTES`       | The largest photo upload (default 15 MiB), separate from the JSON body limit.              |
-| `PHOTO_RATE_LIMIT_MAX`  | Photo uploads per client per minute (default 60).                                          |
-| `WEBHOOKS_ENABLED`      | `true` (default): signed webhooks (`/v1/webhooks`) and their delivery worker.              |
-| `WEBHOOK_ALLOW_PRIVATE` | `true` (default): webhooks may call LAN/tailnet addresses. `false` on public servers.      |
-| `WEBHOOK_SECRET_KEY`    | Encrypts stored webhook secrets (32+ chars). Default: derived from `JWT_SECRET`.           |
-| `WEBHOOK_TIMEOUT_MS`    | How long a delivery waits for the receiver (default 10000, at most 30000).                 |
+| Variable                       | Meaning                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------ |
+| `PUBLIC_URL`                   | The address people open the server at. Invite/reset links and cookie security use it.      |
+| `WEB_ORIGINS`                  | Comma-separated browser origins allowed to call the API with credentials.                  |
+| `TRUST_PROXY`                  | `true` (or proxy CIDRs) when behind tailscale serve / a tunnel.                            |
+| `API_BIND`, `API_PORT`         | Where the API is published on the host (default `127.0.0.1:8080`).                         |
+| `LOG_LEVEL`                    | `info` by default. Logs are JSON, carry `request_id`, and never include tokens or cookies. |
+| `SIGNUP`                       | `invite` (default): admins invite people. `open`: anyone can create an account on the web. |
+| `FITNESS_ENABLED`              | `true` (default): serve the fitness API (`/fitness/v1`). `false`: no `/fitness` routes.    |
+| `PHOTOS_ENABLED`               | `true` (default): progress photo uploads and downloads. `false`: no photo routes.          |
+| `PHOTO_MAX_BYTES`              | The largest photo upload (default 15 MiB), separate from the JSON body limit.              |
+| `PHOTO_RATE_LIMIT_MAX`         | Photo uploads per client per minute (default 60).                                          |
+| `CATALOG_MEDIA_RATE_LIMIT_MAX` | Exercise media downloads per client per minute (default 1200).                             |
+| `WEBHOOKS_ENABLED`             | `true` (default): signed webhooks (`/v1/webhooks`) and their delivery worker.              |
+| `WEBHOOK_ALLOW_PRIVATE`        | `true` (default): webhooks may call LAN/tailnet addresses. `false` on public servers.      |
+| `WEBHOOK_SECRET_KEY`           | Encrypts stored webhook secrets (32+ chars). Default: derived from `JWT_SECRET`.           |
+| `WEBHOOK_TIMEOUT_MS`           | How long a delivery waits for the receiver (default 10000, at most 30000).                 |
 
 ## API
 
@@ -194,6 +195,16 @@ The workout app's backend (`/fitness/v1`; off with `FITNESS_ENABLED=false`). The
   [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain) with Hevy's exercise types, equipment
   and muscle groups, plus aliases (Hevy's titles among them). Cache it by its `version`: `?version=` returns
   `unchanged: true` while it still matches.
+- **Exercise media**: pictures of the catalog's exercises (start and end position) from free-exercise-db (public
+  domain), listed in each exercise's `media` and served by `GET /fitness/v1/catalog/media/{sha256}` to any signed-in
+  caller (`cache-control: immutable`). They aren't in git or the image: fetch them once into the `fit-catalog-media`
+  volume with `make catalog-media` (1,746 JPEGs, 98.7 MB, checked file by file against
+  `fixtures/fitness/free-exercise-db/media-manifest.json`; run it again any time, `VERIFY=1` re-hashes). They show up
+  within seconds, no restart; until then exercises simply have no pictures. Your own pictures, GIFs or videos (you
+  need the rights to them): put them in `catalog-media-local/<catalog id>/<start|end|demo>.<ext>` (git-ignored; an
+  optional `manifest.json` names their source and license) and run `make catalog-media-local`; they win over
+  free-exercise-db's for the same exercise and role. The volume is reference data and stays out of backups (keep your
+  own originals). Details: [the plan](docs/fitness-server-plan.md#exercise-media).
 - **Export**: `GET /fitness/v1/export`, every fitness row as JSON (signed-in sessions only), plus `photos`: each
   stored progress photo with its size and download URL. Deleting an account removes its fitness data and photo files
   too.
@@ -412,7 +423,9 @@ names. Other plain-HTTP hostnames need `MT_HTTP_HOSTS=host.one,host.two` set whe
 The `backup` service dumps the database every day at `BACKUP_HOUR` (UTC, default 3) into `BACKUP_DIR` (default
 `./backups`), keeping `BACKUP_KEEP_DAYS` (default 14) days. A dump holds every account and all their data (the `app`
 and `auth` schemas); next to it, `macrotracker-photos-<same stamp>.tar` holds the progress photo files (the
-`fitness-photos` volume). Restoring a dump restores the photo archive with it. Copy both somewhere else now and then.
+`fitness-photos` volume). Restoring a dump restores the photo archive with it. Copy both somewhere else now and then. The
+exercise media volume (`fit-catalog-media`) isn't backed up: `make catalog-media` fetches it again, and
+`make catalog-media-local` re-registers your own files from their directory.
 
 ```bash
 make backup-now                                        # one more, now

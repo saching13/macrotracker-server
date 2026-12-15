@@ -1679,6 +1679,153 @@
           "server_now"
         ]
       },
+      "FitnessPhotoUploadInput": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/webp"
+            ]
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "width": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "height": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "created": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sha256",
+          "content_type",
+          "size_bytes",
+          "width",
+          "height",
+          "created"
+        ]
+      },
+      "ExerciseMediaInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "gif",
+              "video"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "start",
+              "end",
+              "demo"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "image/gif",
+              "video/mp4",
+              "video/webm"
+            ]
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "free-exercise-db",
+              "local"
+            ]
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "kind",
+          "role",
+          "sha256",
+          "content_type",
+          "width",
+          "height",
+          "bytes",
+          "source",
+          "license",
+          "attribution",
+          "path"
+        ]
+      },
       "CatalogExerciseInput": {
         "type": "object",
         "properties": {
@@ -1782,6 +1929,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseMediaInput"
+            }
           }
         },
         "required": [
@@ -1793,7 +1946,8 @@
           "secondary_muscles",
           "aliases",
           "category",
-          "instructions"
+          "instructions",
+          "media"
         ]
       },
       "CatalogResponseInput": {
@@ -1816,48 +1970,6 @@
           "version",
           "unchanged",
           "exercises"
-        ]
-      },
-      "FitnessPhotoUploadInput": {
-        "type": "object",
-        "properties": {
-          "sha256": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "content_type": {
-            "type": "string",
-            "enum": [
-              "image/jpeg",
-              "image/webp"
-            ]
-          },
-          "size_bytes": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "width": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "height": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "created": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "sha256",
-          "content_type",
-          "size_bytes",
-          "width",
-          "height",
-          "created"
         ]
       },
       "FitnessExportInput": {
@@ -5402,6 +5514,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseMediaInput"
+            }
           }
         },
         "required": [
@@ -5419,7 +5537,8 @@
           "is_custom",
           "catalog_id",
           "archived",
-          "instructions"
+          "instructions",
+          "media"
         ]
       },
       "FitExerciseListInput": {
@@ -12448,6 +12567,155 @@
         ],
         "additionalProperties": false
       },
+      "FitnessPhotoUpload": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/webp"
+            ]
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "width": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "height": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "created": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sha256",
+          "content_type",
+          "size_bytes",
+          "width",
+          "height",
+          "created"
+        ],
+        "additionalProperties": false
+      },
+      "ExerciseMedia": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "gif",
+              "video"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "start",
+              "end",
+              "demo"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "image/gif",
+              "video/mp4",
+              "video/webm"
+            ]
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "free-exercise-db",
+              "local"
+            ]
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "kind",
+          "role",
+          "sha256",
+          "content_type",
+          "width",
+          "height",
+          "bytes",
+          "source",
+          "license",
+          "attribution",
+          "path"
+        ],
+        "additionalProperties": false
+      },
       "CatalogExercise": {
         "type": "object",
         "properties": {
@@ -12551,6 +12819,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseMedia"
+            }
           }
         },
         "required": [
@@ -12562,7 +12836,8 @@
           "secondary_muscles",
           "aliases",
           "category",
-          "instructions"
+          "instructions",
+          "media"
         ],
         "additionalProperties": false
       },
@@ -12586,49 +12861,6 @@
           "version",
           "unchanged",
           "exercises"
-        ],
-        "additionalProperties": false
-      },
-      "FitnessPhotoUpload": {
-        "type": "object",
-        "properties": {
-          "sha256": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "content_type": {
-            "type": "string",
-            "enum": [
-              "image/jpeg",
-              "image/webp"
-            ]
-          },
-          "size_bytes": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "width": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "height": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "created": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "sha256",
-          "content_type",
-          "size_bytes",
-          "width",
-          "height",
-          "created"
         ],
         "additionalProperties": false
       },
@@ -16246,6 +16478,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseMedia"
+            }
           }
         },
         "required": [
@@ -16263,7 +16501,8 @@
           "is_custom",
           "catalog_id",
           "archived",
-          "instructions"
+          "instructions",
+          "media"
         ],
         "additionalProperties": false
       },
@@ -31217,7 +31456,7 @@
         "tags": [
           "fitness"
         ],
-        "description": "About 900 exercises from free-exercise-db (public domain), with Hevy’s exercise types, equipment and muscle groups. Cache it with its `version`: pass that back as `?version=` and an unchanged catalog comes back as `unchanged: true` with no exercises.",
+        "description": "About 900 exercises from free-exercise-db (public domain), with Hevy’s exercise types, equipment and muscle groups, and the pictures of each this server has (`media`, served by `catalog/media/{sha256}`). Cache it with its `version` (which changes when media are added too): pass that back as `?version=` and an unchanged catalog comes back as `unchanged: true` with no exercises.",
         "parameters": [
           {
             "schema": {
@@ -31266,6 +31505,124 @@
             }
           },
           "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fitness/v1/catalog/media/{sha256}": {
+      "get": {
+        "summary": "An exercise media file",
+        "tags": [
+          "fitness"
+        ],
+        "description": "A picture (or GIF or video) the catalog lists in an exercise’s `media`, by its `sha256`, with its content type. The bytes behind a hash never change: `cache-control: private, max-age=31536000, immutable`. `404 media_not_found` for a hash the catalog doesn’t list or a file this server hasn’t fetched (`make catalog-media`): show a placeholder.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "in": "path",
+            "name": "sha256",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
             "description": "Default Response",
             "content": {
               "application/json": {

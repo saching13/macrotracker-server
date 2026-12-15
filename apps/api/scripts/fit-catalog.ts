@@ -4,11 +4,17 @@
 // gen-fit-catalog.ts and its unit test.
 import {
   catalogExercise,
+  MEDIA_SOURCE_LICENSES,
+  mediaKindOf,
+  sortMedia,
   type CatalogExercise,
   type Equipment,
+  type ExerciseMedia,
   type ExerciseType,
+  type MediaRole,
   type MuscleGroup,
 } from '@macrotracker/shared';
+import type { MediaManifest } from '../src/services/catalog-media.js';
 
 /** One entry of free-exercise-db's `dist/exercises.json` (the fields we read). */
 export interface SourceExercise {
@@ -20,6 +26,8 @@ export interface SourceExercise {
   secondaryMuscles: string[];
   instructions: string[];
   category: string;
+  /** Pictures, relative to the repository's `exercises/`: `<id>/0.jpg` (start), `<id>/1.jpg` (end). */
+  images?: string[];
 }
 
 const EQUIPMENT: Record<string, Equipment> = {
@@ -195,12 +203,53 @@ export function candidateAliases(title: string): string[] {
   return [...out];
 }
 
+/** free-exercise-db's picture numbers: 0 is the start position, 1 the end. */
+const IMAGE_ROLES: readonly MediaRole[] = ['start', 'end'];
+
+/**
+ * Each exercise's media from the manifest (media-manifest.json): its
+ * `images`, in order, as start and end. Throws when the manifest lacks one
+ * (regenerate it) or an exercise has more than two.
+ */
+export function catalogMedia(
+  source: SourceExercise[],
+  manifest: MediaManifest,
+): Map<string, ExerciseMedia[]> {
+  const files = new Map(manifest.files.map((f) => [f.path, f]));
+  const license = MEDIA_SOURCE_LICENSES['free-exercise-db']!;
+  const out = new Map<string, ExerciseMedia[]>();
+  for (const x of source) {
+    const images = x.images ?? [];
+    if (images.length > IMAGE_ROLES.length) throw new Error(`${x.id}: more than two images`);
+    const media = images.map((path, i): ExerciseMedia => {
+      const f = files.get(path);
+      if (!f) throw new Error(`${x.id}: ${path} isn't in media-manifest.json (regenerate it)`);
+      return {
+        kind: mediaKindOf(f.content_type),
+        role: IMAGE_ROLES[i]!,
+        sha256: f.sha256,
+        content_type: f.content_type,
+        width: f.width,
+        height: f.height,
+        bytes: f.bytes,
+        source: 'free-exercise-db',
+        license,
+        attribution: null,
+        path,
+      };
+    });
+    if (media.length > 0) out.set(x.id, sortMedia(media));
+  }
+  return out;
+}
+
 /**
  * The whole catalog, sorted by id. An alias is kept only if it names one
  * exercise: one that matches another exercise's title, or that two exercises
  * would both claim, is dropped (the curated Hevy aliases win).
  */
-export function buildCatalog(source: SourceExercise[]): CatalogExercise[] {
+export function buildCatalog(source: SourceExercise[], manifest?: MediaManifest): CatalogExercise[] {
+  const media = manifest ? catalogMedia(source, manifest) : new Map<string, ExerciseMedia[]>();
   const byId = new Map(source.map((x) => [x.id, x]));
   for (const id of Object.keys(HEVY_ALIASES)) {
     if (!byId.has(id)) throw new Error(`HEVY_ALIASES names ${id}, which isn't in the catalog`);
@@ -275,6 +324,7 @@ export function buildCatalog(source: SourceExercise[]): CatalogExercise[] {
         aliases,
         category: x.category,
         instructions: x.instructions,
+        media: media.get(x.id) ?? [],
       });
     });
 }
@@ -290,7 +340,7 @@ export function catalogSql(catalog: CatalogExercise[]): string {
     'DELETE FROM "app"."fit_catalog";',
   ];
   const cols =
-    '"id", "title", "type", "equipment", "primary_muscle", "secondary_muscles", "aliases", "category", "instructions"';
+    '"id", "title", "type", "equipment", "primary_muscle", "secondary_muscles", "aliases", "category", "instructions", "media"';
   for (let i = 0; i < catalog.length; i += 100) {
     const rows = catalog
       .slice(i, i + 100)
@@ -306,6 +356,7 @@ export function catalogSql(catalog: CatalogExercise[]): string {
             arr(x.aliases),
             lit(x.category),
             arr(x.instructions),
+            `${lit(JSON.stringify(x.media))}::jsonb`,
           ].join(', ')})`,
       );
     parts.push(
