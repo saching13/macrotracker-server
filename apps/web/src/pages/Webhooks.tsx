@@ -39,12 +39,14 @@ export function Webhooks() {
   });
   const [url, setUrl] = useState('');
   const [events, setEvents] = useState<EventType[]>(['workout.finished']);
-  const [secret, setSecret] = useState<{ id: string; value: string } | null>(null);
+  // Secrets just shown, by hook: each stays until the page is left (they can't be fetched again).
+  const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const showSecret = (id: string, value: string) => setSecrets((all) => ({ ...all, [id]: value }));
   const refresh = () => qc.invalidateQueries({ queryKey: ['webhooks'] });
   const create = useMutation({
     mutationFn: () => unwrap(api.POST('/v1/webhooks', { body: { url: url.trim(), events } })),
     onSuccess: async (h) => {
-      setSecret({ id: h.id, value: h.secret });
+      showSecret(h.id, h.secret);
       setUrl('');
       await refresh();
     },
@@ -59,8 +61,8 @@ export function Webhooks() {
         <HookRow
           key={h.id}
           hook={h}
-          secret={secret?.id === h.id ? secret.value : null}
-          onSecret={setSecret}
+          secret={secrets[h.id] ?? null}
+          onSecret={(value) => showSecret(h.id, value)}
         />
       ))}
       <form
@@ -114,10 +116,12 @@ function HookRow({
 }: {
   hook: Hook;
   secret: string | null;
-  onSecret: (s: { id: string; value: string } | null) => void;
+  onSecret: (value: string) => void;
 }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  // Deleting and replacing the secret break a working receiver: each asks first, in place.
+  const [confirming, setConfirming] = useState<'delete' | 'rotate' | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['webhooks'] });
   const path = { params: { path: { id: h.id } } };
   const deliveries = useQuery({
@@ -138,7 +142,10 @@ function HookRow({
   });
   const rotate = useMutation({
     mutationFn: () => unwrap(api.POST('/v1/webhooks/{id}/rotate-secret', path)),
-    onSuccess: (r) => onSecret({ id: h.id, value: r.secret }),
+    onSuccess: (r) => {
+      setConfirming(null);
+      onSecret(r.secret);
+    },
   });
   const remove = useMutation({
     mutationFn: () => unwrap(api.DELETE('/v1/webhooks/{id}', path)),
@@ -168,17 +175,47 @@ function HookRow({
           <button className="button plain" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
             Deliveries
           </button>
-          <button className="button plain" type="button" onClick={() => rotate.mutate()}>
+          <button
+            className="button plain"
+            type="button"
+            onClick={() => setConfirming('rotate')}
+            aria-label={`New secret for ${h.url}`}
+          >
             New secret
           </button>
           <button className="button plain" type="button" onClick={() => toggle.mutate()}>
             {h.active ? 'Turn off' : 'Turn on'}
           </button>
         </span>
-        <button className="button danger" type="button" onClick={() => remove.mutate()}>
+        <button
+          className="button danger"
+          type="button"
+          onClick={() => setConfirming('delete')}
+          aria-label={`Delete the webhook to ${h.url}`}
+        >
           Delete
         </button>
       </div>
+      {confirming && (
+        <div className="row" role="alert" data-testid="webhook-confirm">
+          <span className="grow">
+            {confirming === 'delete'
+              ? 'Delete this webhook? Deliveries still queued for it are dropped.'
+              : 'Replace the signing secret? Deliveries are signed with the new one at once, so the receiver must be updated.'}
+          </span>
+          <button className="button plain" type="button" onClick={() => setConfirming(null)}>
+            Cancel
+          </button>
+          <button
+            className={confirming === 'delete' ? 'button danger' : 'button tonal'}
+            type="button"
+            disabled={remove.isPending || rotate.isPending}
+            onClick={() => (confirming === 'delete' ? remove.mutate() : rotate.mutate())}
+          >
+            {confirming === 'delete' ? 'Delete' : 'Replace secret'}
+          </button>
+        </div>
+      )}
       {secret && (
         <div className="row">
           <span className="grow">
