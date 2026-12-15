@@ -25,6 +25,8 @@ const PUSHED = [
   'schedule',
   'settings',
   'licenses',
+  'gyms/index',
+  'gyms/[id]',
   'measures/index',
   'measures/edit',
   'photos/add',

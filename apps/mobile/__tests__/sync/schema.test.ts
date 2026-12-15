@@ -11,7 +11,9 @@ import { sampleRow } from '../../test/rows';
 
 // Type level: a selected local row is exactly the shared row type, both ways.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-type Check = { [T in FitnessTable]: Same<InferSelectModel<(typeof fitTables)[T]>, FitnessRow<T>> };
+// Columns added later are optional on the wire (an older app leaves them out); stored, they're always there.
+type Stored<R> = { [K in keyof R]-?: R[K] };
+type Check = { [T in FitnessTable]: Same<InferSelectModel<(typeof fitTables)[T]>, Stored<FitnessRow<T>>> };
 const sameTypes: Check = {
   fit_exercises: true,
   fit_routine_folders: true,
@@ -26,6 +28,7 @@ const sameTypes: Check = {
   fit_schedule: true,
   fit_schedule_moves: true,
   fit_settings: true,
+  fit_gyms: true,
 };
 
 describe('local schema', () => {

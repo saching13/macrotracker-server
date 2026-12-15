@@ -124,6 +124,8 @@ export interface NewWorkout {
   /** The user's local day (YYYY-MM-DD). */
   localDate: string;
   routineId?: string | null;
+  /** The active gym it's done at (`fit_workouts.gym_id`). */
+  gymId?: string | null;
 }
 
 export function newWorkoutRow(w: NewWorkout): WorkoutRow {
@@ -136,6 +138,7 @@ export function newWorkoutRow(w: NewWorkout): WorkoutRow {
     started_at: iso(w.startedAt),
     ended_at: null,
     local_date: w.localDate,
+    gym_id: w.gymId ?? null,
   };
 }
 
@@ -476,7 +479,7 @@ export function uncompleteSet(s: Session, setId: string): Writes {
 export function addWarmups(
   s: Session,
   exerciseId: string,
-  ex: Pick<LibraryExercise, 'equipment' | 'warmup_scheme'>,
+  ex: Pick<LibraryExercise, 'id' | 'equipment' | 'warmup_scheme'>,
   prefs: Prefs,
   ctx: OpContext,
 ): Writes {
@@ -491,6 +494,10 @@ export function addWarmups(
     ...prefs.step,
     scheme: ex.warmup_scheme ?? prefs.warmupScheme,
     ...(barKg === undefined ? {} : { barKg }),
+    // The active gym's bar and what it can load, when it has plate math for this exercise.
+    gym: prefs.gym,
+    equipment: ex.equipment,
+    exercise_id: ex.id,
   });
   if (warmups.length === 0) return [];
   const writes: Writes = [];

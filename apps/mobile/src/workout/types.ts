@@ -1,11 +1,13 @@
-import type {
-  CatalogExercise,
-  DistanceUnit,
-  ExerciseType,
-  FitnessRow,
-  RoundingStep,
-  WarmupStep,
-  WeightUnit,
+import {
+  type CatalogExercise,
+  type DistanceUnit,
+  type ExerciseType,
+  type FitnessRow,
+  type Gym,
+  type RoundingStep,
+  type WarmupStep,
+  type WeightUnit,
+  gymOf,
 } from '@macrotracker/shared';
 
 /*
@@ -28,6 +30,7 @@ export type ScheduleRow = FitnessRow<'fit_schedule'>;
 export type ScheduleMoveRow = FitnessRow<'fit_schedule_moves'>;
 export type BodyMeasurementRow = FitnessRow<'fit_body_measurements'>;
 export type ProgressPhotoRow = FitnessRow<'fit_progress_photos'>;
+export type GymRow = FitnessRow<'fit_gyms'>;
 export type LengthUnit = SettingsRow['unit_length'];
 
 /** One live (or just loaded) workout: its row, exercises and sets, flat. */
@@ -71,6 +74,9 @@ export interface Prefs {
   modules: Record<string, boolean>;
   /** The body-weight goal range, kg. */
   goalWeightKg: { min: number | null; max: number | null };
+  /** The active gym (settings `active_gym_id`): targets, warm-ups and plate lines use what it can load. */
+  gymId: string | null;
+  gym: Gym | null;
 }
 
 export const DEFAULT_REST_SECONDS = 90;
@@ -84,10 +90,14 @@ export const DEFAULT_PREFS: Prefs = {
   warmupScheme: null,
   modules: {},
   goalWeightKg: { min: null, max: null },
+  gymId: null,
+  gym: null,
 };
 
-export function prefsFrom(row: SettingsRow | undefined | null): Prefs {
+/** The settings as Prefs; `gyms` are the local gym rows, for the active one. */
+export function prefsFrom(row: SettingsRow | undefined | null, gyms: readonly GymRow[] = []): Prefs {
   if (!row) return DEFAULT_PREFS;
+  const gym = row.active_gym_id ? gyms.find((g) => g.id === row.active_gym_id) : undefined;
   return {
     unit: row.unit_weight,
     distance: row.unit_distance,
@@ -97,6 +107,8 @@ export function prefsFrom(row: SettingsRow | undefined | null): Prefs {
     warmupScheme: row.warmup_scheme,
     modules: row.modules,
     goalWeightKg: { min: row.goal_weight_min_kg, max: row.goal_weight_max_kg },
+    gymId: gym?.id ?? null,
+    gym: gym ? gymOf(gym) : null,
   };
 }
 

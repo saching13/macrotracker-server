@@ -291,6 +291,30 @@ export function plateLoad(
   return gymLoader(gym, target)?.load(target.weight_kg, target.policy) ?? null;
 }
 
+/** A gym row (or anything holding its equipment) as plate math reads it. */
+export const gymOf = (g: Gym): Gym => ({
+  unit: g.unit,
+  bars: g.bars,
+  plates: g.plates,
+  dumbbells: g.dumbbells,
+  kettlebells: g.kettlebells,
+  machines: g.machines,
+});
+
+/**
+ * The line a set row shows: how to load `weightKg` ("20 + 2×(20, 5) kg",
+ * "stack 50 + 2.5 kg"), "≈ …" when the gym can't load it exactly. Null for
+ * dumbbells, kettlebells and single plates (the weight says it all), and
+ * without a weight.
+ */
+export function plateLine(loader: Loader | null, weightKg: number | null | undefined): string | null {
+  if (!loader || weightKg == null || !(weightKg > 0)) return null;
+  if (loader.kind !== 'barbell' && loader.kind !== 'machine') return null;
+  const load = loader.load(weightKg);
+  const text = `${formatLoad(load)} ${load.unit}`;
+  return load.exact ? text : `≈ ${text}`;
+}
+
 /**
  * A load in a line: "20 + 2×(20, 5)" (bar plus each side), "20 (empty bar)",
  * "stack 50 + 2.5", "22.5". In the gym's unit; a plate in another unit says

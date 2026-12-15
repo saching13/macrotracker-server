@@ -259,6 +259,8 @@ function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
                 }
                 onAddSet={() => void live.addSet(e.id)}
                 onWarmups={() => void live.addWarmups(e.id)}
+                gym={snap.prefs.gym}
+                equipment={info.equipment}
                 onMenu={() => setCardMenu(e.id)}
                 onPinnedNote={(note) => void live.setPinnedNote(e.exercise_id, note)}
               />

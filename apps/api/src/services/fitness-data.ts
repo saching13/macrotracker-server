@@ -8,6 +8,7 @@ import {
   fitnessRowId,
   formatLoad,
   gymLoader,
+  gymOf,
   nextSession,
   progressionTargets,
   scheduleSlotText,
@@ -1929,7 +1930,7 @@ export class FitnessDataService {
         if (!ex) throw missing('exercise', 'exercise_not_found');
         equipment = q.equipment ?? ex.equipment;
       }
-      const gym = gymOf(row);
+      const gym = gymOfRow(row);
       const unit = q.unit ?? gym.unit;
       const kg = displayToKg(q.weight, unit);
       const loader = gymLoader(gym, { equipment, exercise_id: q.exercise_id ?? null });
@@ -2134,7 +2135,7 @@ export class FitnessDataService {
     const prefs = {
       unit: settings.unit_weight,
       step: { step: settings.weight_step, stepUnit: settings.weight_step_unit },
-      gym: activeGym ? gymOf(activeGym) : null,
+      gym: activeGym ? gymOfRow(activeGym) : null,
     };
     const exIds = [...new Set(routine.exercises.map((e) => e.exercise_id))];
     const library = await this.library(tx, userId, exIds);
@@ -2340,16 +2341,7 @@ export interface SessionPlan {
 }
 
 /** A gym row as plate math reads it. */
-function gymOf(row: GymRow): Gym {
-  return {
-    unit: row.unit as WeightUnit,
-    bars: row.bars,
-    plates: row.plates,
-    dumbbells: row.dumbbells,
-    kettlebells: row.kettlebells,
-    machines: row.machines,
-  };
-}
+const gymOfRow = (row: GymRow): Gym => gymOf({ ...row, unit: row.unit as WeightUnit });
 
 /** Writes the date's row and deletes any other rows of that date. */
 function bodyWrites(rows: BodyRow[], row: Wire): Write[] {
