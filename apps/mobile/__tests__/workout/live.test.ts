@@ -124,6 +124,7 @@ describe('starting', () => {
       secondary_muscles: [],
       aliases: [],
       category: 'strength',
+      media: [],
     });
     await p.live.setCatalog({ version: 'v1', exercises: [cat(IDS.row, 'Seated Row (Machine)')] });
     const titles = (rows: { exercise_title: string }[]) => rows.map((e) => e.exercise_title);

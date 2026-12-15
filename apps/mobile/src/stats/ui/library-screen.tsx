@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Loading, StackPage } from '../../stack-page';
+import { ExerciseThumb } from '../../media/ui/exercise-media';
 import { useTheme } from '../../theme';
 import { useLiveWorkout } from '../../workout/provider';
 import { useStatsData } from '../use-stats';
@@ -100,6 +101,7 @@ export function LibraryScreen() {
                 { backgroundColor: colors.secondaryGroupedBackground, opacity: pressed ? 0.7 : 1 },
               ]}
             >
+              <ExerciseThumb media={item.catalog?.media ?? []} />
               <View style={{ flex: 1 }}>
                 <Text style={[typography.body, { color: colors.label }]} numberOfLines={1}>
                   {item.title}

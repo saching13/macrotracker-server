@@ -51,6 +51,7 @@ const cat = (
   secondary_muscles: ['triceps'],
   aliases: [],
   category: 'strength',
+  media: [],
   ...extra,
 });
 

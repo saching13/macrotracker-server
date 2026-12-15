@@ -18,7 +18,9 @@ export interface CatalogCache {
 }
 
 export async function cachedCatalog(kv: KeyValue): Promise<CatalogCache | null> {
-  return kv.get<CatalogCache>(KV.catalog);
+  const c = await kv.get<CatalogCache>(KV.catalog);
+  // Cached before the catalog had media: none until the next refresh.
+  return c ? { ...c, exercises: c.exercises.map((x) => ({ ...x, media: x.media ?? [] })) } : null;
 }
 
 /**

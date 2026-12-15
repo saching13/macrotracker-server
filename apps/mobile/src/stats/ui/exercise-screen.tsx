@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dayLabel, shortDate } from '../../history/feed';
 import { Loading, StackPage } from '../../stack-page';
+import { ExerciseMediaView } from '../../media/ui/exercise-media';
 import { useTheme } from '../../theme';
 import { Body, Button, Card, SectionHeader } from '../../ui';
 import { RECORD_LABEL } from '../../workout/derive';
@@ -65,6 +66,8 @@ export function ExerciseScreen({ id }: { id: string }) {
         {derived.sessions === 1 ? '1 session' : `${derived.sessions} sessions`}
         {ex?.own?.archived ? ' · Archived' : ''}
       </Text>
+
+      {ex?.catalog?.media.length ? <ExerciseMediaView media={ex.catalog.media} title={title} /> : null}
 
       <SectionHeader>Records</SectionHeader>
       {derived.cards.length === 0 ? (
