@@ -74,8 +74,10 @@ const READ_TOOLS = [
   'get_training_nutrition',
   'get_training_summary',
   'get_workout',
+  'list_gyms',
   'list_routines',
   'list_workouts',
+  'plate_math',
   'search_exercises',
   'suggest_next_session',
 ];
@@ -389,6 +391,27 @@ describe('fitness MCP tools', () => {
     await call('move_session', { from_date: '2026-12-09', to_date: '2026-12-10', confirm: true });
     expect((await call('suggest_next_session', { today: '2026-12-08' })).json()).toMatchObject({
       next: { date: '2026-12-10', moved_from: '2026-12-09' },
+    });
+
+    // Plate math: no active gym yet, then a lb gym made active over REST.
+    expect((await call('plate_math', { weight: 100 })).isError).toBe(true);
+    const gym = await main.app.inject({
+      method: 'POST',
+      url: '/fitness/v1/gyms',
+      headers: a.phone,
+      payload: {
+        name: 'Garage',
+        unit: 'lb',
+        bars: [{ name: 'Bar', weight: 45 }],
+        plates: [{ weight: 45, unit: 'lb', count: 4 }],
+        active: true,
+      },
+    });
+    expect(gym.statusCode, gym.body).toBe(201);
+    expect((await call('list_gyms')).json()).toMatchObject({ gyms: [{ name: 'Garage' }] });
+    expect((await call('plate_math', { weight: 225, exercise_id: BENCH })).json()).toMatchObject({
+      unit: 'lb',
+      load: { total: 225, exact: true, text: '45 + 2×(45, 45)' },
     });
 
     const updated = await call('update_routine', { routine_id: routineId, title: 'Push A', confirm: true });

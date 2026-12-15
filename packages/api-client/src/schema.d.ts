@@ -1843,7 +1843,7 @@ export interface paths {
                             /** Format: uuid */
                             change_id: string;
                             /** @enum {string} */
-                            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings";
+                            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings" | "fit_gyms";
                             id: string;
                             /** @enum {string} */
                             op: "insert" | "update" | "delete";
@@ -2015,7 +2015,7 @@ export interface paths {
                         schema_version: number;
                         rows: {
                             /** @enum {string} */
-                            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings";
+                            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings" | "fit_gyms";
                             /** @description The row as the app stores it (snake_case columns); see packages/shared/src/sync/rows.ts. */
                             row: {
                                 [key: string]: unknown;
@@ -4570,7 +4570,7 @@ export interface paths {
         put?: never;
         /**
          * Log a workout, with its exercises and sets
-         * @description Positions follow the order of the arrays; `exercise_title` is snapshotted from the exercise when left out. The id is yours to make: sending the same id again replaces that workout (200), exercises and sets included, so a retry never duplicates it. Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise. `prs` lists the records the workout set against every earlier workout (by start), derived on each read, so it is also what a save returns: log a workout and its new PRs come back.
+         * @description Positions follow the order of the arrays; `exercise_title` is snapshotted from the exercise when left out. The id is yours to make: sending the same id again replaces that workout (200), exercises and sets included, so a retry never duplicates it. Without `gym_id`, a replace keeps the workout’s gym, a new live workout (no `ended_at`) is at the active gym, and one logged after the fact is at none. Each set carries `previous`: the same set (counted per set type, so warm-ups line up with warm-ups) from the last completed workout before this one that has the exercise. `prs` lists the records the workout set against every earlier workout (by start), derived on each read, so it is also what a save returns: log a workout and its new PRs come back.
          */
         post: {
             parameters: {
@@ -5806,6 +5806,415 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/gyms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The account’s gyms and the active one
+         * @description Each gym’s bars, plates (with counts), dumbbells, kettlebells and machine stacks, in the gym’s unit. `active_gym_id` is the gym targets round to (settings `active_gym_id`), or null.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitGymList"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a gym
+         * @description Weights are in the gym’s `unit`, except plates, which carry their own (kg change plates in a lb gym). Plates load in pairs: `count` is how many the gym has. The first bar is the default; a bar or machine listing an exercise in `exercise_ids` is used for it. A dumbbell run is `min`–`max` by `step` (one weight: `min = max`). `active: true` makes it the active gym. Sending an existing id again replaces that gym (200).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateFitGymInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitGym"];
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitGym"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/gyms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One gym */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitGym"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Replace a gym
+         * @description Replaces every field. `active: true` makes it the active gym; `false` stops it being the active one.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutFitGymInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitGym"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Delete a gym
+         * @description When it was the active gym, no gym is (targets round to the rounding step). Workouts keep its id.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fitness/v1/plates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plate math
+         * @description How a gym (the active one unless `gym_id` is given; 422 `no_active_gym` without one) loads `weight`: the closest load under `policy` (`nearest`, `down` or `up`) and how it’s made (bar and plates per side, the dumbbell, the machine’s pin and add-ons), plus the closest lighter and heavier loads. `exercise_id` gives the equipment and any bar or machine listed for it; otherwise `equipment` (barbell by default). `load` is null when the gym has nothing for it (bands, body weight, a machine no machine lists). Weights come back in the gym’s unit, and as `weight_kg`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    weight: number;
+                    unit?: "kg" | "lb";
+                    gym_id?: string;
+                    exercise_id?: string;
+                    equipment?: "none" | "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate" | "resistance_band" | "suspension" | "other";
+                    policy?: "down" | "nearest" | "up";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FitPlateMath"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8123,7 +8532,7 @@ export interface components {
         };
         FitnessSyncRowStateInput: {
             /** @enum {string} */
-            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings";
+            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings" | "fit_gyms";
             id: string;
             rev: number;
             changed_at: string;
@@ -8267,6 +8676,7 @@ export interface components {
                     ended_at: string | null;
                     /** Format: date */
                     local_date: string;
+                    gym_id?: string | null;
                 }[];
                 fit_workout_exercises: {
                     id: string;
@@ -8371,6 +8781,43 @@ export interface components {
                     goal_weight_min_kg: number | null;
                     goal_weight_max_kg: number | null;
                     default_rest_seconds: number | null;
+                    active_gym_id?: string | null;
+                }[];
+                fit_gyms: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    unit: "kg" | "lb";
+                    bars: {
+                        name: string;
+                        weight: number;
+                        exercise_ids: string[];
+                    }[];
+                    plates: {
+                        weight: number;
+                        /** @enum {string} */
+                        unit: "kg" | "lb";
+                        count: number;
+                    }[];
+                    dumbbells: {
+                        min: number;
+                        max: number;
+                        step: number;
+                    }[];
+                    kettlebells: number[];
+                    machines: {
+                        id: string;
+                        name: string;
+                        stack: number[];
+                        range: {
+                            min: number;
+                            max: number;
+                            step: number;
+                        } | null;
+                        add_ons: number[];
+                        exercise_ids: string[];
+                    }[];
+                    notes: string | null;
                 }[];
             };
             photos: {
@@ -8957,6 +9404,7 @@ export interface components {
             ended_at: string | null;
             /** Format: date */
             local_date: string;
+            gym_id?: string | null;
             duration_s: number | null;
             volume_kg: number;
             exercises: components["schemas"]["FitWorkoutExerciseInput"][];
@@ -8971,6 +9419,7 @@ export interface components {
             ended_at: string | null;
             /** Format: date */
             local_date: string;
+            gym_id?: string | null;
             duration_s: number | null;
             exercise_count: number;
             set_count: number;
@@ -8991,6 +9440,8 @@ export interface components {
             ended_at?: string | null;
             /** Format: date */
             local_date: string;
+            /** @description The gym it was done at (plate lines use it). Left out: a replace keeps the workout’s own gym, a new live workout (no ended_at) is at the active gym, and one logged after the fact is at none. null clears it. */
+            gym_id?: string | null;
             id?: string;
             /** @default [] */
             exercises: {
@@ -9056,6 +9507,7 @@ export interface components {
             ended_at?: string | null;
             /** Format: date */
             local_date?: string;
+            gym_id?: string | null;
         };
         FitBodyMeasurementInput: {
             id: string;
@@ -9225,6 +9677,7 @@ export interface components {
             goal_weight_min_kg: number | null;
             goal_weight_max_kg: number | null;
             default_rest_seconds: number | null;
+            active_gym_id?: string | null;
         };
         UpdateFitSettingsInput: {
             modules?: {
@@ -9246,6 +9699,7 @@ export interface components {
             goal_weight_min_kg?: number | null;
             goal_weight_max_kg?: number | null;
             default_rest_seconds?: number | null;
+            active_gym_id?: string | null;
         };
         FitScheduleInput: {
             id: string;
@@ -9313,6 +9767,176 @@ export interface components {
             started_at?: string;
             title?: string;
             schedule_slot?: number | (string | null);
+        };
+        FitGymInput: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            unit: "kg" | "lb";
+            bars: {
+                name: string;
+                weight: number;
+                exercise_ids: string[];
+            }[];
+            plates: {
+                weight: number;
+                /** @enum {string} */
+                unit: "kg" | "lb";
+                count: number;
+            }[];
+            dumbbells: {
+                min: number;
+                max: number;
+                step: number;
+            }[];
+            kettlebells: number[];
+            machines: {
+                id: string;
+                name: string;
+                stack: number[];
+                range: {
+                    min: number;
+                    max: number;
+                    step: number;
+                } | null;
+                add_ons: number[];
+                exercise_ids: string[];
+            }[];
+            notes: string | null;
+        };
+        FitGymListInput: {
+            gyms: components["schemas"]["FitGymInput"][];
+            active_gym_id: string | null;
+        };
+        CreateFitGymInput: {
+            name: string;
+            /** @enum {string} */
+            unit: "kg" | "lb";
+            /** @default [] */
+            bars: {
+                name: string;
+                weight: number;
+                /** @default [] */
+                exercise_ids: string[];
+            }[];
+            /** @default [] */
+            plates: {
+                weight: number;
+                /** @enum {string} */
+                unit: "kg" | "lb";
+                count: number;
+            }[];
+            /** @default [] */
+            dumbbells: {
+                min: number;
+                max: number;
+                step: number;
+            }[];
+            /** @default [] */
+            kettlebells: number[];
+            /** @default [] */
+            machines: {
+                id?: string;
+                name: string;
+                /** @default [] */
+                stack: number[];
+                /** @default null */
+                range: {
+                    min: number;
+                    max: number;
+                    step: number;
+                } | null;
+                /** @default [] */
+                add_ons: number[];
+                /** @default [] */
+                exercise_ids: string[];
+            }[];
+            /** @default null */
+            notes: string | null;
+            id?: string;
+            active?: boolean;
+        };
+        PutFitGymInput: {
+            name: string;
+            /** @enum {string} */
+            unit: "kg" | "lb";
+            /** @default [] */
+            bars: {
+                name: string;
+                weight: number;
+                /** @default [] */
+                exercise_ids: string[];
+            }[];
+            /** @default [] */
+            plates: {
+                weight: number;
+                /** @enum {string} */
+                unit: "kg" | "lb";
+                count: number;
+            }[];
+            /** @default [] */
+            dumbbells: {
+                min: number;
+                max: number;
+                step: number;
+            }[];
+            /** @default [] */
+            kettlebells: number[];
+            /** @default [] */
+            machines: {
+                id?: string;
+                name: string;
+                /** @default [] */
+                stack: number[];
+                /** @default null */
+                range: {
+                    min: number;
+                    max: number;
+                    step: number;
+                } | null;
+                /** @default [] */
+                add_ons: number[];
+                /** @default [] */
+                exercise_ids: string[];
+            }[];
+            /** @default null */
+            notes: string | null;
+            active?: boolean;
+        };
+        FitPlateLoadInput: {
+            /** @enum {string} */
+            kind: "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate";
+            /** @enum {string} */
+            unit: "kg" | "lb";
+            total: number;
+            weight_kg: number;
+            exact: boolean;
+            bar: {
+                name: string;
+                weight: number;
+            } | null;
+            per_side: {
+                weight: number;
+                /** @enum {string} */
+                unit: "kg" | "lb";
+            }[];
+            machine: {
+                id: string;
+                name: string;
+            } | null;
+            stack: number | null;
+            add_ons: number[];
+            text: string;
+        };
+        FitPlateMathInput: {
+            gym_id: string;
+            gym_name: string;
+            target: number;
+            /** @enum {string} */
+            unit: "kg" | "lb";
+            load: components["schemas"]["FitPlateLoadInput"] | null;
+            lighter: components["schemas"]["FitPlateLoadInput"] | null;
+            heavier: components["schemas"]["FitPlateLoadInput"] | null;
         };
         /** @enum {string} */
         WebhookEventTypeInput: "workout.finished" | "pr.set" | "weight.logged";
@@ -9701,7 +10325,7 @@ export interface components {
         };
         FitnessSyncRowState: {
             /** @enum {string} */
-            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings";
+            table: "fit_exercises" | "fit_routine_folders" | "fit_routines" | "fit_routine_exercises" | "fit_routine_sets" | "fit_workouts" | "fit_workout_exercises" | "fit_workout_sets" | "fit_body_measurements" | "fit_progress_photos" | "fit_schedule" | "fit_schedule_moves" | "fit_settings" | "fit_gyms";
             id: string;
             rev: number;
             changed_at: string;
@@ -9845,6 +10469,7 @@ export interface components {
                     ended_at: string | null;
                     /** Format: date */
                     local_date: string;
+                    gym_id?: string | null;
                 }[];
                 fit_workout_exercises: {
                     id: string;
@@ -9949,6 +10574,43 @@ export interface components {
                     goal_weight_min_kg: number | null;
                     goal_weight_max_kg: number | null;
                     default_rest_seconds: number | null;
+                    active_gym_id?: string | null;
+                }[];
+                fit_gyms: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    unit: "kg" | "lb";
+                    bars: {
+                        name: string;
+                        weight: number;
+                        exercise_ids: string[];
+                    }[];
+                    plates: {
+                        weight: number;
+                        /** @enum {string} */
+                        unit: "kg" | "lb";
+                        count: number;
+                    }[];
+                    dumbbells: {
+                        min: number;
+                        max: number;
+                        step: number;
+                    }[];
+                    kettlebells: number[];
+                    machines: {
+                        id: string;
+                        name: string;
+                        stack: number[];
+                        range: {
+                            min: number;
+                            max: number;
+                            step: number;
+                        } | null;
+                        add_ons: number[];
+                        exercise_ids: string[];
+                    }[];
+                    notes: string | null;
                 }[];
             };
             photos: {
@@ -10535,6 +11197,7 @@ export interface components {
             ended_at: string | null;
             /** Format: date */
             local_date: string;
+            gym_id?: string | null;
             duration_s: number | null;
             volume_kg: number;
             exercises: components["schemas"]["FitWorkoutExercise"][];
@@ -10549,6 +11212,7 @@ export interface components {
             ended_at: string | null;
             /** Format: date */
             local_date: string;
+            gym_id?: string | null;
             duration_s: number | null;
             exercise_count: number;
             set_count: number;
@@ -10569,6 +11233,8 @@ export interface components {
             ended_at?: string | null;
             /** Format: date */
             local_date: string;
+            /** @description The gym it was done at (plate lines use it). Left out: a replace keeps the workout’s own gym, a new live workout (no ended_at) is at the active gym, and one logged after the fact is at none. null clears it. */
+            gym_id?: string | null;
             id?: string;
             /** @default [] */
             exercises: {
@@ -10634,6 +11300,7 @@ export interface components {
             ended_at?: string | null;
             /** Format: date */
             local_date?: string;
+            gym_id?: string | null;
         };
         FitBodyMeasurement: {
             id: string;
@@ -10803,6 +11470,7 @@ export interface components {
             goal_weight_min_kg: number | null;
             goal_weight_max_kg: number | null;
             default_rest_seconds: number | null;
+            active_gym_id?: string | null;
         };
         UpdateFitSettings: {
             modules?: {
@@ -10824,6 +11492,7 @@ export interface components {
             goal_weight_min_kg?: number | null;
             goal_weight_max_kg?: number | null;
             default_rest_seconds?: number | null;
+            active_gym_id?: string | null;
         };
         FitSchedule: {
             id: string;
@@ -10891,6 +11560,176 @@ export interface components {
             started_at?: string;
             title?: string;
             schedule_slot?: number | (string | null);
+        };
+        FitGym: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            unit: "kg" | "lb";
+            bars: {
+                name: string;
+                weight: number;
+                exercise_ids: string[];
+            }[];
+            plates: {
+                weight: number;
+                /** @enum {string} */
+                unit: "kg" | "lb";
+                count: number;
+            }[];
+            dumbbells: {
+                min: number;
+                max: number;
+                step: number;
+            }[];
+            kettlebells: number[];
+            machines: {
+                id: string;
+                name: string;
+                stack: number[];
+                range: {
+                    min: number;
+                    max: number;
+                    step: number;
+                } | null;
+                add_ons: number[];
+                exercise_ids: string[];
+            }[];
+            notes: string | null;
+        };
+        FitGymList: {
+            gyms: components["schemas"]["FitGym"][];
+            active_gym_id: string | null;
+        };
+        CreateFitGym: {
+            name: string;
+            /** @enum {string} */
+            unit: "kg" | "lb";
+            /** @default [] */
+            bars: {
+                name: string;
+                weight: number;
+                /** @default [] */
+                exercise_ids: string[];
+            }[];
+            /** @default [] */
+            plates: {
+                weight: number;
+                /** @enum {string} */
+                unit: "kg" | "lb";
+                count: number;
+            }[];
+            /** @default [] */
+            dumbbells: {
+                min: number;
+                max: number;
+                step: number;
+            }[];
+            /** @default [] */
+            kettlebells: number[];
+            /** @default [] */
+            machines: {
+                id?: string;
+                name: string;
+                /** @default [] */
+                stack: number[];
+                /** @default null */
+                range: {
+                    min: number;
+                    max: number;
+                    step: number;
+                } | null;
+                /** @default [] */
+                add_ons: number[];
+                /** @default [] */
+                exercise_ids: string[];
+            }[];
+            /** @default null */
+            notes: string | null;
+            id?: string;
+            active?: boolean;
+        };
+        PutFitGym: {
+            name: string;
+            /** @enum {string} */
+            unit: "kg" | "lb";
+            /** @default [] */
+            bars: {
+                name: string;
+                weight: number;
+                /** @default [] */
+                exercise_ids: string[];
+            }[];
+            /** @default [] */
+            plates: {
+                weight: number;
+                /** @enum {string} */
+                unit: "kg" | "lb";
+                count: number;
+            }[];
+            /** @default [] */
+            dumbbells: {
+                min: number;
+                max: number;
+                step: number;
+            }[];
+            /** @default [] */
+            kettlebells: number[];
+            /** @default [] */
+            machines: {
+                id?: string;
+                name: string;
+                /** @default [] */
+                stack: number[];
+                /** @default null */
+                range: {
+                    min: number;
+                    max: number;
+                    step: number;
+                } | null;
+                /** @default [] */
+                add_ons: number[];
+                /** @default [] */
+                exercise_ids: string[];
+            }[];
+            /** @default null */
+            notes: string | null;
+            active?: boolean;
+        };
+        FitPlateLoad: {
+            /** @enum {string} */
+            kind: "barbell" | "dumbbell" | "kettlebell" | "machine" | "plate";
+            /** @enum {string} */
+            unit: "kg" | "lb";
+            total: number;
+            weight_kg: number;
+            exact: boolean;
+            bar: {
+                name: string;
+                weight: number;
+            } | null;
+            per_side: {
+                weight: number;
+                /** @enum {string} */
+                unit: "kg" | "lb";
+            }[];
+            machine: {
+                id: string;
+                name: string;
+            } | null;
+            stack: number | null;
+            add_ons: number[];
+            text: string;
+        };
+        FitPlateMath: {
+            gym_id: string;
+            gym_name: string;
+            target: number;
+            /** @enum {string} */
+            unit: "kg" | "lb";
+            load: components["schemas"]["FitPlateLoad"] | null;
+            lighter: components["schemas"]["FitPlateLoad"] | null;
+            heavier: components["schemas"]["FitPlateLoad"] | null;
         };
         /** @enum {string} */
         WebhookEventType: "workout.finished" | "pr.set" | "weight.logged";

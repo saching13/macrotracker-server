@@ -57,6 +57,15 @@ describe('SetRow', () => {
     expect(p.onChange).toHaveBeenLastCalledWith({ rpe: 8.5 });
   });
 
+  it('shows how to load the bar at the active gym', async () => {
+    await row({ plates: '20 + 2×(20, 20) kg' });
+    expect(screen.getByTestId('set-plates')).toBeTruthy();
+    expect(screen.getByLabelText('Load 20 + 2×(20, 20) kg')).toBeTruthy();
+    await screen.unmount();
+    await row();
+    expect(screen.queryByTestId('set-plates')).toBeNull();
+  });
+
   it('✓ completes, the badge opens set options, a PR shows its badge', async () => {
     const p = await row({
       pr: true,

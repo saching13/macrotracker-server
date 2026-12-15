@@ -31,6 +31,7 @@ export const DEFAULT_FITNESS_SETTINGS = {
   goal_weight_min_kg: null,
   goal_weight_max_kg: null,
   default_rest_seconds: null,
+  active_gym_id: null,
 } as const satisfies Omit<z.infer<typeof rows.fit_settings>, 'id'>;
 
 const goalOrder = (s: { goal_weight_min_kg?: number | null; goal_weight_max_kg?: number | null }) =>

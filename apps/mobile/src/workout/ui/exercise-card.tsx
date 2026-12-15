@@ -1,9 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { layout, radius, space, typography } from '@macrotracker/design-tokens';
-import type { DistanceUnit, ExerciseType, PreviousSet, RecordKind, WeightUnit } from '@macrotracker/shared';
-import { useEffect, useState } from 'react';
+import type {
+  DistanceUnit,
+  Equipment,
+  ExerciseType,
+  Gym,
+  PreviousSet,
+  RecordKind,
+  WeightUnit,
+} from '@macrotracker/shared';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme';
+import { loaderFor, plateLine } from '../../settings/gyms';
 import { RECORD_LABEL } from '../derive';
 import { FIELDS } from '../fields';
 import type { SetPatch } from '../session';
@@ -39,6 +48,9 @@ export interface ExerciseCardProps {
   onWarmups?: () => void;
   onMenu: () => void;
   onPinnedNote?: (note: string | null) => void;
+  /** The active gym and the exercise's equipment: each set shows how to load it ("20 + 2×(20, 5) kg"). */
+  gym?: Gym | null;
+  equipment?: Equipment | null;
 }
 
 /** A card per exercise: its pinned note (edited in place), set rows, and add set / warm-ups. */
@@ -51,6 +63,11 @@ export function ExerciseCard(p: ExerciseCardProps) {
     if (!editingNote) setNote(p.pinnedNote ?? '');
   }, [p.pinnedNote, editingNote]);
   const weighted = FIELDS[p.type].includes('weight');
+  const exerciseId = p.exercise.exercise_id;
+  const loader = useMemo(
+    () => (weighted && p.equipment ? loaderFor(p.gym, { id: exerciseId, equipment: p.equipment }) : null),
+    [weighted, p.gym, p.equipment, exerciseId],
+  );
   let n = 0;
 
   return (
@@ -144,6 +161,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
             distanceUnit={p.distanceUnit}
             previous={p.previous.get(s.id) ?? null}
             pr={(p.prsBySet.get(s.id)?.length ?? 0) > 0}
+            plates={plateLine(loader, s.weight_kg ?? s.target_weight_kg)}
             effort={effort}
             stopwatch={p.stopwatch?.setId === s.id ? { running: true, elapsedS: p.stopwatch.elapsedS } : null}
             onChange={(patch) => p.onSetChange(s.id, patch)}

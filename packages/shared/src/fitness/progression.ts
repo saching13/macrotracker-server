@@ -1,6 +1,7 @@
 import type { Progression } from '../sync/fitness-rows.js';
 import { displayToKg, kgToDisplay } from '../units.js';
-import type { SetType, WeightUnit } from './enums.js';
+import type { Equipment, SetType, WeightUnit } from './enums.js';
+import { gymLoader, type Gym, type Loader } from './plates.js';
 import type { StatSet, StatWorkout } from './stats.js';
 import { roundToStep, stepIn, type RoundingStep } from './warmup.js';
 
@@ -39,6 +40,12 @@ import { roundToStep, stepIn, type RoundingStep } from './warmup.js';
  *   stays +5 lb for a lb user; a kg increment is converted through units.ts),
  *   the result rounds to the user's step, and a success always moves at least
  *   one step. The target is stored in kg.
+ * - With a gym (`prefs.gym`, F7) whose plate math covers the exercise
+ *   (`plates.ts`), a weight that moves (up or a deload) rounds to the closest
+ *   weight the gym can load instead, and a success moves at least to the next
+ *   loadable weight. When that gives another number than the step would, the
+ *   reason says so ("rounded to 105 kg (closest loadable)"). Weights that stay
+ *   (a miss, the routine's own) are left as they are.
  *
  * Rules:
  * - none (no progression): the routine's weight and reps; without a routine
@@ -84,6 +91,8 @@ export interface ProgressionPrefs {
   unit: WeightUnit;
   /** The rounding step (fit_settings.weight_step and its unit). */
   step: RoundingStep;
+  /** The active gym (fit_settings.active_gym_id): targets round to what it can load. */
+  gym?: Gym | null;
 }
 
 export interface TargetInput {
@@ -93,6 +102,8 @@ export interface TargetInput {
   /** Workouts to look back on: any order, any exercises; only completed ones holding this exercise count. */
   history: readonly ProgressionWorkout[];
   prefs: ProgressionPrefs;
+  /** The exercise's equipment, for the gym's plate math (without it, only bars and machines listing the exercise apply). */
+  equipment?: Equipment | null;
   /** The session being planned: only workouts that started before it count. Default: every completed one. */
   before?: { id: string; started_at: string };
 }
@@ -261,30 +272,65 @@ export function stallCount(
   return n;
 }
 
-/** Display ↔ kg in the user's unit, rounded to their step. */
-function weights(prefs: ProgressionPrefs) {
+/** A moved weight: kg, the change shown in the user's unit, and a note when the gym changed the rounding. */
+interface Moved {
+  kg: number;
+  shown: number;
+  note: string | null;
+}
+
+/** Display ↔ kg in the user's unit, rounded to their step or to what their gym can load. */
+function weights(prefs: ProgressionPrefs, loader: Loader | null) {
   const step = stepIn(prefs.unit, prefs.step);
-  const show = (kg: number) => kgToDisplay(kg, prefs.unit);
-  const round = (display: number) => roundToStep(display, step);
+  const unit = prefs.unit;
+  const show = (kg: number) => kgToDisplay(kg, unit);
+  const toKg = (display: number) => displayToKg(display, unit);
+  const byStep = (display: number) => roundToStep(display, step);
+  const round = (display: number) => (loader ? show(loader.load(toKg(display)).weight_kg) : byStep(display));
+  /** A note when the gym's rounding of `ideal` isn't the step's. */
+  const note = (ideal: number, got: number, how: string) =>
+    loader && Math.abs(got - byStep(ideal)) > 0.005 ? `rounded to ${num(got)} ${unit} (${how})` : null;
   return {
-    unit: prefs.unit,
+    unit,
     show,
-    /** `kg` plus `increment` (in its own unit), at least one step up; [kg, the change shown]. */
-    up(kg: number, increment: number, incrementUnit: Progression['increment_unit']): [number, number] {
+    /** `kg` plus `increment` (in its own unit), at least one step (or loadable weight) up. */
+    up(kg: number, increment: number, incrementUnit: Progression['increment_unit']): Moved {
       const base = round(show(kg));
       const inc =
         incrementUnit === 's'
           ? step
-          : incrementUnit === prefs.unit
+          : incrementUnit === unit
             ? increment
-            : kgToDisplay(displayToKg(increment, incrementUnit), prefs.unit);
+            : kgToDisplay(displayToKg(increment, incrementUnit), unit);
       let next = round(base + inc);
-      if (next <= base + EPS) next = round(base + step);
-      return [displayToKg(next, prefs.unit), next - base];
+      let how = 'closest loadable';
+      if (next <= base + EPS) {
+        if (loader) {
+          const above = loader.above(toKg(base));
+          next = above ? show(above.weight_kg) : base;
+          how = above ? 'next loadable' : 'heaviest loadable';
+        } else {
+          next = round(base + step);
+        }
+      }
+      return { kg: toKg(next), shown: next - base, note: note(base + inc, next, how) };
     },
-    /** `kg` less `percent`, rounded. */
-    down(kg: number, percent: number): number {
-      return displayToKg(Math.max(0, round(show(kg) * (1 - percent / 100))), prefs.unit);
+    /**
+     * `kg` less `percent`, rounded. At a gym, a deload is always lighter: when
+     * the closest loadable weight isn't, it's the next lighter one, and with
+     * none lighter the weight stays and the note says so.
+     */
+    down(kg: number, percent: number): { kg: number; note: string | null } {
+      const from = show(kg);
+      const ideal = Math.max(0, from * (1 - percent / 100));
+      const next = Math.max(0, round(ideal));
+      if (loader && next >= from - EPS) {
+        const lighter = loader.below(kg);
+        if (!lighter) return { kg, note: `no lighter load at this gym than ${num(from)} ${unit}` };
+        const got = show(lighter.weight_kg);
+        return { kg: toKg(got), note: note(ideal, got, 'next lighter loadable') };
+      }
+      return { kg: toKg(next), note: note(ideal, next, 'closest loadable') };
     },
   };
 }
@@ -334,7 +380,11 @@ export function progressionTargets(input: TargetInput): SetTarget[] {
     });
   }
 
-  const w = weights(prefs);
+  const loader = gymLoader(prefs.gym, {
+    equipment: input.equipment ?? 'other',
+    exercise_id: input.routineExercise.exercise_id,
+  });
+  const w = weights(prefs, loader);
   const timed = rule.rule === 'time' ? timeTrack(rule, working, sessions) : null;
   const success = timed ? timed.success : hit(rule.rule, working, last);
   const stalls = timed ? timed.stalls : success ? 0 : stallCount(rule, plan, sessions);
@@ -346,13 +396,19 @@ export function progressionTargets(input: TargetInput): SetTarget[] {
 
   // The weight a working set moves from, and the target for it.
   const lastWeight = (n: number, p: PlannedSet) => matching(last, n)?.weight_kg ?? p.weight_kg;
-  const weightTarget = (kg: number | null, how: 'up' | 'same' | 'down', inc = rule.increment) =>
+  const weightTarget = (
+    kg: number | null,
+    how: 'up' | 'down',
+    inc = rule.increment,
+  ): { kg: number | null; shown: number | null; note: string | null } =>
     kg === null
-      ? { kg: null, shown: null }
+      ? { kg: null, shown: null, note: null }
       : how === 'up'
-        ? (([k, d]) => ({ kg: k, shown: d }))(w.up(kg, inc, rule.increment_unit))
-        : { kg: how === 'down' ? w.down(kg, rule.deload_percent) : kg, shown: null };
-  const plus = (shown: number | null) => (shown === null ? '' : `+${num(shown)} ${w.unit}: `);
+        ? w.up(kg, inc, rule.increment_unit)
+        : { ...w.down(kg, rule.deload_percent), shown: null };
+  const plus = (shown: number | null) => (shown === null || shown < EPS ? '' : `+${num(shown)} ${w.unit}: `);
+  /** The reason, with the gym's rounding note when there is one. */
+  const noted = (reason: string, t: { note: string | null }) => (t.note ? `${reason}; ${t.note}` : reason);
 
   let n = -1;
   return plan.map((p): SetTarget => {
@@ -384,12 +440,8 @@ export function progressionTargets(input: TargetInput): SetTarget[] {
       case 'greyskull': {
         const goal = p.reps_max ?? p.reps_min ?? prev?.reps ?? null;
         if (deload) {
-          return {
-            weight_kg: weightTarget(from, 'down').kg,
-            reps: goal,
-            duration_s: p.duration_s,
-            reason: deloadReason,
-          };
+          const t = weightTarget(from, 'down');
+          return { weight_kg: t.kg, reps: goal, duration_s: p.duration_s, reason: noted(deloadReason, t) };
         }
         if (!success) {
           return {
@@ -407,7 +459,7 @@ export function progressionTargets(input: TargetInput): SetTarget[] {
         let reason = `${plus(t.shown)}hit ${repsSummary(last.slice(0, working.length).map((s) => s.reps))} last time`;
         if (doubled) reason += `, ${amrap} reps on the last set`;
         if (rule.rule === 'greyskull' && n === working.length - 1) reason += '; as many reps as possible';
-        return { weight_kg: t.kg, reps: goal, duration_s: p.duration_s, reason };
+        return { weight_kg: t.kg, reps: goal, duration_s: p.duration_s, reason: noted(reason, t) };
       }
 
       case 'double':
@@ -416,12 +468,8 @@ export function progressionTargets(input: TargetInput): SetTarget[] {
         const max = p.reps_max ?? p.reps_min;
         const range = min === null ? '' : min === max ? ` (${min})` : ` (${min}–${max})`;
         if (deload) {
-          return {
-            weight_kg: weightTarget(from, 'down').kg,
-            reps: min,
-            duration_s: p.duration_s,
-            reason: deloadReason,
-          };
+          const t = weightTarget(from, 'down');
+          return { weight_kg: t.kg, reps: min, duration_s: p.duration_s, reason: noted(deloadReason, t) };
         }
         // Each working set against the top of its own range.
         const atTop = (q: PlannedSet, s: ProgressionSet | undefined) => {
@@ -437,11 +485,20 @@ export function progressionTargets(input: TargetInput): SetTarget[] {
             rule.rule === 'double'
               ? repsSummary(last.slice(0, working.length).map((s) => s.reps))
               : `${prev?.reps ?? '–'}`;
+          // The gym can't load anything heavier: stay at the top of the range rather than drop the reps.
+          if (t.shown !== null && t.shown < EPS) {
+            return {
+              weight_kg: t.kg,
+              reps: max,
+              duration_s: p.duration_s,
+              reason: noted(`hit ${did} last time; ${max ?? '–'} reps again`, t),
+            };
+          }
           return {
             weight_kg: t.kg,
             reps: min,
             duration_s: p.duration_s,
-            reason: `${plus(t.shown)}hit ${did} last time; back to ${min ?? '–'} reps`,
+            reason: noted(`${plus(t.shown)}hit ${did} last time; back to ${min ?? '–'} reps`, t),
           };
         }
         if (!success) {

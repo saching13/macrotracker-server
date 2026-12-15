@@ -22,7 +22,7 @@ import type {
  * `schema_version` and checked against the server's FITNESS_SYNC_SCHEMA.
  * Bump it with a migration that changes the synced tables.
  */
-export const LOCAL_SCHEMA_VERSION = 1;
+export const LOCAL_SCHEMA_VERSION = 2;
 
 export type Op = 'insert' | 'update' | 'delete';
 export type WireRow = Record<string, unknown>;

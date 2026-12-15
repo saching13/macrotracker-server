@@ -191,7 +191,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/refresh',
     {
-      config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+      config: { rateLimit: { max: config.REFRESH_RATE_LIMIT_MAX, timeWindow: '1 minute' } },
       schema: {
         tags: ['auth'],
         summary: 'Exchange a refresh token for a new session',

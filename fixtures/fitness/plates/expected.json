@@ -1,0 +1,674 @@
+{
+  "kg: 100 kg loads exactly": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 100,
+    "weight_kg": 100,
+    "exact": true,
+    "bar": {
+      "name": "Olympic bar",
+      "weight": 20
+    },
+    "per_side": [
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 15,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 + 2×(25, 15)"
+  },
+  "kg: 102.5 kg uses a 1.25 pair": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 102.5,
+    "weight_kg": 102.5,
+    "exact": true,
+    "bar": {
+      "name": "Olympic bar",
+      "weight": 20
+    },
+    "per_side": [
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 15,
+        "unit": "kg"
+      },
+      {
+        "weight": 1.25,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 + 2×(25, 15, 1.25)"
+  },
+  "kg: 101 kg, nearest": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 100,
+    "weight_kg": 100,
+    "exact": false,
+    "bar": {
+      "name": "Olympic bar",
+      "weight": 20
+    },
+    "per_side": [
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 15,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 + 2×(25, 15)"
+  },
+  "kg: 101 kg, round down": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 100,
+    "weight_kg": 100,
+    "exact": false,
+    "bar": {
+      "name": "Olympic bar",
+      "weight": 20
+    },
+    "per_side": [
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 15,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 + 2×(25, 15)"
+  },
+  "kg: 101 kg, round up": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 102.5,
+    "weight_kg": 102.5,
+    "exact": false,
+    "bar": {
+      "name": "Olympic bar",
+      "weight": 20
+    },
+    "per_side": [
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 15,
+        "unit": "kg"
+      },
+      {
+        "weight": 1.25,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 + 2×(25, 15, 1.25)"
+  },
+  "kg: the empty bar": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 20,
+    "weight_kg": 20,
+    "exact": true,
+    "bar": {
+      "name": "Olympic bar",
+      "weight": 20
+    },
+    "per_side": [],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 (empty bar)"
+  },
+  "kg: under the bar, nearest is the bar": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 20,
+    "weight_kg": 20,
+    "exact": false,
+    "bar": {
+      "name": "Olympic bar",
+      "weight": 20
+    },
+    "per_side": [],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 (empty bar)"
+  },
+  "kg: under the bar, round down still gives the bar": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 20,
+    "weight_kg": 20,
+    "exact": false,
+    "bar": {
+      "name": "Olympic bar",
+      "weight": 20
+    },
+    "per_side": [],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 (empty bar)"
+  },
+  "kg: past every plate, the heaviest load": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 402.5,
+    "weight_kg": 402.5,
+    "exact": false,
+    "bar": {
+      "name": "Olympic bar",
+      "weight": 20
+    },
+    "per_side": [
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 20,
+        "unit": "kg"
+      },
+      {
+        "weight": 20,
+        "unit": "kg"
+      },
+      {
+        "weight": 15,
+        "unit": "kg"
+      },
+      {
+        "weight": 10,
+        "unit": "kg"
+      },
+      {
+        "weight": 10,
+        "unit": "kg"
+      },
+      {
+        "weight": 5,
+        "unit": "kg"
+      },
+      {
+        "weight": 5,
+        "unit": "kg"
+      },
+      {
+        "weight": 2.5,
+        "unit": "kg"
+      },
+      {
+        "weight": 2.5,
+        "unit": "kg"
+      },
+      {
+        "weight": 1.25,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 + 2×(25, 25, 25, 25, 20, 20, 15, 10, 10, 5, 5, 2.5, 2.5, 1.25)"
+  },
+  "kg: a lb weight (225 lb) at a kg gym": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 102.5,
+    "weight_kg": 102.5,
+    "exact": false,
+    "bar": {
+      "name": "Olympic bar",
+      "weight": 20
+    },
+    "per_side": [
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 15,
+        "unit": "kg"
+      },
+      {
+        "weight": 1.25,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 + 2×(25, 15, 1.25)"
+  },
+  "kg: trap bar listed for the exercise": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 100,
+    "weight_kg": 100,
+    "exact": true,
+    "bar": {
+      "name": "Trap bar",
+      "weight": 25
+    },
+    "per_side": [
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 10,
+        "unit": "kg"
+      },
+      {
+        "weight": 2.5,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "25 + 2×(25, 10, 2.5)"
+  },
+  "kg: leg press sled (a machine exercise listed on a bar)": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 200,
+    "weight_kg": 200,
+    "exact": true,
+    "bar": {
+      "name": "Leg press sled",
+      "weight": 50
+    },
+    "per_side": [
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 25,
+        "unit": "kg"
+      },
+      {
+        "weight": 25,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "50 + 2×(25, 25, 25)"
+  },
+  "kg: dumbbell 11 kg, nearest": {
+    "kind": "dumbbell",
+    "unit": "kg",
+    "total": 10,
+    "weight_kg": 10,
+    "exact": false,
+    "bar": null,
+    "per_side": [],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "10"
+  },
+  "kg: dumbbell 11 kg, round down": {
+    "kind": "dumbbell",
+    "unit": "kg",
+    "total": 10,
+    "weight_kg": 10,
+    "exact": false,
+    "bar": null,
+    "per_side": [],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "10"
+  },
+  "kg: dumbbell 13.75 kg, a tie goes up": {
+    "kind": "dumbbell",
+    "unit": "kg",
+    "total": 15,
+    "weight_kg": 15,
+    "exact": false,
+    "bar": null,
+    "per_side": [],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "15"
+  },
+  "kg: kettlebell 28 kg, a tie goes up": {
+    "kind": "kettlebell",
+    "unit": "kg",
+    "total": 32,
+    "weight_kg": 32,
+    "exact": false,
+    "bar": null,
+    "per_side": [],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "32"
+  },
+  "kg: cable stack with add-ons": {
+    "kind": "machine",
+    "unit": "kg",
+    "total": 46.25,
+    "weight_kg": 46.25,
+    "exact": false,
+    "bar": null,
+    "per_side": [],
+    "machine": {
+      "id": "cable",
+      "name": "Cable stack"
+    },
+    "stack": 42.5,
+    "add_ons": [2.5, 1.25],
+    "text": "stack 42.5 + 2.5 + 1.25"
+  },
+  "kg: cable stack, exact pin": {
+    "kind": "machine",
+    "unit": "kg",
+    "total": 50,
+    "weight_kg": 50,
+    "exact": true,
+    "bar": null,
+    "per_side": [],
+    "machine": {
+      "id": "cable",
+      "name": "Cable stack"
+    },
+    "stack": 50,
+    "add_ons": [],
+    "text": "stack 50"
+  },
+  "kg: irregular pins": {
+    "kind": "machine",
+    "unit": "kg",
+    "total": 36,
+    "weight_kg": 36,
+    "exact": false,
+    "bar": null,
+    "per_side": [],
+    "machine": {
+      "id": "lat",
+      "name": "Old lat pulldown"
+    },
+    "stack": 36,
+    "add_ons": [],
+    "text": "stack 36"
+  },
+  "kg: a machine exercise no machine lists has no plate math": null,
+  "kg: bands have no plate math": null,
+  "kg: one plate (a plate exercise)": {
+    "kind": "plate",
+    "unit": "kg",
+    "total": 10,
+    "weight_kg": 10,
+    "exact": false,
+    "bar": null,
+    "per_side": [],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "10"
+  },
+  "lb: 225 lb": {
+    "kind": "barbell",
+    "unit": "lb",
+    "total": 225,
+    "weight_kg": 102.058405,
+    "exact": true,
+    "bar": {
+      "name": "Bar",
+      "weight": 45
+    },
+    "per_side": [
+      {
+        "weight": 45,
+        "unit": "lb"
+      },
+      {
+        "weight": 45,
+        "unit": "lb"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "45 + 2×(45, 45)"
+  },
+  "lb: 185 lb, 45 + 25 beats 35 + 35 (heavier first)": {
+    "kind": "barbell",
+    "unit": "lb",
+    "total": 185,
+    "weight_kg": 83.914688,
+    "exact": true,
+    "bar": {
+      "name": "Bar",
+      "weight": 45
+    },
+    "per_side": [
+      {
+        "weight": 45,
+        "unit": "lb"
+      },
+      {
+        "weight": 25,
+        "unit": "lb"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "45 + 2×(45, 25)"
+  },
+  "lb: 100 kg at a lb gym": {
+    "kind": "barbell",
+    "unit": "lb",
+    "total": 220,
+    "weight_kg": 99.79044,
+    "exact": false,
+    "bar": {
+      "name": "Bar",
+      "weight": 45
+    },
+    "per_side": [
+      {
+        "weight": 45,
+        "unit": "lb"
+      },
+      {
+        "weight": 35,
+        "unit": "lb"
+      },
+      {
+        "weight": 5,
+        "unit": "lb"
+      },
+      {
+        "weight": 2.5,
+        "unit": "lb"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "45 + 2×(45, 35, 5, 2.5)"
+  },
+  "lb: 137.5 lb can't load, a tie goes up to 140": {
+    "kind": "barbell",
+    "unit": "lb",
+    "total": 140,
+    "weight_kg": 63.503007,
+    "exact": false,
+    "bar": {
+      "name": "Bar",
+      "weight": 45
+    },
+    "per_side": [
+      {
+        "weight": 45,
+        "unit": "lb"
+      },
+      {
+        "weight": 2.5,
+        "unit": "lb"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "45 + 2×(45, 2.5)"
+  },
+  "lb: dumbbell 52 lb": {
+    "kind": "dumbbell",
+    "unit": "lb",
+    "total": 50,
+    "weight_kg": 22.679645,
+    "exact": false,
+    "bar": null,
+    "per_side": [],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "50"
+  },
+  "lb with kg change plates: 232.5 lb": {
+    "kind": "barbell",
+    "unit": "lb",
+    "total": 230.51155,
+    "weight_kg": 104.558405,
+    "exact": false,
+    "bar": {
+      "name": "Bar",
+      "weight": 45
+    },
+    "per_side": [
+      {
+        "weight": 45,
+        "unit": "lb"
+      },
+      {
+        "weight": 45,
+        "unit": "lb"
+      },
+      {
+        "weight": 1.25,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "45 + 2×(45, 45, 1.25 kg)"
+  },
+  "odd counts: 3 × 20 kg is one pair": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 70,
+    "weight_kg": 70,
+    "exact": false,
+    "bar": {
+      "name": "Bar",
+      "weight": 20
+    },
+    "per_side": [
+      {
+        "weight": 20,
+        "unit": "kg"
+      },
+      {
+        "weight": 5,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 + 2×(20, 5)"
+  },
+  "odd counts: two lines of one 5 kg plate pool into a pair": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 70,
+    "weight_kg": 70,
+    "exact": false,
+    "bar": {
+      "name": "Bar",
+      "weight": 20
+    },
+    "per_side": [
+      {
+        "weight": 20,
+        "unit": "kg"
+      },
+      {
+        "weight": 5,
+        "unit": "kg"
+      }
+    ],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "20 + 2×(20, 5)"
+  },
+  "no plates: only the bar": {
+    "kind": "barbell",
+    "unit": "kg",
+    "total": 15,
+    "weight_kg": 15,
+    "exact": false,
+    "bar": {
+      "name": "Bar",
+      "weight": 15
+    },
+    "per_side": [],
+    "machine": null,
+    "stack": null,
+    "add_ons": [],
+    "text": "15 (empty bar)"
+  }
+}

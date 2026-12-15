@@ -6,6 +6,9 @@ import {
   SCHEDULE_HORIZON_DAYS,
   addDays,
   fitnessRowId,
+  formatLoad,
+  gymLoader,
+  gymOf,
   nextSession,
   progressionTargets,
   scheduleSlotText,
@@ -58,7 +61,16 @@ import {
   type StartRoutineBody,
   type UpdateFitnessSettingsBody,
   type WeightUnit,
+  type CreateGymBody,
+  type Gym,
+  type GymList,
+  type GymOut,
+  type PlateLoad,
+  type PlateMathOut,
+  type PlatesQuery,
+  type PutGymBody,
 } from '@macrotracker/shared';
+import { displayToKg, kgToDisplay } from '@macrotracker/shared/units';
 import {
   and,
   arrayOverlaps,
@@ -105,6 +117,7 @@ type RoutineRow = typeof s.fitRoutines.$inferSelect;
 type BodyRow = typeof s.fitBodyMeasurements.$inferSelect;
 type SettingsRow = typeof s.fitSettings.$inferSelect;
 type ScheduleRow = typeof s.fitSchedule.$inferSelect;
+type GymRow = typeof s.fitGyms.$inferSelect;
 
 const missing = (what: string, code: string) => new AppError(404, code, `No such ${what}`);
 const invalid = (code: string, message: string) => new AppError(422, code, message);
@@ -1109,7 +1122,13 @@ export class FitnessDataService {
     return out;
   }
 
-  /** Creates a workout, or replaces the one with this id (a retry): never a duplicate. */
+  /**
+   * Creates a workout, or replaces the one with this id (a retry): never a duplicate.
+   * Without `gym_id` it keeps the workout's own gym when it's a replace; a new
+   * live workout (no `ended_at`) is at the active gym, and a new one logged
+   * after the fact is at no gym (where it was done isn't known). An explicit
+   * `gym_id` (null included) is taken as it is.
+   */
   async createWorkout(
     actor: SyncActor,
     b: CreateWorkoutBody,
@@ -1125,7 +1144,7 @@ export class FitnessDataService {
       ended_at: b.ended_at ?? null,
       local_date: b.local_date,
     };
-    const created = await this.writeWorkout(actor, id, () => row, b.exercises);
+    const created = await this.writeWorkout(actor, id, () => ({ ...row, gym_id: b.gym_id }), b.exercises);
     return { workout: await this.workout(actor, id), created };
   }
 
@@ -1170,7 +1189,19 @@ export class FitnessDataService {
   ): Promise<{ writes: Write[]; result: boolean }> {
     const existing = await this.workoutRow(tx, userId, id);
     const row = meta(existing);
-    if (row) await this.checkRoutine(tx, userId, row.routine_id as string | null, existing);
+    if (row && row.gym_id === undefined) {
+      // Left out: see createWorkout.
+      row.gym_id = existing
+        ? existing.gymId
+        : row.ended_at == null
+          ? ((await this.activeGymRow(tx, userId, this.settingsOut(await this.settingsRow(tx, userId))))
+              ?.id ?? null)
+          : null;
+    }
+    if (row) {
+      await this.checkRoutine(tx, userId, row.routine_id as string | null, existing);
+      await this.checkGym(tx, userId, (row.gym_id as string | null | undefined) ?? null, existing);
+    }
     const library = await this.checkExercises(
       tx,
       userId,
@@ -1278,6 +1309,12 @@ export class FitnessDataService {
     }
   }
 
+  /** Throws 422 unless a workout's gym is one of the account's live gyms (checked only when REST sets or changes it). */
+  private async checkGym(tx: Tx, userId: string, gymId: string | null, existing: WorkoutRow | null) {
+    if (gymId === null || gymId === existing?.gymId) return;
+    if (!(await this.gymRow(tx, userId, gymId))) throw invalid('gym_not_found', `No gym ${gymId}`);
+  }
+
   async updateWorkout(actor: SyncActor, id: string, b: UpdateWorkoutBody): Promise<Workout> {
     return this.editWorkout(actor, id, b);
   }
@@ -1306,6 +1343,7 @@ export class FitnessDataService {
       const changed = Object.keys(changes).length > 0;
       if (!exercisesIn) {
         await this.checkRoutine(tx, userId, next.routine_id as string | null, row);
+        await this.checkGym(tx, userId, (next.gym_id as string | null | undefined) ?? null, row);
         return { writes: [upsert('fit_workouts', next, 'update')], result: undefined };
       }
       const exercises = await this.lineUp(tx, userId, id, exercisesIn);
@@ -1773,9 +1811,155 @@ export class FitnessDataService {
       ) {
         throw invalid('invalid_change', 'goal_weight_min_kg is more than goal_weight_max_kg');
       }
+      const gymId = next.active_gym_id ?? null;
+      if (gymId !== null && gymId !== base.active_gym_id && !(await this.gymRow(tx, actor.userId, gymId))) {
+        throw invalid('gym_not_found', `No gym ${gymId}`);
+      }
       return { writes: [upsert('fit_settings', next, row ? 'update' : 'insert')], result: undefined };
     });
     return this.settings(actor);
+  }
+
+  // ── Gyms (F7) ──
+  //
+  // A gym is one synced row (fit_gyms) holding its equipment in its own unit.
+  // The active one is the settings' active_gym_id; an id that no longer names
+  // a live gym counts as none.
+
+  private async gymRow(tx: Tx, userId: string, id: string): Promise<GymRow | null> {
+    const [row] = await tx
+      .select()
+      .from(s.fitGyms)
+      .where(and(live(s.fitGyms, userId), eq(s.fitGyms.id, id)));
+    return row ?? null;
+  }
+
+  private async activeGymRow(
+    tx: Tx,
+    userId: string,
+    settings: Pick<FitnessSettings, 'active_gym_id'>,
+  ): Promise<GymRow | null> {
+    return settings.active_gym_id ? this.gymRow(tx, userId, settings.active_gym_id) : null;
+  }
+
+  async gyms(actor: SyncActor): Promise<GymList> {
+    return this.read(actor, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(s.fitGyms)
+        .where(live(s.fitGyms, actor.userId))
+        .orderBy(asc(s.fitGyms.name), sql`${s.fitGyms.id} collate "C"`);
+      const settings = this.settingsOut(await this.settingsRow(tx, actor.userId));
+      const active = settings.active_gym_id ?? null;
+      return {
+        gyms: rows.map((r) => wire('fit_gyms', r) as GymOut),
+        active_gym_id: active !== null && rows.some((r) => r.id === active) ? active : null,
+      };
+    });
+  }
+
+  async gym(actor: SyncActor, id: string): Promise<GymOut> {
+    const row = await this.read(actor, (tx) => this.gymRow(tx, actor.userId, id));
+    if (!row) throw missing('gym', 'gym_not_found');
+    return wire('fit_gyms', row) as GymOut;
+  }
+
+  /**
+   * Creates a gym, or replaces the one with this id (`replace`: it must
+   * exist). `active: true` makes it the active gym; `false` stops it being
+   * the active one.
+   */
+  async saveGym(
+    actor: SyncActor,
+    id: string | undefined,
+    b: CreateGymBody | PutGymBody,
+    mustExist: boolean,
+  ): Promise<{ gym: GymOut; created: boolean }> {
+    const gymId = id ?? randomUUID();
+    const created = await this.write(actor, async (tx) => {
+      const existing = await this.gymRow(tx, actor.userId, gymId);
+      if (mustExist && !existing) throw missing('gym', 'gym_not_found');
+      const row = {
+        id: gymId,
+        name: b.name,
+        unit: b.unit,
+        bars: b.bars,
+        plates: b.plates,
+        dumbbells: b.dumbbells,
+        kettlebells: b.kettlebells,
+        machines: b.machines.map((m) => ({ ...m, id: m.id ?? randomUUID() })),
+        notes: b.notes,
+      };
+      const writes: Write[] = [upsert('fit_gyms', row, existing ? 'update' : 'insert')];
+      const settingsRow = await this.settingsRow(tx, actor.userId);
+      const settings = this.settingsOut(settingsRow);
+      const isActive = settings.active_gym_id === gymId;
+      if (b.active !== undefined && b.active !== isActive) {
+        writes.push(
+          upsert(
+            'fit_settings',
+            { ...settings, id: 'me', active_gym_id: b.active ? gymId : null },
+            settingsRow ? 'update' : 'insert',
+          ),
+        );
+      }
+      return { writes, result: !existing };
+    });
+    return { gym: await this.gym(actor, gymId), created };
+  }
+
+  /** Deletes a gym; when it was the active one, no gym is. Workouts keep its id. */
+  async deleteGym(actor: SyncActor, id: string): Promise<void> {
+    await this.write(actor, async (tx) => {
+      if (!(await this.gymRow(tx, actor.userId, id))) throw missing('gym', 'gym_not_found');
+      const writes: Write[] = [remove('fit_gyms', id)];
+      const settingsRow = await this.settingsRow(tx, actor.userId);
+      const settings = this.settingsOut(settingsRow);
+      if (settingsRow && settings.active_gym_id === id) {
+        writes.push(upsert('fit_settings', { ...settings, id: 'me', active_gym_id: null }, 'update'));
+      }
+      return { writes, result: undefined };
+    });
+  }
+
+  /**
+   * Plate math (`plates.ts`): how a gym (the active one unless given) loads
+   * a weight for an exercise or a kind of equipment, and the closest loads
+   * either side.
+   */
+  async plateMath(actor: SyncActor, q: PlatesQuery): Promise<PlateMathOut> {
+    return this.read(actor, async (tx) => {
+      const userId = actor.userId;
+      const row = q.gym_id
+        ? await this.gymRow(tx, userId, q.gym_id)
+        : await this.activeGymRow(tx, userId, this.settingsOut(await this.settingsRow(tx, userId)));
+      if (!row) {
+        throw q.gym_id
+          ? missing('gym', 'gym_not_found')
+          : invalid('no_active_gym', 'No active gym: pass gym_id, or set active_gym_id in the settings');
+      }
+      let equipment = q.equipment ?? 'barbell';
+      if (q.exercise_id) {
+        const ex = (await this.library(tx, userId, [q.exercise_id])).get(q.exercise_id);
+        if (!ex) throw missing('exercise', 'exercise_not_found');
+        equipment = q.equipment ?? ex.equipment;
+      }
+      const gym = gymOfRow(row);
+      const unit = q.unit ?? gym.unit;
+      const kg = displayToKg(q.weight, unit);
+      const loader = gymLoader(gym, { equipment, exercise_id: q.exercise_id ?? null });
+      const load = loader?.load(kg, q.policy) ?? null;
+      const out = (l: PlateLoad | null) => (l ? { ...l, text: formatLoad(l) } : null);
+      return {
+        gym_id: row.id,
+        gym_name: row.name,
+        target: Number(kgToDisplay(kg, gym.unit).toFixed(4)),
+        unit: gym.unit,
+        load: out(load),
+        lighter: out(load && loader!.below(load.weight_kg)),
+        heavier: out(load && loader!.above(load.weight_kg)),
+      };
+    });
   }
 
   // ── Schedule ──
@@ -1961,9 +2145,11 @@ export class FitnessDataService {
     before?: { id: string; started_at: string },
   ): Promise<SessionPlan> {
     const settings = this.settingsOut(await this.settingsRow(tx, userId));
+    const activeGym = await this.activeGymRow(tx, userId, settings);
     const prefs = {
       unit: settings.unit_weight,
       step: { step: settings.weight_step, stepUnit: settings.weight_step_unit },
+      gym: activeGym ? gymOfRow(activeGym) : null,
     };
     const exIds = [...new Set(routine.exercises.map((e) => e.exercise_id))];
     const library = await this.library(tx, userId, exIds);
@@ -1999,12 +2185,14 @@ export class FitnessDataService {
       routine_id: routine.id,
       title: routine.title,
       unit: prefs.unit,
+      gym_id: activeGym?.id ?? null,
       exercises: routine.exercises.map((e) => {
         const targets = progressionTargets({
           routineExercise: e,
           routineSets: e.sets,
           history,
           prefs,
+          equipment: library.get(e.exercise_id)?.equipment ?? null,
           before,
         });
         return {
@@ -2080,6 +2268,7 @@ export class FitnessDataService {
           started_at: startedAt,
           ended_at: null,
           local_date: b.local_date,
+          gym_id: plan.gym_id,
         }),
         exercises,
       );
@@ -2151,6 +2340,8 @@ export interface SessionPlan {
   title: string;
   /** The account's weight unit, which the reasons use. */
   unit: WeightUnit;
+  /** The active gym the targets were rounded for; null: the rounding step. */
+  gym_id: string | null;
   exercises: {
     exercise_id: string;
     /** Null when the exercise is no longer in the library. */
@@ -2162,6 +2353,9 @@ export interface SessionPlan {
     sets: ({ type: SetType } & SetTarget)[];
   }[];
 }
+
+/** A gym row as plate math reads it. */
+const gymOfRow = (row: GymRow): Gym => gymOf({ ...row, unit: row.unit as WeightUnit });
 
 /** Writes the date's row and deletes any other rows of that date. */
 function bodyWrites(rows: BodyRow[], row: Wire): Write[] {

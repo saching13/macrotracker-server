@@ -54,12 +54,21 @@ export type TargetFn = (input: TargetInput) => SetTarget[];
 export { ROUTINE_TARGET_REASON };
 
 /** The progression engine as a TargetFn (no target duration column: the reason says it). */
-export const progressionTargetFn: TargetFn = ({ routineExercise, routineSets, history, prefs, before }) =>
+export const progressionTargetFn: TargetFn = ({
+  routineExercise,
+  routineSets,
+  exercise,
+  history,
+  prefs,
+  before,
+}) =>
   progressionTargets({
     routineExercise,
     routineSets,
     history,
-    prefs: { unit: prefs.unit, step: prefs.step },
+    // With an active gym, targets that move round to what it can load (plates.ts).
+    prefs: { unit: prefs.unit, step: prefs.step, gym: prefs.gym },
+    equipment: exercise?.equipment ?? null,
     ...(before ? { before } : {}),
   }).map((t) => ({ weight_kg: t.weight_kg, reps: t.reps, reason: t.reason }));
 
@@ -120,6 +129,7 @@ export function startFromRoutine(
       startedAt: input.startedAt,
       localDate: input.localDate,
       routineId: input.routine.id,
+      gymId: input.prefs.gymId,
     }),
     schedule_slot: input.scheduleSlot == null ? null : String(input.scheduleSlot),
   };

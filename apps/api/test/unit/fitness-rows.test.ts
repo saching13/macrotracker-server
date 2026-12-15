@@ -33,7 +33,7 @@ describe('fitness rows', () => {
     expect(MUSCLE_GROUPS).toHaveLength(20);
     expect(SET_TYPES).toEqual(['normal', 'warmup', 'dropset', 'failure', 'rest_pause']);
     expect(RPE_VALUES).toEqual([6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]);
-    expect(FITNESS_SYNC.schema).toEqual({ min: 1, max: 1 });
+    expect(FITNESS_SYNC.schema).toEqual({ min: 1, max: 2 });
     expect(FITNESS_TABLES.every((t) => t.startsWith('fit_'))).toBe(true);
   });
 

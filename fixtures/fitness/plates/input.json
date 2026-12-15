@@ -1,0 +1,288 @@
+{
+  "about": "Plate math cases (packages/shared/src/fitness/plates.ts). Each case loads `weight` in `unit` at `gym` for an exercise of `equipment` (and `exercise_id`, matched against the gym's bars and machines) with `policy` (nearest when left out). expected.json holds the load and its line (formatLoad), or null when the gym has no plate math for it.",
+  "gyms": {
+    "kg": {
+      "unit": "kg",
+      "bars": [
+        { "name": "Olympic bar", "weight": 20, "exercise_ids": [] },
+        { "name": "Trap bar", "weight": 25, "exercise_ids": ["trap-deadlift"] },
+        { "name": "Leg press sled", "weight": 50, "exercise_ids": ["leg-press"] }
+      ],
+      "plates": [
+        { "weight": 25, "unit": "kg", "count": 8 },
+        { "weight": 20, "unit": "kg", "count": 4 },
+        { "weight": 15, "unit": "kg", "count": 2 },
+        { "weight": 10, "unit": "kg", "count": 4 },
+        { "weight": 5, "unit": "kg", "count": 4 },
+        { "weight": 2.5, "unit": "kg", "count": 4 },
+        { "weight": 1.25, "unit": "kg", "count": 2 }
+      ],
+      "dumbbells": [
+        { "min": 2, "max": 10, "step": 2 },
+        { "min": 12.5, "max": 40, "step": 2.5 }
+      ],
+      "kettlebells": [8, 12, 16, 20, 24, 32],
+      "machines": [
+        {
+          "id": "cable",
+          "name": "Cable stack",
+          "stack": [],
+          "range": { "min": 5, "max": 95, "step": 7.5 },
+          "add_ons": [2.5, 1.25],
+          "exercise_ids": ["cable-row"]
+        },
+        {
+          "id": "lat",
+          "name": "Old lat pulldown",
+          "stack": [9, 18, 27, 36, 45, 54, 63, 72],
+          "range": null,
+          "add_ons": [],
+          "exercise_ids": ["lat-pulldown"]
+        }
+      ]
+    },
+    "lb": {
+      "unit": "lb",
+      "bars": [{ "name": "Bar", "weight": 45, "exercise_ids": [] }],
+      "plates": [
+        { "weight": 45, "unit": "lb", "count": 10 },
+        { "weight": 35, "unit": "lb", "count": 2 },
+        { "weight": 25, "unit": "lb", "count": 4 },
+        { "weight": 10, "unit": "lb", "count": 4 },
+        { "weight": 5, "unit": "lb", "count": 4 },
+        { "weight": 2.5, "unit": "lb", "count": 2 }
+      ],
+      "dumbbells": [{ "min": 5, "max": 100, "step": 5 }],
+      "kettlebells": [],
+      "machines": []
+    },
+    "lb_with_kg_change_plates": {
+      "unit": "lb",
+      "bars": [{ "name": "Bar", "weight": 45, "exercise_ids": [] }],
+      "plates": [
+        { "weight": 45, "unit": "lb", "count": 6 },
+        { "weight": 25, "unit": "lb", "count": 2 },
+        { "weight": 10, "unit": "lb", "count": 2 },
+        { "weight": 5, "unit": "lb", "count": 2 },
+        { "weight": 1.25, "unit": "kg", "count": 2 }
+      ],
+      "dumbbells": [],
+      "kettlebells": [],
+      "machines": []
+    },
+    "odd_counts": {
+      "unit": "kg",
+      "bars": [{ "name": "Bar", "weight": 20, "exercise_ids": [] }],
+      "plates": [
+        { "weight": 20, "unit": "kg", "count": 3 },
+        { "weight": 10, "unit": "kg", "count": 1 },
+        { "weight": 5, "unit": "kg", "count": 1 },
+        { "weight": 5, "unit": "kg", "count": 1 }
+      ],
+      "dumbbells": [],
+      "kettlebells": [],
+      "machines": []
+    },
+    "no_plates": {
+      "unit": "kg",
+      "bars": [{ "name": "Bar", "weight": 15, "exercise_ids": [] }],
+      "plates": [],
+      "dumbbells": [],
+      "kettlebells": [],
+      "machines": []
+    }
+  },
+  "cases": [
+    { "name": "kg: 100 kg loads exactly", "gym": "kg", "weight": 100, "unit": "kg", "equipment": "barbell" },
+    {
+      "name": "kg: 102.5 kg uses a 1.25 pair",
+      "gym": "kg",
+      "weight": 102.5,
+      "unit": "kg",
+      "equipment": "barbell"
+    },
+    { "name": "kg: 101 kg, nearest", "gym": "kg", "weight": 101, "unit": "kg", "equipment": "barbell" },
+    {
+      "name": "kg: 101 kg, round down",
+      "gym": "kg",
+      "weight": 101,
+      "unit": "kg",
+      "equipment": "barbell",
+      "policy": "down"
+    },
+    {
+      "name": "kg: 101 kg, round up",
+      "gym": "kg",
+      "weight": 101,
+      "unit": "kg",
+      "equipment": "barbell",
+      "policy": "up"
+    },
+    { "name": "kg: the empty bar", "gym": "kg", "weight": 20, "unit": "kg", "equipment": "barbell" },
+    {
+      "name": "kg: under the bar, nearest is the bar",
+      "gym": "kg",
+      "weight": 10,
+      "unit": "kg",
+      "equipment": "barbell"
+    },
+    {
+      "name": "kg: under the bar, round down still gives the bar",
+      "gym": "kg",
+      "weight": 10,
+      "unit": "kg",
+      "equipment": "barbell",
+      "policy": "down"
+    },
+    {
+      "name": "kg: past every plate, the heaviest load",
+      "gym": "kg",
+      "weight": 500,
+      "unit": "kg",
+      "equipment": "barbell"
+    },
+    {
+      "name": "kg: a lb weight (225 lb) at a kg gym",
+      "gym": "kg",
+      "weight": 225,
+      "unit": "lb",
+      "equipment": "barbell"
+    },
+    {
+      "name": "kg: trap bar listed for the exercise",
+      "gym": "kg",
+      "weight": 100,
+      "unit": "kg",
+      "equipment": "barbell",
+      "exercise_id": "trap-deadlift"
+    },
+    {
+      "name": "kg: leg press sled (a machine exercise listed on a bar)",
+      "gym": "kg",
+      "weight": 200,
+      "unit": "kg",
+      "equipment": "machine",
+      "exercise_id": "leg-press"
+    },
+    {
+      "name": "kg: dumbbell 11 kg, nearest",
+      "gym": "kg",
+      "weight": 11,
+      "unit": "kg",
+      "equipment": "dumbbell"
+    },
+    {
+      "name": "kg: dumbbell 11 kg, round down",
+      "gym": "kg",
+      "weight": 11,
+      "unit": "kg",
+      "equipment": "dumbbell",
+      "policy": "down"
+    },
+    {
+      "name": "kg: dumbbell 13.75 kg, a tie goes up",
+      "gym": "kg",
+      "weight": 13.75,
+      "unit": "kg",
+      "equipment": "dumbbell"
+    },
+    {
+      "name": "kg: kettlebell 28 kg, a tie goes up",
+      "gym": "kg",
+      "weight": 28,
+      "unit": "kg",
+      "equipment": "kettlebell"
+    },
+    {
+      "name": "kg: cable stack with add-ons",
+      "gym": "kg",
+      "weight": 48,
+      "unit": "kg",
+      "equipment": "machine",
+      "exercise_id": "cable-row"
+    },
+    {
+      "name": "kg: cable stack, exact pin",
+      "gym": "kg",
+      "weight": 50,
+      "unit": "kg",
+      "equipment": "machine",
+      "exercise_id": "cable-row"
+    },
+    {
+      "name": "kg: irregular pins",
+      "gym": "kg",
+      "weight": 40,
+      "unit": "kg",
+      "equipment": "machine",
+      "exercise_id": "lat-pulldown"
+    },
+    {
+      "name": "kg: a machine exercise no machine lists has no plate math",
+      "gym": "kg",
+      "weight": 40,
+      "unit": "kg",
+      "equipment": "machine",
+      "exercise_id": "pec-deck"
+    },
+    {
+      "name": "kg: bands have no plate math",
+      "gym": "kg",
+      "weight": 10,
+      "unit": "kg",
+      "equipment": "resistance_band"
+    },
+    {
+      "name": "kg: one plate (a plate exercise)",
+      "gym": "kg",
+      "weight": 12,
+      "unit": "kg",
+      "equipment": "plate"
+    },
+    { "name": "lb: 225 lb", "gym": "lb", "weight": 225, "unit": "lb", "equipment": "barbell" },
+    {
+      "name": "lb: 185 lb, 45 + 25 beats 35 + 35 (heavier first)",
+      "gym": "lb",
+      "weight": 185,
+      "unit": "lb",
+      "equipment": "barbell"
+    },
+    { "name": "lb: 100 kg at a lb gym", "gym": "lb", "weight": 100, "unit": "kg", "equipment": "barbell" },
+    {
+      "name": "lb: 137.5 lb can't load, a tie goes up to 140",
+      "gym": "lb",
+      "weight": 137.5,
+      "unit": "lb",
+      "equipment": "barbell"
+    },
+    { "name": "lb: dumbbell 52 lb", "gym": "lb", "weight": 52, "unit": "lb", "equipment": "dumbbell" },
+    {
+      "name": "lb with kg change plates: 232.5 lb",
+      "gym": "lb_with_kg_change_plates",
+      "weight": 232.5,
+      "unit": "lb",
+      "equipment": "barbell"
+    },
+    {
+      "name": "odd counts: 3 × 20 kg is one pair",
+      "gym": "odd_counts",
+      "weight": 100,
+      "unit": "kg",
+      "equipment": "barbell"
+    },
+    {
+      "name": "odd counts: two lines of one 5 kg plate pool into a pair",
+      "gym": "odd_counts",
+      "weight": 75,
+      "unit": "kg",
+      "equipment": "barbell"
+    },
+    {
+      "name": "no plates: only the bar",
+      "gym": "no_plates",
+      "weight": 60,
+      "unit": "kg",
+      "equipment": "barbell"
+    }
+  ]
+}

@@ -100,6 +100,7 @@ The same set as the web app, computed on the phone so it works offline:
 ### Settings
 
 - **Units:** weight in kg or lbs, distance in km or mi, measurements in cm or in. Values are stored in metric and shown in your units, so they round-trip exactly. Progression steps and rounding follow your unit (+5 lb, not +2.5 kg).
+- **Gyms and plate math (F7):** Settings › Gym picks the active gym and edits gyms (bars, plates with counts, dumbbells, kettlebells, machine stacks with add-ons, and which exercises a bar or machine is for). With a gym set, targets and warm-ups round to what it can load (the reason says when that changed the number), each barbell and machine set shows its plates ("20 + 2×(20, 5) kg"), and workouts record the gym. See the server plan's "Gyms and plate math (F7)".
 - **Defaults:** rest time, week start, and modules on or off (cardio, body, photos, progression), which hide whole areas.
 - **Import:** Hevy (API key or CSV), Strong and FitNotes, run on the server, with the results arriving over sync. **Export:** JSON or CSV.
 - **Account:** sign in with the same account as MacroTracker, server URL (tailnet or public), and signed-in devices.
@@ -224,5 +225,4 @@ These start once server phases F-1, F1 and F2 exist.
 
 - **Watch apps** (Apple Watch, Wear OS): complete a set and run the rest timer from the wrist. These need native code (SwiftUI and Kotlin) through Expo config plugins.
 - **iOS Live Activity** for the rest timer, through a config plugin and a small SwiftUI widget extension.
-- **Plate math:** each gym's plates, bars and dumbbells, with targets rounded to what you can load (plan phase F7).
 - **Health integrations:** Apple Health or Health Connect for body weight and workouts.

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
 import { OrbLoader, Section } from '../../components/ui';
 import { FitnessNav, settingsKey, useFitnessSettings, weightInput } from './common';
+import { useGyms } from './Gyms';
 
 const MODULE_LABELS: Record<string, { name: string; help: string }> = {
   cardio: { name: 'Cardio', help: 'Distance exercises in the library and pickers' },
@@ -17,6 +18,7 @@ const MODULE_LABELS: Record<string, { name: string; help: string }> = {
 export function FitnessSettingsPage() {
   const qc = useQueryClient();
   const settings = useFitnessSettings();
+  const gyms = useGyms();
   const set = useMutation({
     mutationFn: (body: Schemas['UpdateFitSettings']) => unwrap(api.PATCH('/fitness/v1/settings', { body })),
     onSuccess: async (s) => {
@@ -97,6 +99,32 @@ export function FitnessSettingsPage() {
         />
       </Section>
       {set.isError && <p className="error">{set.error.message}</p>}
+
+      <Section
+        header="Gym"
+        footer="With an active gym, targets and warm-ups round to what it can load (instead of the rounding step), and barbell sets show the plates."
+      >
+        <label className="row">
+          <span className="grow">Active gym</span>
+          <select
+            className="input compact"
+            aria-label="Active gym"
+            value={gyms.data?.active_gym_id ?? ''}
+            onChange={(e) => set.mutate({ active_gym_id: e.target.value || null })}
+          >
+            <option value="">None (the rounding step)</option>
+            {gyms.data?.gyms.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Link className="row" to="/fitness/gyms">
+          <span className="grow">Gyms: bars, plates, dumbbells and machines</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      </Section>
 
       <Section
         header="Modules"

@@ -56,7 +56,9 @@ export function workoutRoutes(app: FitnessApp, { data }: FitnessRouteDeps) {
         description:
           'Positions follow the order of the arrays; `exercise_title` is snapshotted from the exercise when ' +
           'left out. The id is yours to make: sending the same id again replaces that workout (200), ' +
-          'exercises and sets included, so a retry never duplicates it. ' +
+          'exercises and sets included, so a retry never duplicates it. Without `gym_id`, a replace keeps ' +
+          'the workout’s gym, a new live workout (no `ended_at`) is at the active gym, and one logged after ' +
+          'the fact is at none. ' +
           previous,
         security,
         body: createWorkoutBody,

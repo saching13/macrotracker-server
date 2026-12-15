@@ -103,6 +103,7 @@ export const fit_workouts = sqliteTable(
     started_at: text().notNull(),
     ended_at: text(),
     local_date: text().notNull(),
+    gym_id: text(),
   },
   (t) => [index('fit_workouts_date_idx').on(t.local_date)],
 );
@@ -213,6 +214,20 @@ export const fit_settings = sqliteTable('fit_settings', {
   goal_weight_min_kg: real(),
   goal_weight_max_kg: real(),
   default_rest_seconds: integer(),
+  active_gym_id: text(),
+});
+
+/** A gym's equipment for plate math (F7), in the gym's unit. */
+export const fit_gyms = sqliteTable('fit_gyms', {
+  id: id(),
+  name: text().notNull(),
+  unit: text().$type<Col<'fit_gyms', 'unit'>>().notNull(),
+  bars: text({ mode: 'json' }).$type<Col<'fit_gyms', 'bars'>>().notNull(),
+  plates: text({ mode: 'json' }).$type<Col<'fit_gyms', 'plates'>>().notNull(),
+  dumbbells: text({ mode: 'json' }).$type<Col<'fit_gyms', 'dumbbells'>>().notNull(),
+  kettlebells: text({ mode: 'json' }).$type<Col<'fit_gyms', 'kettlebells'>>().notNull(),
+  machines: text({ mode: 'json' }).$type<Col<'fit_gyms', 'machines'>>().notNull(),
+  notes: notes(),
 });
 
 /** The synced tables, by wire name. */
@@ -230,6 +245,7 @@ export const fitTables = {
   fit_schedule,
   fit_schedule_moves,
   fit_settings,
+  fit_gyms,
 } as const satisfies Record<FitnessTable, unknown>;
 
 /*

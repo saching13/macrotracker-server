@@ -157,6 +157,7 @@ export const FITNESS_DOMAIN: SyncDomain<FitnessTable> = syncDomain(
     fit_schedule: s.fitSchedule,
     fit_schedule_moves: s.fitScheduleMoves,
     fit_settings: s.fitSettings,
+    fit_gyms: s.fitGyms,
   },
   (table, input) => {
     const refused = fitnessRowRule(table, input);

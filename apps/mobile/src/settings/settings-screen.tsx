@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { layout, space, typography } from '@macrotracker/design-tokens';
 import { units } from '@macrotracker/shared';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Loading, StackPage } from '../stack-page';
@@ -42,11 +43,13 @@ export function SettingsScreen() {
   return <Settings live={live} snap={snap} />;
 }
 
-type Menu = 'rest' | 'warmup' | null;
+type Menu = 'rest' | 'warmup' | 'gym' | null;
 
 function Settings({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
   const { colors } = useTheme();
+  const router = useRouter();
   const row = settingsBase(snap.settings);
+  const gym = snap.gyms.find((g) => g.id === snap.prefs.gymId) ?? null;
   const unit = row.unit_weight;
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu>(null);
@@ -100,7 +103,20 @@ function Settings({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
             label: `${preset?.key === p.key ? '✓ ' : ''}${p.label}`,
             onPress: () => apply({ warmup_scheme: p.scheme }),
           }))
-        : [];
+        : menu === 'gym'
+          ? [
+              ...snap.gyms.map((g) => ({
+                key: g.id,
+                label: `${g.id === gym?.id ? '✓ ' : ''}${g.name}`,
+                onPress: () => apply({ active_gym_id: g.id }),
+              })),
+              {
+                key: 'none',
+                label: `${gym === null ? '✓ ' : ''}No gym (round to the step)`,
+                onPress: () => apply({ active_gym_id: null }),
+              },
+            ]
+          : [];
 
   const choice = (title: string, detail: string, onPress: () => void) => (
     <Pressable
@@ -162,7 +178,21 @@ function Settings({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
         onChange={(s) => apply({ weight_step: Number(s), weight_step_unit: unit })}
       />
       <Text style={[typography.footnote, styles.hint, { color: colors.secondaryLabel }]}>
-        Progression and warm-up weights round to this, in {units.massLabel(unit)}.
+        Progression and warm-up weights round to this, in {units.massLabel(unit)}, unless your gym is set.
+      </Text>
+
+      <SectionHeader>Gym</SectionHeader>
+      <Card>
+        {choice('Active gym', gym ? gym.name : 'None', () =>
+          snap.gyms.length ? setMenu('gym') : router.push('/gyms'),
+        )}
+        <Divider />
+        {choice('Gyms and plates', snap.gyms.length ? String(snap.gyms.length) : 'Add one', () =>
+          router.push('/gyms'),
+        )}
+      </Card>
+      <Text style={[typography.footnote, styles.hint, { color: colors.secondaryLabel }]}>
+        With a gym set, targets and warm-ups round to what it can load, and sets show the plates.
       </Text>
 
       <SectionHeader>Defaults</SectionHeader>
@@ -230,7 +260,7 @@ function Settings({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
       <ActionSheet
         visible={menu !== null}
         onClose={() => setMenu(null)}
-        title={menu === 'rest' ? 'Default rest' : 'Default warm-up'}
+        title={menu === 'rest' ? 'Default rest' : menu === 'gym' ? 'Active gym' : 'Default warm-up'}
         actions={menuActions}
       />
     </StackPage>

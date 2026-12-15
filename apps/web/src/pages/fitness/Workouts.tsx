@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
 import { Icon, OrbLoader, Section } from '../../components/ui';
+import { setPlates, useGymFor } from './Gyms';
 import {
   fmtDate,
   fmtDateYear,
@@ -15,6 +16,7 @@ import {
   recordValue,
   SET_TYPE_TAGS,
   setText,
+  useExerciseMap,
   useInvalidateFitness,
   useUnits,
   useWeekStart,
@@ -134,6 +136,10 @@ export function WorkoutDetailPage() {
       await navigate({ to: '/fitness/workouts' });
     },
   });
+  // Plate lines: the gym it was done at (a past workout never borrows the active one), and each
+  // exercise's equipment.
+  const gym = useGymFor(workout.data?.gym_id ?? null, { isNew: false });
+  const library = useExerciseMap(workout.data?.exercises.map((e) => e.exercise_id) ?? []);
 
   if (workout.isPending) return <OrbLoader message="Loading the workout…" />;
   if (workout.isError) return <p className="error">{workout.error.message}</p>;
@@ -205,6 +211,7 @@ export function WorkoutDetailPage() {
               {e.sets.map((s) => {
                 if (s.type !== 'warmup') working++;
                 const prs = setPrs.get(s.id);
+                const plates = setPlates(gym, library.get(e.exercise_id), s.weight_kg ?? s.target_weight_kg);
                 return (
                   <div className="row" key={s.id} data-testid="set-row">
                     <span className="set-tag">{SET_TYPE_TAGS[s.type] ?? working}</span>
@@ -212,6 +219,12 @@ export function WorkoutDetailPage() {
                       {setText(s, units)}
                       {s.rpe != null && <span className="secondary small"> · RPE {s.rpe}</span>}
                       {s.rir != null && <span className="secondary small"> · {s.rir} RIR</span>}
+                      {plates && (
+                        <span className="secondary small" data-testid="set-plates">
+                          {' '}
+                          · {plates}
+                        </span>
+                      )}
                     </span>
                     {prs?.map((p) => (
                       <span key={p.kind} className="badge pr" title={RECORD_LABELS[p.kind]}>

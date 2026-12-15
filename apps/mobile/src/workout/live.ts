@@ -39,6 +39,7 @@ import * as ops from './session';
 import {
   type BodyMeasurementRow,
   type ProgressPhotoRow,
+  type GymRow,
   DEFAULT_PREFS,
   type ExerciseRow,
   type LibraryExercise,
@@ -174,6 +175,8 @@ export interface LiveSnapshot {
   measurements: BodyMeasurementRow[];
   /** Every progress photo row (the image itself is a local file, `src/photos`). */
   photos: ProgressPhotoRow[];
+  /** Every gym (F7), by name; the active one is `prefs.gymId`. */
+  gyms: GymRow[];
   /** When the stamped tables' rows last changed, by id. */
   stamps: Stamps;
   catalogVersion: string | null;
@@ -236,6 +239,7 @@ export class LiveWorkout {
       scheduleMoves: [],
       measurements: [],
       photos: [],
+      gyms: [],
       stamps: NO_STAMPS,
       catalogVersion: null,
       rest: null,
@@ -305,6 +309,7 @@ export class LiveWorkout {
       ]);
     const measurements = await rows<BodyMeasurementRow>('fit_body_measurements');
     const photos = await rows<ProgressPhotoRow>('fit_progress_photos');
+    const gyms = await rows<GymRow>('fit_gyms');
     const stamped = async (t: StampedTable) => (await this.deps.changedAt?.(t)) ?? new Map<string, string>();
     const stamps: Stamps = {
       fit_body_measurements: await stamped('fit_body_measurements'),
@@ -351,7 +356,11 @@ export class LiveWorkout {
       history,
       past,
       ...this.libraries(own),
-      prefs: prefsFrom(settings.find((s) => s.id === 'me')),
+      prefs: prefsFrom(
+        settings.find((s) => s.id === 'me'),
+        gyms,
+      ),
+      gyms: [...gyms].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)),
       settings: settings.find((s) => s.id === 'me') ?? null,
       routines: ops.byPosition(routines),
       routineExercises: rex,
@@ -476,10 +485,11 @@ export class LiveWorkout {
   /** The library entry for a workout exercise, or a stand-in when it's missing (weight and reps). */
   infoFor(
     workoutExerciseId: string,
-  ): Pick<LibraryExercise, 'type' | 'equipment' | 'warmup_scheme' | 'title'> {
+  ): Pick<LibraryExercise, 'id' | 'type' | 'equipment' | 'warmup_scheme' | 'title'> {
     const ex = this.snap.session?.exercises.find((e) => e.id === workoutExerciseId);
     return (
       this.exerciseOf(workoutExerciseId) ?? {
+        id: ex?.exercise_id ?? '',
         type: 'weight_reps',
         equipment: 'other',
         warmup_scheme: null,
@@ -502,6 +512,7 @@ export class LiveWorkout {
       title: defaultTitle(now),
       startedAt: now,
       localDate: this.localDate(now),
+      gymId: this.snap.prefs.gymId,
     });
     await this.begin(session, writes);
   }

@@ -15,6 +15,8 @@ import {
   exerciseHistoryQuery,
   fitnessRowSchemas,
   workoutQuery,
+  LOAD_POLICIES,
+  platesQuery,
   type CreateWorkoutBody,
   type FitExercise,
   type Scope,
@@ -391,6 +393,37 @@ function buildServer(
             },
           };
         }),
+    );
+    server.registerTool(
+      'plate_math',
+      {
+        title: 'Plate math',
+        description:
+          'How the user’s gym (the active one unless gym_id is given) loads a weight: the closest weight it can load and how (bar and plates per side, e.g. "20 + 2×(20, 5)"; the dumbbell; the machine pin and add-ons), with the closest lighter and heavier loads. Pass exercise_id (its equipment, and a bar or machine listed for it) or equipment (barbell by default). Weights come back in the gym’s unit.',
+        inputSchema: {
+          weight: z.number().min(0).max(2000),
+          unit: z.enum(['kg', 'lb']).optional().describe('Unit of `weight`; the gym’s unit by default.'),
+          gym_id: id.optional(),
+          exercise_id: id.optional(),
+          equipment: z.enum(EQUIPMENT).optional(),
+          policy: z
+            .enum(LOAD_POLICIES)
+            .optional()
+            .describe('nearest (default), down (at most the weight) or up (at least the weight).'),
+        },
+        annotations: read,
+      },
+      (a) => run(() => data.plateMath(actor, parsed(platesQuery, a, 'invalid_query'))),
+    );
+    server.registerTool(
+      'list_gyms',
+      {
+        title: 'Gyms',
+        description:
+          'The user’s gyms (bars, plates with counts, dumbbells, kettlebells, machine stacks) and which one is active (targets round to what it can load).',
+        annotations: read,
+      },
+      () => run(() => data.gyms(actor)),
     );
   }
 

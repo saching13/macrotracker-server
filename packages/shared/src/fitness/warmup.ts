@@ -1,6 +1,7 @@
 import type { WarmupStep } from '../sync/fitness-rows.js';
 import { displayToKg, kgToDisplay } from '../units.js';
-import type { WeightUnit } from './enums.js';
+import type { Equipment, WeightUnit } from './enums.js';
+import { gymLoader, type Gym } from './plates.js';
 
 /**
  * The warm-up calculator (the plan's "Warm-up calculator"). Pure: from the
@@ -11,6 +12,10 @@ import type { WeightUnit } from './enums.js';
  * 5 lb), then stored in kg, so a lb user sees round pounds. Steps that round
  * below the empty bar, repeat an earlier weight, or reach the working weight
  * are dropped. All conversions go through units.ts.
+ *
+ * With a gym (F7) whose plate math covers the exercise, each step rounds to
+ * the closest weight the gym can load instead, and the empty bar is that
+ * gym's bar (none for dumbbells, kettlebells and machines).
  */
 
 /** Bar × 10, 40% × 5, 60% × 3, 80% × 2. */
@@ -62,6 +67,11 @@ export interface WarmupInput extends RoundingStep {
    * where the bar step is left out. Defaults to DEFAULT_BAR in `unit`.
    */
   barKg?: number;
+  /** The active gym: weights round to what it can load for this exercise. */
+  gym?: Gym | null;
+  /** For the gym's plate math. */
+  equipment?: Equipment | null;
+  exercise_id?: string | null;
 }
 
 export interface WarmupSet {
@@ -74,7 +84,16 @@ export function warmupSets(input: WarmupInput): WarmupSet[] {
   const { workingKg, unit } = input;
   const scheme = input.scheme ?? DEFAULT_WARMUP_SCHEME;
   const step = stepIn(unit, input);
-  const bar = kgToDisplay(input.barKg ?? displayToKg(DEFAULT_BAR[unit], unit), unit);
+  const loader = gymLoader(input.gym, {
+    equipment: input.equipment ?? 'other',
+    exercise_id: input.exercise_id ?? null,
+  });
+  const gymBarKg = loader ? (loader.kind === 'barbell' ? loader.load(0, 'down').weight_kg : 0) : undefined;
+  const bar = kgToDisplay(gymBarKg ?? input.barKg ?? displayToKg(DEFAULT_BAR[unit], unit), unit);
+  const round = (display: number) =>
+    loader
+      ? kgToDisplay(loader.load(displayToKg(display, unit)).weight_kg, unit)
+      : roundToStep(display, step);
   const working = kgToDisplay(workingKg, unit);
   if (!(working > 0)) return [];
   const out: { display: number; reps: number }[] = [];
@@ -84,7 +103,7 @@ export function warmupSets(input: WarmupInput): WarmupSet[] {
       if (!(bar > 0)) continue;
       display = bar;
     } else {
-      display = roundToStep((working * s.percent) / 100, step);
+      display = round((working * s.percent) / 100);
       if (!(display > 0) || display < bar - EPS) continue;
     }
     if (display >= working - EPS) continue;

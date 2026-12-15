@@ -35,7 +35,17 @@ const SYNCED = [...SYNC_TABLES.map(pgTable), ...FITNESS_TABLES, 'sync_state', 's
 const OWN = ['fit_import_jobs', 'webhooks', 'webhook_events', 'webhook_deliveries'];
 
 /** jsonb columns: node-pg would send JS arrays as Postgres arrays. */
-const JSONB = new Set(['warmup_scheme', 'progression', 'slots', 'modules']);
+const JSONB = new Set([
+  'warmup_scheme',
+  'progression',
+  'slots',
+  'modules',
+  'bars',
+  'plates',
+  'dumbbells',
+  'kettlebells',
+  'machines',
+]);
 
 /** Inserts a synced row for `userId` straight into Postgres, as the owner. */
 async function seedSynced(userId: string, table: SyncTable | FitnessTable): Promise<void> {

@@ -15,7 +15,7 @@ import {
 } from '@macrotracker/shared/units';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, Fragment, useState } from 'react';
 import { api, newId, type Schemas, unwrap } from '../../api/client';
 import { Icon, OrbLoader, Sheet } from '../../components/ui';
 import { today } from '../../format';
@@ -37,6 +37,7 @@ import {
   weightInput,
 } from './common';
 import { ExercisePicker } from './ExercisePicker';
+import { setPlates, useGymFor } from './Gyms';
 
 /*
  * Add a past workout, or edit one: a set grid per exercise. Live sessions
@@ -272,6 +273,7 @@ export function EditWorkoutPage() {
       id={id}
       initial={draftFromWorkout(workout.data)}
       scheduleSlot={workout.data.schedule_slot}
+      gymId={workout.data.gym_id ?? null}
     />
   );
 }
@@ -281,13 +283,17 @@ function WorkoutEditor({
   id,
   initial,
   scheduleSlot,
+  gymId,
 }: {
   heading: string;
   id?: string;
   initial: Draft;
   scheduleSlot?: string | null;
+  /** The gym the workout was done at; the plate lines use it (a new workout: the active gym). */
+  gymId?: string | null;
 }) {
   const units = useUnits();
+  const gym = useGymFor(gymId, { isNew: !id });
   const navigate = useNavigate();
   const invalidate = useInvalidateFitness();
   const [draft, setDraft] = useState<Draft>(initial);
@@ -344,6 +350,8 @@ function WorkoutEditor({
         started_at: started,
         ended_at: ended,
         routine_id: draft.routine_id,
+        // A new workout is at the gym its plate lines showed (the active one); an edit keeps its own.
+        ...(id ? {} : { gym_id: gym?.id ?? null }),
         ...(scheduleSlot !== undefined ? { schedule_slot: scheduleSlot } : {}),
         exercises: draft.exercises.map((e) => {
           const type = typeOf(e);
@@ -567,100 +575,122 @@ function WorkoutEditor({
                     <span role="columnheader" />
                   </div>
                   {e.sets.map((s, n) => (
-                    <div className="set-grid-row" role="row" key={s.key}>
-                      <select
-                        className="input compact"
-                        aria-label={`Set ${n + 1} type`}
-                        value={s.type}
-                        onChange={(x) => setSet(e.key, s.key, { type: x.target.value as SetType })}
-                      >
-                        {SET_TYPES.map((t) => (
-                          <option key={t} value={t}>
-                            {t === 'normal' ? String(n + 1) : SET_TYPE_LABELS[t]}
-                          </option>
-                        ))}
-                      </select>
-                      {f.weight && (
-                        <input
+                    <Fragment key={s.key}>
+                      <div className="set-grid-row" role="row">
+                        <select
                           className="input compact"
-                          inputMode="decimal"
-                          aria-label={`Set ${n + 1} weight (${massLabel(units.unit_weight)})`}
-                          value={inputText(s.weight, (kg) => weightInput(kg, units.unit_weight))}
-                          onChange={(x) =>
-                            setSet(e.key, s.key, { weight: { ...s.weight, text: x.target.value } })
+                          aria-label={`Set ${n + 1} type`}
+                          value={s.type}
+                          onChange={(x) => setSet(e.key, s.key, { type: x.target.value as SetType })}
+                        >
+                          {SET_TYPES.map((t) => (
+                            <option key={t} value={t}>
+                              {t === 'normal' ? String(n + 1) : SET_TYPE_LABELS[t]}
+                            </option>
+                          ))}
+                        </select>
+                        {f.weight && (
+                          <input
+                            className="input compact"
+                            inputMode="decimal"
+                            aria-label={`Set ${n + 1} weight (${massLabel(units.unit_weight)})`}
+                            value={inputText(s.weight, (kg) => weightInput(kg, units.unit_weight))}
+                            onChange={(x) =>
+                              setSet(e.key, s.key, { weight: { ...s.weight, text: x.target.value } })
+                            }
+                          />
+                        )}
+                        {f.reps && (
+                          <input
+                            className="input compact"
+                            inputMode="numeric"
+                            aria-label={`Set ${n + 1} reps`}
+                            value={s.reps}
+                            onChange={(x) => setSet(e.key, s.key, { reps: x.target.value })}
+                          />
+                        )}
+                        {f.distance && (
+                          <input
+                            className="input compact"
+                            inputMode="decimal"
+                            aria-label={`Set ${n + 1} distance`}
+                            value={inputText(s.distance, (m) =>
+                              round3(isShort(type) ? m : metersToDisplayDistance(m, units.unit_distance)),
+                            )}
+                            onChange={(x) =>
+                              setSet(e.key, s.key, { distance: { ...s.distance, text: x.target.value } })
+                            }
+                          />
+                        )}
+                        {f.duration && (
+                          <input
+                            className="input compact"
+                            placeholder="m:ss"
+                            aria-label={`Set ${n + 1} time`}
+                            value={inputText(s.duration, fmtClock)}
+                            onChange={(x) =>
+                              setSet(e.key, s.key, { duration: { ...s.duration, text: x.target.value } })
+                            }
+                          />
+                        )}
+                        <select
+                          className="input compact"
+                          aria-label={`Set ${n + 1} RPE`}
+                          value={s.rpe}
+                          onChange={(x) => setSet(e.key, s.key, { rpe: x.target.value })}
+                        >
+                          <option value="">–</option>
+                          {RPE_VALUES.map((r) => (
+                            <option key={r} value={String(r)}>
+                              {r}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          className="input compact"
+                          aria-label={`Set ${n + 1} RIR`}
+                          value={s.rir}
+                          onChange={(x) => setSet(e.key, s.key, { rir: x.target.value })}
+                        >
+                          <option value="">–</option>
+                          {RIR_VALUES.map((r) => (
+                            <option key={r} value={String(r)}>
+                              {r}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          className="icon-button"
+                          type="button"
+                          aria-label={`Delete set ${n + 1}`}
+                          onClick={() =>
+                            setExercise(e.key, (x) => ({ ...x, sets: x.sets.filter((y) => y.key !== s.key) }))
                           }
-                        />
-                      )}
-                      {f.reps && (
-                        <input
-                          className="input compact"
-                          inputMode="numeric"
-                          aria-label={`Set ${n + 1} reps`}
-                          value={s.reps}
-                          onChange={(x) => setSet(e.key, s.key, { reps: x.target.value })}
-                        />
-                      )}
-                      {f.distance && (
-                        <input
-                          className="input compact"
-                          inputMode="decimal"
-                          aria-label={`Set ${n + 1} distance`}
-                          value={inputText(s.distance, (m) =>
-                            round3(isShort(type) ? m : metersToDisplayDistance(m, units.unit_distance)),
-                          )}
-                          onChange={(x) =>
-                            setSet(e.key, s.key, { distance: { ...s.distance, text: x.target.value } })
-                          }
-                        />
-                      )}
-                      {f.duration && (
-                        <input
-                          className="input compact"
-                          placeholder="m:ss"
-                          aria-label={`Set ${n + 1} time`}
-                          value={inputText(s.duration, fmtClock)}
-                          onChange={(x) =>
-                            setSet(e.key, s.key, { duration: { ...s.duration, text: x.target.value } })
-                          }
-                        />
-                      )}
-                      <select
-                        className="input compact"
-                        aria-label={`Set ${n + 1} RPE`}
-                        value={s.rpe}
-                        onChange={(x) => setSet(e.key, s.key, { rpe: x.target.value })}
-                      >
-                        <option value="">–</option>
-                        {RPE_VALUES.map((r) => (
-                          <option key={r} value={String(r)}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        className="input compact"
-                        aria-label={`Set ${n + 1} RIR`}
-                        value={s.rir}
-                        onChange={(x) => setSet(e.key, s.key, { rir: x.target.value })}
-                      >
-                        <option value="">–</option>
-                        {RIR_VALUES.map((r) => (
-                          <option key={r} value={String(r)}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        className="icon-button"
-                        type="button"
-                        aria-label={`Delete set ${n + 1}`}
-                        onClick={() =>
-                          setExercise(e.key, (x) => ({ ...x, sets: x.sets.filter((y) => y.key !== s.key) }))
-                        }
-                      >
-                        <Icon name="close" />
-                      </button>
-                    </div>
+                        >
+                          <Icon name="close" />
+                        </button>
+                      </div>
+                      {f.weight &&
+                        (() => {
+                          // How to load it at the gym: the weight typed, else the set's target.
+                          const typed = inputValue(s.weight, (t) => {
+                            const w = num(t);
+                            return w == null ? null : displayToKg(w, units.unit_weight);
+                          });
+                          const line = setPlates(
+                            gym,
+                            lookup.exercises.get(e.exercise_id),
+                            typed ?? s.kept.target_weight_kg,
+                          );
+                          return (
+                            line && (
+                              <div className="set-plates secondary small" data-testid="set-plates">
+                                {line}
+                              </div>
+                            )
+                          );
+                        })()}
+                    </Fragment>
                   ))}
                 </div>
                 <button

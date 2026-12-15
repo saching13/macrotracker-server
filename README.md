@@ -211,6 +211,11 @@ The workout app's backend (`/fitness/v1`; off with `FITNESS_ENABLED=false`). The
   with a target and its reason from the progression engine (`packages/shared/src/fitness/progression.ts`: `linear`,
   `greyskull`, `double`, `triple`, `time`; "+2.5 kg: hit 3×8 last time", "deload −10%: stalled 3×"), in the account's
   unit and rounding step. Idempotent by the client's workout id.
+- **Gyms and plate math** (F7): `gyms` CRUD (bars, plates with counts, dumbbell runs, kettlebells and machine stacks,
+  in the gym's unit) and `plates?weight=&exercise_id=` (how the gym loads a weight: "20 + 2×(20, 5)", the closest
+  lighter and heavier loads). With an active gym (`settings.active_gym_id`), targets and warm-ups round to what it can
+  load instead of the rounding step, and say so in the reason. Pure logic in `packages/shared/src/fitness/plates.ts`;
+  MCP `plate_math` and `list_gyms`.
 - **Tokens**: the data routes take personal access and OAuth tokens with `fitness:read` (reads), `fitness:write`
   (changes) and `fitness:destroy` (deletes); sync, export and imports need a password session.
 - **Statistics**: exercise history, records and charts (`exercises/:id/{history,records,chart,strength-level}`),
@@ -224,8 +229,8 @@ The workout app's backend (`/fitness/v1`; off with `FITNESS_ENABLED=false`). The
 #### Fitness fixtures
 
 `fixtures/fitness/stats/input.json` is a hand-made history; `expected.json` holds the statistics' outputs for it,
-pinned by `packages/shared/test/fitness-golden.test.ts`. `fixtures/fitness/{progression,schedule}` do the same for
-the progression engine and the schedule (`fitness-plan-golden.test.ts`). After a deliberate change, regenerate the
+pinned by `packages/shared/test/fitness-golden.test.ts`. `fixtures/fitness/{progression,schedule,plates}` do the same
+for the progression engine, the schedule and plate math (`fitness-plan-golden.test.ts`). After a deliberate change, regenerate the
 outputs and commit the reviewed diff with the change:
 
 ```bash

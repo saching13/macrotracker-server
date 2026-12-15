@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
-import type { Progression, ScheduleSlot, WarmupStep } from '@macrotracker/shared';
+import type {
+  GymBar,
+  GymMachine,
+  GymPlate,
+  GymRange,
+  Progression,
+  ScheduleSlot,
+  WarmupStep,
+} from '@macrotracker/shared';
 import {
   bigint,
   boolean,
@@ -637,6 +645,7 @@ export const fitWorkouts = app
       startedAt: text('started_at').notNull(),
       endedAt: text('ended_at'),
       localDate: date('local_date', { mode: 'string' }).notNull(),
+      gymId: text('gym_id'),
       ...syncColumns(),
     },
     (t) => [...syncExtras('fit_workouts', t, t.id), index('fit_workouts_date_idx').on(t.userId, t.localDate)],
@@ -791,9 +800,30 @@ export const fitSettings = app
       goalWeightMinKg: real('goal_weight_min_kg'),
       goalWeightMaxKg: real('goal_weight_max_kg'),
       defaultRestSeconds: integer('default_rest_seconds'),
+      activeGymId: text('active_gym_id'),
       ...syncColumns(),
     },
     (t) => syncExtras('fit_settings', t, t.id),
+  )
+  .enableRLS();
+
+/** A gym's equipment for plate math (F7), in the gym's unit; the active one is fit_settings.active_gym_id. */
+export const fitGyms = app
+  .table(
+    'fit_gyms',
+    {
+      id: text('id').notNull(),
+      name: text('name').notNull(),
+      unit: text('unit').notNull().default('kg'),
+      bars: jsonb('bars').$type<GymBar[]>().notNull(),
+      plates: jsonb('plates').$type<GymPlate[]>().notNull(),
+      dumbbells: jsonb('dumbbells').$type<GymRange[]>().notNull(),
+      kettlebells: jsonb('kettlebells').$type<number[]>().notNull(),
+      machines: jsonb('machines').$type<GymMachine[]>().notNull(),
+      notes: text('notes'),
+      ...syncColumns(),
+    },
+    (t) => syncExtras('fit_gyms', t, t.id),
   )
   .enableRLS();
 

@@ -5,6 +5,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MeasureEditScreen } from '../../src/measures/ui/measure-edit';
 import { MeasuresScreen } from '../../src/measures/ui/measures-screen';
 import { ScheduleScreen } from '../../src/routines/ui/schedule-screen';
+import { GymEditScreen } from '../../src/settings/gym-edit';
+import { GymsScreen } from '../../src/settings/gyms-screen';
 import { SettingsScreen } from '../../src/settings/settings-screen';
 import type { LocalWrite } from '../../src/sync/types';
 import type { LiveWorkout } from '../../src/workout/live';
@@ -267,6 +269,44 @@ describe('Settings', () => {
     expect(snap().settings).toMatchObject({ unit_weight: 'lb', modules: { cardio: false } });
     expect(snap().prefs).toMatchObject({ unit: 'lb', modules: { cardio: false } });
     slow.mockRestore();
+  });
+
+  it('adds a gym (active at once), picks the active gym, and deletes it', async () => {
+    await show(<SettingsScreen />);
+    await fireEvent.press(screen.getByLabelText('Active gym: None'));
+    expect(mockPush).toHaveBeenCalledWith('/gyms');
+    await screen.unmount();
+
+    await show(<GymEditScreen id="new" />);
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'Basement');
+    await fireEvent.press(screen.getByLabelText('Remove plate 7'));
+    await fireEvent.press(screen.getByText('Save'));
+    await flush();
+    expect(mockBack).toHaveBeenCalled();
+    const [gym] = snap().gyms;
+    expect(gym).toMatchObject({ name: 'Basement', unit: 'kg' });
+    expect(gym!.plates.map((x) => x.weight)).toEqual([25, 20, 15, 10, 5, 2.5]);
+    expect(snap().prefs.gymId).toBe(gym!.id);
+    await screen.unmount();
+
+    await show(<GymsScreen />);
+    expect(screen.getByLabelText('Basement, active')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Add gym'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/gyms/[id]', params: { id: 'new' } });
+    await screen.unmount();
+
+    await show(<SettingsScreen />);
+    await fireEvent.press(screen.getByLabelText('Active gym: Basement'));
+    await fireEvent.press(screen.getByText('No gym (round to the step)'));
+    await flush();
+    expect(snap().prefs.gymId).toBeNull();
+    await screen.unmount();
+
+    await show(<GymEditScreen id={gym!.id} />);
+    await fireEvent.press(screen.getByText('Delete gym'));
+    await fireEvent.press(screen.getAllByText('Delete gym').at(-1)!);
+    await flush();
+    expect(snap().gyms).toEqual([]);
   });
 
   it('picks the default rest from a list', async () => {

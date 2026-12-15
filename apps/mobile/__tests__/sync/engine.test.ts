@@ -490,7 +490,7 @@ describe('the server changed', () => {
 
 describe('schema versions', () => {
   it.each([
-    [{ min: 2, max: 2 }, 'app_update_required'],
+    [{ min: 3, max: 3 }, 'app_update_required'],
     [{ min: 0, max: 0 }, 'server_update_required'],
   ])('a server accepting %o blocks sync: %s', async (schema, code) => {
     const { clock, server } = await setup();

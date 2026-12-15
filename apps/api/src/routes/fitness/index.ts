@@ -14,6 +14,7 @@ import { bodyRoutes } from './body.js';
 import { exerciseRoutes } from './exercises.js';
 import { importRoutes } from './import.js';
 import { photoRoutes } from './photos.js';
+import { gymRoutes } from './gyms.js';
 import { planRoutes } from './plan.js';
 import { routineRoutes } from './routines.js';
 import { statsRoutes } from './stats.js';
@@ -42,6 +43,7 @@ export const fitnessRoutes: FastifyPluginAsyncZod<{ hevy?: HevyOptions }> = asyn
   workoutRoutes(app, { data });
   bodyRoutes(app, { data });
   planRoutes(app, { data });
+  gymRoutes(app, { data });
   statsRoutes(app, { stats: new FitnessStatsService(data) });
   importRoutes(app, { imports, bodyLimit: config.IMPORT_MAX_BYTES });
   if (config.PHOTOS_ENABLED) {

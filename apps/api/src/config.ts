@@ -106,6 +106,8 @@ const configSchema = z.object({
    */
   WEBHOOK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30_000).default(10_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
+  /** Session refreshes per address per minute (every page load refreshes). */
+  REFRESH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
   /**
    * Who can create an account. `invite` (default): only admins, by invite
    * link. `open`: anyone who can reach the server can sign up from the web

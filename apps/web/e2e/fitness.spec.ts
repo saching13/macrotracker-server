@@ -508,3 +508,55 @@ test('moving a measurement onto a taken date asks first and keeps exact values',
     await setUnits(metricUnits);
   }
 });
+
+test('a gym: plates on a workout done there, and editing it on the gyms page', async () => {
+  const info = test.info();
+  // Not the active gym, so the other tests' targets don't change: the workout names it instead.
+  const gymId = randomUUID();
+  const name = `E2E Gym ${info.project.name}`;
+  await call('POST', '/fitness/v1/gyms', {
+    id: gymId,
+    name,
+    unit: 'kg',
+    bars: [{ name: 'Bar', weight: 20 }],
+    plates: [
+      { weight: 20, unit: 'kg', count: 4 },
+      { weight: 5, unit: 'kg', count: 2 },
+    ],
+    active: false,
+  });
+  const workoutId = randomUUID();
+  const start = new Date(`${daysAgo(3)}T07:00:00`);
+  try {
+    await call('POST', '/fitness/v1/workouts', {
+      id: workoutId,
+      title: `E2E plates ${info.project.name}`,
+      local_date: daysAgo(3),
+      started_at: start.toISOString(),
+      ended_at: new Date(start.getTime() + 3_600_000).toISOString(),
+      gym_id: gymId,
+      exercises: [
+        {
+          exercise_id: 'Barbell_Bench_Press_-_Medium_Grip',
+          sets: [{ type: 'normal', weight_kg: 70, reps: 5 }],
+        },
+      ],
+    });
+    await open(`/fitness/workouts/${workoutId}`);
+    await expect(page.getByTestId('set-plates')).toContainText('20 + 2×(20, 5) kg');
+
+    await open('/fitness/gyms');
+    await page.getByRole('link', { name: new RegExp(name) }).click();
+    await expect(page.getByRole('heading', { name: 'Edit gym' })).toBeVisible();
+    await page.getByLabel('Name', { exact: true }).fill(`${name} renamed`);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Gyms' })).toBeVisible();
+    await expect(page.getByText(`${name} renamed`)).toBeVisible();
+  } finally {
+    // Out of the way of the later tests (they read the newest workout). Through the shared
+    // page's context, which outlives this test; a failed cleanup mustn't hide the real error.
+    for (const path of [`/fitness/v1/workouts/${workoutId}`, `/fitness/v1/gyms/${gymId}`]) {
+      await page.request.delete(path, { headers: auth }).catch(() => undefined);
+    }
+  }
+});

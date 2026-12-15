@@ -4,6 +4,7 @@ import { randomUUID } from 'expo-crypto';
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { gymSpec } from '../../settings/gyms';
 import { supersetNames } from '../../routines/editor';
 import { Loading, StackPage } from '../../stack-page';
 import { useTheme } from '../../theme';
@@ -107,6 +108,11 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
   const unit = snap.prefs.unit;
   const exercises = ops.exercisesOf(draft);
   const names = supersetNames(exercises);
+  // Plate lines for the gym the workout was done at, if it's still there.
+  const workoutGym = useMemo(() => {
+    const g = snap.gyms.find((x) => x.id === draft.workout.gym_id);
+    return g ? gymSpec(g) : null;
+  }, [snap.gyms, draft.workout.gym_id]);
   const retimed = retime(draft.workout, times, deviceClock);
   const totals = ctx
     ? pastTotals('workout' in retimed ? { ...draft, workout: retimed.workout } : draft, ctx)
@@ -285,6 +291,8 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
                 onSetActions={setSetMenu}
                 onAddSet={canAddSet(draft, e.id) ? () => apply((d) => ops.addSet(d, e.id, opCtx)) : null}
                 onMenu={() => setCardMenu(e.id)}
+                gym={workoutGym}
+                equipment={lib?.equipment ?? null}
               />
             );
           })}

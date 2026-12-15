@@ -44,6 +44,8 @@ export interface SetRowProps {
   previous: PreviousSet | null;
   /** The set holds a record (shown at once on ✓). */
   pr: boolean;
+  /** How to load the set's weight at the active gym ("20 + 2×(20, 5) kg"), if it has plate math for it. */
+  plates?: string | null;
   effort: Effort;
   /** For timed exercises: the stopwatch on this set, if running, and its elapsed seconds. */
   stopwatch?: { running: boolean; elapsedS: number } | null;
@@ -243,7 +245,7 @@ export function SetRow(p: SetRowProps) {
           </Pressable>
         ) : null}
       </View>
-      {target || p.pr ? (
+      {target || p.pr || p.plates ? (
         <View style={styles.meta}>
           {p.pr ? (
             <View style={[styles.pr, { backgroundColor: colors.fat }]} accessibilityLabel="Personal record">
@@ -258,6 +260,17 @@ export function SetRow(p: SetRowProps) {
             >
               Target {target}
               {set.target_reason ? ` · ${set.target_reason}` : ''}
+            </Text>
+          ) : null}
+          {p.plates ? (
+            <Text
+              style={[typography.caption, { color: colors.secondaryLabel, flexShrink: 1 }]}
+              numberOfLines={1}
+              accessibilityLabel={`Load ${p.plates}`}
+              testID="set-plates"
+            >
+              {target ? '· ' : ''}
+              {p.plates}
             </Text>
           ) : null}
         </View>
