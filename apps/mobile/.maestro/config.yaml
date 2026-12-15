@@ -3,6 +3,13 @@
 # The flows share one signed-in phone and one throwaway account, so they run
 # in this order and stop at the first failure. common/ holds subflows and the
 # seed script; only the top-level files are flows.
+#
+# List only flows that run on every platform here. Maestro builds the ordered
+# sequence after tag filtering and keeps the longest prefix of this list whose
+# flows are all present (ExecutionOrderPlanner): an excluded flow silently
+# cuts the sequence there, and the flows after it run unordered and even after
+# a failure. Flows tagged `android-only` or `pending` stay out of this list;
+# `make mobile-e2e` runs them in separate passes after this one succeeds.
 flows:
   - '*'
 executionOrder:
@@ -11,8 +18,6 @@ executionOrder:
     - sign-in
     - schedule-move
     - start-routine
-    - offline-kill-relaunch
     - edit-past-workout
     - measures-entry
     - settings-units
-    - photo-add

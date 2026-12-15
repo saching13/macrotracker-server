@@ -85,7 +85,7 @@ export function SettingsMore() {
       </Card>
       <Text style={[typography.footnote, styles.hint, { color: colors.secondaryLabel }]}>
         Imports run on the server and arrive here through sync. Both open {importUrl ?? 'the web app'} in the
-        browser, signed in to the same account.
+        browser; sign in there with the same account.
       </Text>
       {openError ? (
         <Text style={[typography.footnote, styles.hint, { color: colors.danger }]} accessibilityRole="alert">

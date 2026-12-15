@@ -3,7 +3,9 @@
 //   - one routine, "Maestro Push": Bench Press, 2 sets of 5 at 60 kg (older
 //     "Maestro Push" routines are deleted, and the new one gets a fresh id, so
 //     workouts from earlier runs don't count as today's session);
-//   - a one-day rotation of it, so today's session is due;
+//   - a one-day rotation of it, so today's session is due (moves left by
+//     an earlier run, e.g. one that stopped inside schedule-move, are
+//     deleted first: they outlive a new schedule);
 //   - kg / km / cm, with the body module on.
 // The phone picks all of it up through sync after signing in.
 
@@ -55,6 +57,9 @@ try {
       },
     ],
   });
+  for (const m of call('GET', '/fitness/v1/schedule', token).moves) {
+    call('DELETE', '/fitness/v1/schedule/moves/' + encodeURIComponent(m.id), token);
+  }
   call('PUT', '/fitness/v1/schedule', token, {
     mode: 'rotation',
     week_start: 'mon',
@@ -68,5 +73,13 @@ try {
   });
   output.routineId = id;
 } finally {
-  call('POST', '/v1/auth/logout', token);
+  // A failed logout mustn't hide the error that got us here; the session
+  // expires on its own.
+  try {
+    call('POST', '/v1/auth/logout', token);
+  } catch (e) {
+    // Maestro's script console documents only log().
+    // eslint-disable-next-line no-console
+    console.log('seed: logout failed: ' + e.message);
+  }
 }

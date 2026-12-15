@@ -63,7 +63,14 @@ What the build does:
 - `expo prebuild --clean` regenerates `apps/mobile/android/` from `app.config.ts` (it isn't committed).
 - **Version and build number:** the version (`0.1.0`) is set in `app.config.ts`; bump it for a release you want to
   tell apart. The build number (`versionCode`) is the commit count of `HEAD` (`git rev-list --count HEAD`), so it goes
-  up with every commit on `main`; set `MT_BUILD_NUMBER=…` to override it. Settings › About shows both, and the commit.
+  up with every commit on `main`. Settings › About shows both, and the commit.
+- **Release builds come from `main`:** a branch's commit count can be higher than the next `main` build's, and a phone
+  won't install a lower build number over a higher one. So `make mobile-apk` stops when `HEAD` isn't contained in
+  `origin/main` or `main`. To build a branch anyway, either set the number yourself, higher than any build already on
+  your phones (`MT_BUILD_NUMBER=1000 make mobile-apk …`; it must be a whole number up to 2100000000, and every later
+  build needs a higher one), or accept the commit count with `MT_ALLOW_BRANCH_BUILD=1 make mobile-apk …`.
+  `make mobile-apk-preview`, `make mobile-apk-dev` and `make mobile-ios` aren't checked; `MT_BUILD_NUMBER` works for
+  all of them.
 - **Release settings:** Expo's template defaults: Hermes, R8 shrinking of the Java and Kotlin code with the template's
   keep rules, and all four ABIs (phones and emulators). Plain HTTP stays allowed (`usesCleartextTraffic`), because the
   server URL is typed at sign-in and may be a tailnet address.
@@ -118,13 +125,17 @@ iOS builds need a Mac with Xcode, so they run on the host instead of in Docker.
 make mobile-ios
 ```
 
-It runs `expo run:ios --configuration Release --device`: it generates `apps/mobile/ios/` from `app.config.ts`, asks
-which connected iPhone to use, builds a Release app (the JavaScript bundled in) and installs it. The build number is
-the commit count, as on Android.
+It runs `expo prebuild --platform ios --no-install --clean`, which regenerates `apps/mobile/ios/` from
+`app.config.ts` (so the build number and `MT_HTTP_HOSTS` reach `Info.plist` every time), then
+`expo run:ios --configuration Release --device`, which asks which connected iPhone to use, builds a Release app (the
+JavaScript bundled in) and installs it. The build number is the commit count, as on Android (`MT_BUILD_NUMBER=…`
+sets it).
 
 The first build may stop at signing. Open `apps/mobile/ios/*.xcworkspace` in Xcode, pick the app target › Signing &
-Capabilities, turn on "Automatically manage signing", choose your team (your Apple ID), and run `make mobile-ios`
-again. On the phone, the first launch says "Untrusted Developer": allow it under Settings › General › VPN & Device
+Capabilities, turn on "Automatically manage signing", choose your team (your Apple ID), and build again from Xcode
+(Product › Run, with the Release scheme) or with `cd apps/mobile && npx expo run:ios --configuration Release --device`.
+`make mobile-ios` regenerates `ios/` and forgets the team picked in Xcode; to keep it across `make mobile-ios`
+runs, set `ios.appleTeamId` in `app.config.ts` on your Mac (the team id is under Xcode › Settings › Accounts). On the phone, the first launch says "Untrusted Developer": allow it under Settings › General › VPN & Device
 Management.
 
 ### Free Apple ID or paid account
@@ -201,16 +212,16 @@ again.
 
 The Maestro flows in `apps/mobile/.maestro/` drive the real app on a phone, emulator or simulator:
 
-| Flow                    | Checks                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------- |
-| `sign-in`               | Seeds the account through the API (`common/seed.js`), signs in from a clean install, syncs  |
-| `schedule-move`         | Moves today's scheduled session to tomorrow and back                                        |
-| `start-routine`         | Starts a routine, logs two sets, finishes                                                   |
-| `offline-kill-relaunch` | The same in airplane mode with the app killed mid-session; syncs once back online (Android) |
-| `edit-past-workout`     | Renames a finished workout from History                                                     |
-| `measures-entry`        | Adds a body-fat measurement                                                                 |
-| `settings-units`        | Switches weight to lb and back; About and Licenses                                          |
-| `photo-add`             | Adds a progress photo; tagged `pending` and skipped until checked on a device               |
+| Flow                    | Checks                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `sign-in`               | Seeds the account through the API (`common/seed.js`), signs in from a clean install, syncs |
+| `schedule-move`         | Moves today's scheduled session to tomorrow and back                                       |
+| `start-routine`         | Starts a routine, logs two sets, finishes                                                  |
+| `edit-past-workout`     | Renames a finished workout from History (a new title each run)                             |
+| `measures-entry`        | Adds a body-fat measurement                                                                |
+| `settings-units`        | Switches weight to lb and back; About and Licenses                                         |
+| `offline-kill-relaunch` | A session in airplane mode with the app killed mid-way; syncs once back online (Android)   |
+| `photo-add`             | Adds a progress photo; tagged `pending` and skipped until checked on a device              |
 
 They need:
 
@@ -218,10 +229,14 @@ They need:
    doesn't run in Docker): `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java 17 or later). The flows
    use `setAirplaneMode`, `addMedia` and JavaScript (`runScript`), so use a current Maestro (2.x).
 2. **A release build on the device:** `make mobile-apk-preview` and `adb install -r …` for Android (an emulator works;
-   so does a phone with USB debugging), or on the Mac `cd apps/mobile && npx expo run:ios --configuration Release` for
-   a simulator. Development builds open their launcher first, which the flows don't expect.
-3. **A throwaway account** on a server the device can reach: the flows replace its "Maestro Push" routine and
-   schedule, reset its units and add workouts and measurements.
+   so does a phone with USB debugging), or on the Mac
+   `cd apps/mobile && npx expo prebuild --platform ios --no-install --clean && npx expo run:ios --configuration Release`
+   for a simulator. Development builds open their launcher first, which the flows don't expect.
+3. **A throwaway account** on a server the device can reach, used for nothing else: the flows replace its
+   "Maestro Push" routine, schedule and schedule moves, reset its units and add workouts and measurements. Its
+   password is passed to Maestro with `-e`, so it shows in the process list (`ps`) while the flows run and in
+   Maestro's logs and debug output (`~/.maestro/tests/`), where the sign-in flow types it. Never use a real account's
+   password here.
 
 ```bash
 MT_E2E_SERVER=http://100.64.0.7:8080 MT_E2E_EMAIL=e2e@example.com MT_E2E_PASSWORD='…' make mobile-e2e
@@ -229,6 +244,10 @@ MT_E2E_SERVER=http://100.64.0.7:8080 MT_E2E_EMAIL=e2e@example.com MT_E2E_PASSWOR
 MAESTRO_EXCLUDE=pending,android-only MT_E2E_SERVER=… MT_E2E_EMAIL=… MT_E2E_PASSWORD=… make mobile-e2e
 ```
 
-The flows run in the order `config.yaml` lists and stop at the first failure. They find elements by `testID` where
+The flows in `config.yaml`'s `flowsOrder` run first, in that order, and stop at the first failure. That list holds
+only flows that run on every platform: Maestro filters flows by tag before it orders them, and an excluded flow in
+the list silently ends the ordered part there, the rest running unordered and even after a failure. The flows tagged
+`android-only` and `pending` run afterwards as separate passes, one per tag, unless `MAESTRO_EXCLUDE` (default
+`pending`) names that tag; a failed pass stops the run. They find elements by `testID` where
 text is ambiguous (the tab bar, the set cells, the sign-in fields, the finish buttons, Settings rows); keep those ids when changing
 the screens. They can't run in this repo's CI, which has no device.

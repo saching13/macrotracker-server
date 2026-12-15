@@ -1,7 +1,10 @@
-# History → a finished workout → Edit: rename it and save.
+# History → a finished workout → Edit: rename it and save. The new title is
+# unique to this run, so a workout renamed by an earlier run the same day
+# can't satisfy the assertions.
 appId: com.macrotracker.fitness
 name: edit-past-workout
 ---
+- evalScript: ${output.editedTitle = 'Maestro Edited ' + Date.now()}
 - launchApp
 - tapOn:
     id: tab-history
@@ -12,15 +15,15 @@ name: edit-past-workout
 - tapOn:
     id: edit-workout-title
 - eraseText
-- inputText: Maestro Edited
+- inputText: ${output.editedTitle}
 - hideKeyboard
 - scrollUntilVisible:
     element: Save changes
 - tapOn: Save changes
 - extendedWaitUntil:
-    visible: Maestro Edited
+    visible: ${output.editedTitle}
     timeout: 10000
 - back
 - tapOn:
     id: tab-history
-- assertVisible: Maestro Edited, Today
+- assertVisible: ${output.editedTitle}, Today

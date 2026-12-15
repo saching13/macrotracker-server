@@ -1,11 +1,15 @@
 # A whole session in airplane mode survives the app being killed: the sets
 # logged before the kill are still there after relaunch, the workout
 # finishes offline, and it syncs once the network is back.
-# Android only: Maestro can't switch airplane mode on iOS.
+# Android only: Maestro can't switch airplane mode on iOS. Runs after the
+# ordered suite (config.yaml), on the account sign-in left behind.
+# onFlowComplete turns the network back on even when a step fails.
 appId: com.macrotracker.fitness
 name: offline-kill-relaunch
 tags:
   - android-only
+onFlowComplete:
+  - setAirplaneMode: disabled
 ---
 - launchApp
 - setAirplaneMode: enabled

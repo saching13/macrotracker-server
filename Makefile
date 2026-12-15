@@ -150,6 +150,11 @@ ANDROID_RUN   := docker run --rm -v "$(CURDIR)":/work -v mt-gradle:/gradle -w /w
 # iOS buildNumber) is HEAD's commit count, so it only goes up along main; the
 # short commit shows under Settings › About. Computed here on the host: the
 # containers may not see the repository's .git (worktrees point outside it).
+# A branch's count can exceed a later main's, and Android refuses to install
+# a lower versionCode over it, so `make mobile-apk` refuses a HEAD that isn't
+# on main unless MT_ALLOW_BRANCH_BUILD=1 or MT_BUILD_NUMBER is set by hand
+# (docs/mobile-install.md). Previews and development builds aren't checked.
+MT_BUILD_NUMBER_SET := $(origin MT_BUILD_NUMBER)
 MT_BUILD_NUMBER ?= $(shell git rev-list --count HEAD 2>/dev/null || echo 1)
 MT_GIT_COMMIT   ?= $(shell git rev-parse --short=10 HEAD 2>/dev/null)
 RELEASE_ENV   := -e MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) -e MT_GIT_COMMIT=$(MT_GIT_COMMIT) -e MT_HTTP_HOSTS
@@ -175,6 +180,14 @@ mobile-apk-dev: install mobile-android-image
 # `prebuild --clean` regenerates android/ so nothing from a dev build lingers.
 mobile-apk: install mobile-android-image
 	@test -n "$(MT_KEYSTORE)" -a -f "$(MT_KEYSTORE)" || (echo "set MT_KEYSTORE to a keystore file outside the repo" && exit 2)
+	@if [ "$(MT_BUILD_NUMBER_SET)" = undefined ] && [ "$$MT_ALLOW_BRANCH_BUILD" != 1 ] && \
+	  ! git merge-base --is-ancestor HEAD origin/main 2>/dev/null && \
+	  ! git merge-base --is-ancestor HEAD main 2>/dev/null; then \
+	  echo "HEAD isn't on main/origin/main: its build number ($(MT_BUILD_NUMBER), the commit count) may" ; \
+	  echo "be higher than main's next one, and phones won't install a lower one over it." ; \
+	  echo "Build from main, set MT_BUILD_NUMBER, or MT_ALLOW_BRANCH_BUILD=1 (docs/mobile-install.md)." ; \
+	  exit 2; \
+	fi
 	@test -n "$$MT_KEYSTORE_PASSWORD" -a -n "$$MT_KEY_ALIAS" -a -n "$$MT_KEY_PASSWORD" || \
 	  (echo "set MT_KEYSTORE_PASSWORD, MT_KEY_ALIAS and MT_KEY_PASSWORD" && exit 2)
 	$(ANDROID_RUN) -v "$(abspath $(MT_KEYSTORE))":/keystore/release.jks:ro $(RELEASE_ENV) \
@@ -200,23 +213,38 @@ mobile-apk-preview: install mobile-android-image
 # iOS builds need Xcode, so this runs on the Mac host: the one exception to
 # Docker-only for builds. It installs a Release build on the connected
 # iPhone (pnpm install on the Mac first). Signing uses the Apple ID picked in
-# Xcode (docs/mobile-install.md).
+# Xcode (docs/mobile-install.md). `prebuild --clean` regenerates ios/ first,
+# like mobile-apk, so the build number and MT_HTTP_HOSTS reach Info.plist
+# (`expo run:ios` alone reuses an existing ios/ as it is). It also resets
+# anything changed by hand in ios/, the signing team included.
 mobile-ios:
 	cd apps/mobile && MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) MT_GIT_COMMIT=$(MT_GIT_COMMIT) \
+	  npx expo prebuild --platform ios --no-install --clean && \
+	  MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) MT_GIT_COMMIT=$(MT_GIT_COMMIT) \
 	  npx expo run:ios --configuration Release --device
 
 # Maestro end-to-end flows (apps/mobile/.maestro) against the app installed on
 # a connected phone, emulator or simulator; a release build, so no Metro
 # (`make mobile-apk-preview`). Maestro drives the device through adb / the iOS
 # simulator, so it runs on the host like `make mobile-ios`, and can't run in
-# CI here. Use a throwaway account: the flows seed and change its data.
+# CI here. Use a throwaway account: the flows seed and change its data, and
+# the password shows in Maestro's logs and the process list.
 #   MT_E2E_SERVER=http://100.64.0.7:8080 MT_E2E_EMAIL=e2e@example.com \
 #   MT_E2E_PASSWORD=… make mobile-e2e
+# The ordered suite (config.yaml's flowsOrder) runs first and always; then each
+# extra tag not in MAESTRO_EXCLUDE (android-only, pending) runs as its own
+# pass, so a skipped flow never cuts the ordered sequence short.
 # iOS has no airplane-mode command: MAESTRO_EXCLUDE=pending,android-only.
 MAESTRO_EXCLUDE ?= pending
+E2E_EXTRA_TAGS  := android-only pending
+comma := ,
+E2E_EXTRA_RUN   := $(filter-out $(subst $(comma), ,$(MAESTRO_EXCLUDE)),$(E2E_EXTRA_TAGS))
+E2E_ENV         := -e MT_SERVER="$$MT_E2E_SERVER" -e MT_EMAIL="$$MT_E2E_EMAIL" -e MT_PASSWORD="$$MT_E2E_PASSWORD"
 mobile-e2e:
 	@command -v maestro >/dev/null || (echo "install Maestro first: docs/mobile-install.md#end-to-end-tests" && exit 2)
 	@test -n "$$MT_E2E_SERVER" -a -n "$$MT_E2E_EMAIL" -a -n "$$MT_E2E_PASSWORD" || \
 	  (echo "set MT_E2E_SERVER, MT_E2E_EMAIL and MT_E2E_PASSWORD (a throwaway account)" && exit 2)
-	cd apps/mobile && maestro test --exclude-tags="$(MAESTRO_EXCLUDE)" \
-	  -e MT_SERVER="$$MT_E2E_SERVER" -e MT_EMAIL="$$MT_E2E_EMAIL" -e MT_PASSWORD="$$MT_E2E_PASSWORD" .maestro
+	cd apps/mobile && maestro test --exclude-tags="$(subst $(eval) ,$(comma),$(E2E_EXTRA_TAGS))" $(E2E_ENV) .maestro
+	cd apps/mobile && for tag in $(E2E_EXTRA_RUN); do \
+	  maestro test --include-tags="$$tag" $(E2E_ENV) .maestro || exit 1; \
+	done
