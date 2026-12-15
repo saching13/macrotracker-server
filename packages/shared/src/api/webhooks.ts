@@ -49,7 +49,9 @@ const webhookUrl = z
   .string()
   .trim()
   .max(2000)
-  .refine((u) => URL.canParse(u), 'not a URL');
+  // A shape check only (this package builds without DOM or Node types); the
+  // server parses the URL and checks where it points.
+  .refine((u) => /^[a-z][a-z0-9+.-]*:\/\/[^\s/?#]+/i.test(u), 'not a URL');
 
 export const createWebhookBody = z.object({
   url: webhookUrl,
