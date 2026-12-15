@@ -1,0 +1,1 @@
+ALTER TABLE "app"."fit_catalog" ADD COLUMN "media" jsonb DEFAULT '[]'::jsonb NOT NULL;
