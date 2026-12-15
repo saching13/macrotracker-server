@@ -22,6 +22,7 @@ import {
   LOCAL_MEDIA_LICENSE,
   MEDIA_EXTENSIONS,
   MEDIA_MAX_BYTES,
+  mediaExtensionType,
   MEDIA_ROLES,
   MediaFormatError,
   mediaKindOf,
@@ -287,7 +288,7 @@ export function scanLocal(dir: string, catalogIds: ReadonlySet<string>): LocalSc
       const rel = `${id}/${name}`;
       const m = /^([a-z]+)\.([a-z0-9]+)$/.exec(name);
       const role = m?.[1];
-      const type = m ? MEDIA_EXTENSIONS[m[2]!] : undefined;
+      const type = m ? mediaExtensionType(m[2]!) : undefined;
       if (!m || !role || !ROLE_SET.has(role) || !type) {
         errors.push(
           `${rel}: name it <role>.<ext>: role ${MEDIA_ROLES.join(', ')}; ext ${Object.keys(MEDIA_EXTENSIONS).join(', ')}`,

@@ -1,4 +1,5 @@
-import { readdir, readFile, stat, open } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readdir, readFile, open } from 'node:fs/promises';
 import type { ReadStream } from 'node:fs';
 import { join } from 'node:path';
 import { exerciseMedia, MEDIA_CONTENT_TYPES, sortMedia, type ExerciseMedia } from '@macrotracker/shared';
@@ -55,7 +56,7 @@ export const SHA256 = /^[0-9a-f]{64}$/;
 
 /** What the store holds right now. */
 export interface MediaSnapshot {
-  /** Changes whenever the store or local.json does. */
+  /** Changes exactly when the stored files or local.json do. */
   key: string;
   present: ReadonlySet<string>;
   local: readonly LocalMediaEntry[];
@@ -68,20 +69,13 @@ function isMissing(err: unknown): boolean {
   return code === 'ENOENT' || code === 'ENOTDIR';
 }
 
-async function mtime(path: string): Promise<string> {
-  try {
-    const s = await stat(path);
-    return `${s.mtimeMs}:${s.size}`;
-  } catch (err) {
-    if (isMissing(err)) return '-';
-    throw err;
-  }
-}
+const errorCode = (err: unknown) =>
+  (err as { code?: string } | null)?.code ?? (err as Error)?.name ?? 'error';
 
 export interface CatalogMediaStoreOptions {
   /** How long a snapshot is reused before the directory is looked at again. */
   recheckMs?: number;
-  /** Told about a local.json that doesn't parse (it is ignored). */
+  /** Told about a local.json that doesn't parse, or a store it can't read (both ignored). */
   warn?: (message: string) => void;
 }
 
@@ -89,6 +83,8 @@ export class CatalogMediaStore {
   private snap: MediaSnapshot = EMPTY;
   private checkedAt = -Infinity;
   private checking: Promise<MediaSnapshot> | null = null;
+  /** The last read failure warned about, so a lasting one is logged once. */
+  private failed: string | null = null;
 
   constructor(
     /** CATALOG_MEDIA_DIR; null: no media at all. */
@@ -96,7 +92,7 @@ export class CatalogMediaStore {
     private readonly o: CatalogMediaStoreOptions = {},
   ) {}
 
-  /** The store's contents, looked at again at most every `recheckMs`. */
+  /** The store's contents, looked at again at most every `recheckMs`. Never rejects. */
   snapshot(): Promise<MediaSnapshot> {
     if (!this.dir) return Promise.resolve(EMPTY);
     if (Date.now() - this.checkedAt < (this.o.recheckMs ?? 10_000)) return Promise.resolve(this.snap);
@@ -104,30 +100,57 @@ export class CatalogMediaStore {
     return this.checking;
   }
 
+  /**
+   * Reads the directory listing and local.json again (every `recheckMs`: a
+   * directory's mtime is too coarse to tell whether files arrived since), and
+   * keeps the snapshot (and its key) when neither changed. Media never break
+   * the catalog: a store it can't read keeps the last snapshot, with a warning.
+   */
   private async check(dir: string): Promise<MediaSnapshot> {
-    const files = join(dir, 'sha256');
-    const localPath = join(dir, 'local.json');
-    const key = `${await mtime(files)}|${await mtime(localPath)}`;
-    if (key !== this.snap.key) {
+    try {
+      const files = join(dir, 'sha256');
+      const localPath = join(dir, 'local.json');
       let names: string[] = [];
       try {
-        names = await readdir(files);
+        names = (await readdir(files)).filter((n) => SHA256.test(n)).sort();
       } catch (err) {
         if (!isMissing(err)) throw err;
       }
-      let local: LocalMediaEntry[] = [];
+      let raw: string | null = null;
       try {
-        const parsed = localMediaIndex.safeParse(JSON.parse(await readFile(localPath, 'utf8')));
-        if (parsed.success) local = parsed.data.entries;
-        else this.o.warn?.('catalog media: local.json is not valid; ignoring it');
+        raw = await readFile(localPath, 'utf8');
       } catch (err) {
-        if (err instanceof SyntaxError) this.o.warn?.('catalog media: local.json is not JSON; ignoring it');
-        else if (!isMissing(err)) throw err;
+        if (!isMissing(err)) throw err;
       }
-      this.snap = { key, present: new Set(names.filter((n) => SHA256.test(n))), local };
+      const key = createHash('sha256')
+        .update(names.join('\n'))
+        .update('\0')
+        .update(raw ?? '-')
+        .digest('hex');
+      if (key !== this.snap.key) this.snap = { key, present: new Set(names), local: this.parseLocal(raw) };
+      this.failed = null;
+    } catch (err) {
+      const message = `catalog media: can't read ${dir} (${errorCode(err)}); keeping what was there`;
+      if (message !== this.failed) this.o.warn?.(message);
+      this.failed = message;
     }
     this.checkedAt = Date.now();
     return this.snap;
+  }
+
+  private parseLocal(raw: string | null): LocalMediaEntry[] {
+    if (raw === null) return [];
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      this.o.warn?.('catalog media: local.json is not JSON; ignoring it');
+      return [];
+    }
+    const parsed = localMediaIndex.safeParse(json);
+    if (parsed.success) return parsed.data.entries;
+    this.o.warn?.('catalog media: local.json is not valid; ignoring it');
+    return [];
   }
 
   /** A stored file, or null when the store doesn't have it. */
@@ -137,8 +160,9 @@ export class CatalogMediaStore {
     try {
       handle = await open(join(this.dir, 'sha256', sha256), 'r');
     } catch (err) {
-      if (isMissing(err)) return null;
-      throw err;
+      // One unreadable file is a missing picture, not a failed request.
+      if (!isMissing(err)) this.o.warn?.(`catalog media: can't open ${sha256} (${errorCode(err)})`);
+      return null;
     }
     try {
       const s = await handle.stat();

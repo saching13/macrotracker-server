@@ -22,6 +22,7 @@ import { KV } from './kv';
 import {
   type CatalogCache,
   buildLibrary,
+  cachedCatalog,
   customExerciseRow,
   pinnedNoteWrite,
   type NewCustomExercise,
@@ -316,7 +317,7 @@ export class LiveWorkout {
       fit_schedule: await stamped('fit_schedule'),
       fit_schedule_moves: await stamped('fit_schedule_moves'),
     };
-    this.catalog ??= await this.deps.kv.get<CatalogCache>(KV.catalog);
+    this.catalog ??= await cachedCatalog(this.deps.kv);
     this.own = own;
     const live =
       workouts

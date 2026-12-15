@@ -1,4 +1,4 @@
-import { mediaFrames, mediaThumbnail } from '@macrotracker/shared/fitness';
+import { mediaCredits, mediaFrames, mediaThumbnail } from '@macrotracker/shared/fitness';
 import { useEffect, useState } from 'react';
 import { api, type Schemas } from '../../api/client';
 import { SmallOrb } from '../../components/ui';
@@ -92,7 +92,15 @@ function Picture({ media, alt }: { media: Media; alt: string }) {
       {state.kind === 'ready' ? (
         media.kind === 'video' ? (
           // No autoplay: the reader starts it.
-          <video src={state.url} controls muted loop playsInline aria-label={alt} />
+          <video
+            src={state.url}
+            controls
+            muted
+            loop
+            playsInline
+            aria-label={alt}
+            data-testid="exercise-media-video"
+          />
         ) : (
           <img src={state.url} alt={alt} data-testid="exercise-media-image" />
         )
@@ -108,8 +116,10 @@ function Picture({ media, alt }: { media: Media; alt: string }) {
 /**
  * An exercise's pictures: start and end position alternate as a two-frame
  * animation, which plays by itself unless the reader prefers reduced motion,
- * with Play/Pause and Start/End to step through by hand. A demo (GIF or
- * video) shows below; a GIF only after a click under reduced motion.
+ * with Play/Pause and Start/End to step through by hand. Start/end videos
+ * and a demo (picture, GIF or video) show below; a GIF only after a click
+ * under reduced motion; videos never autoplay. The credits name every listed
+ * file's source, so they don't change with the frame on show.
  */
 export function ExerciseMediaView({ media, title }: { media: Media[]; title: string }) {
   const reduced = usePrefersReducedMotion();
@@ -125,10 +135,11 @@ export function ExerciseMediaView({ media, title }: { media: Media[]; title: str
     const t = setInterval(() => setIndex((i) => (i + 1) % 2), FRAME_MS);
     return () => clearInterval(t);
   }, [playing]);
-  if (media.length === 0) return null;
   const demo = media.find((m) => m.role === 'demo');
+  // Start/end as videos: not frames of the animation, each its own player.
+  const videos = media.filter((m) => m.role !== 'demo' && m.kind === 'video');
+  if (frames.length === 0 && !demo && videos.length === 0) return null;
   const shown = frames[frames.length === 2 ? index : 0];
-  const first = shown ?? demo!;
   return (
     <section className="exercise-media" aria-label="Pictures">
       {shown && <Picture media={shown} alt={`${title}: ${ROLE_LABEL[shown.role] ?? shown.role}`} />}
@@ -162,24 +173,23 @@ export function ExerciseMediaView({ media, title }: { media: Media[]; title: str
           </div>
         </div>
       )}
+      {videos.map((v) => (
+        <Picture key={v.sha256 + v.role} media={v} alt={`${title}: ${ROLE_LABEL[v.role] ?? v.role}`} />
+      ))}
       {demo &&
-        (demo.kind === 'video' || !reduced || showDemo ? (
+        (demo.kind !== 'gif' || !reduced || showDemo ? (
           <Picture media={demo} alt={`${title}: demo`} />
         ) : (
           <button type="button" className="button plain" onClick={() => setShowDemo(true)}>
             Show the animated demo
           </button>
         ))}
-      <p className="footer">
-        {first.source === 'free-exercise-db'
-          ? 'Pictures: free-exercise-db (public domain).'
-          : (first.attribution ?? 'Pictures added by this server’s owner.')}
-      </p>
+      <p className="footer">Pictures: {mediaCredits(media).join('; ')}.</p>
     </section>
   );
 }
 
-/** A small picture of an exercise for lists; an empty tile when it has none. */
+/** A small still picture of an exercise for lists; an empty tile when it has none (or only a GIF). */
 export function ExerciseThumb({ media }: { media: Media[] }) {
   const thumb = mediaThumbnail(media);
   const state = useMediaUrl(thumb?.sha256 ?? null);

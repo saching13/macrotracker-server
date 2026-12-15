@@ -140,7 +140,37 @@ describe('media formats (shared)', () => {
     ]);
     expect(mediaFrames([m('end')]).map((x) => x.role)).toEqual(['end']);
     expect(mediaThumbnail([m('demo', 'video')])).toBeNull();
-    expect(mediaThumbnail([m('demo', 'gif')])).toEqual(m('demo', 'gif'));
+    // Never a GIF (lists don't animate): the first still, or nothing.
+    expect(mediaThumbnail([m('demo', 'gif')])).toBeNull();
+    expect(mediaThumbnail([m('start', 'gif'), m('end'), m('demo', 'gif')])).toEqual(m('end'));
+    expect(mediaThumbnail([m('demo', 'image')])).toEqual(m('demo', 'image'));
+  });
+
+  it('knows an MP4 by its ftyp brands, not HEIC, AVIF, QuickTime or 3GP', () => {
+    const ftyp = (major: string, ...compatible: string[]) => {
+      const body = Buffer.from(major + '\0\0\0\0' + compatible.join(''), 'latin1');
+      const size = Buffer.alloc(4);
+      size.writeUInt32BE(8 + body.length);
+      return Buffer.concat([size, Buffer.from('ftyp'), body, Buffer.alloc(16)]);
+    };
+    for (const major of ['isom', 'iso2', 'mp41', 'mp42', 'avc1', 'dash', 'M4V ']) {
+      expect(sniffMediaType(ftyp(major)), major).toBe('video/mp4');
+    }
+    // A major brand we don't know, with an MP4 one compatible.
+    expect(sniffMediaType(ftyp('XAVC', 'mp42', 'iso2'))).toBe('video/mp4');
+    expect(sniffMediaType(ftyp('heic', 'mif1', 'heic'))).toBeNull();
+    expect(sniffMediaType(ftyp('mif1', 'heic', 'iso8'))).toBeNull();
+    expect(sniffMediaType(ftyp('avif', 'avif', 'mif1', 'miaf', 'MA1B', 'iso8', 'mp42'))).toBeNull();
+    expect(sniffMediaType(ftyp('qt  ', 'qt  '))).toBeNull();
+    expect(sniffMediaType(ftyp('3gp5', '3gp5', 'isom'))).toBeNull();
+    expect(sniffMediaType(ftyp('3g2a', '3g2a'))).toBeNull();
+    expect(sniffMediaType(ftyp('M4A ', 'M4A ', 'mp42', 'isom'))).toBeNull();
+    // No MP4 brand at all, a box too short to hold one, a brand past the box's end.
+    expect(sniffMediaType(ftyp('abcd', 'efgh'))).toBeNull();
+    expect(sniffMediaType(Buffer.from('\0\0\0\x08ftypisom', 'latin1'))).toBeNull();
+    const cut = ftyp('abcd', 'efgh', 'isom');
+    cut.writeUInt32BE(20, 0);
+    expect(sniffMediaType(cut)).toBeNull();
   });
 });
 
@@ -323,6 +353,18 @@ describe('local media', () => {
     expect(problems).toMatch(/B\/end\.jpg: not a regular file/);
     expect(problems).toMatch(/manifest\.json names B\/gone\.jpg/);
     expect(() => scanLocal(dir({ 'manifest.json': '{"licence": "x"}' }), ids)).toThrow(LocalMediaError);
+  });
+
+  it('refuses names that are only Object properties (start.constructor) like any other bad name', () => {
+    let err: unknown;
+    try {
+      scanLocal(dir({ 'A/start.constructor': jpeg() }), ids);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(LocalMediaError);
+    const problems = (err as LocalMediaError).problems;
+    expect(problems).toEqual([expect.stringMatching(/^A\/start\.constructor: name it <role>\.<ext>/)]);
   });
 
   it('refuses files over the size limit', () => {

@@ -36,7 +36,8 @@ export async function refreshCatalog(api: ApiClient, kv: KeyValue): Promise<Cata
   if (data.unchanged && cached) return cached;
   const next: CatalogCache = {
     version: data.version,
-    exercises: data.exercises.map(({ instructions: _, ...rest }) => rest),
+    // An older server sends no media: none, rather than undefined in the cache.
+    exercises: data.exercises.map(({ instructions: _, ...rest }) => ({ ...rest, media: rest.media ?? [] })),
   };
   await kv.set(KV.catalog, next);
   return next;

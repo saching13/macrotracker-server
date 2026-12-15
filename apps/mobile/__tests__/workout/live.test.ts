@@ -1,5 +1,6 @@
 import { FakeServer } from '../../test/fake-server';
 import { ManualClock, settle } from '../../test/timers';
+import { KV } from '../../src/workout/kv';
 import { IDS, lastWeeksBench, libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/workout';
 import { exercisesOf, setsOf } from '../../src/workout/session';
 import { restRemaining } from '../../src/workout/rest';
@@ -144,6 +145,29 @@ describe('starting', () => {
         stored.filter((e) => e.workout_id === session(p).workout.id).sort((a, b) => a.position - b.position),
       ),
     ).toEqual(['Bench Press (Barbell)', 'Seated Row (Machine)', PLACEHOLDER_TITLE]);
+  });
+
+  it('loads a catalog cached before it had media (an upgrade, offline) as having none', async () => {
+    const p = await workoutPhone(new ManualClock());
+    await p.kv.set(KV.catalog, {
+      version: 'old',
+      exercises: [
+        {
+          id: IDS.row,
+          title: 'Seated Row (Machine)',
+          type: 'weight_reps',
+          equipment: 'machine',
+          primary_muscle: 'upper_back',
+          secondary_muscles: [],
+          aliases: [],
+          category: 'strength',
+        },
+      ],
+    });
+    await p.live.load();
+    const snap = p.live.getSnapshot();
+    expect(snap.catalogVersion).toBe('old');
+    expect(snap.library.get(IDS.row)?.catalog?.media).toEqual([]);
   });
 });
 

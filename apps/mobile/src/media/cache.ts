@@ -34,7 +34,11 @@ export class MediaCache {
   private readonly inflight = new Map<string, Promise<MediaState>>();
   /** Hashes the server said it doesn't have, this app run (not asked again). */
   private readonly missing = new Set<string>();
+  /** When each file was last shown (the saved times, once read). */
   private usage: Map<string, number> | null = null;
+  /** Shown before the saved times were read; merged over them on load. */
+  private readonly shownEarly = new Map<string, number>();
+  private usageLoading: Promise<Map<string, number>> | null = null;
   private active = 0;
   private readonly waiting: (() => void)[] = [];
 
@@ -53,7 +57,7 @@ export class MediaCache {
   peek(sha256: string): MediaState | null {
     const uri = this.o.files.uri(sha256);
     if (!uri) return null;
-    this.usage?.set(sha256, this.now());
+    (this.usage ?? this.shownEarly).set(sha256, this.now());
     return { kind: 'local', uri };
   }
 
@@ -94,13 +98,16 @@ export class MediaCache {
     return this.peek(sha256) ?? { kind: 'unavailable' };
   }
 
-  private async loadUsage(): Promise<Map<string, number>> {
-    if (!this.usage) {
+  private loadUsage(): Promise<Map<string, number>> {
+    this.usageLoading ??= (async () => {
       const saved = (await this.o.files.readUsage().catch(() => null)) ?? {};
-      // Shown meanwhile (peek before the first download) wins over what was saved.
-      this.usage = new Map([...Object.entries(saved), ...(this.usage ?? [])]);
-    }
-    return this.usage;
+      // Shown meanwhile (peeks before the first download or eviction) wins over what was saved.
+      const usage = new Map([...Object.entries(saved), ...this.shownEarly]);
+      this.shownEarly.clear();
+      this.usage = usage;
+      return usage;
+    })();
+    return this.usageLoading;
   }
 
   /**

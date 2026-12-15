@@ -104,9 +104,30 @@ export function mediaFrames<T extends { role: string; kind: string }>(media: rea
   return start && end ? [start, end] : start ? [start] : end ? [end] : [];
 }
 
-/** The first picture, for a thumbnail. */
+/**
+ * The first still picture, for a thumbnail; null when there is none (clients
+ * show a still placeholder). Never a GIF: lists don't animate (reduced motion).
+ */
 export function mediaThumbnail<T extends { role: string; kind: string }>(media: readonly T[]): T | null {
-  return mediaFrames(media)[0] ?? media.find((m) => m.kind !== 'video') ?? null;
+  const still = (m: T) => m.kind === 'image';
+  return mediaFrames(media).find(still) ?? media.find(still) ?? null;
+}
+
+/**
+ * Who to credit for an exercise's media, once per source and author: built
+ * from every listed file, so it doesn't change with the frame on show. A
+ * local file names its license, after its attribution or the owner.
+ */
+export function mediaCredits(
+  media: readonly Pick<ExerciseMedia, 'source' | 'attribution' | 'license'>[],
+): string[] {
+  const out = new Set<string>();
+  for (const m of media) {
+    if (m.source === 'free-exercise-db') out.add('free-exercise-db (public domain)');
+    else if (m.attribution) out.add(`${m.attribution} (${m.license})`);
+    else out.add(`this server’s owner (${m.license})`);
+  }
+  return [...out];
 }
 
 // ── Files ──
@@ -117,13 +138,49 @@ function ascii(b: Uint8Array, from: number, n: number): string {
   return s;
 }
 
+/** ISO base media brands that mean an MP4 video a browser or phone plays. */
+const MP4_BRANDS = new Set([
+  'isom',
+  'iso2',
+  'iso3',
+  'iso4',
+  'iso5',
+  'iso6',
+  'mp41',
+  'mp42',
+  'avc1',
+  'dash',
+  'M4V ',
+  'M4VH',
+  'M4VP',
+  'mmp4',
+  'msnv',
+]);
+/**
+ * Major brands of other ISO base media files, which list MP4 brands too: HEIF
+ * and AVIF pictures, QuickTime, 3GPP and audio-only MPEG-4.
+ */
+const NOT_MP4 = /^(hei[cmsx]|hev[cmsx]|mif1|msf1|avi[fs]|qt {2}|3g[p2]|M4[ABP] )/;
+
+/** An MP4 by its ftyp box: an MP4 major or compatible brand, and not one of the look-alikes. */
+function isMp4(b: Uint8Array): boolean {
+  if (b.length < 16 || ascii(b, 4, 4) !== 'ftyp') return false;
+  const size = be32(b, 0);
+  if (size < 16) return false;
+  const major = ascii(b, 8, 4);
+  if (NOT_MP4.test(major)) return false;
+  const brands = [major];
+  for (let i = 16; i + 4 <= Math.min(size, b.length); i += 4) brands.push(ascii(b, i, 4));
+  return brands.some((x) => MP4_BRANDS.has(x));
+}
+
 /** The media format by magic bytes, or null when it isn't one of MEDIA_CONTENT_TYPES. */
 export function sniffMediaType(b: Uint8Array): MediaContentType | null {
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
   if (b.length >= 8 && ascii(b, 0, 8) === '\x89PNG\r\n\x1a\n') return 'image/png';
   if (b.length >= 12 && ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') return 'image/webp';
   if (b.length >= 6 && (ascii(b, 0, 6) === 'GIF87a' || ascii(b, 0, 6) === 'GIF89a')) return 'image/gif';
-  if (b.length >= 12 && ascii(b, 4, 4) === 'ftyp') return 'video/mp4';
+  if (isMp4(b)) return 'video/mp4';
   // EBML, with the "webm" DocType early in its header.
   if (b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) {
     if (ascii(b, 0, Math.min(b.length, 64)).includes('webm')) return 'video/webm';
@@ -186,8 +243,8 @@ function size(type: MediaContentType, b: Uint8Array, width: number, height: numb
   return { content_type: type, bytes: b, removed: [], width, height };
 }
 
-/** File extensions a local media file may have, and the types each may hold. */
-export const MEDIA_EXTENSIONS: Record<string, MediaContentType> = {
+/** File extensions a local media file may have, and the types each may hold. Look up with mediaExtensionType. */
+export const MEDIA_EXTENSIONS: Readonly<Record<string, MediaContentType>> = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   png: 'image/png',
@@ -196,6 +253,11 @@ export const MEDIA_EXTENSIONS: Record<string, MediaContentType> = {
   mp4: 'video/mp4',
   webm: 'video/webm',
 };
+
+/** The type a file extension may hold; undefined for any other name (`constructor` included). */
+export function mediaExtensionType(ext: string): MediaContentType | undefined {
+  return Object.hasOwn(MEDIA_EXTENSIONS, ext) ? MEDIA_EXTENSIONS[ext] : undefined;
+}
 
 /** The largest file of each kind `make catalog-media-local` accepts. */
 export const MEDIA_MAX_BYTES: Record<MediaKind, number> = {

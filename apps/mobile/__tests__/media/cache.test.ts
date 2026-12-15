@@ -82,6 +82,22 @@ describe('MediaCache', () => {
     await cache.load(c!);
     expect([...files.map.keys()].sort()).toEqual([a, c].sort());
   });
+
+  it('counts pictures shown before the saved times were read', async () => {
+    const files = new MemoryMediaFiles();
+    const server = new FakeMediaServer();
+    const [a, b, c] = [1, 2, 3].map((s) => server.add(picture(s)));
+    files.map.set(a!, picture(1));
+    files.map.set(b!, picture(2));
+    // Saved: b shown after a. This run shows a first (from the phone's files, no download).
+    files.usage = { [a!]: 1, [b!]: 5 };
+    const cache = new MediaCache({ files, sha256, maxBytes: 250, now: () => 10 });
+    cache.setTransport(server);
+    expect(cache.peek(a!)).toEqual({ kind: 'local', uri: `file:///exercise-media/${a}` });
+    await cache.load(c!);
+    expect([...files.map.keys()].sort()).toEqual([a, c].sort());
+    expect(files.usage).toEqual({ [a!]: 10, [c!]: 10 });
+  });
 });
 
 describe('the cached catalog', () => {

@@ -67,7 +67,7 @@ export function ExerciseScreen({ id }: { id: string }) {
         {ex?.own?.archived ? ' · Archived' : ''}
       </Text>
 
-      {ex?.catalog?.media.length ? <ExerciseMediaView media={ex.catalog.media} title={title} /> : null}
+      {ex?.catalog?.media?.length ? <ExerciseMediaView media={ex.catalog.media} title={title} /> : null}
 
       <SectionHeader>Records</SectionHeader>
       {derived.cards.length === 0 ? (
