@@ -17,6 +17,7 @@
 #   make mobile-export   bundle the JavaScript for Android (a quick "does it build")
 #   make mobile-e2e      Maestro flows on an Android phone/emulator, in Docker (MT_E2E_* …)
 #   make mobile-emulator a headless Android emulator in Docker (KVM) for mobile-e2e
+#   make mobile-adb-pair PAIR=ip:port  pair a phone's wireless debugging for mobile-e2e
 #   make mobile-e2e-ios  on the Mac only: Maestro flows on the iOS simulator
 
 DC    := docker compose
@@ -28,7 +29,7 @@ TOOLS := $(TEST) run --rm node
         gen-api gen-tokens golden-fitness e2e web-dev backup-now restore-drill \
         mobile-dev mobile-export mobile-doctor mobile-android-image mobile-apk-dev mobile-apk \
         mobile-apk-preview mobile-ios mobile-maestro-image mobile-e2e mobile-emulator \
-        mobile-emulator-logs mobile-emulator-stop mobile-e2e-ios
+        mobile-emulator-logs mobile-emulator-stop mobile-e2e-ios mobile-adb-pair
 
 help:
 	@grep -E '^#' Makefile | sed 's/^# \{0,1\}//'
@@ -231,12 +232,17 @@ mobile-ios:
 # (`make mobile-apk-preview`). Maestro and adb run in Docker (docker/maestro),
 # with --network host so the seed script reaches MT_E2E_SERVER as this machine
 # does. The device, by ADB_CONNECT:
-#   unset       a phone on USB: the container runs its own adb server on
-#               /dev/bus/usb (privileged), so stop any host one: `adb kill-server`
-#   host:port   a phone with wireless debugging, or an emulator elsewhere
+#   unset       a phone on USB: the container's adb server uses /dev/bus/usb
+#               (privileged)
+#   host:port   a phone with wireless debugging (`make mobile-adb-pair` once),
+#               or an emulator elsewhere
 #   emulator    the emulator from `make mobile-emulator`
+# The container's adb server is on the host's 127.0.0.1:5037 (Maestro only uses
+# that port), so it stops if a host adb server is running: `adb kill-server`.
 # An MT_E2E_SERVER on 127.0.0.1 or localhost (a local `make up`) is forwarded
-# to the device with `adb reverse`, so the app reaches it at the same URL.
+# to the device with `adb reverse`, so the app reaches it at the same URL; the
+# android-only (airplane mode) flow is then skipped with a warning, since adb
+# reverse keeps working offline.
 # MT_E2E_DEVICE=<serial> picks one of several; MT_E2E_APK=<path under
 # apps/mobile> installs that APK first. Can't run in CI here (no device). Use a
 # throwaway account: the flows seed and change its data. The password reaches
@@ -258,12 +264,15 @@ e2e_passes = $(filter-out $(subst $(comma), ,$(1)),$(E2E_EXTRA_TAGS))
 E2E_CHECK := @test -n "$$MT_E2E_SERVER" -a -n "$$MT_E2E_EMAIL" -a -n "$$MT_E2E_PASSWORD" || \
   (echo "set MT_E2E_SERVER, MT_E2E_EMAIL and MT_E2E_PASSWORD (a throwaway account)" && exit 2)
 
-mobile-maestro-image:
-	docker build -q -t $(MAESTRO_IMAGE) docker/maestro >/dev/null
+# Creates the output directory too: one Docker makes for a bind mount is root's.
+MAESTRO_BUILD := mkdir -p $(E2E_OUT) && docker build -q -t $(MAESTRO_IMAGE) docker/maestro >/dev/null
 
-mobile-e2e: mobile-maestro-image
+mobile-maestro-image:
+	@$(MAESTRO_BUILD)
+
+mobile-e2e:
 	$(E2E_CHECK)
-	@mkdir -p $(E2E_OUT)
+	@$(MAESTRO_BUILD)
 	docker run --rm --init $$(test -t 1 && echo -t) --network host \
 	  $(if $(ADB_CONNECT),,--privileged -v /dev/bus/usb:/dev/bus/usb) \
 	  -v "$(CURDIR)/apps/mobile":/work:ro -v "$(CURDIR)/$(E2E_OUT)":/out \
@@ -273,25 +282,42 @@ mobile-e2e: mobile-maestro-image
 	  -e E2E_EXTRA_TAGS="$(E2E_EXTRA_TAGS)" -e E2E_EXTRA_RUN="$(call e2e_passes,$(MAESTRO_EXCLUDE))" \
 	  $(MAESTRO_IMAGE) run-e2e
 
+# Pairs a phone for wireless debugging (Android 11 and later), once: Developer
+# options › Wireless debugging › Pair device with pairing code, then
+# `make mobile-adb-pair PAIR=<the IP address and port shown there>` and type
+# the code. The key stays in apps/mobile/.maestro-out/.android, owned by you.
+mobile-adb-pair:
+	@test -n "$(PAIR)" || (echo "usage: make mobile-adb-pair PAIR=ip:port (the pairing port, not the connect port)" && exit 2)
+	@$(MAESTRO_BUILD)
+	docker run --rm -it --init --network host --user $$(id -u):$$(id -g) \
+	  -v "$(CURDIR)/$(E2E_OUT)":/out $(MAESTRO_IMAGE) adb-pair "$(PAIR)"
+
 # A headless Android 15 emulator in Docker for `make mobile-e2e` without a
 # phone (docker/mobile-emulator). Needs KVM (/dev/kvm) on a Linux host. It
 # runs in the background with --network host (adb on 127.0.0.1:5555 only);
 # a local `make up` is MT_E2E_SERVER=http://127.0.0.1:8080 (see mobile-e2e).
-# The AVD is the mt-avd volume.
+# The AVD is the mt-avd volume. Running it again while it runs does nothing;
+# a stopped leftover container is replaced. mobile-emulator-stop gives the
+# emulator 60 seconds to shut down cleanly.
 #   make mobile-emulator && make mobile-apk-preview
 #   ADB_CONNECT=emulator MT_E2E_APK=android/app/build/outputs/apk/release/app-release.apk \
 #   MT_E2E_SERVER=http://127.0.0.1:8080 MT_E2E_EMAIL=… MT_E2E_PASSWORD=… make mobile-e2e
 mobile-emulator:
 	@test -c /dev/kvm || (echo "mobile-emulator needs KVM and /dev/kvm is missing: turn on virtualization (VT-x/AMD-V) in the firmware and load kvm_intel or kvm_amd, or use a phone (docs/mobile-install.md)" && exit 2)
-	docker build -q -t $(EMULATOR_IMAGE) docker/mobile-emulator >/dev/null
-	docker run -d --rm --name mt-emulator --network host --device /dev/kvm -v mt-avd:/avd $(EMULATOR_IMAGE)
-	@echo "Booting (a minute or two: make mobile-emulator-logs). Then ADB_CONNECT=emulator make mobile-e2e"
+	@if [ "$$(docker inspect -f '{{.State.Running}}' mt-emulator 2>/dev/null)" = true ]; then \
+	  echo "mt-emulator is already running: make mobile-emulator-logs, or make mobile-emulator-stop first"; exit 0; \
+	fi; \
+	docker container rm -f mt-emulator >/dev/null 2>&1; \
+	docker build -q -t $(EMULATOR_IMAGE) docker/mobile-emulator >/dev/null && \
+	docker run -d --rm --init --stop-timeout 60 --name mt-emulator --network host --device /dev/kvm \
+	  -v mt-avd:/avd $(EMULATOR_IMAGE) >/dev/null && \
+	echo "Booting (a minute or two: make mobile-emulator-logs). Then ADB_CONNECT=emulator make mobile-e2e"
 
 mobile-emulator-logs:
 	docker logs -f mt-emulator
 
 mobile-emulator-stop:
-	docker stop mt-emulator
+	docker stop -t 60 mt-emulator
 
 # The flows on an iOS simulator: Maestro drives it through Xcode's tools, so
 # this runs on the Mac host (like mobile-ios; the one exception to Docker for

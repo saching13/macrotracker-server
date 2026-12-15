@@ -248,12 +248,19 @@ machine only once.
 The container uses the host's network, so `MT_E2E_SERVER` is whatever this machine uses to reach the server. A server
 on this machine's loopback (a local `make up`: `http://127.0.0.1:8080`) is forwarded to the device with `adb reverse`,
 so the app reaches it at the same URL; otherwise the device needs its own route there (the tailnet, for example).
-`adb reverse` runs over adb, which airplane mode doesn't cut, so `offline-kill-relaunch` is only truly offline with a
-server address the device reaches over its own network.
+`adb reverse` runs over adb, which airplane mode doesn't cut, so with a loopback server `make mobile-e2e` skips the
+`android-only` flow (`offline-kill-relaunch`) with a warning: it could only pass without testing anything offline. To
+run it, use a server address the device reaches over its own network (the server's tailnet or LAN address, with
+`API_BIND` set so it listens there).
 
-**A phone on USB (Linux).** Turn on USB debugging (see "Install"), plug the phone in, and make sure no adb server runs
-on the host: the container starts its own, and only one can own the USB device (`adb kill-server`; quit Android
-Studio). The container is privileged with `/dev/bus/usb` mounted for that.
+**No adb server on the host.** The container uses the host's network and runs its own adb server on
+`127.0.0.1:5037`, the only port Maestro 2.13.0 looks for one on, so it can't sit on a private port. If something
+already listens there (the SDK's `adb`, Android Studio), `make mobile-e2e` and `make mobile-adb-pair` stop before
+running any adb command, rather than use or replace that server: `adb kill-server` (or quit Android Studio) first.
+
+**A phone on USB (Linux).** Turn on USB debugging (see "Install") and plug the phone in. The container is privileged
+with `/dev/bus/usb` mounted, and only one adb server can own a USB device, so one on another port (a host
+`ANDROID_ADB_SERVER_PORT`, Android Studio's own) hides the phone: stop it too.
 
 ```bash
 MT_E2E_SERVER=http://100.64.0.7:8080 MT_E2E_EMAIL=e2e@example.com MT_E2E_PASSWORD='…' make mobile-e2e
@@ -263,24 +270,27 @@ The first run on a phone shows "Allow USB debugging?": accept it (and "Always al
 again if it timed out.
 
 **A phone over Wi-Fi, or an emulator on another machine.** Set `ADB_CONNECT=host:port` and the container runs
-`adb connect` to it, without privileges. For wireless debugging (Android 11 and later), pair once from the container,
-which keeps the pairing in `apps/mobile/.maestro-out/.android`:
+`adb connect` to it, without privileges. For wireless debugging (Android 11 and later), pair once with
+`make mobile-adb-pair`, which runs `adb pair` in the container as you and keeps the key the phone now trusts in
+`apps/mobile/.maestro-out/.android` (it creates the directory and builds the image first):
 
 ```bash
-docker run --rm -it --network host --user "$(id -u):$(id -g)" -e HOME=/out \
-  -v "$PWD/apps/mobile/.maestro-out":/out macrotracker/maestro \
-  adb pair 192.168.1.20:37099        # Developer options › Wireless debugging › Pair device with pairing code
+make mobile-adb-pair PAIR=192.168.1.20:37099   # Developer options › Wireless debugging › Pair device with pairing code; type the code
 ADB_CONNECT=192.168.1.20:41817 MT_E2E_SERVER=… MT_E2E_EMAIL=… MT_E2E_PASSWORD='…' make mobile-e2e
 ```
 
 The port to connect to is the one on the Wireless debugging screen, not the pairing port, and it changes whenever
-wireless debugging restarts. (`make mobile-e2e` builds the `macrotracker/maestro` image; run it once first, or
-`make mobile-maestro-image`.)
+wireless debugging restarts.
 
 **An emulator in Docker, no phone.** `make mobile-emulator` starts a headless Android 15 emulator
 (`docker/mobile-emulator`) in the background. It needs KVM, so a Linux host with virtualization on (`/dev/kvm`);
 without it the emulator is far too slow, and the target stops with a message. The emulator uses the host's network,
-with its adb port on `127.0.0.1:5555` only, and keeps its disk (and the installed app) in the `mt-avd` volume.
+with its adb port on `127.0.0.1:5555` only, and keeps its disk (and the installed app) in the `mt-avd` volume. It has no
+hardware keyboard, so the on-screen one shows as on a phone: Maestro's `hideKeyboard` is a Back press on Android, which
+would leave the screen if no keyboard were up (`make mobile-e2e` also turns on the on-screen keyboard for any other
+emulator). The emulator and its Android 15 image are pinned revisions, checksummed (`docker/mobile-emulator`).
+`make mobile-emulator` again while it runs does nothing; after a crash or a killed container it clears the stale locks
+and starts over.
 
 ```bash
 make mobile-emulator              # boots in a minute or two: make mobile-emulator-logs

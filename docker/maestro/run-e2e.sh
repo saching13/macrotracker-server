@@ -13,11 +13,17 @@
 # adb runs as root (USB device nodes usually need it); Maestro runs as the
 # host user with HOME=/out, so its reports and logs (~/.maestro) and adb's key
 # (~/.android, so a phone authorizes this "computer" once) stay readable.
+# Java takes its home directory from the passwd entry, not $HOME, so Maestro
+# also gets -Duser.home=/out (through MAESTRO_OPTS, which its launcher passes to
+# the JVM); without it the reports go to the passwd home (/home/ubuntu for uid
+# 1000 in this image) and are lost with the container.
 set -eu
+# shellcheck source=adb-guard.sh
+. /usr/local/lib/adb-guard.sh
 
 APP_ID=com.macrotracker.fitness
 WAIT=${ADB_WAIT:-20}
-export HOME=/out
+export HOME=/out MAESTRO_OPTS=-Duser.home=/out
 uid=${HOST_UID:-0}
 gid=${HOST_GID:-0}
 # adb (root) writes its key under /out/.android; hand everything back on any exit.
@@ -32,9 +38,8 @@ fail() {
 [ -n "${MT_E2E_SERVER:-}" ] && [ -n "${MT_E2E_EMAIL:-}" ] && [ -n "${MT_E2E_PASSWORD:-}" ] ||
   fail "set MT_E2E_SERVER, MT_E2E_EMAIL and MT_E2E_PASSWORD (a throwaway account)"
 
-if ! adb start-server >/dev/null 2>&1; then
-  fail "adb couldn't start its server on 127.0.0.1:5037. Is another adb server running on this host? Stop it with \`adb kill-server\` (or close Android Studio) and try again."
-fi
+host_adb_guard mobile-e2e
+adb start-server >/dev/null 2>&1 || fail "adb couldn't start its server on 127.0.0.1:5037."
 
 case "${ADB_CONNECT:-}" in
   '') mode=usb ;;
@@ -69,7 +74,7 @@ $stuck
 unauthorized: unlock the phone and accept the \"Allow USB debugging?\" prompt; offline: reconnect it."
   fi
   case $mode in
-    usb) fail "no Android device found over USB. Plug the phone in with USB debugging on (docs/mobile-install.md), and stop any adb server on the host first (\`adb kill-server\`): only one can own the USB device. For a phone on Wi-Fi or an emulator elsewhere, set ADB_CONNECT=host:port; for make mobile-emulator, ADB_CONNECT=emulator." ;;
+    usb) fail "no Android device found over USB. Plug the phone in with USB debugging on and unlock it (docs/mobile-install.md). Only one adb server can own a USB device: if one runs on this host on another port (ANDROID_ADB_SERVER_PORT, Android Studio), stop it. For a phone on Wi-Fi or an emulator elsewhere, set ADB_CONNECT=host:port; for make mobile-emulator, ADB_CONNECT=emulator." ;;
     emulator) fail "no emulator found on this host. Start it with \`make mobile-emulator\` and wait until it has booted (\`make mobile-emulator-logs\`)." ;;
     network) fail "$ADB_CONNECT connected but isn't ready as a device." ;;
   esac
@@ -93,6 +98,14 @@ until [ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d
 done
 echo "mobile-e2e: using $serial ($mode)"
 
+# Maestro's hideKeyboard is a Back press on Android. An emulator with a
+# hardware keyboard shows no on-screen one, so that Back would leave the screen
+# instead; have it show the on-screen keyboard anyway, like a phone.
+if [ "$(adb -s "$serial" shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = 1 ] ||
+  [ "$(adb -s "$serial" shell getprop ro.boot.qemu 2>/dev/null | tr -d '\r')" = 1 ]; then
+  adb -s "$serial" shell settings put secure show_ime_with_hard_keyboard 1
+fi
+
 if [ -n "${MT_E2E_APK:-}" ]; then
   [ -f "/work/$MT_E2E_APK" ] || fail "MT_E2E_APK=$MT_E2E_APK isn't a file under apps/mobile."
   adb -s "$serial" install -r "/work/$MT_E2E_APK"
@@ -114,6 +127,22 @@ if [ -n "$port" ]; then
   adb -s "$serial" reverse "tcp:$port" "tcp:$port" >/dev/null ||
     fail "adb reverse tcp:$port failed, so the app can't reach $MT_E2E_SERVER."
   echo "mobile-e2e: forwarding the device's $hostport to this machine (adb reverse)"
+  # adb reverse runs over adb, which airplane mode doesn't cut, so the app would
+  # still reach the server and the offline flow would prove nothing.
+  skipped=
+  extra=
+  for tag in ${E2E_EXTRA_RUN:-}; do
+    if [ "$tag" = android-only ]; then skipped=1; else extra="$extra $tag"; fi
+  done
+  E2E_EXTRA_RUN=$extra
+  if [ -n "$skipped" ]; then
+    cat >&2 <<'WARN'
+mobile-e2e: WARNING: skipping the android-only flows (offline-kill-relaunch).
+mobile-e2e: The server is reached through adb reverse, which airplane mode doesn't
+mobile-e2e: cut, so they can't test offline. Point MT_E2E_SERVER at an address
+mobile-e2e: the device reaches over its own network (tailnet or LAN) to run them.
+WARN
+  fi
 fi
 
 chown -R "$uid:$gid" /out

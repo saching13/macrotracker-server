@@ -3,6 +3,7 @@
 # a JRE, the Maestro CLI and adb (platform-tools). The device is a USB phone
 # (the container runs its own adb server on /dev/bus/usb), a phone or emulator
 # reached over the network (adb connect), or the emulator from make mobile-emulator.
+# make mobile-adb-pair runs adb-pair here to pair a phone for wireless debugging.
 # Nothing secret is baked in: the account comes in at run time (run-e2e.sh).
 #
 # Both downloads are pinned and checked: Maestro from its GitHub release (sha256
@@ -35,5 +36,7 @@ RUN curl -fsSL -o /tmp/maestro.zip \
  && unzip -q /tmp/pt.zip -d /opt \
  && rm /tmp/pt.zip
 
+COPY adb-guard.sh /usr/local/lib/adb-guard.sh
 COPY run-e2e.sh /usr/local/bin/run-e2e
+COPY adb-pair.sh /usr/local/bin/adb-pair
 WORKDIR /work
