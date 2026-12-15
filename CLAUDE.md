@@ -10,9 +10,11 @@ Docker only — never run `node`/`pnpm` on the host. Use `make` (see the Makefil
 `node` service of the `mt-test` compose project (`docker compose -p mt-test --env-file .env.test run --rm node …`),
 which sits on the same network as the test `db` and `auth`.
 
-The one exception: **iOS builds of `apps/mobile` run on the Mac host** (`make mobile-ios`, which needs Xcode). Android
-builds run in Docker (`docker/mobile-android`, `make mobile-apk-dev` / `make mobile-apk`), and Metro in the `node`
-service (`make mobile-dev`).
+Every make target that can run in Docker does. The one exception is **iOS**, because Xcode and the simulator only run
+on macOS: `make mobile-ios` and `make mobile-e2e-ios` (Maestro against the simulator) run on the Mac host. Android
+builds run in Docker (`docker/mobile-android`, `make mobile-apk-dev` / `make mobile-apk`), Metro in the `node` service
+(`make mobile-dev`), and Android end-to-end tests in Docker too (`docker/maestro`, `make mobile-e2e`, reaching the
+phone over USB or `ADB_CONNECT`; `make mobile-emulator` for a headless emulator with KVM).
 
 ## Invariants
 

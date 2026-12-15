@@ -14,6 +14,7 @@ export default tseslint.config(
       'apps/mobile/android/**',
       'apps/mobile/ios/**',
       'apps/mobile/.expo/**',
+      'apps/mobile/.maestro-out/**',
       'apps/mobile/expo-env.d.ts',
       '**/playwright-report/**',
       '**/test-results/**',
@@ -45,7 +46,8 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': ['error', { allow: ['/assets/'] }] },
   },
   {
-    // Maestro runScript files: plain scripts with Maestro's globals and the -e variables.
+    // Maestro runScript files: plain scripts with Maestro's globals, the -e variables and
+    // MAESTRO_-prefixed environment variables (the password: make mobile-e2e).
     files: ['apps/mobile/.maestro/**/*.js'],
     languageOptions: {
       sourceType: 'script',
@@ -55,7 +57,7 @@ export default tseslint.config(
         output: 'writable',
         MT_SERVER: 'readonly',
         MT_EMAIL: 'readonly',
-        MT_PASSWORD: 'readonly',
+        MAESTRO_MT_PASSWORD: 'readonly',
       },
     },
   },
