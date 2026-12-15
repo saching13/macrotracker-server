@@ -508,3 +508,59 @@ test('moving a measurement onto a taken date asks first and keeps exact values',
     await setUnits(metricUnits);
   }
 });
+
+test('a gym: plates on a workout done there, and editing it on the gyms page', async ({ request }, info) => {
+  // Not the active gym, so the other tests' targets don't change: the workout names it instead.
+  const gymId = randomUUID();
+  const name = `E2E Gym ${info.project.name}`;
+  const gym = await request.post('/fitness/v1/gyms', {
+    headers: auth,
+    data: {
+      id: gymId,
+      name,
+      unit: 'kg',
+      bars: [{ name: 'Bar', weight: 20 }],
+      plates: [
+        { weight: 20, unit: 'kg', count: 4 },
+        { weight: 5, unit: 'kg', count: 2 },
+      ],
+      active: false,
+    },
+  });
+  expect(gym.status(), await gym.text()).toBe(201);
+  const workoutId = randomUUID();
+  const start = new Date(`${daysAgo(3)}T07:00:00`);
+  const w = await request.post('/fitness/v1/workouts', {
+    headers: auth,
+    data: {
+      id: workoutId,
+      title: `E2E plates ${info.project.name}`,
+      local_date: daysAgo(3),
+      started_at: start.toISOString(),
+      ended_at: new Date(start.getTime() + 3_600_000).toISOString(),
+      gym_id: gymId,
+      exercises: [
+        {
+          exercise_id: 'Barbell_Bench_Press_-_Medium_Grip',
+          sets: [{ type: 'normal', weight_kg: 70, reps: 5 }],
+        },
+      ],
+    },
+  });
+  expect(w.status(), await w.text()).toBe(201);
+  try {
+    await open(`/fitness/workouts/${workoutId}`);
+    await expect(page.getByTestId('set-plates')).toContainText('20 + 2×(20, 5) kg');
+
+    await open('/fitness/gyms');
+    await page.getByRole('link', { name: new RegExp(name) }).click();
+    await expect(page.getByRole('heading', { name: 'Edit gym' })).toBeVisible();
+    await page.getByLabel('Name', { exact: true }).fill(`${name} renamed`);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { name: 'Gyms' })).toBeVisible();
+    await expect(page.getByText(`${name} renamed`)).toBeVisible();
+  } finally {
+    await request.delete(`/fitness/v1/workouts/${workoutId}`, { headers: auth });
+    await request.delete(`/fitness/v1/gyms/${gymId}`, { headers: auth });
+  }
+});

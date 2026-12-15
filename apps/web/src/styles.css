@@ -827,6 +827,11 @@ textarea.input {
   text-align: center;
 }
 
+/* How to load a set at the active gym ("20 + 2×(20, 5) kg"), under its row. */
+.set-plates {
+  padding: 0 0 var(--space-xs) var(--space-s);
+}
+
 .rep-range {
   display: flex;
   align-items: center;

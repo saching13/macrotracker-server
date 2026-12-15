@@ -18,6 +18,7 @@ import { DiaryPage } from './pages/Diary';
 import { useFitnessEnabled } from './pages/fitness/common';
 import { ExerciseDetailPage, ExercisesPage } from './pages/fitness/Exercises';
 import { FitnessSettingsPage } from './pages/fitness/FitnessSettings';
+import { GymEditPage, GymsPage } from './pages/fitness/Gyms';
 import { FitnessHomePage } from './pages/fitness/Home';
 import { ImportPage } from './pages/fitness/Import';
 import { MeasuresPage } from './pages/fitness/Measures';
@@ -153,6 +154,8 @@ const fitnessRoutes = [
   createRoute({ getParentRoute: () => fitness, path: '/measures', component: MeasuresPage }),
   createRoute({ getParentRoute: () => fitness, path: '/import', component: ImportPage }),
   createRoute({ getParentRoute: () => fitness, path: '/settings', component: FitnessSettingsPage }),
+  createRoute({ getParentRoute: () => fitness, path: '/gyms', component: GymsPage }),
+  createRoute({ getParentRoute: () => fitness, path: '/gyms/$id', component: GymEditPage }),
 ];
 const router = createRouter({
   routeTree: root.addChildren([...routes, fitness.addChildren(fitnessRoutes)]),
