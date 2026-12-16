@@ -41,6 +41,17 @@ function resendable(request: Request): boolean {
   );
 }
 
+/**
+ * The response as a global `Response`, which openapi-fetch requires of one a
+ * middleware returns. React Native's fetch gives back another class.
+ */
+async function asResponse(r: Response): Promise<Response> {
+  if (r instanceof Response) return r;
+  const other = r as Pick<Response, 'arrayBuffer' | 'status' | 'statusText' | 'headers'>;
+  const { status, statusText, headers } = other;
+  return new Response(await other.arrayBuffer(), { status, statusText, headers });
+}
+
 /** A 401 about the token, not about a password the user typed (`invalid_credentials`). */
 async function tokenRejected(response: Response): Promise<boolean> {
   try {
@@ -69,17 +80,20 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (token) request.headers.set('authorization', `Bearer ${token}`);
       return request;
     },
+    // Returns undefined to keep the response as it is: openapi-fetch only
+    // accepts a returned response that is `instanceof Response`, and on React
+    // Native the one fetch gives back isn't (even returned unchanged).
     async onResponse({ request, response }) {
       const { onUnauthorized } = options;
-      if (!onUnauthorized || response.status !== 401 || NO_BEARER.test(request.url)) return response;
+      if (!onUnauthorized || response.status !== 401 || NO_BEARER.test(request.url)) return undefined;
       // Signed out: there was no token to refresh (getAccessToken already tried).
-      if (!request.headers.has('authorization')) return response;
-      if (!(await tokenRejected(response))) return response;
+      if (!request.headers.has('authorization')) return undefined;
+      if (!(await tokenRejected(response))) return undefined;
       const token = await onUnauthorized();
-      if (!token || !resendable(request)) return response;
+      if (!token || !resendable(request)) return undefined;
       const headers = new Headers(request.headers);
       headers.set('authorization', `Bearer ${token}`);
-      return doFetch(
+      const retried = await doFetch(
         new Request(request.url, {
           method: request.method,
           headers,
@@ -87,6 +101,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           ...(options.credentials ? { credentials: options.credentials } : {}),
         }),
       );
+      return asResponse(retried);
     },
   };
   client.use(auth);

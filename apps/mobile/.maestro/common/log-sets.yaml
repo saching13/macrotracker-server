@@ -17,7 +17,7 @@ appId: com.macrotracker.fitness
     index: 0
 - eraseText
 - inputText: '5'
-- hideKeyboard
+- runFlow: hide-keyboard.yaml
 - tapOn:
     id: set-complete
     index: 0
@@ -34,7 +34,7 @@ appId: com.macrotracker.fitness
     index: 1
 - eraseText
 - inputText: '5'
-- hideKeyboard
+- runFlow: hide-keyboard.yaml
 - tapOn:
     id: set-complete
     index: 1

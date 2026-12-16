@@ -94,7 +94,7 @@ export function ExercisePicker({
   return (
     <Sheet visible={visible} onClose={close} title={creating ? 'Custom exercise' : title} tall>
       {creating ? (
-        <ScrollView keyboardShouldPersistTaps="handled">
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <TextInput
             accessibilityLabel="Exercise name"
             placeholder="Name"
@@ -176,6 +176,7 @@ export function ExercisePicker({
           <FlatList
             data={list}
             keyExtractor={(e) => e.id}
+            keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             initialNumToRender={20}
             renderItem={({ item }) => (

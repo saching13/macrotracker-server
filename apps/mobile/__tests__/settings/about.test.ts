@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { appInfo, webUrl } from '../../src/settings/about';
+import { type EmbeddedConfig, appInfo, webUrl } from '../../src/settings/about';
 import { LIBRARY_LICENSES, OFL_TEXT } from '../../src/settings/licenses';
 
 const root = join(__dirname, '../..');
@@ -33,6 +33,20 @@ describe('appInfo', () => {
     });
     expect(appInfo(config, 'android', true).label).toBe('0.3.0 (development)');
     expect(appInfo(null, 'ios', false).label).toBe('0.0.0');
+  });
+
+  it('ignores a commit that isn’t a string (an unset one can be embedded as {})', () => {
+    const odd = {
+      version: '0.1.0',
+      ios: { buildNumber: '1' },
+      extra: { commit: {} },
+    } as unknown as EmbeddedConfig;
+    expect(appInfo(odd, 'ios', false)).toEqual({
+      version: '0.1.0',
+      build: null,
+      commit: null,
+      label: '0.1.0',
+    });
   });
 });
 

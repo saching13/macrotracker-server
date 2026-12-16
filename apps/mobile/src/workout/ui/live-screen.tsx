@@ -178,6 +178,7 @@ function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
     <View style={{ flex: 1, backgroundColor: colors.groupedBackground }}>
       <StayAwake />
       <ScrollView
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingTop: insets.top + space.l,
@@ -358,7 +359,7 @@ function FinishSheet({
   const undone = session.sets.filter((s) => s.completed_at === null).length;
   return (
     <Sheet visible={visible} onClose={onClose} title="Finish workout" tall>
-      <ScrollView keyboardShouldPersistTaps="handled">
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {summary ? (
           <>
             <Stats

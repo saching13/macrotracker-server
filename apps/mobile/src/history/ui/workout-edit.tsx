@@ -216,7 +216,14 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
       <StackPage
         title="Edit workout"
         headerRight={() => (
-          <Pressable accessibilityRole="button" onPress={() => void save()} disabled={saving} hitSlop={8}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Save"
+            testID="edit-workout-save"
+            onPress={() => void save()}
+            disabled={saving}
+            hitSlop={8}
+          >
             <Text
               style={[typography.body, { color: colors.kcal, fontWeight: '700', opacity: saving ? 0.4 : 1 }]}
             >

@@ -40,6 +40,7 @@ export function LibraryScreen() {
       <FlatList
         data={list}
         keyExtractor={(e) => e.id}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         initialNumToRender={20}
         contentContainerStyle={{ padding: space.l, paddingBottom: space.xl * 3 }}

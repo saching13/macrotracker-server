@@ -173,7 +173,7 @@ The app is written in TypeScript, but TypeScript doesn't run on the phone. It's 
 - **Updates without reinstalling:** JavaScript-only changes can ship through `expo-updates` from a self-hosted update endpoint on this server, as long as the native layer hasn't changed. This comes later; until then every update is a rebuild and reinstall.
 - **No paid services:** no EAS cloud builds or EAS Update. Everything builds locally in Docker (Android) or on the Mac (iOS).
 - **Plain HTTP must keep working** (tailnet):
-  - iOS App Transport Security blocks plain HTTP by default. Allow it for local networks with `NSAllowsLocalNetworking`. Tailnet `100.x` addresses and MagicDNS names need an `NSExceptionDomains` entry or a user-set exception, configured through `app.config.ts`.
+  - iOS App Transport Security blocks plain HTTP by default, and `NSAllowsLocalNetworking` doesn't cover tailnet `100.x` addresses. Like Android, the app allows cleartext to any server (`NSAllowsArbitraryLoads` in `app.config.ts`), since the URL is only known at sign-in.
   - Android needs `usesCleartextTraffic`, or a network security config scoped to the tailnet.
   - The server URL is entered on the sign-in screen and stored locally.
 

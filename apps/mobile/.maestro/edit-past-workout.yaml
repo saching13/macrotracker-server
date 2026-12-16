@@ -8,22 +8,23 @@ name: edit-past-workout
 - launchApp
 - tapOn:
     id: tab-history
+# History cards read "<title>, <weekday>, <date>"; the newest is first.
 - tapOn:
-    text: Maestro Push, Today
+    text: 'Maestro Push, .*'
     index: 0
 - tapOn: Edit workout
 - tapOn:
     id: edit-workout-title
 - eraseText
 - inputText: ${output.editedTitle}
-- hideKeyboard
-- scrollUntilVisible:
-    element: Save changes
-- tapOn: Save changes
+# The header's Save stays above the keyboard (the button at the bottom of the
+# page can sit under it).
+- tapOn:
+    id: edit-workout-save
 - extendedWaitUntil:
     visible: ${output.editedTitle}
     timeout: 10000
-- back
+- runFlow: common/back.yaml
 - tapOn:
     id: tab-history
-- assertVisible: ${output.editedTitle}, Today
+- assertVisible: '${output.editedTitle}, .*'

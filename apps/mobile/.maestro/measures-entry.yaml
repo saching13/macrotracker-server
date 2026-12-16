@@ -5,12 +5,15 @@ name: measures-entry
 - launchApp
 - tapOn:
     id: tab-progress
+# The row is below the fold; iOS only sees what's on screen.
+- scrollUntilVisible:
+    element: Measures.*
 - tapOn: Measures.*
 - tapOn: Add measurement
 - tapOn:
     id: measure-bf_percent
 - inputText: '18.5'
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - scrollUntilVisible:
     element: Save
 - tapOn: Save
