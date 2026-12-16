@@ -32,7 +32,9 @@ export function appInfo(
   const version = config?.version ?? '0.0.0';
   const raw = os === 'ios' ? config?.ios?.buildNumber : config?.android?.versionCode?.toString();
   const build = raw && raw !== '1' ? raw : null;
-  const commit = config?.extra?.commit ? config.extra.commit.slice(0, 7) : null;
+  // An unset commit can arrive as {}: Expo embeds the config's null as an empty object.
+  const rawCommit: unknown = config?.extra?.commit;
+  const commit = typeof rawCommit === 'string' && rawCommit ? rawCommit.slice(0, 7) : null;
   const label = dev ? `${version} (development)` : build ? `${version} (${build})` : version;
   return { version, build, commit, label };
 }

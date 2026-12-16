@@ -25,5 +25,6 @@ tags:
     id: settings-version
 - tapOn:
     id: settings-licenses
-- assertVisible: Figtree
-- back
+# Each entry reads as one element: "<title>, <license>. <detail>".
+- assertVisible: 'Figtree, .*'
+- runFlow: common/back.yaml

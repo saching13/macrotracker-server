@@ -145,3 +145,73 @@ describe('unwrap', () => {
     expect(err).toMatchObject({ status: 401, code: 'invalid_credentials' });
   });
 });
+
+/*
+ * React Native's fetch returns responses that aren't `instanceof Response`,
+ * and openapi-fetch throws when a middleware hands one of those back. A
+ * wrapper with the same surface stands in for it here.
+ */
+describe('a fetch whose responses are not instanceof Response', () => {
+  function foreign(r: Response): Response {
+    return {
+      get status() {
+        return r.status;
+      },
+      get ok() {
+        return r.ok;
+      },
+      get statusText() {
+        return r.statusText;
+      },
+      get headers() {
+        return r.headers;
+      },
+      get body() {
+        return r.body;
+      },
+      clone: () => foreign(r.clone()),
+      json: () => r.json(),
+      text: () => r.text(),
+      arrayBuffer: () => r.arrayBuffer(),
+      blob: () => r.blob(),
+    } as unknown as Response;
+  }
+
+  it('signs in (no middleware change to the response)', async () => {
+    const fetch = async () =>
+      foreign(
+        new Response(JSON.stringify({ access_token: 'a' }), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    const api = createApiClient({
+      baseUrl: 'http://h',
+      getAccessToken: () => null,
+      onUnauthorized: async () => null,
+      fetch,
+    });
+    const { data } = await api.POST('/v1/auth/login', { body: { email: 'a@b.c', password: 'x' } as never });
+    expect(data).toEqual({ access_token: 'a' });
+  });
+
+  it('retries a read after a 401 and returns the retried response', async () => {
+    const fetch = async (request: Request) => {
+      const ok = request.headers.get('authorization') === 'Bearer fresh';
+      return foreign(
+        new Response(JSON.stringify(ok ? { ok: true } : { error: { code: 'unauthorized' } }), {
+          status: ok ? 200 : 401,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    };
+    const api = createApiClient({
+      baseUrl: 'http://h',
+      getAccessToken: () => 'stale',
+      onUnauthorized: async () => 'fresh',
+      fetch,
+    });
+    const { data, response } = await api.GET('/v1/me');
+    expect(response.status).toBe(200);
+    expect(data).toEqual({ ok: true });
+  });
+});

@@ -126,7 +126,7 @@ make mobile-ios
 ```
 
 It runs `expo prebuild --platform ios --no-install --clean`, which regenerates `apps/mobile/ios/` from
-`app.config.ts` (so the build number and `MT_HTTP_HOSTS` reach `Info.plist` every time), then
+`app.config.ts` (so the build number reaches `Info.plist` every time), then
 `expo run:ios --configuration Release --device`, which asks which connected iPhone to use, builds a Release app (the
 JavaScript bundled in) and installs it. The build number is the commit count, as on Android (`MT_BUILD_NUMBER=…`
 sets it).
@@ -185,9 +185,8 @@ other; Android also needs an uninstall between differently signed builds (see Tr
 
 - Try the server URL in the phone's browser (`…/healthz`). If that fails too, it's the network: is Tailscale on, and
   does `API_BIND` publish the API where the phone can reach it?
-- **iOS and plain HTTP to a hostname:** App Transport Security blocks plain HTTP except to IP addresses, local names
-  and `*.ts.net`. For another hostname, rebuild with `MT_HTTP_HOSTS=nas.example.lan,other.host make mobile-ios`, or
-  use HTTPS.
+- **iOS "App Transport Security policy requires the use of a secure connection":** the build didn't come from this
+  repo's `app.config.ts` (`NSAllowsArbitraryLoads`). Rebuild with `make mobile-ios`, which regenerates `ios/`.
 - **Android "CLEARTEXT communication not permitted":** the build didn't come from this repo's `app.config.ts`
   (`usesCleartextTraffic`). Rebuild with `make mobile-apk`, which regenerates `android/`.
 

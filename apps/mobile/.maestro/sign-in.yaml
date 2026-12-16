@@ -18,9 +18,16 @@ tags:
 - tapOn:
     id: sign-in-password
 - inputText: ${MAESTRO_MT_PASSWORD}
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn:
     id: sign-in-submit
+# iOS may offer to save the password in a system sheet that covers the app.
+- extendedWaitUntil:
+    visible: 'Today|Save Password.*'
+    timeout: 30000
+- tapOn:
+    text: Not Now
+    optional: true
 - extendedWaitUntil:
     visible: Today
     timeout: 30000

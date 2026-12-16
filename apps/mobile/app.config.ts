@@ -8,20 +8,16 @@ import { type ConfigPlugin, withAndroidManifest } from 'expo/config-plugins';
  * Plain HTTP must keep working: a self-hosted server on a tailnet or LAN
  * often has no TLS (Tailscale's WireGuard already encrypts the hop).
  *
- * - iOS App Transport Security blocks plain HTTP by default.
- *   `NSAllowsLocalNetworking` allows local names (`.local`, unqualified hosts)
- *   and IP addresses, which covers a tailnet `100.x` address. Hostnames need an
- *   `NSExceptionDomains` entry: MagicDNS names (`*.ts.net`) are allowed by
- *   default; add your own with `MT_HTTP_HOSTS=nas.example.lan,other.host`
- *   (comma-separated, subdomains included) when running prebuild.
+ * - iOS App Transport Security blocks plain HTTP by default, and
+ *   `NSAllowsLocalNetworking` doesn't cover a tailnet `100.x` address (iOS
+ *   counts only private ranges and `.local` names as local). The URL is typed
+ *   in at sign-in, so as on Android it can't be scoped: `NSAllowsArbitraryLoads`
+ *   allows it. iOS ignores that key when any other `NSAllows*` key is set, so
+ *   it stands alone.
  * - Android blocks cleartext in release builds. The server URL is typed in at
  *   sign-in, so it can't be scoped to known hosts (network security configs
  *   match domains, not address ranges): `usesCleartextTraffic` allows it.
  */
-const httpHosts = ['ts.net', ...(process.env.MT_HTTP_HOSTS ?? '').split(',')]
-  .map((h) => h.trim())
-  .filter(Boolean);
-
 /*
  * Release numbering. `version` is the user-facing version (bump it for a
  * release). The build number (Android `versionCode`, iOS `buildNumber`) must
@@ -56,21 +52,14 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     // expo-splash-screen): a plain launch screen (Android 12+ shows the icon),
     // then the app's own loading orb.
     icon: './assets/icon.png',
-    extra: { commit },
+    // Left out when unknown: Expo embeds a null here as {}.
+    extra: commit ? { commit } : {},
     ios: {
       buildNumber: String(buildNumber),
       bundleIdentifier: 'com.macrotracker.fitness',
       supportsTablet: false,
       infoPlist: {
-        NSAppTransportSecurity: {
-          NSAllowsLocalNetworking: true,
-          NSExceptionDomains: Object.fromEntries(
-            httpHosts.map((h) => [
-              h,
-              { NSIncludesSubdomains: true, NSExceptionAllowsInsecureHTTPLoads: true },
-            ]),
-          ),
-        },
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
       },
     },
     android: {

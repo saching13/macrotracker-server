@@ -186,7 +186,7 @@ ANDROID_RUN   := docker run --rm -v "$(CURDIR)":/work -v mt-gradle:/gradle -w /w
 MT_BUILD_NUMBER_SET := $(origin MT_BUILD_NUMBER)
 MT_BUILD_NUMBER ?= $(shell git rev-list --count HEAD 2>/dev/null || echo 1)
 MT_GIT_COMMIT   ?= $(shell git rev-parse --short=10 HEAD 2>/dev/null)
-RELEASE_ENV   := -e MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) -e MT_GIT_COMMIT=$(MT_GIT_COMMIT) -e MT_HTTP_HOSTS
+RELEASE_ENV   := -e MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) -e MT_GIT_COMMIT=$(MT_GIT_COMMIT)
 
 mobile-android-image:
 	docker build -t $(ANDROID_IMAGE) docker/mobile-android
@@ -243,7 +243,7 @@ mobile-apk-preview: install mobile-android-image
 # Docker-only for builds. It installs a Release build on the connected
 # iPhone (pnpm install on the Mac first). Signing uses the Apple ID picked in
 # Xcode (docs/mobile-install.md). `prebuild --clean` regenerates ios/ first,
-# like mobile-apk, so the build number and MT_HTTP_HOSTS reach Info.plist
+# like mobile-apk, so the build number reaches Info.plist
 # (`expo run:ios` alone reuses an existing ios/ as it is). It also resets
 # anything changed by hand in ios/, the signing team included.
 mobile-ios:

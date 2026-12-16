@@ -31,6 +31,7 @@ export function StackPage({
       {scroll ? (
         <ScrollView
           style={{ backgroundColor: colors.groupedBackground }}
+          keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingTop: space.l,
