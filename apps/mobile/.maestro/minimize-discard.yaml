@@ -33,7 +33,7 @@ name: minimize-discard
     timeout: 5000
 - tapOn:
     text: Discard workout
-    index: 1
+    below: Discard this workout\?
 - extendedWaitUntil:
     visible: Quick start
     timeout: 8000
