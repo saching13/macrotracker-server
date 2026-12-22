@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import type { SymbolViewProps } from 'expo-symbols';
 import type { ComponentProps, ReactNode } from 'react';
@@ -40,6 +40,12 @@ export function AppTabs({ tabs, accessory }: { tabs: readonly TabSpec[]; accesso
       ))}
     </NativeTabs>
   );
+}
+
+/** Around the root navigator: without it, navigation bars keep their light look in dark mode. */
+export function NavigationTheme({ children }: { children: ReactNode }) {
+  const { scheme } = useAppTheme();
+  return <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>{children}</ThemeProvider>;
 }
 
 /** The system's navigation bar. iOS draws its own background; Android's matches the page. */
@@ -86,6 +92,7 @@ export function HeaderActions({
   placement?: 'left' | 'right';
   actions: readonly HeaderAction[];
 }) {
+  const { hex } = useAppTheme();
   if (Platform.OS === 'ios') {
     return (
       <Stack.Toolbar placement={placement}>
@@ -95,6 +102,7 @@ export function HeaderActions({
             icon={a.icon ? sfSymbol(a.icon) : undefined}
             accessibilityLabel={a.label}
             variant={a.prominent ? 'done' : 'plain'}
+            tintColor={a.prominent ? hex.tintFill : undefined}
             disabled={a.disabled}
             onPress={a.onPress}
           >

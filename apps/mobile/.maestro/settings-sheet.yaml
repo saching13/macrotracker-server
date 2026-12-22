@@ -1,0 +1,20 @@
+# Settings is one sheet over the tabs: a screen inside it goes back to
+# Settings, and Close returns to the tab it was opened from.
+appId: com.macrotracker.fitness
+name: settings-sheet
+---
+- launchApp
+- tapOn:
+    id: tab-workout
+- tapOn: Settings
+- scrollUntilVisible:
+    element: 'Gyms and Plates: .*'
+- tapOn: 'Gyms and Plates: .*'
+- assertVisible:
+    id: gym-add
+- runFlow: common/back.yaml
+- assertVisible: 'Gyms and Plates: .*'
+- tapOn: Close
+- assertVisible:
+    id: tab-workout
+- assertNotVisible: 'Gyms and Plates: .*'

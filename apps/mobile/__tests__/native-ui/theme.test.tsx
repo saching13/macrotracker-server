@@ -1,12 +1,19 @@
 import { apple } from '@macrotracker/design-tokens';
 import * as kit from '@macrotracker/native-ui';
 import { render, renderHook, screen } from '@testing-library/react-native';
+import { useTheme } from 'expo-router';
 import * as ReactNative from 'react-native';
 import { StyleSheet } from 'react-native';
 
+const mockScheme = jest.fn(() => 'light');
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
+  __esModule: true,
+  default: () => mockScheme(),
+}));
+
 const { AppText, Icon, useAppTheme } = kit;
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => mockScheme.mockReturnValue('light'));
 
 it('resolves react-native to the app’s copy', () => {
   expect(kit.__reactNative).toBe(ReactNative.View);
@@ -32,4 +39,10 @@ it('hides icons from screen readers', async () => {
   await render(<Icon name="trash" />);
   expect(screen.queryByTestId('icon-trash')).toBeNull();
   expect(screen.getByTestId('icon-trash', { includeHiddenElements: true })).toBeTruthy();
+});
+
+it.each(['light', 'dark'] as const)('gives navigation bars the %s look', async (scheme) => {
+  mockScheme.mockReturnValue(scheme);
+  const { result } = await renderHook(() => useTheme(), { wrapper: kit.NavigationTheme });
+  expect(result.current.dark).toBe(scheme === 'dark');
 });

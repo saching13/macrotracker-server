@@ -60,6 +60,14 @@ phone over USB or `ADB_CONNECT`; `make mobile-emulator` for a headless emulator 
   client (`@macrotracker/api-client`, wrapped for the cookie session in `apps/web/src/api/client.ts`;
   `make gen-openapi`). Plain HTTP must keep working (tailnet): no secure-context-only browser APIs, no
   `upgrade-insecure-requests` without HTTPS.
+- **The mobile app follows Apple's Human Interface Guidelines**, on iOS and Android, through `packages/native-ui`: the
+  system's controls, colors, text styles and symbols (spec: `docs/superpowers/specs/2026-12-21-ios-native-ui-design.md`).
+  The web app keeps DESIGN.md until it moves to the same design. The kit has no routes, no data access and nothing named
+  after fitness (the MacroTracker app will share it); it, not the screens, checks `Platform.OS`. System blue is the only
+  accent: use `tintText` for blue text and `tintFill` for filled buttons, which have the contrast `tint` lacks. Leave
+  `headerStyle` unset on iOS, or the header loses the system's glass. Buttons, menu items and section headers use title
+  case. Unit tests replace system menus and segmented controls with the stand-ins in `apps/mobile/jest/`, so check their
+  layout on a simulator. A screen every tab can open goes in `app/(tabs)/(workout,history,exercises,progress)/`.
 - **MCP tools (`routes/mcp.ts`, `routes/fitness-mcp.ts`) are thin wrappers over `DataService`** (fitness:
   `FitnessDataService` / `FitnessStatsService`), never their own queries or writes. A tool is registered only when the
   caller's scopes (`mcp:*` for the diary, `fitness:*` for fitness) and the `MCP_*_ENABLED` flags allow it; anything that

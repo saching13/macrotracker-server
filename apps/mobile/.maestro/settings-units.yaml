@@ -1,5 +1,5 @@
-# Profile → Settings: weight in lb (the rounding step follows), then back to
-# kg; About shows the version and Licenses opens.
+# Settings: weight in lb from its menu (the rounding step follows), then back
+# to kg; About shows the version and Licenses opens.
 appId: com.macrotracker.fitness
 name: settings-units
 tags:
@@ -7,17 +7,23 @@ tags:
 ---
 - launchApp
 - tapOn:
-    id: tab-profile
-- tapOn: Settings.*
-- tapOn: 'Weight: lb'
-- assertVisible:
-    text: 'Weight: lb'
-    selected: true
-- assertVisible: 'Rounding step: .* lb'
+    id: tab-workout
+- tapOn: Settings
 - tapOn: 'Weight: kg'
-- assertVisible:
-    text: 'Weight: kg'
-    selected: true
+- tapOn: lb
+- extendedWaitUntil:
+    visible: 'Weight: lb'
+    timeout: 5000
+- scrollUntilVisible:
+    element: 'Round Targets To: .* lb'
+- scrollUntilVisible:
+    element: 'Weight: lb'
+    direction: UP
+- tapOn: 'Weight: lb'
+- tapOn: kg
+- extendedWaitUntil:
+    visible: 'Weight: kg'
+    timeout: 5000
 - scrollUntilVisible:
     element:
       id: settings-licenses

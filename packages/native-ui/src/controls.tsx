@@ -104,11 +104,13 @@ export function PickerRow<T extends string>({
         onPress: () => onChange(c.value),
       }))}
     >
-      <RowContent
-        title={title}
-        value={shown}
-        accessory={<Icon name="choose" size={14} color={colors.tertiaryLabel} />}
-      />
+      <View style={styles.fill}>
+        <RowContent
+          title={title}
+          value={shown}
+          accessory={<Icon name="choose" size={14} color={colors.tertiaryLabel} />}
+        />
+      </View>
     </Menu>
   );
 }
@@ -139,5 +141,8 @@ export function Segmented<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  trigger: { minHeight: apple.metrics.minTouch, justifyContent: 'center' },
+  // A row, not a column: iOS measures a menu's trigger by its content, and only
+  // a child that flexes along a row makes it fill the width.
+  trigger: { minHeight: apple.metrics.minTouch, flexDirection: 'row', alignItems: 'center' },
+  fill: { flex: 1 },
 });

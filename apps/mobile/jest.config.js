@@ -3,6 +3,8 @@ const preset = require('jest-expo/jest-preset');
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo',
+  // The first render in a file loads much of React Native, seconds on a busy machine.
+  testTimeout: 20_000,
   testEnvironmentOptions: {
     ...preset.testEnvironmentOptions,
     // @macrotracker/shared's TypeScript sources (see metro.config.js).

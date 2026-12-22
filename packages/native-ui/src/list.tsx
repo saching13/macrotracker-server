@@ -109,7 +109,7 @@ export function RowContent({
   return (
     <View style={styles.row}>
       <View testID={testID} style={[styles.content, { flexDirection: stacked ? 'column' : 'row' }]}>
-        <View style={stacked ? null : styles.title}>
+        <View style={stacked ? null : value ? styles.titleWithValue : styles.title}>
           <AppText color={color}>{title}</AppText>
           {subtitle ? (
             <AppText variant="subheadline" color="secondaryLabel">
@@ -225,7 +225,7 @@ export function FieldRow({ title, style, ...input }: { title: string } & TextInp
   const { colors } = useAppTheme();
   const stacked = useWindowDimensions().fontScale > STACK_FROM;
   return (
-    <View style={[styles.row, stacked ? styles.stackedField : null]}>
+    <View style={[styles.row, styles.fieldRow, stacked ? styles.stackedField : null]}>
       <AppText style={stacked ? null : styles.title}>{title}</AppText>
       <TextInput
         accessibilityLabel={title}
@@ -258,7 +258,11 @@ const styles = StyleSheet.create({
   },
   content: { flex: 1, columnGap: 12 },
   title: { flexGrow: 1, flexShrink: 1 },
-  value: { flexShrink: 1, textAlign: 'right' },
+  // A long value wraps, not the title.
+  titleWithValue: { flexShrink: 0, maxWidth: '65%' },
+  value: { flex: 1, textAlign: 'right' },
+  // The field itself is a full tap area high.
+  fieldRow: { paddingVertical: 4 },
   stackedField: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
   // The line height would push the typed text off center on iOS.
   field: { minWidth: 96, minHeight: minTouch, paddingVertical: 0, lineHeight: undefined },

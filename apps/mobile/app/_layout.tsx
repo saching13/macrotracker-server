@@ -1,4 +1,4 @@
-import { useStackOptions } from '@macrotracker/native-ui';
+import { NavigationTheme, useStackOptions } from '@macrotracker/native-ui';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -60,7 +60,9 @@ export default function RootLayout() {
             <PhotosProvider>
               <MediaProvider>
                 <StatusBar style="auto" />
-                <Root />
+                <NavigationTheme>
+                  <Root />
+                </NavigationTheme>
               </MediaProvider>
             </PhotosProvider>
           </LiveWorkoutProvider>
