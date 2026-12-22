@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { Alert, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -152,8 +152,10 @@ describe('Settings', () => {
     await choose('lb');
     await fireEvent(screen.getByRole('switch', { name: 'Cardio' }), 'valueChange', false);
     expect(snap().settings?.unit_weight ?? 'kg').toBe('kg');
-    await act(() => new Promise((r) => setTimeout(r, 150)));
-    expect(snap().settings).toMatchObject({ unit_weight: 'lb', modules: { cardio: false } });
+    await waitFor(
+      () => expect(snap().settings).toMatchObject({ unit_weight: 'lb', modules: { cardio: false } }),
+      { timeout: 4000 },
+    );
   });
 
   it('says so when a change couldn’t be saved', async () => {
