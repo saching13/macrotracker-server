@@ -11,11 +11,10 @@ export function DevicesPage() {
     mutationFn: (id: string) => unwrap(api.DELETE('/v1/devices/{id}', { params: { path: { id } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['devices'] }),
   });
-  if (devices.isPending) return <Loading />;
-  if (devices.isError) return <ErrorText error={devices.error} />;
+  if (!devices.data) return devices.error ? <ErrorText error={devices.error} /> : <Loading />;
   return (
     <>
-      <ErrorText error={revoke.error} />
+      <ErrorText error={revoke.error ?? devices.error} />
       <Section footer="Signing a device out stops it at once; it has to sign in again.">
         {devices.data
           .filter((d) => !d.revoked_at)
@@ -58,11 +57,10 @@ export function ConnectionsPage() {
     mutationFn: (id: string) => unwrap(api.DELETE('/v1/connections/{id}', { params: { path: { id } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['connections'] }),
   });
-  if (list.isPending) return <Loading />;
-  if (list.isError) return <ErrorText error={list.error} />;
+  if (!list.data) return list.error ? <ErrorText error={list.error} /> : <Loading />;
   return (
     <>
-      <ErrorText error={revoke.error} />
+      <ErrorText error={revoke.error ?? list.error} />
       <Section footer="Apps you allowed through the sign-in page, such as Claude connectors.">
         {list.data.length === 0 && <ListRow title="No connected apps" />}
         {list.data.map((c) => (

@@ -22,6 +22,16 @@ export function useConfirm(): Ask {
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<{ question: Question; answer: (yes: boolean) => void } | null>(null);
   const ask = useCallback<Ask>((question) => new Promise((answer) => setOpen({ question, answer })), []);
+  // Back or Forward leaves the page that asked: that's a no.
+  useEffect(() => {
+    if (!open) return;
+    const left = () => {
+      setOpen(null);
+      open.answer(false);
+    };
+    window.addEventListener('popstate', left);
+    return () => window.removeEventListener('popstate', left);
+  }, [open]);
   return (
     <ConfirmContext value={ask}>
       {children}

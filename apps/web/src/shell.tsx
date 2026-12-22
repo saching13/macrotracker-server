@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from './auth';
 import { Icon, OrbLoader } from './components/ui';
 import { LoginPage } from './pages/Login';
-import { Menu } from './ui/Menu';
+import { ConfirmProvider, Menu } from './ui';
 
 /**
  * The two areas, like the two phone apps: /macro has only nutrition and
@@ -55,7 +55,12 @@ export function Shell() {
   const area = AREAS[useArea()];
   if (session === undefined) return <OrbLoader message="Connecting…" />;
   if (session === null) return <LoginPage areaName={area.name} />;
-  return <SignedIn />;
+  // Inside the session, so signing out also drops an open question.
+  return (
+    <ConfirmProvider>
+      <SignedIn />
+    </ConfirmProvider>
+  );
 }
 
 function SignedIn() {

@@ -4,4 +4,4 @@ export { ConfirmProvider, useConfirm } from './Confirm';
 export { FieldRow, ListRow, PickerRow, Section, SwitchRow } from './List';
 export { Menu, type MenuItem } from './Menu';
 export { Columns, Page } from './Page';
-export { ErrorText, Loading } from './Status';
+export { ErrorText, Loading, Reveal } from './Status';

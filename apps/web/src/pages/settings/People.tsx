@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, unwrap } from '../../api/client';
-import { AppButton, ErrorText, FieldRow, ListRow, Loading, Section } from '../../ui';
+import { AppButton, ErrorText, FieldRow, ListRow, Loading, Reveal, Section } from '../../ui';
 import { when } from './shared';
 
 /** Admins only: invite people and make password reset links. */
@@ -27,22 +27,10 @@ export function PeoplePage() {
       })),
     onSuccess: setLink,
   });
-  if (users.isPending) return <Loading />;
-  if (users.isError) return <ErrorText error={users.error} />;
+  if (!users.data) return users.error ? <ErrorText error={users.error} /> : <Loading />;
   return (
     <>
-      <ErrorText error={invite.error ?? reset.error} />
-      {link && (
-        <Section header={`Link for ${link.email}`} footer="It works once, for 24 hours.">
-          <ListRow
-            title={
-              <span className="copy-text" data-testid="action-link">
-                {link.url}
-              </span>
-            }
-          />
-        </Section>
-      )}
+      <ErrorText error={reset.error ?? users.error} />
       <Section>
         {users.data.map((u) => (
           <ListRow
@@ -84,7 +72,21 @@ export function PeoplePage() {
         <AppButton kind="filled" type="submit" wide disabled={!email.trim() || invite.isPending}>
           Create Invite Link
         </AppButton>
+        <ErrorText error={invite.error} />
       </form>
+      {link && (
+        <Reveal key={link.url}>
+          <Section header={`Link for ${link.email}`} footer="It works once, for 24 hours.">
+            <ListRow
+              title={
+                <span className="copy-text" data-testid="action-link">
+                  {link.url}
+                </span>
+              }
+            />
+          </Section>
+        </Reveal>
+      )}
     </>
   );
 }

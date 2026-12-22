@@ -50,6 +50,19 @@ test('old addresses open the page that replaced them', async ({ page }) => {
   }
 });
 
+test('Back after an old address leaves it, and a trailing slash works', async ({ page }) => {
+  await signInAt(page, '/macro/weight');
+  await page.waitForLoadState('networkidle');
+  await page.goto('/diary');
+  await expect.poll(() => path(page)).toBe('/macro/diary');
+  await page.goBack();
+  await expect.poll(() => path(page)).toBe('/macro/weight');
+  await page.goto('/macro/diary/');
+  await expect(
+    page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Diary' }),
+  ).toHaveAttribute('aria-current', 'page');
+});
+
 test('the only way between the areas is in Settings', async ({ page }) => {
   await signInAt(page, '/macro/settings');
   await page.getByRole('link', { name: 'Open Fitness' }).click();

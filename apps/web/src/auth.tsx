@@ -1,4 +1,5 @@
-import { createContext, type ReactNode, use, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { createContext, type ReactNode, use, useEffect, useRef, useState } from 'react';
 import {
   api,
   ApiError,
@@ -27,15 +28,22 @@ export function useAuth(): Auth {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+  const signedIn = useRef(false);
   const [session, setState] = useState<Session | null | undefined>(undefined);
 
   useEffect(() => {
-    const off = onSessionChange(setState);
+    const off = onSessionChange((s) => {
+      // The next account must not see this one's data. Only then: the sign-in page has its own.
+      if (!s && signedIn.current) qc.clear();
+      signedIn.current = !!s;
+      setState(s);
+    });
     void refreshSession().then((s) => setState(s));
     return () => {
       off();
     };
-  }, []);
+  }, [qc]);
 
   const value: Auth = {
     session,

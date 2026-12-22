@@ -1,7 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
-import { AppButton, ErrorText, FieldRow, ListRow, Loading, Section, SwitchRow, useConfirm } from '../../ui';
+import {
+  AppButton,
+  ErrorText,
+  FieldRow,
+  ListRow,
+  Loading,
+  Reveal,
+  Section,
+  SwitchRow,
+  useConfirm,
+} from '../../ui';
 import { SCOPE_LABELS, when } from './shared';
 
 export function TokensPage() {
@@ -10,6 +20,8 @@ export function TokensPage() {
   const tokens = useQuery({ queryKey: ['tokens'], queryFn: () => unwrap(api.GET('/v1/tokens')) });
   const [name, setName] = useState('');
   const [scopes, setScopes] = useState<string[]>(['mcp:read']);
+  // Kept apart from the mutation, which forgets it as soon as the next one starts.
+  const [created, setCreated] = useState<{ id: string; token: string } | null>(null);
   const create = useMutation({
     mutationFn: () =>
       unwrap(
@@ -17,7 +29,8 @@ export function TokensPage() {
           body: { name: name.trim(), scopes: scopes as Schemas['ApiToken']['scopes'] },
         }),
       ),
-    onSuccess: async () => {
+    onSuccess: async (t) => {
+      setCreated(t);
       setName('');
       await qc.invalidateQueries({ queryKey: ['tokens'] });
     },
@@ -26,23 +39,11 @@ export function TokensPage() {
     mutationFn: (id: string) => unwrap(api.DELETE('/v1/tokens/{id}', { params: { path: { id } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['tokens'] }),
   });
-  if (tokens.isPending) return <Loading />;
-  if (tokens.isError) return <ErrorText error={tokens.error} />;
+  if (!tokens.data) return tokens.error ? <ErrorText error={tokens.error} /> : <Loading />;
   const live = tokens.data.filter((t) => !t.revoked_at);
   return (
     <>
-      <ErrorText error={revoke.error} />
-      {create.data && (
-        <Section header="New Token" footer="Copy it now; it won’t be shown again.">
-          <ListRow
-            title={
-              <span className="copy-text" data-testid="new-token">
-                {create.data.token}
-              </span>
-            }
-          />
-        </Section>
-      )}
+      <ErrorText error={revoke.error ?? tokens.error} />
       {live.length > 0 && (
         <Section>
           {live.map((t) => (
@@ -108,6 +109,19 @@ export function TokensPage() {
           Create Token
         </AppButton>
       </form>
+      {created && (
+        <Reveal key={created.id}>
+          <Section header="New Token" footer="Copy it now; it won’t be shown again.">
+            <ListRow
+              title={
+                <span className="copy-text" data-testid="new-token">
+                  {created.token}
+                </span>
+              }
+            />
+          </Section>
+        </Reveal>
+      )}
     </>
   );
 }

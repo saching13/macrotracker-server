@@ -197,7 +197,7 @@ test('webhooks: secrets stay shown per hook; delete and a new secret ask first',
   // Private addresses on the stack's network: allowed by default.
   const urls = [`http://auth:9999/hook-${run}-a`, `http://auth:9999/hook-${run}-b`];
   for (const url of urls) {
-    await page.getByLabel('Webhook URL').fill(url);
+    await page.getByLabel('Webhook address').fill(url);
     await page.getByRole('button', { name: 'Add Webhook' }).click();
     await expect(page.getByTestId('webhook').filter({ hasText: url })).toBeVisible();
   }

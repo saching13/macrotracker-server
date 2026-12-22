@@ -31,11 +31,17 @@ async function open(page: Page, path: string) {
 }
 
 async function check(page: Page, what: string) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
+  const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
   const bad = violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${what}: ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
   expect(bad).toEqual([]);
+  // A gradient behind text makes axe skip it: contrast in rows must really be measured.
+  const skipped = incomplete
+    .filter((v) => v.id === 'color-contrast')
+    .flatMap((v) => v.nodes.map((n) => n.target.join(' ')))
+    .filter((t) => t.includes('list'));
+  expect(skipped, `${what}: not measured`).toEqual([]);
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -44,6 +50,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.goto('/macro/settings');
     await expect(page.getByLabel('Email')).toBeVisible();
     await check(page, 'sign in');
+    // A second device, so there's one to sign out.
+    const other = await page.request.post('/v1/auth/login', {
+      data: { email, password, device: { name: 'a11y', platform: 'other' }, client: 'app' },
+    });
+    expect(other.ok()).toBe(true);
     await signIn(page);
     for (const path of PAGES) {
       await open(page, path);
@@ -51,6 +62,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     await page.getByRole('button', { name: 'Account', exact: true }).click();
     await check(page, 'profile menu');
+    await open(page, '/macro/settings/devices');
+    await page
+      .getByRole('button', { name: /^Sign Out / })
+      .first()
+      .click();
+    await check(page, 'question');
   });
 }
 

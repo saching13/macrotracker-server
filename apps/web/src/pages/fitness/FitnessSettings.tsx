@@ -64,8 +64,7 @@ function FitnessSections() {
       await qc.invalidateQueries({ queryKey: ['fitness'] });
     },
   });
-  if (settings.isPending) return <Loading />;
-  if (settings.isError) return <ErrorText error={settings.error} />;
+  if (!settings.data) return settings.error ? <ErrorText error={settings.error} /> : <Loading />;
   const s = settings.data;
   return (
     <>

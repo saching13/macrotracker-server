@@ -60,10 +60,18 @@
 
 /* A hairline above every row but the first, inset to the text. */
 .list > * + * {
-  background-image: linear-gradient(var(--separator), var(--separator));
-  background-position: right top;
-  background-repeat: no-repeat;
-  background-size: calc(100% - 16px) 1px;
+  position: relative;
+}
+
+.list > * + *::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: var(--separator);
+  pointer-events: none;
 }
 
 .list-footer {
@@ -95,6 +103,15 @@ label.list-row {
 a.list-row:hover,
 button.list-row:hover {
   background-color: var(--tertiary-fill);
+}
+
+/* The hover gray is close to a button's. */
+.list-row.action:hover {
+  color: var(--tint-on-fill);
+}
+
+.list-row.destructive:hover {
+  color: var(--red-on-fill);
 }
 
 .list-row:focus-visible {
@@ -241,7 +258,7 @@ button.list-row:hover {
 }
 
 .app-button.destructive {
-  color: var(--red);
+  color: var(--red-on-fill);
 }
 
 .app-button.wide {
@@ -296,6 +313,12 @@ dialog.alert p {
 
 .alert-actions .app-button {
   flex: 1 1 auto;
+}
+
+.error-text,
+.reveal {
+  /* Clear of the bars when scrolled to. */
+  scroll-margin: calc(var(--bar-height) + 8px) 0 calc(var(--tab-height) + 32px);
 }
 
 .error-text {
@@ -394,6 +417,19 @@ dialog.alert p {
   flex-direction: column;
   gap: 24px;
   min-width: 0;
+}
+
+/* Contrast themes drop our colors, so the switch goes back to the browser's own. */
+@media (forced-colors: active) {
+  .toggle {
+    appearance: auto;
+    width: 22px;
+    height: 22px;
+  }
+
+  .toggle::before {
+    content: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -64,9 +64,11 @@ describe('the web app’s colors', () => {
         expect(contrast(v[fg]!, v[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
     }
-    // Blue on the gray fill, which itself lies on a card, the page or the sidebar.
+    // Blue and red on the gray fill, which itself lies on a card, the page or the sidebar.
     for (const bg of ['grouped-background', 'secondary-grouped-background', 'sidebar']) {
-      expect(contrast(v['tint-on-fill']!, over(v.fill!, v[bg]!)), bg).toBeGreaterThanOrEqual(4.5);
+      for (const fg of ['tint-on-fill', 'red-on-fill']) {
+        expect(contrast(v[fg]!, over(v.fill!, v[bg]!)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
     expect(contrast(v['on-tint']!, v['tint-fill']!)).toBeGreaterThanOrEqual(4.5);
     // The switch: its white knob against the track.

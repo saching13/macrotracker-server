@@ -39,8 +39,13 @@ export function Menu({
     const outside = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
+    const left = () => setOpen(false);
     document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
+    window.addEventListener('popstate', left);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      window.removeEventListener('popstate', left);
+    };
   }, [open]);
 
   const close = () => {

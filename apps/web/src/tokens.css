@@ -30,6 +30,7 @@
   --sidebar: #ececf0;
   --switch-on: #248a3d;
   --tint-on-fill: #0058b0;
+  --red-on-fill: #b30012;
 
   --radius-card: 16px;
   --radius-control: 12px;
@@ -73,5 +74,6 @@
     --sidebar: #161618;
     --switch-on: #248a3d;
     --tint-on-fill: #5cb8ff;
+    --red-on-fill: #ff9b95;
   }
 }

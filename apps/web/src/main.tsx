@@ -33,7 +33,7 @@ import { SettingsSectionPage } from './pages/settings/SectionPage';
 import { WeightPage } from './pages/Weight';
 import { Shell } from './shell';
 import './styles.css';
-import { ConfirmProvider, ListRow, Page, Section } from './ui';
+import { ListRow, Page, Section } from './ui';
 import './ui/ui.css';
 
 const queryClient = new QueryClient({
@@ -142,9 +142,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ConfirmProvider>
-          <RouterProvider router={router} />
-        </ConfirmProvider>
+        <RouterProvider router={router} />
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,

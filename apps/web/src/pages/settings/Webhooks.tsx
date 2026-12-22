@@ -45,13 +45,13 @@ export function WebhooksPage() {
       await qc.invalidateQueries({ queryKey: ['webhooks'] });
     },
   });
-  if (hooks.isPending) return <Loading />;
   if (hooks.error instanceof ApiError && hooks.error.status === 404) {
     return <p>Webhooks are switched off on this server.</p>;
   }
-  if (hooks.isError) return <ErrorText error={hooks.error} />;
+  if (!hooks.data) return hooks.error ? <ErrorText error={hooks.error} /> : <Loading />;
   return (
     <>
+      <ErrorText error={hooks.error} />
       {hooks.data.map((h) => (
         <HookSection
           key={h.id}
@@ -73,7 +73,7 @@ export function WebhooksPage() {
         >
           <FieldRow
             label="Address"
-            aria-label="Webhook URL"
+            aria-label="Webhook address"
             type="url"
             placeholder="https://example.com/hook"
             value={url}

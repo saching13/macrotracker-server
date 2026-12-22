@@ -34,8 +34,7 @@ function Units() {
       unwrap(api.PATCH('/macro/v1/profile', { body: b })),
     onSuccess: () => qc.invalidateQueries(),
   });
-  if (profile.isPending) return <Loading />;
-  if (profile.isError) return <ErrorText error={profile.error} />;
+  if (!profile.data) return profile.error ? <ErrorText error={profile.error} /> : <Loading />;
   // A new account has no profile until the phone app sets one up.
   const p = profile.data.profile;
   if (!p) return null;

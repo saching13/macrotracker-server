@@ -14,6 +14,7 @@ export default defineConfig({
       '/v1': process.env.API_URL ?? 'http://localhost:8080',
       // Only the API: /macro/* pages are the web app's.
       '/macro/v1': process.env.API_URL ?? 'http://localhost:8080',
+      '/macro/mcp': process.env.API_URL ?? 'http://localhost:8080',
       // Only the API: /fitness/* pages are the web app's.
       '/fitness/v1': process.env.API_URL ?? 'http://localhost:8080',
       '/fitness/mcp': process.env.API_URL ?? 'http://localhost:8080',

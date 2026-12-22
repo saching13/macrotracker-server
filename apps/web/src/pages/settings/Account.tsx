@@ -24,7 +24,8 @@ export function AccountSection() {
   });
   const live = (rows?: { revoked_at: string | null }[]) => rows?.filter((r) => !r.revoked_at).length;
   const count = (n?: number) => (n === 0 ? 'None' : n);
-  const noWebhooks = hooks.error instanceof ApiError && hooks.error.status === 404;
+  // Not while asking: a server with webhooks off would show the row and take it away again.
+  const webhooks = hooks.isFetched && !(hooks.error instanceof ApiError && hooks.error.status === 404);
   return (
     <Section header="Account" footer={`Signed in as ${session!.user.email}`}>
       <ListRow title="Password" to={to} params={{ section: 'password' }} />
@@ -46,7 +47,7 @@ export function AccountSection() {
         to={to}
         params={{ section: 'connections' }}
       />
-      {!noWebhooks && (
+      {webhooks && (
         <ListRow
           title="Webhooks"
           value={count(hooks.data?.length)}
