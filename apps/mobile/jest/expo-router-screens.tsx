@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type EffectCallback, type ReactNode, useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 /** For a screen tested without a navigator: its header buttons, rendered in place. */
@@ -42,3 +42,7 @@ export const Stack = {
     ),
   }),
 };
+
+/** The screen under test is always the one in front, and nothing asks to leave it. */
+export const useFocusEffect = (effect: EffectCallback) => useEffect(effect, [effect]);
+export const usePreventRemove = () => undefined;

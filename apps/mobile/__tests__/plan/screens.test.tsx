@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -121,17 +122,19 @@ describe('Today on the Workout tab', () => {
     await p.seed([weeklyOnTuesday]);
     await p.live.load();
     await show(<WorkoutScreen />);
+    const say = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const start = jest.spyOn(p.live, 'startRoutine');
     start.mockResolvedValueOnce(false);
     await fireEvent.press(screen.getByText('Start Workout'));
     await flush();
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(screen.getByText('Couldn’t start the workout.')).toBeTruthy();
+    expect(say).toHaveBeenLastCalledWith('Couldn’t Start', 'Try again.');
     start.mockRejectedValueOnce(new Error('The disk is full'));
     await fireEvent.press(screen.getByText('Start Workout'));
     await flush();
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(screen.getByText('The disk is full')).toBeTruthy();
+    expect(say).toHaveBeenLastCalledWith('Couldn’t Start', 'The disk is full');
+    say.mockRestore();
     start.mockRestore();
   });
 

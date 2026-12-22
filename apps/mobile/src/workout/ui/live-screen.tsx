@@ -16,8 +16,8 @@ import {
   useTextPrompt,
 } from '@macrotracker/native-ui';
 import { useKeepAwake } from 'expo-keep-awake';
-import { Stack, useRouter } from 'expo-router';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCloseLive } from '../../navigation/close-live';
@@ -58,13 +58,18 @@ function NoSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
   const close = useCloseLive();
   const f = snap.finished;
   // Discarded, or done with the summary: there's nothing left to show.
-  useEffect(() => {
-    if (!f) close();
-  }, [f, close]);
+  // Only from the front: with Finish still over it, closing would take that
+  // instead, and this would stay behind, empty.
+  useFocusEffect(
+    useCallback(() => {
+      if (!f) close();
+    }, [f, close]),
+  );
   if (!f) return null;
   return (
     <>
-      <Stack.Screen options={{ title: 'Workout Saved' }} />
+      {/* Options add up over a screen's life: the running workout's title has to go. */}
+      <Stack.Screen options={{ title: 'Workout Saved', headerTitle: undefined }} />
       <HeaderActions actions={[{ label: 'Done', prominent: true, onPress: () => live.dismissFinished() }]} />
       <Page>
         <Section>
@@ -185,8 +190,9 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
           initial: workout.notes ?? '',
           placeholder: 'Note',
           action: 'Save',
+          allowBlank: true,
         });
-        if (notes && live.getSnapshot().session) await live.rename({ notes });
+        if (notes !== null && live.getSnapshot().session) await live.rename({ notes: notes || null });
       },
     },
     {
@@ -226,15 +232,6 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
             <AppText variant="subheadline" color="secondaryLabel" style={styles.totals}>
               {`${totals.sets} ${totals.sets === 1 ? 'set' : 'sets'} · ${volumeLabel(totals.volume_kg, unit)}`}
             </AppText>
-          ) : null}
-          {snap.error ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint="Hides this message"
-              onPress={() => live.clearError()}
-            >
-              <ErrorText>{`Not saved: ${snap.error}`}</ErrorText>
-            </Pressable>
           ) : null}
           {isStale(session, now) ? (
             <Section footer="This workout has been open for over 4 hours.">
@@ -315,6 +312,20 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
         </ScrollView>
 
         <View style={[styles.float, { bottom: floatBottom }]} pointerEvents="box-none">
+          {snap.error ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Hides this message"
+              onPress={() => live.clearError()}
+              style={[
+                styles.undo,
+                styles.error,
+                { backgroundColor: colors.secondaryGroupedBackground, borderColor: colors.separator },
+              ]}
+            >
+              <ErrorText>{`Not saved: ${snap.error}`}</ErrorText>
+            </Pressable>
+          ) : null}
           {snap.undo ? (
             <View
               style={[
@@ -383,6 +394,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     elevation: 6,
   },
+  error: { paddingRight: 16, paddingVertical: 12 },
   undoText: { flex: 1 },
   undoButton: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
 });

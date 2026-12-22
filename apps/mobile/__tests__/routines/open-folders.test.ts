@@ -1,5 +1,12 @@
 import { groupRoutines } from '../../src/routines/list';
-import { NO_FOLDER, firstOpen, readOpen, saveOpen, toggleOpen } from '../../src/routines/open-folders';
+import {
+  NO_FOLDER,
+  firstOpen,
+  readOpen,
+  saveOpen,
+  stillOpen,
+  toggleOpen,
+} from '../../src/routines/open-folders';
 import type { RoutineFolderRow, RoutineRow, WorkoutRow } from '../../src/workout/types';
 import { ManualClock } from '../../test/timers';
 import { workoutPhone } from '../../test/workout';
@@ -34,6 +41,13 @@ describe('the first time', () => {
     expect(firstOpen(groups, [did('gone', '2026-12-04T08:00:00Z')])).toEqual(['arms']);
     expect(firstOpen([], [])).toEqual([]);
   });
+});
+
+it('opens Not in a Folder when an open folder is gone: its routines are there now', () => {
+  expect(stillOpen(['arms', 'deleted'], groups)).toEqual(['arms', NO_FOLDER]);
+  expect(stillOpen(['deleted', NO_FOLDER], groups)).toEqual([NO_FOLDER]);
+  expect(stillOpen(['legs'], groups)).toEqual(['legs']);
+  expect(stillOpen([], groups)).toEqual([]);
 });
 
 it('toggles one folder and leaves the others', () => {

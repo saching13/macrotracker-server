@@ -12,14 +12,17 @@ export interface TextPrompt {
   initial?: string;
   /** The button that accepts what's typed. */
   action: string;
+  /** Saving nothing is an answer, '' (to clear a note). Otherwise it counts as canceling. */
+  allowBlank?: boolean;
 }
 
-const clean = (text: string | undefined) => text?.trim() || null;
+const clean = (text: string | undefined, ask: TextPrompt) => text?.trim() || (ask.allowBlank ? '' : null);
 
 /**
  * Asks for a short text, such as a name: the system's dialog on iOS, a small
  * one on Android, which has none. Resolves to the trimmed text, or null when
- * canceled or left blank. Render `element` somewhere in the screen.
+ * canceled or left blank
+ * (see `allowBlank`). Render `element` somewhere in the screen.
  */
 export function useTextPrompt(): {
   prompt: (ask: TextPrompt) => Promise<string | null>;
@@ -38,7 +41,7 @@ export function useTextPrompt(): {
           ask.message,
           [
             { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
-            { text: ask.action, isPreferred: true, onPress: (text?: string) => resolve(clean(text)) },
+            { text: ask.action, isPreferred: true, onPress: (text?: string) => resolve(clean(text, ask)) },
           ],
           'plain-text',
           ask.initial,
@@ -61,7 +64,7 @@ export function useTextPrompt(): {
 function PromptDialog({ ask, onDone }: { ask: TextPrompt; onDone: (text: string | null) => void }) {
   const { colors, scheme } = useAppTheme();
   const [text, setText] = useState(ask.initial ?? '');
-  const save = () => onDone(clean(text));
+  const save = () => onDone(clean(text, ask));
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => onDone(null)}>
       <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
@@ -84,7 +87,12 @@ function PromptDialog({ ask, onDone }: { ask: TextPrompt; onDone: (text: string 
           />
           <View style={styles.buttons}>
             <AppButton title="Cancel" kind="plain" onPress={() => onDone(null)} />
-            <AppButton title={ask.action} kind="plain" disabled={!text.trim()} onPress={save} />
+            <AppButton
+              title={ask.action}
+              kind="plain"
+              disabled={!ask.allowBlank && !text.trim()}
+              onPress={save}
+            />
           </View>
         </View>
       </KeyboardAvoidingView>

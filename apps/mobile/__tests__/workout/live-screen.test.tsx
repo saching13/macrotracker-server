@@ -146,6 +146,9 @@ describe('the workout’s menu, under its name', () => {
     await fireEvent.press(item('Add Note'));
     await waitFor(() => expect(p.live.getSnapshot().session!.workout.notes).toBe('Slept badly'));
     expect(item('Edit Note')).toBeTruthy();
+    type('  ');
+    await fireEvent.press(item('Edit Note'));
+    await waitFor(() => expect(p.live.getSnapshot().session!.workout.notes).toBeNull());
   });
 
   it('discards it only after asking', async () => {

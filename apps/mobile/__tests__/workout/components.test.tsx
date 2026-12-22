@@ -110,7 +110,7 @@ describe('SetRow', () => {
       exerciseType: 'distance_duration',
       previous: { weight_kg: null, reps: null, duration_s: 1500, distance_m: 5000 },
     });
-    expect(screen.getByText('5 km · 25:00')).toBeTruthy();
+    expect(screen.getByText('Previous 5 km · 25:00')).toBeTruthy();
     const time = screen.getByLabelText('Set 1 time');
     await fireEvent(time, 'focus');
     await fireEvent.changeText(time, '24:30');
@@ -124,7 +124,7 @@ describe('SetRow', () => {
       distanceUnit: 'mi',
       previous: { weight_kg: null, reps: null, duration_s: 1500, distance_m: 5000 },
     });
-    expect(screen.getByText('3.107 mi · 25:00')).toBeTruthy();
+    expect(screen.getByText('Previous 3.107 mi · 25:00')).toBeTruthy();
     const distance = screen.getByLabelText('Set 1 distance (mi)');
     expect(distance.props.placeholder).toBe('3.107');
     await fireEvent(distance, 'focus');

@@ -17,7 +17,7 @@ import { FIELDS, clock, setSummary } from '../fields';
 import type { SetPatch } from '../session';
 import type { WorkoutExerciseRow, WorkoutSetRow } from '../types';
 import { usePendingEdit } from './number-cell';
-import { MAX_TEXT_SCALE, useSetColumns, valueColumns } from './set-columns';
+import { STOPWATCH_WIDTH, useSetColumns, valueColumns } from './set-columns';
 import { type Effort, SetRow } from './set-row';
 
 export interface ExerciseCardProps {
@@ -75,7 +75,11 @@ function sharedTarget(p: Pick<ExerciseCardProps, 'sets' | 'type' | 'unit' | 'dis
 /** A section per exercise: its target and rest, note, set table and Add Set. */
 export function ExerciseCard(p: ExerciseCardProps) {
   const { colors, scheme } = useAppTheme();
-  const { width, previousBeside } = useSetColumns();
+  const { width, textScale, previousBeside } = useSetColumns({
+    type: p.type,
+    check: !!p.onToggleSet,
+    stopwatch: !!p.onStopwatch,
+  });
   const [ownEffort, setOwnEffort] = useState<Effort>(() =>
     p.sets.some((s) => s.rir !== null) ? 'rir' : 'rpe',
   );
@@ -174,15 +178,18 @@ export function ExerciseCard(p: ExerciseCardProps) {
           ) : null}
 
           <View style={styles.columns}>
-            <Heading width={width('set')}>Set</Heading>
+            <Heading width={width('set')} textScale={textScale}>
+              Set
+            </Heading>
             <AppText variant="caption" color="secondaryLabel" style={styles.previous} numberOfLines={1}>
               {previousBeside ? 'Previous' : ''}
             </AppText>
             {valueColumns(p.type, p.unit, p.distanceUnit).map((c) => (
               <Heading
                 key={c.key}
+                textScale={textScale}
                 // Room for the stopwatch button beside the time.
-                width={width(c.key) + (c.key === 'duration' && p.onStopwatch ? 28 : 0)}
+                width={width(c.key) + (c.key === 'duration' && p.onStopwatch ? STOPWATCH_WIDTH : 0)}
               >
                 {c.heading}
               </Heading>
@@ -202,7 +209,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
                 variant="caption"
                 color="tintText"
                 style={styles.heading}
-                maxFontSizeMultiplier={MAX_TEXT_SCALE}
+                maxFontSizeMultiplier={textScale}
               >
                 {effort === 'rpe' ? 'RPE' : 'RIR'}
               </AppText>
@@ -243,13 +250,13 @@ export function ExerciseCard(p: ExerciseCardProps) {
   );
 }
 
-function Heading({ width, children }: { width: number; children: string }) {
+function Heading({ width, textScale, children }: { width: number; textScale: number; children: string }) {
   return (
     <AppText
       variant="caption"
       color="secondaryLabel"
       numberOfLines={1}
-      maxFontSizeMultiplier={MAX_TEXT_SCALE}
+      maxFontSizeMultiplier={textScale}
       style={[styles.heading, { width }]}
     >
       {children}

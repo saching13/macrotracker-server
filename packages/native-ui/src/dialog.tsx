@@ -1,5 +1,10 @@
 import { Alert } from 'react-native';
 
+/** The system's alert with an OK button: for a failure the person may not be looking at. */
+export function notify(title: string, message?: string): void {
+  Alert.alert(title, message);
+}
+
 /** The system's confirmation, with the action named on its button. False when canceled or dismissed. */
 export function confirm({
   title,
