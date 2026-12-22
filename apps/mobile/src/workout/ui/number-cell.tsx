@@ -1,7 +1,7 @@
 import { apple } from '@macrotracker/design-tokens';
 import { useAppTheme } from '@macrotracker/native-ui';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
+import { StyleSheet, TextInput, type TextInputProps, type ViewProps } from 'react-native';
 import { MAX_TEXT_SCALE } from './set-columns';
 
 /**
@@ -42,6 +42,24 @@ export function usePendingEdit(commit: () => void, row?: PendingEdits) {
       screen?.delete(flush);
     };
   }, [row, screen, flush]);
+}
+
+/**
+ * An editor's fields: `edits` for `ScreenEdits`, `flush` to commit what's
+ * being typed, and `typing`, true while a field holds text that may not be in
+ * the draft yet, so closing the editor by a swipe asks too. Spread `watch` on
+ * the view around the fields.
+ */
+export function useEditorFields() {
+  const edits = useRef<PendingEdits>(new Set()).current;
+  const [typing, setTyping] = useState(false);
+  // A field's events reach the views around it; View's own types leave `onChange` out.
+  const watch = { onChange: () => setTyping(true), onBlur: () => setTyping(false) } as ViewProps;
+  const flush = () => {
+    flushEdits(edits);
+    setTyping(false);
+  };
+  return { edits, typing, watch, flush };
 }
 
 /**

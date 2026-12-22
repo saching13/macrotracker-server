@@ -11,12 +11,13 @@ import {
   Section,
   useAppTheme,
   usePageBottomInset,
+  closeOpenSwipe,
 } from '@macrotracker/native-ui';
 import { SET_TYPES } from '@macrotracker/shared';
 import { randomUUID } from 'expo-crypto';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, TextInput, View, type ViewProps } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUnsavedChanges } from '../../navigation/unsaved';
 import { SET_TYPE_TITLE } from '../../workout/fields';
@@ -25,7 +26,7 @@ import { useLiveWorkout } from '../../workout/provider';
 import { byPosition } from '../../workout/session';
 import { type RoutineExerciseRow, type RoutineSetRow, pickable } from '../../workout/types';
 import { ExercisePicker } from '../../workout/ui/exercise-picker';
-import { type PendingEdits, ScreenEdits, flushEdits } from '../../workout/ui/number-cell';
+import { ScreenEdits, useEditorFields } from '../../workout/ui/number-cell';
 import * as ed from '../editor';
 import { nextRoutinePosition } from '../list';
 import { NO_FOLDER } from '../open-folders';
@@ -89,9 +90,7 @@ function Editor({
     latest.current = fn(latest.current);
     setDraft(latest.current);
   };
-  const edits = useRef<PendingEdits>(new Set()).current;
-  // A field was typed in and hasn't been left: its value may not be in the draft yet.
-  const [typing, setTyping] = useState(false);
+  const { edits, typing, watch, flush } = useEditorFields();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -105,11 +104,6 @@ function Editor({
     setClosing(false);
     router.back();
   }, [closing, router]);
-  /** Puts what's still being typed (the keyboard is open) in the draft. */
-  const flush = () => {
-    flushEdits(edits);
-    setTyping(false);
-  };
   const cancel = () => {
     flush();
     setClosing(true);
@@ -217,8 +211,6 @@ function Editor({
   // The stored folder may have been deleted on another phone.
   const folder = snap.folders.find((f) => f.id === draft.routine.folder_id)?.id ?? NO_FOLDER;
   const problem = gone ? 'This routine was deleted.' : error;
-  // A field's events reach the views around it; View's own types leave `onChange` out.
-  const watchTyping = { onChange: () => setTyping(true), onBlur: () => setTyping(false) } as ViewProps;
 
   return (
     <ScreenEdits.Provider value={edits}>
@@ -231,11 +223,12 @@ function Editor({
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           automaticallyAdjustKeyboardInsets
+          onScrollBeginDrag={closeOpenSwipe}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: pageInset + (problem ? 96 : 32) }}
         >
-          <View {...watchTyping} testID="routine-form" style={styles.content}>
+          <View {...watch} testID="routine-form" style={styles.content}>
             <Section>
               <FieldRow
                 title="Name"

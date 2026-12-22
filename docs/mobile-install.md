@@ -218,7 +218,9 @@ The Maestro flows in `apps/mobile/.maestro/` drive the real app on a phone, emul
 | `start-routine`         | Starts a routine, logs two sets, finishes                                                  |
 | `kill-relaunch`         | The app killed mid-workout opens again on the workout                                      |
 | `routine-folder`        | Makes a folder, moves the routine into it, deletes the folder                              |
+| `routine-edit`          | Changes a routine's reps in its editor; closing with a change asks first                   |
 | `edit-past-workout`     | Renames a finished workout from History (a new title each run)                             |
+| `history-delete`        | Swipes a workout in History to delete it                                                   |
 | `measures-entry`        | Adds a body-fat measurement                                                                |
 | `settings-units`        | Switches weight to lb and back; About and Licenses                                         |
 | `offline-kill-relaunch` | A session in airplane mode with the app killed mid-way; syncs once back online (Android)   |

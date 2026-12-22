@@ -15,6 +15,8 @@ const PADDING = 16;
 const GAP = 6;
 /** The stopwatch button beside the time, with its gap. */
 export const STOPWATCH_WIDTH = 28;
+/** Between a rep range's two fields. */
+export const DASH_WIDTH = 12;
 
 const WIDTH = { set: 32, weight: 60, reps: 46, distance: 60, duration: 58, effort: 46, check: 44 } as const;
 export type SetColumn = keyof typeof WIDTH;
@@ -23,6 +25,8 @@ export interface SetTable {
   type: ExerciseType;
   check: boolean;
   stopwatch: boolean;
+  /** A routine's plan: two rep fields, and no Previous or effort. */
+  repRange?: boolean;
 }
 
 export interface SetColumns {
@@ -37,11 +41,17 @@ export function fitColumns(window: { width: number; fontScale: number }, table: 
   const values = (['weight', 'reps', 'distance', 'duration'] as const).filter((f) =>
     FIELDS[table.type].includes(f),
   );
-  const growing = (['set', ...values, 'effort'] as const).reduce((n, c) => n + WIDTH[c], 0);
-  const gaps = values.length + 2 + (table.check ? 1 : 0);
+  const range = !!table.repRange && values.includes('reps');
+  const growing =
+    WIDTH.set +
+    values.reduce((n, c) => n + WIDTH[c], 0) +
+    (range ? WIDTH.reps : 0) +
+    (table.repRange ? 0 : WIDTH.effort);
+  const gaps = values.length + (table.repRange ? 1 : 2) + (table.check ? 1 : 0);
   const fixed =
     PADDING +
     GAP * gaps +
+    (range ? DASH_WIDTH : 0) +
     (table.check ? WIDTH.check : 0) +
     (table.stopwatch && values.includes('duration') ? STOPWATCH_WIDTH : 0);
   const room = window.width - MARGINS - fixed;

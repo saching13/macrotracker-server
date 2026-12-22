@@ -65,3 +65,14 @@ it('Cancel with nothing changed closes', async () => {
   expect(alert).not.toHaveBeenCalled();
   expect(screen).toHavePathname('/');
 });
+
+it('closing by a swipe asks too while a number is being typed, and not once it’s left unchanged', async () => {
+  const field = screen.getAllByLabelText('Set 1 weight (kg)')[0]!;
+  const form = screen.getByTestId('workout-form');
+  await fireEvent(field, 'focus');
+  await fireEvent.changeText(field, '105');
+  await fireEvent(form, 'change'); // bubbles on a phone
+  await act(async () => router.back());
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(screen).toHavePathname('/edit');
+});

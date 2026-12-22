@@ -2,6 +2,7 @@ import { apple } from '@macrotracker/design-tokens';
 import type { ReactNode } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 import { usePageBottomInset } from './inset.tsx';
+import { closeOpenSwipe } from './swipe.tsx';
 import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
 
@@ -42,6 +43,7 @@ export function GroupedList<T>({
       style={{ backgroundColor: colors.groupedBackground }}
       contentContainerStyle={{ padding: margin, paddingBottom: bottom + margin * 2 }}
       contentInsetAdjustmentBehavior="automatic"
+      onScrollBeginDrag={closeOpenSwipe}
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       stickySectionHeadersEnabled={false}

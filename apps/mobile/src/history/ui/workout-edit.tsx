@@ -11,6 +11,7 @@ import {
   Section,
   useAppTheme,
   usePageBottomInset,
+  closeOpenSwipe,
 } from '@macrotracker/native-ui';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
@@ -28,7 +29,7 @@ import * as ops from '../../workout/session';
 import { type Session, pickable } from '../../workout/types';
 import { ExerciseCard } from '../../workout/ui/exercise-card';
 import { ExercisePicker } from '../../workout/ui/exercise-picker';
-import { type PendingEdits, ScreenEdits, flushEdits } from '../../workout/ui/number-cell';
+import { ScreenEdits, useEditorFields } from '../../workout/ui/number-cell';
 import { exerciseItems, setItems } from '../../workout/ui/workout-menus';
 import { volumeLabel } from '../../workout/ui/summary';
 import {
@@ -88,7 +89,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
     latest.current = fn(latest.current);
     setDraft(latest.current);
   };
-  const edits = useRef<PendingEdits>(new Set()).current;
+  const { edits, typing, watch, flush } = useEditorFields();
   const [times, setTimes] = useState<WorkoutTimes>(() => timesOf(original.workout, deviceClock));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -96,6 +97,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
 
   const baseTimes = useMemo(() => timesOf(base.workout, deviceClock), [base]);
   const dirty =
+    typing ||
     isEdited(base, draft) ||
     times.date !== baseTimes.date ||
     times.start !== baseTimes.start ||
@@ -105,7 +107,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
   // then the guard above knows about it.
   const [canceling, setCanceling] = useState(false);
   const cancel = () => {
-    flushEdits(edits);
+    flush();
     setCanceling(true);
   };
   useEffect(() => {
@@ -150,7 +152,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
   const save = async () => {
     setError(null);
     // Values still being typed (the keyboard is open) are part of the save.
-    flushEdits(edits);
+    flush();
     const current = latest.current;
     const moved = retime(current.workout, times, deviceClock);
     if ('error' in moved) return fail(moved.error);
@@ -189,103 +191,106 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           automaticallyAdjustKeyboardInsets
+          onScrollBeginDrag={closeOpenSwipe}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.content, { paddingBottom: pageInset + (error ? 96 : 32) }]}
+          contentContainerStyle={{ paddingBottom: pageInset + (error ? 96 : 32) }}
         >
-          <Section>
-            <FieldRow
-              title="Name"
-              testID="edit-workout-title"
-              value={draft.workout.title}
-              maxLength={200}
-              keyboardAppearance={scheme}
-              onChangeText={(title) => change((d) => ({ ...d, workout: { ...d.workout, title } }))}
-            />
-            {timeField('date', 'Date', 'YYYY-MM-DD')}
-            {timeField('start', 'Start', 'HH:MM')}
-            {timeField('end', 'End', 'HH:MM')}
-          </Section>
-          <Section>
-            <TextInput
-              accessibilityLabel="Notes"
-              value={draft.workout.notes ?? ''}
-              placeholder="Notes"
-              maxLength={4000}
-              multiline
-              placeholderTextColor={colors.tertiaryLabel}
-              keyboardAppearance={scheme}
-              onChangeText={(notes) =>
-                change((d) => ({ ...d, workout: { ...d.workout, notes: notes || null } }))
-              }
-              style={[apple.text.body, styles.notes, { color: colors.label }]}
-            />
-          </Section>
-          {totals ? (
-            <Section footer="Records and stats follow the edit, here and in every later workout. New sets with nothing entered are left out.">
-              <ListRow title="Duration" value={clock(totals.duration_s)} />
-              <ListRow title="Volume" value={volumeLabel(totals.volume_kg, unit)} />
-              <ListRow title="Sets" value={String(totals.sets)} />
-            </Section>
-          ) : null}
-
-          {exercises.map((e) => {
-            // Archived exercises too: their sets keep the values they were logged with.
-            const lib = snap.exercises.get(e.exercise_id);
-            return (
-              <ExerciseCard
-                key={e.id}
-                exercise={e}
-                title={e.exercise_title}
-                type={lib?.type ?? 'weight_reps'}
-                sets={ops.setsOf(draft, e.id)}
-                unit={unit}
-                distanceUnit={snap.prefs.distance}
-                previous={previous}
-                prsBySet={prs?.bySet ?? new Map()}
-                sessionPrs={prs?.byExercise.get(e.id) ?? []}
-                pinnedNote={null}
-                superset={e.superset_group !== null ? (names.get(e.superset_group) ?? null) : null}
-                substitutedFor={
-                  e.substituted_for
-                    ? (snap.exercises.get(e.substituted_for)?.title ?? 'the planned exercise')
-                    : null
-                }
-                stopwatch={null}
-                onSetChange={(setId, patch) => apply((d) => ops.updateSet(d, setId, patch))}
-                setMenu={(id) =>
-                  setItems(
-                    draft.sets.find((x) => x.id === id)!,
-                    {
-                      change: (patch) => apply((d) => ops.updateSet(d, id, patch)),
-                      copy: canAddSet(draft, e.id) ? () => apply((d) => ops.copySet(d, id, opCtx)) : null,
-                      remove: () => apply((d) => ops.removeSet(d, id).writes),
-                    },
-                  )
-                }
-                onDeleteSet={(id) => apply((d) => ops.removeSet(d, id).writes)}
-                onAddSet={canAddSet(draft, e.id) ? () => apply((d) => ops.addSet(d, e.id, opCtx)) : null}
-                menu={exerciseItems(e, exercises, {
-                  move: (by) => apply((d) => ops.moveExercise(d, e.id, by)),
-                  superset: () => apply((d) => ops.toggleSuperset(d, e.id)),
-                  remove: () => apply((d) => ops.removeExercise(d, e.id).writes),
-                })}
-                gym={workoutGym}
-                equipment={lib?.equipment ?? null}
+          <View {...watch} testID="workout-form" style={styles.content}>
+            <Section>
+              <FieldRow
+                title="Name"
+                testID="edit-workout-title"
+                value={draft.workout.title}
+                maxLength={200}
+                keyboardAppearance={scheme}
+                onChangeText={(title) => change((d) => ({ ...d, workout: { ...d.workout, title } }))}
               />
-            );
-          })}
-          <AppButton
-            title="Add Exercise"
-            kind="tinted"
-            disabled={!canAddExercise(draft)}
-            onPress={() => setPicker(true)}
-          />
-          {!canAddExercise(draft) ? (
-            <AppText variant="footnote" color="secondaryLabel" style={styles.hint}>
-              {`A workout holds at most ${MAX_EXERCISES} exercises.`}
-            </AppText>
-          ) : null}
+              {timeField('date', 'Date', 'YYYY-MM-DD')}
+              {timeField('start', 'Start', 'HH:MM')}
+              {timeField('end', 'End', 'HH:MM')}
+            </Section>
+            <Section>
+              <TextInput
+                accessibilityLabel="Notes"
+                value={draft.workout.notes ?? ''}
+                placeholder="Notes"
+                maxLength={4000}
+                multiline
+                placeholderTextColor={colors.tertiaryLabel}
+                keyboardAppearance={scheme}
+                onChangeText={(notes) =>
+                  change((d) => ({ ...d, workout: { ...d.workout, notes: notes || null } }))
+                }
+                style={[apple.text.body, styles.notes, { color: colors.label }]}
+              />
+            </Section>
+            {totals ? (
+              <Section footer="Records and stats follow the edit, here and in every later workout. New sets with nothing entered are left out.">
+                <ListRow title="Duration" value={clock(totals.duration_s)} />
+                <ListRow title="Volume" value={volumeLabel(totals.volume_kg, unit)} />
+                <ListRow title="Sets" value={String(totals.sets)} />
+              </Section>
+            ) : null}
+
+            {exercises.map((e) => {
+              // Archived exercises too: their sets keep the values they were logged with.
+              const lib = snap.exercises.get(e.exercise_id);
+              return (
+                <ExerciseCard
+                  key={e.id}
+                  exercise={e}
+                  title={e.exercise_title}
+                  type={lib?.type ?? 'weight_reps'}
+                  sets={ops.setsOf(draft, e.id)}
+                  unit={unit}
+                  distanceUnit={snap.prefs.distance}
+                  previous={previous}
+                  prsBySet={prs?.bySet ?? new Map()}
+                  sessionPrs={prs?.byExercise.get(e.id) ?? []}
+                  pinnedNote={null}
+                  superset={e.superset_group !== null ? (names.get(e.superset_group) ?? null) : null}
+                  substitutedFor={
+                    e.substituted_for
+                      ? (snap.exercises.get(e.substituted_for)?.title ?? 'the planned exercise')
+                      : null
+                  }
+                  stopwatch={null}
+                  onSetChange={(setId, patch) => apply((d) => ops.updateSet(d, setId, patch))}
+                  setMenu={(id) =>
+                    setItems(
+                      draft.sets.find((x) => x.id === id)!,
+                      {
+                        change: (patch) => apply((d) => ops.updateSet(d, id, patch)),
+                        copy: canAddSet(draft, e.id) ? () => apply((d) => ops.copySet(d, id, opCtx)) : null,
+                        remove: () => apply((d) => ops.removeSet(d, id).writes),
+                      },
+                    )
+                  }
+                  onDeleteSet={(id) => apply((d) => ops.removeSet(d, id).writes)}
+                  onAddSet={canAddSet(draft, e.id) ? () => apply((d) => ops.addSet(d, e.id, opCtx)) : null}
+                  menu={exerciseItems(e, exercises, {
+                    move: (by) => apply((d) => ops.moveExercise(d, e.id, by)),
+                    superset: () => apply((d) => ops.toggleSuperset(d, e.id)),
+                    remove: () => apply((d) => ops.removeExercise(d, e.id).writes),
+                  })}
+                  gym={workoutGym}
+                  equipment={lib?.equipment ?? null}
+                />
+              );
+            })}
+            <AppButton
+              title="Add Exercise"
+              kind="tinted"
+              disabled={!canAddExercise(draft)}
+              onPress={() => setPicker(true)}
+            />
+            {!canAddExercise(draft) ? (
+              <AppText variant="footnote" color="secondaryLabel" style={styles.hint}>
+                {`A workout holds at most ${MAX_EXERCISES} exercises.`}
+              </AppText>
+            ) : null}
+          </View>
         </ScrollView>
 
         {/* Over the page: it can be scrolled anywhere when Save is tapped. */}

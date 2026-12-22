@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Icon } from './icon.tsx';
 import { usePageBottomInset } from './inset.tsx';
+import { closeOpenSwipe } from './swipe.tsx';
 import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
 
@@ -41,6 +42,8 @@ export function Page({
       style={{ backgroundColor: colors.groupedBackground }}
       contentContainerStyle={[styles.page, { paddingBottom: bottom + margin * 2 }]}
       contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets
+      onScrollBeginDrag={closeOpenSwipe}
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       refreshControl={

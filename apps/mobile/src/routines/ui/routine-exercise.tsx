@@ -38,7 +38,7 @@ import {
 } from '../../workout/fields';
 import type { RoutineExerciseRow, RoutineSetRow } from '../../workout/types';
 import { NumberCell, usePendingEdit } from '../../workout/ui/number-cell';
-import { MAX_TEXT_SCALE, useSetColumns, valueColumns } from '../../workout/ui/set-columns';
+import { DASH_WIDTH, useSetColumns, valueColumns } from '../../workout/ui/set-columns';
 import { type RoutineSetPatch, withRule } from '../editor';
 
 export const RULE_NAME: Record<ProgressionRule, string> = {
@@ -53,9 +53,6 @@ const RULES = [
   { value: 'off' as const, label: 'Off' },
   ...PROGRESSION_RULES.map((r) => ({ value: r, label: RULE_NAME[r] })),
 ];
-
-/** Between a rep range's two fields. */
-const DASH_WIDTH = 12;
 
 export interface RoutineSetRowProps {
   set: RoutineSetRow;
@@ -74,7 +71,12 @@ export interface RoutineSetRowProps {
 /** One planned set: type · weight · rep range (lowest–highest) · distance · time, by the exercise's kind. */
 export function RoutineSetRow(p: RoutineSetRowProps) {
   const { colors } = useAppTheme();
-  const { width } = useSetColumns();
+  const { width, textScale } = useSetColumns({
+    type: p.exerciseType,
+    check: false,
+    stopwatch: false,
+    repRange: true,
+  });
   const { set, exerciseType: type, unit, distanceUnit: dist } = p;
   const fields = FIELDS[type];
   const name = set.type === 'normal' ? `Set ${p.number}` : `${SET_TYPE_NAME[set.type]} set`;
@@ -85,6 +87,7 @@ export function RoutineSetRow(p: RoutineSetRowProps) {
     <NumberCell
       label={`${name} ${label}`}
       width={width('reps')}
+      textScale={textScale}
       keyboardType="number-pad"
       value={set[key] === null ? '' : String(set[key])}
       placeholder={placeholder}
@@ -104,7 +107,7 @@ export function RoutineSetRow(p: RoutineSetRowProps) {
         <View style={styles.setLine}>
           <Menu items={p.menu} accessibilityLabel={`${name} options`}>
             <View style={[styles.badge, { width: width('set') }]}>
-              <AppText color={badgeColor} maxFontSizeMultiplier={MAX_TEXT_SCALE}>
+              <AppText color={badgeColor} maxFontSizeMultiplier={textScale}>
                 {badge}
               </AppText>
             </View>
@@ -114,6 +117,7 @@ export function RoutineSetRow(p: RoutineSetRowProps) {
             <NumberCell
               label={`${name} weight (${units.massLabel(unit)})`}
               width={width('weight')}
+              textScale={textScale}
               value={set.weight_kg === null ? '' : weightText(set.weight_kg, unit)}
               placeholder={units.massLabel(unit)}
               onCommit={(t) => {
@@ -140,6 +144,7 @@ export function RoutineSetRow(p: RoutineSetRowProps) {
             <NumberCell
               label={`${name} distance (${distanceUnit(type, dist)})`}
               width={width('distance')}
+              textScale={textScale}
               value={set.distance_m === null ? '' : metersToField(set.distance_m, type, dist)}
               placeholder={distanceUnit(type, dist)}
               onCommit={(t) => {
@@ -153,6 +158,7 @@ export function RoutineSetRow(p: RoutineSetRowProps) {
             <NumberCell
               label={`${name} time`}
               width={width('duration')}
+              textScale={textScale}
               value={set.duration_s === null ? '' : clock(set.duration_s)}
               placeholder="0:00"
               onCommit={(t) => {
@@ -198,7 +204,12 @@ export interface RoutineExerciseCardProps {
 /** A section per exercise: its set table and Add Set, then rest, note, backups and progression as rows. */
 export function RoutineExerciseCard(p: RoutineExerciseCardProps) {
   const { colors, scheme } = useAppTheme();
-  const { width } = useSetColumns();
+  const { width, textScale } = useSetColumns({
+    type: p.type,
+    check: false,
+    stopwatch: false,
+    repRange: true,
+  });
   const [note, setNote] = useState(p.exercise.notes ?? '');
   const [editingNote, setEditingNote] = useState(false);
   useEffect(() => {
@@ -235,10 +246,16 @@ export function RoutineExerciseCard(p: RoutineExerciseCardProps) {
           </View>
 
           <View style={styles.columns}>
-            <Heading width={width('set')}>Set</Heading>
+            <Heading textScale={textScale} width={width('set')}>
+              Set
+            </Heading>
             <View style={styles.spacer} />
             {valueColumns(p.type, p.unit, p.distanceUnit).map((c) => (
-              <Heading key={c.key} width={c.key === 'reps' ? width('reps') * 2 + DASH_WIDTH : width(c.key)}>
+              <Heading
+                key={c.key}
+                textScale={textScale}
+                width={c.key === 'reps' ? width('reps') * 2 + DASH_WIDTH : width(c.key)}
+              >
                 {c.heading}
               </Heading>
             ))}
@@ -361,13 +378,13 @@ export function RoutineExerciseCard(p: RoutineExerciseCardProps) {
   );
 }
 
-function Heading({ width, children }: { width: number; children: string }) {
+function Heading({ width, textScale, children }: { width: number; textScale: number; children: string }) {
   return (
     <AppText
       variant="caption"
       color="secondaryLabel"
       numberOfLines={1}
-      maxFontSizeMultiplier={MAX_TEXT_SCALE}
+      maxFontSizeMultiplier={textScale}
       style={[styles.heading, { width }]}
     >
       {children}

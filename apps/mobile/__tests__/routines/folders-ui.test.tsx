@@ -67,7 +67,7 @@ const folders = () =>
 const item = (name: string, i = 0) => screen.getAllByRole('menuitem', { name })[i]!;
 /** Answers the system's confirmation with its action, or its text dialog with `text`. */
 const answer = (text?: string) => {
-  jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons!.at(-1)!.onPress!());
+  jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.at(-1)?.onPress?.());
   jest
     .spyOn(Alert, 'prompt')
     .mockImplementation((_t, _m, buttons) =>
@@ -177,7 +177,7 @@ it('says why when a change from a menu isn’t saved', async () => {
   await screen.findByText('Push A');
   jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('The disk is full'));
   await fireEvent.press(item('Delete Routine'));
-  expect(await screen.findByText('The disk is full')).toBeTruthy();
+  await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith('Couldn’t Save', 'The disk is full'));
   expect(snap().routines).toHaveLength(1);
 });
 

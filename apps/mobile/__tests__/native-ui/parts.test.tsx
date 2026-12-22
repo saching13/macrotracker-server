@@ -3,6 +3,7 @@ import {
   ContextMenu,
   HeaderActions,
   SwipeRow,
+  closeOpenSwipe,
   usePageBottomInset,
   useTextPrompt,
 } from '@macrotracker/native-ui';
@@ -134,6 +135,43 @@ it('SwipeRow keeps its row and offers the action beside it', async () => {
   expect(screen.getByText('Delete').props.numberOfLines).toBe(1);
   await fireEvent.press(screen.getByRole('button', { name: 'Delete set 1' }));
   expect(remove).toHaveBeenCalledTimes(1);
+});
+
+describe('only one row stays swiped open', () => {
+  const swipe = (name: string, x: number) =>
+    fireEvent(screen.getByTestId(`swipe-${name}`), 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x } },
+    });
+  beforeEach(async () => {
+    await render(
+      <>
+        {['a', 'b'].map((n) => (
+          <SwipeRow
+            key={n}
+            testID={`swipe-${n}`}
+            action="Delete"
+            accessibilityLabel={`Delete ${n}`}
+            onAction={() => undefined}
+          >
+            <Text>{n}</Text>
+          </SwipeRow>
+        ))}
+      </>,
+    );
+  });
+
+  it('forgets a row that closed itself', async () => {
+    await swipe('a', 88);
+    await swipe('a', 0);
+    expect(closeOpenSwipe()).toBe(false);
+  });
+
+  it('closes the open one when another opens, or the page scrolls', async () => {
+    await swipe('a', 88);
+    await swipe('b', 88);
+    expect(closeOpenSwipe()).toBe(true); // b
+    expect(closeOpenSwipe()).toBe(false); // a was closed already
+  });
 });
 
 describe('the bar above the tabs', () => {

@@ -12,15 +12,12 @@ name: edit-past-workout
 - tapOn:
     text: 'Maestro Push, .*'
     index: 0
-- tapOn: Edit workout
+- tapOn: Edit
 - tapOn:
     id: edit-workout-title
 - eraseText
 - inputText: ${output.editedTitle}
-# The header's Save stays above the keyboard (the button at the bottom of the
-# page can sit under it).
-- tapOn:
-    id: edit-workout-save
+- tapOn: Save
 - extendedWaitUntil:
     visible: ${output.editedTitle}
     timeout: 10000

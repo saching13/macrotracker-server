@@ -1,9 +1,27 @@
-import { type ReactNode, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
 
 const ACTION_WIDTH = 88;
+
+/** Closes the row that's swiped open. One at a time, as the system's lists do. */
+let closeOpen: (() => void) | null = null;
+
+/** For a page's `onScrollBeginDrag`. Whether a row was open. */
+export function closeOpenSwipe(): boolean {
+  const close = closeOpen;
+  closeOpen = null;
+  close?.();
+  return close !== null;
+}
 
 /**
  * A row that uncovers a destructive action when it's swiped left. It scrolls
@@ -14,20 +32,42 @@ export function SwipeRow({
   action,
   accessibilityLabel,
   onAction,
+  testID,
   children,
 }: {
   action: string;
   /** What exactly it does, such as "Delete set 1". */
   accessibilityLabel: string;
   onAction: () => void;
+  testID?: string;
   children: ReactNode;
 }) {
   const { colors } = useAppTheme();
   // The window's width until the row's own is known.
   const [width, setWidth] = useState(useWindowDimensions().width);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const close = useRef(() => scroll.current?.scrollTo({ x: 0, animated: true })).current;
+  useEffect(
+    () => () => {
+      if (closeOpen === close) closeOpen = null;
+    },
+    [close],
+  );
+  const settled = (x: number) => {
+    if (x > ACTION_WIDTH / 2) {
+      if (closeOpen !== close) closeOpenSwipe();
+      closeOpen = close;
+    } else if (closeOpen === close) closeOpen = null;
+  };
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <ScrollView
+        ref={scroll}
+        testID={testID}
+        onScrollBeginDrag={() => {
+          if (closeOpen !== close) closeOpenSwipe();
+        }}
+        onMomentumScrollEnd={(e) => settled(e.nativeEvent.contentOffset.x)}
         horizontal
         bounces={false}
         overScrollMode="never"

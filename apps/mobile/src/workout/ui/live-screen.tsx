@@ -14,6 +14,7 @@ import {
   useAppTheme,
   usePageBottomInset,
   useTextPrompt,
+  closeOpenSwipe,
 } from '@macrotracker/native-ui';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
@@ -224,6 +225,7 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           automaticallyAdjustKeyboardInsets
+          onScrollBeginDrag={closeOpenSwipe}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.content, { paddingBottom: pageInset + (snap.rest ? 96 : 24) }]}
