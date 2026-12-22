@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
-import { Alert, Dimensions, TextInput } from 'react-native';
+import { Alert, Dimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ExerciseEdit } from '../../src/exercises/ui/exercise-edit';
 import { ExerciseScreen } from '../../src/exercises/ui/exercise-screen';
@@ -427,15 +427,4 @@ it('at the largest text, Restore goes under its exercise', async () => {
   const card = screen.getByTestId('archived-old');
   expect(card).toHaveStyle({ flexDirection: 'column' });
   expect(within(card).getByRole('button', { name: 'Restore Old One' })).toBeTruthy();
-});
-
-it('the keyboard comes up for a new exercise once its sheet has opened, and not for an edit', async () => {
-  const { finishOpening } = jest.requireMock<{ finishOpening: () => void }>('expo-router');
-  const focus = jest.spyOn(TextInput.prototype, 'focus');
-  await show(<ExerciseEdit id="new" />);
-  expect(screen.getByLabelText('Name').props.autoFocus).toBeFalsy();
-  expect(focus).not.toHaveBeenCalled();
-  await act(async () => finishOpening());
-  expect(focus).toHaveBeenCalledTimes(1);
-  focus.mockRestore();
 });

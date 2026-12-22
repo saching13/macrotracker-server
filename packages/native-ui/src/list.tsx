@@ -1,5 +1,5 @@
 import { apple } from '@macrotracker/design-tokens';
-import { Children, type ComponentRef, Fragment, type ReactNode, type Ref } from 'react';
+import { Children, Fragment, type ReactNode } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -248,11 +248,7 @@ export function SwitchRow({
 }
 
 /** A labeled text field in a row, typed at the trailing edge. */
-export function FieldRow({
-  title,
-  style,
-  ...input
-}: { title: string; ref?: Ref<ComponentRef<typeof TextInput>> } & TextInputProps) {
+export function FieldRow({ title, style, ...input }: { title: string } & TextInputProps) {
   const { colors } = useAppTheme();
   const stacked = useWindowDimensions().fontScale > STACK_FROM;
   return (

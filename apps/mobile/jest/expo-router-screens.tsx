@@ -55,17 +55,6 @@ export const Stack = {
 
 /** The screen under test is always the one in front, and nothing asks to leave it. */
 export const useFocusEffect = (effect: EffectCallback) => useEffect(effect, [effect]);
-type Opened = (e: { data: { closing: boolean } }) => void;
-const opened = new Set<Opened>();
-/** The sheet under test has finished opening. */
-export const finishOpening = () => opened.forEach((done) => done({ data: { closing: false } }));
-const navigation = {
-  addListener: (event: string, done: Opened) => {
-    if (event === 'transitionEnd') opened.add(done);
-    return () => void opened.delete(done);
-  },
-};
-export const useNavigation = () => navigation;
 let mockFocused = true;
 /** Puts another screen (a sheet) in front of the one under test, from its next render. */
 export const setFocused = (on: boolean) => void (mockFocused = on);
