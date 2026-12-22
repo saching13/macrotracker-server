@@ -23,7 +23,7 @@ The whole program, one design and set of PRs per step:
 
 ## Not in this step
 
-- New features, except managing custom exercises, folders that open and close, and photos side by side (below), or changes to data, sync, the API, or `packages/shared`.
+- New features, except managing custom exercises, folders that open and close, photos side by side, and longer ranges on the body graph (below), or changes to data, sync, the API, or `packages/shared`.
 - The web app. It must look exactly as it does now after this step.
 - Android polish. Android keeps working and gets the new layout, with plain fallbacks where a control is iOS-only.
 - iPad, widgets, Live Activities, Apple Watch.
@@ -134,6 +134,9 @@ Four tabs instead of five:
   first row.
 - **Muscles:** its own screen, opened from Progress, so Progress stays short (the owner's choice). It has the Volume,
   Frequency and Recovery switch, the body graph front and back with its current art, and the list of muscles.
+  - A menu sets the range for Volume and Frequency: Last 7 Days (the default), Last 30 Days, Last 3 Months, Last Year or
+    All Time. The graph and the list both follow it. Past 7 days, Frequency is the average number of days a week, so its
+    shades stay comparable. Recovery is about now, so it has no menu.
 - **Statistics:** 30 Days, 3 Months, Year or All, then sets per muscle (the top six, with Show All), each muscle's share
   of sets against the period before, and the main exercises. The body graph that's here today is only on Muscles.
 - **Measurements:** one card with the chosen measurement (from a menu), its latest value, the range and the line chart.
