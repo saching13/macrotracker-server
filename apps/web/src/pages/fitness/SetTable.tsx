@@ -14,8 +14,10 @@ import {
   fmtClock,
   inputText,
   inputValue,
+  clockText,
   parseClock,
   parseDecimal,
+  parseDistance,
   SET_TYPE_LABELS,
   setFields,
   type StoredInput,
@@ -254,7 +256,7 @@ export const weightKg = (v: StoredInput, units: FitSettings) =>
   });
 export const distanceM = (v: StoredInput, type: ExerciseType | null, units: FitSettings) =>
   inputValue(v, (t) => {
-    const d = parseDecimal(t);
+    const d = isShort(type) ? parseDecimal(t) : parseDistance(t);
     return d == null ? null : isShort(type) ? d : displayDistanceToMeters(d, units.unit_distance);
   });
 export const durationS = (v: StoredInput) => inputValue(v, parseClock);
@@ -334,6 +336,12 @@ export function ValueCells({
             value={inputText(set.duration, fmtClock)}
             bad={unreadable(set.duration.text, parseClock)}
             onChange={(text) => onChange({ duration: { ...set.duration, text } })}
+            onBlur={() => {
+              const { text } = set.duration;
+              if (text !== null && clockText(text) !== text) {
+                onChange({ duration: { ...set.duration, text: clockText(text) } });
+              }
+            }}
           />
         </SetCell>
       )}

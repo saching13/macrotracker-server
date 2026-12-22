@@ -95,7 +95,8 @@ export function Editor({
       <div className="page-head">
         <h1 tabIndex={-1}>{title}</h1>
       </div>
-      <div className="page-body">
+      {/* What is typed after Save was pressed would be lost when the page closes. */}
+      <div className="page-body" inert={busy}>
         <ErrorText error={error} />
         {children}
       </div>

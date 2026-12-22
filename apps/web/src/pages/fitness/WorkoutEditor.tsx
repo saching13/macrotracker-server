@@ -38,6 +38,7 @@ import {
   useExerciseLookup,
   useInvalidateFitness,
   useUnits,
+  readNow,
 } from './common';
 import { ExercisePicker } from './ExercisePicker';
 import { setPlates, useGymFor } from './Gyms';
@@ -239,23 +240,24 @@ export function NewWorkoutPage() {
     queryFn: () =>
       unwrap(api.GET('/fitness/v1/routines/{id}', { params: { path: { id: search.routine! } } })),
     enabled: !!search.routine,
+    refetchOnMount: 'always',
   });
-  const lookup = useExerciseLookup(routine.data?.exercises.map((e) => e.exercise_id) ?? []);
+  const plan = readNow(routine);
+  const lookup = useExerciseLookup(plan?.exercises.map((e) => e.exercise_id) ?? []);
   const [shown, setShown] = useState(false);
   // A failed lookup (a deleted exercise) is settled too: the grid shows it by id. Once the
   // editor is up it stays up (it holds the draft).
-  const ready =
-    !search.routine || (routine.data?.exercises.every((e) => lookup.settled(e.exercise_id)) ?? false);
+  const ready = !search.routine || (plan?.exercises.every((e) => lookup.settled(e.exercise_id)) ?? false);
   if (ready && !shown) setShown(true);
   if (!ready && !shown) return <Waiting title="Log Workout" error={routine.error} />;
-  const initial: Draft = routine.data
-    ? draftFromRoutine(routine.data, lookup.exercises, date)
+  const initial: Draft = plan
+    ? draftFromRoutine(plan, lookup.exercises, date)
     : { title: 'Workout', date, start: '18:00', minutes: '60', notes: '', routine_id: null, exercises: [] };
   return (
     <WorkoutEditor
       heading="Log Workout"
       initial={initial}
-      scheduleSlot={routine.data && search.slot !== undefined ? scheduleSlotText(search.slot) : undefined}
+      scheduleSlot={plan && search.slot !== undefined ? scheduleSlotText(search.slot) : undefined}
     />
   );
 }
@@ -265,17 +267,19 @@ export function EditWorkoutPage() {
   const workout = useQuery({
     queryKey: ['fitness', 'workout', id],
     queryFn: () => unwrap(api.GET('/fitness/v1/workouts/{id}', { params: { path: { id } } })),
+    refetchOnMount: 'always',
   });
+  const stored = readNow(workout);
   // A failed refresh must not take the draft away.
-  if (!workout.data) return <Waiting title="Edit Workout" error={workout.error} />;
+  if (!stored) return <Waiting title="Edit Workout" error={workout.error} />;
   return (
     <WorkoutEditor
       key={id}
       heading="Edit Workout"
       id={id}
-      initial={draftFromWorkout(workout.data)}
-      scheduleSlot={workout.data.schedule_slot}
-      gymId={workout.data.gym_id ?? null}
+      initial={draftFromWorkout(stored)}
+      scheduleSlot={stored.schedule_slot}
+      gymId={stored.gym_id ?? null}
     />
   );
 }
@@ -479,12 +483,21 @@ function WorkoutEditor({
     setDraft((d) => {
       const xs = [...d.exercises];
       xs.splice(Math.min(removed.index, xs.length), 0, removed.exercise);
-      const g = removed.exercise.superset_group;
+      const was = removed.exercise.superset_group;
+      const partner = (x: DraftExercise) => removed.partners.includes(x.key);
+      // Its number may have gone to another superset since: then it and its partners get a new one.
+      const inIt = d.exercises.filter((x) => x.superset_group !== null && x.superset_group === was);
+      const g =
+        inIt.length > 0 && !inIt.some(partner)
+          ? Math.max(...d.exercises.map((x) => x.superset_group ?? 0)) + 1
+          : was;
       return {
         ...d,
         exercises: dropLoneSupersets(
           xs.map((x) =>
-            removed.partners.includes(x.key) && x.superset_group == null ? { ...x, superset_group: g } : x,
+            x.key === removed.exercise.key || (partner(x) && x.superset_group == null)
+              ? { ...x, superset_group: g }
+              : x,
           ),
         ),
       };

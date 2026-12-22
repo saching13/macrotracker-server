@@ -214,7 +214,9 @@ function DayWorkouts({ header, ids }: { header: string; ids: string[] }) {
               detail={
                 w
                   ? `${w.ended_at ? fmtDuration(w.duration_s) : 'In progress'} · ${fmtVolume(w.volume_kg, units.unit_weight)}`
-                  : 'Loading…'
+                  : workouts[i]?.isError
+                    ? 'Couldn’t be loaded'
+                    : 'Loading…'
               }
               to="/fitness/workouts/$id"
               params={{ id }}

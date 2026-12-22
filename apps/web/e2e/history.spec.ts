@@ -264,6 +264,58 @@ test('the list keeps its place, and a workout starts at its top', async ({ page,
   await expect(title).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
   expect(await pane(page).evaluate((e) => e.scrollTop)).toBe(0);
+
+  // Also when it's come back to: the scroll of the one before it isn't its own.
+  await pane(page).evaluate((e) => e.scrollTo(0, 500));
+  await cards(page).filter({ hasText: 'Long 14' }).click();
+  await expect(pane(page).getByRole('heading', { level: 2, name: 'Long 14' })).toBeInViewport();
+  await pane(page).getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(h1(page)).toHaveText('Edit Workout');
+  await page.goBack();
+  await expect(pane(page).getByRole('heading', { level: 2, name: 'Long 14' })).toBeInViewport();
+});
+
+test('a slow delete leaves alone what was opened meanwhile', async ({ page, request }) => {
+  const account = await newAccount(request);
+  for (const n of [2, 1, 0]) await addWorkout(request, account, { title: `Day ${n}`, date: daysAgo(n) });
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route('**/fitness/v1/workouts/*', async (route) => {
+    if (route.request().method() === 'DELETE') await held;
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openAs(page, account, '/fitness/workouts');
+  await cards(page).filter({ hasText: 'Day 1' }).click();
+  await expect(pane(page).getByRole('heading', { level: 2, name: 'Day 1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Workout options' }).click();
+  await page.getByRole('menuitem', { name: 'Delete Workout' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete Workout' }).click();
+  await cards(page).filter({ hasText: 'Day 2' }).click();
+  await expect(pane(page).getByRole('heading', { level: 2, name: 'Day 2' })).toBeVisible();
+  const url = page.url();
+  release();
+  await expect(cards(page)).toHaveCount(2);
+  await expect(pane(page).getByRole('heading', { level: 2, name: 'Day 2' })).toBeVisible();
+  expect(page.url()).toBe(url);
+});
+
+test('a day’s workout that can’t be read isn’t loading forever', async ({ page, request }) => {
+  const account = await newAccount(request);
+  await addWorkout(request, account, { title: 'Gone', date: daysAgo(0) });
+  await page.route(/\/fitness\/v1\/workouts\/[0-9a-f-]{36}$/, (route) =>
+    route.fulfill({
+      status: 404,
+      json: { error: { code: 'not_found', message: 'No such workout', request_id: 'x' } },
+    }),
+  );
+  await openAs(page, account, '/fitness/calendar');
+  await page
+    .locator('main table button[aria-current="date"], main table [aria-current="date"] button')
+    .first()
+    .click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByText('Loading…')).toHaveCount(0);
 });
 
 test('deleting a workout asks first and leaves no error', async ({ page, request }) => {
@@ -348,7 +400,7 @@ test('the calendar: a month, a day’s workouts and the year', async ({ page, re
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: 'Evening' })).toContainText('45m · 600 kg');
   await expect(page.getByTestId('days-trained')).toHaveText('1 day');
-  await expect(page.getByTestId('streak')).toHaveText(/^\d+ weeks?$/);
+  await expect(page.getByTestId('streak')).toHaveText(/^[1-9]\d* weeks?$/);
   await expect(page.getByText('2 training days in the last year')).toBeVisible();
 
   // The old month stays until the new one is there.

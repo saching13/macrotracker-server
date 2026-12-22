@@ -30,7 +30,9 @@ import {
   fmtClock,
   moduleOn,
   moveItem,
+  clockText,
   parseClock,
+  readNow,
   parseDecimal,
   parseWhole,
   setFields,
@@ -45,6 +47,7 @@ import {
   useUnits,
 } from './common';
 import { ExercisePicker } from './ExercisePicker';
+import { foldersQuery, useRoutines } from './routines';
 import {
   badMeasures,
   CellInput,
@@ -198,16 +201,18 @@ export function EditRoutinePage() {
   const routine = useQuery({
     queryKey: ['fitness', 'routine', id],
     queryFn: () => unwrap(api.GET('/fitness/v1/routines/{id}', { params: { path: { id } } })),
+    refetchOnMount: 'always',
   });
+  const stored = readNow(routine);
   // A failed refresh must not take the draft away.
-  if (!routine.data) {
+  if (!stored) {
     return (
       <Page title="Edit Routine" back={{ to: '/fitness', label: 'Workout' }}>
         {routine.isError ? <ErrorText error={routine.error} /> : <Loading />}
       </Page>
     );
   }
-  return <RoutineEditor key={id} id={id} initial={toDraft(routine.data)} position={routine.data.position} />;
+  return <RoutineEditor key={id} id={id} initial={toDraft(stored)} position={stored.position} />;
 }
 
 function defaultProgression(units: FitSettings, type: ExerciseType | null): Progression {
@@ -238,11 +243,22 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
   // Saving waits for every type: fields are kept or cleared by it. A failed lookup is settled
   // (its sets go back as stored).
   const typesPending = draft.exercises.some((e) => typeOf(e) === null && !lookup.settled(e.exercise_id));
-  const folders = useQuery({
-    queryKey: ['fitness', 'routine-folders'],
-    queryFn: () => unwrap(api.GET('/fitness/v1/routine-folders')),
-  });
+  const folders = useQuery({ ...foldersQuery, refetchOnMount: 'always' });
   const folderList = folders.data?.folders ?? [];
+  const routines = useRoutines();
+  // The server refuses a folder that's gone. Until the folders have been read, it goes back as it was.
+  const folderId =
+    readNow(folders) && !folderList.some((f) => f.id === draft.folder_id) ? null : draft.folder_id;
+  // Last in a folder it's moved to, as from the Workout page.
+  const place =
+    draft.folder_id === base.folder_id
+      ? position
+      : Math.max(
+          -1,
+          ...(routines.data?.routines ?? [])
+            .filter((r) => r.folder_id === folderId && r.id !== id)
+            .map((r) => r.position),
+        ) + 1;
 
   const setExercise = (key: string, f: (e: DraftExercise) => DraftExercise) =>
     setDraft((d) => ({ ...d, exercises: d.exercises.map((e) => (e.key === key ? f(e) : e)) }));
@@ -270,9 +286,9 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
     mutationFn: () => {
       const body = {
         title: draft.title.trim(),
-        folder_id: draft.folder_id,
+        folder_id: folderId,
         notes: draft.notes.trim() || null,
-        ...(position !== undefined ? { position } : {}),
+        ...(position !== undefined ? { position: place } : {}),
         exercises: draft.exercises.map((e) => {
           const type = typeOf(e);
           // An unknown type (its exercise couldn't be read): every value goes back as it is.
@@ -405,7 +421,6 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
               />
               <PickerRow
                 title="Folder"
-                // A folder that's gone reads as none, and is saved as it was unless changed.
                 value={folderList.some((f) => f.id === draft.folder_id) ? draft.folder_id! : ''}
                 options={[
                   { value: '', label: 'None' },
@@ -536,6 +551,11 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
                       onChange={(v) => {
                         const text = v.target.value;
                         setExercise(e.key, (y) => ({ ...y, rest: { ...y.rest, text } }));
+                      }}
+                      onBlur={() => {
+                        const { text } = e.rest;
+                        if (text === null || clockText(text) === text) return;
+                        setExercise(e.key, (y) => ({ ...y, rest: { ...y.rest, text: clockText(text) } }));
                       }}
                     />
                     {e.alternates.map((b) => (

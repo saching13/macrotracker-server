@@ -29,6 +29,9 @@ async function call<T>(request: APIRequestContext, a: Account, method: string, p
   return (res.status() === 204 ? null : await res.json()) as T;
 }
 
+const pickKeys = (o: object, keys: string[]) =>
+  Object.fromEntries(Object.entries(o).filter(([k]) => keys.includes(k)));
+
 const gymsOf = (request: APIRequestContext, a: Account) =>
   call<{ gyms: Gym[]; active_gym_id: string | null }>(request, a, 'GET', '/fitness/v1/gyms');
 
@@ -166,6 +169,60 @@ test('a decimal comma is read; what can’t be read is marked and not saved', as
     notes: 'Behind the car',
   });
   expect((await gymsOf(request, a)).active_gym_id).toBeNull();
+});
+
+test('renaming a gym changes nothing else in it', async ({ page, request }) => {
+  const exercise = randomUUID();
+  const { a, id, saved } = await setUp(page, request, {
+    unit: 'lb',
+    bars: [
+      { name: 'Barbell', weight: 45 },
+      { name: 'Trap bar', weight: 55.5, exercise_ids: ['Barbell_Squat'] },
+    ],
+    plates: [
+      { weight: 45, unit: 'lb', count: 8 },
+      { weight: 1.25, unit: 'kg', count: 2 },
+    ],
+    dumbbells: [
+      { min: 5, max: 50, step: 5 },
+      { min: 52.5, max: 52.5, step: 1 },
+    ],
+    kettlebells: [16, 24.5],
+    machines: [
+      { id: randomUUID(), name: 'Pins', stack: [10, 17.5, 32], range: null, add_ons: [2.5, 5] },
+      {
+        id: randomUUID(),
+        name: 'Stack',
+        stack: [],
+        range: { min: 10, max: 200, step: 7.5 },
+        add_ons: [],
+        exercise_ids: [exercise],
+      },
+    ],
+    notes: 'Behind the car',
+  });
+  const before = await saved();
+  await openGarage(page);
+  await field(page, 'Name').fill('Garage 2');
+  await button(page, 'Save').click();
+  await onList(page);
+  const { rev: _r, updated_at: _u, ...after } = (await saved()) as Gym & Record<string, unknown>;
+  expect(after).toEqual({ ...pickKeys(before!, Object.keys(after)), name: 'Garage 2' });
+  expect((await gymsOf(request, a)).active_gym_id).toBe(id);
+});
+
+test('a gym is edited as the server has it now', async ({ page, request }) => {
+  const { a, id } = await setUp(page, request);
+  const { bars, plates, unit } = (await gymsOf(request, a)).gyms[0]! as Gym & Record<string, unknown>;
+  await call(request, a, 'PUT', `/fitness/v1/gyms/${id}`, {
+    name: 'Garage',
+    unit,
+    bars: [...bars, { name: 'Phone bar', weight: 10 }],
+    plates,
+    active: true,
+  });
+  await openGarage(page);
+  await expect(field(page, 'Bar 3 name')).toHaveValue('Phone bar');
 });
 
 test('an exercise is listed on one bar or machine at a time', async ({ page, request }) => {

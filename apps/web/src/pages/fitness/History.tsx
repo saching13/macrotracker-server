@@ -1,7 +1,7 @@
 import { weekStartOf } from '@macrotracker/shared/fitness';
 import { type InfiniteData, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
 import { Icon } from '../../components/ui';
 import { today } from '../../format';
@@ -68,6 +68,11 @@ export function HistoryPage() {
 
   const { mutate, reset, variables, isPending, isSuccess, error } = useDeleteWorkout();
   const deleted = isSuccess ? variables : undefined;
+  // What's open now, for a delete that finishes after something else was opened.
+  const current = useRef(id);
+  useEffect(() => {
+    current.current = id;
+  }, [id]);
   useEffect(() => {
     if (!deleted || deleted === shown) return;
     // The deleted workout is off the page, and its menu button, which had the focus, with it.
@@ -87,7 +92,7 @@ export function HistoryPage() {
       onDelete={() =>
         mutate(shown, {
           onSuccess: () => {
-            if (id) void navigate({ to: '/fitness/workouts', replace: true });
+            if (current.current === shown) void navigate({ to: '/fitness/workouts', replace: true });
           },
         })
       }
@@ -129,7 +134,12 @@ export function HistoryPage() {
           {list}
           {detail && (
             // A new pane for each workout, so it starts at the top.
-            <section className="history-pane" aria-label="Workout" key={shown}>
+            <section
+              className="history-pane"
+              aria-label="Workout"
+              key={shown}
+              data-scroll-restoration-id={`workout-${shown}`}
+            >
               {detail}
             </section>
           )}

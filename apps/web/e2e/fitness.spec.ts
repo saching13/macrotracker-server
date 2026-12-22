@@ -119,6 +119,8 @@ test('logs a past workout and sees its records in the feed', async ({ request },
 
   // Edit it: one more rep on set 2.
   await card.click();
+  await page.waitForURL(/\/workouts\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId('set-row').first()).toBeVisible();
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await page.getByLabel('Set 2 reps').fill('7');
   await save().click();

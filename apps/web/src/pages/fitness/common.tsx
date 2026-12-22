@@ -176,6 +176,23 @@ export const parseDecimal = (s: string): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+/** Miles or kilometers typed by hand: "5,125" is a little over five, never thousands. */
+export const parseDistance = (s: string): number | null =>
+  parseDecimal(/^\s*\d+,\d+\s*$/.test(s) ? s.replace(',', '.') : s);
+
+/**
+ * What an editor starts from: read again when it opens (`refetchOnMount: 'always'`), as saving
+ * replaces all of it and another device may have changed it. A read that fails leaves what's known.
+ */
+export const readNow = <T,>(q: { data: T | undefined; isFetchedAfterMount: boolean }): T | undefined =>
+  q.isFetchedAfterMount ? q.data : undefined;
+
+/** What was typed as a plain number of seconds, shown as the time it was read as. */
+export function clockText(text: string): string {
+  const s = parseClock(text);
+  return s !== null && s >= 0 && Number.isInteger(s) ? fmtClock(s) : text;
+}
+
 /** A whole number typed by hand; null when empty or not one. */
 export const parseWhole = (s: string): number | null => {
   const n = parseDecimal(s);

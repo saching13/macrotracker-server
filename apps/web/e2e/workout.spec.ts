@@ -346,6 +346,63 @@ test('a move that fails goes back, and says so', async ({ page, request }) => {
   await expect(names(page)).toHaveText(['One', 'Two']);
 });
 
+test('two quick moves, the first of which fails: it is still said', async ({ page, request }) => {
+  const account = await newAccount(request);
+  const server = as(request, account);
+  for (const [i, t] of ['Alpha', 'Bravo', 'Charlie'].entries()) await server.routine(t, i);
+  await openAt(page, account, '/fitness');
+  let failed = false;
+  await page.route('**/fitness/v1/routines/*', async (route) => {
+    if (route.request().method() !== 'PATCH' || failed) return route.continue();
+    failed = true;
+    await new Promise((done) => setTimeout(done, 800));
+    await route.fulfill({
+      status: 500,
+      json: { error: { code: 'internal', message: 'Broken', request_id: 'x' } },
+    });
+  });
+  await pick(page, options(page, 'Charlie'), 'Move Up');
+  await pick(page, options(page, 'Charlie'), 'Move Up');
+  await expect.poll(async () => titles(await server.routines())).toEqual(['Alpha', 'Charlie', 'Bravo']);
+  await page.waitForLoadState('networkidle');
+  await expect(names(page)).toHaveText(['Alpha', 'Charlie', 'Bravo']);
+  await expect(page.getByRole('alert')).toBeVisible();
+});
+
+test('Save with nothing changed plans nothing; a move left unsent is not dropped', async ({
+  page,
+  request,
+}) => {
+  const account = await newAccount(request);
+  const server = as(request, account);
+  const id = await server.routine('Alpha', 0);
+  const puts: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'PUT' && r.url().endsWith('/schedule')) puts.push(r.url());
+  });
+  await openAt(page, account, '/fitness/schedule');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
+  expect(puts).toEqual([]);
+
+  const res = await request.put('/fitness/v1/schedule', {
+    headers: account.headers,
+    data: { mode: 'weekly', week_start: 'mon', slots: [{ slot: 1, routine_id: id }] },
+  });
+  expect(res.ok()).toBe(true);
+  await page.waitForLoadState('networkidle');
+  await page.goto('/fitness/schedule');
+  await page.getByLabel('From').fill('2026-12-07');
+  await page.getByLabel('To').fill('2026-12-08');
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Move');
+  await expect(page.getByLabel('From')).toHaveValue('2026-12-07');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
+});
+
 test('a folder: made, renamed, moved, filled and deleted', async ({ page, request }) => {
   const account = await newAccount(request);
   const server = as(request, account);

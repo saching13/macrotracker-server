@@ -1,6 +1,6 @@
 # Web part 3: Workout, History, the editors, the schedule and gyms
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Fitness's Workout and History places and every editor in the phone's design, able to do everything they do today.
 
@@ -43,28 +43,28 @@ Those of part 1 (`2026-12-22-web-1-foundation.md`), and:
   `setNames(sets)` in `common.tsx`. Enter moves to the next cell.
 - `parseDecimal` reads "1,250" as a thousand.
 
-- [ ] Tests: the redirects, the new addresses, `Menu` states. Then build.
+- [x] Tests: the redirects, the new addresses, `Menu` states. Then build.
 
 ### Task 2: Workout and the schedule
 
-- [ ] Tests: the next session's Start, Move and Put Back; folders open, close and stay so; the routine and folder menus with
+- [x] Tests: the next session's Start, Move and Put Back; folders open, close and stay so; the routine and folder menus with
       their effect on the server; New Routine in a folder; the schedule's weekly and rotation plans, and moved sessions. Then build.
 
 ### Task 3: History, a workout and the calendar
 
-- [ ] Tests: weeks, Older Workouts, list and workout side by side from 1,200 px, Delete from the menu; the month, a day's
+- [x] Tests: weeks, Older Workouts, list and workout side by side from 1,200 px, Delete from the menu; the month, a day's
       workouts, the year. Then build.
 
 ### Task 4: The workout and routine editors
 
-- [ ] Tests: unsaved changes, Enter and Tab, the set and exercise menus, a value that can't be read, a whole workout logged by
+- [x] Tests: unsaved changes, Enter and Tab, the set and exercise menus, a value that can't be read, a whole workout logged by
       keyboard; those of `fitness.spec.ts` that keep exact values. Then build.
 
 ### Task 5: Gyms
 
-- [ ] Tests: add, edit and delete a gym; exercises listed on a bar. Then build.
+- [x] Tests: add, edit and delete a gym; exercises listed on a bar. Then build.
 
 ### Task 6: Checks
 
-- [ ] The pages, menus and sheets in `a11y.spec.ts` (light, dark, 200% text), screenshots at 390, 768, 1,200 and 1,440 px.
+- [x] The pages, menus and sheets in `a11y.spec.ts` (light, dark, 200% text), screenshots at 390, 768, 1,200 and 1,440 px.
       Review, PR.

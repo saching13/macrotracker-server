@@ -143,6 +143,18 @@ function ScheduleEditor({
     onSuccess: useInvalidateFitness(),
   });
 
+  // Dates typed under Moved Sessions but not sent: Save plans the week, it doesn't move a session.
+  const [move, setMove] = useState({ from: '', to: '' });
+  const [unsent, setUnsent] = useState(false);
+  const moving = !!(move.from || move.to);
+  const planned = contents(draft) !== contents(saved);
+  const onSave = () => {
+    setUnsent(moving);
+    if (moving) return;
+    if (planned) save.mutate(undefined, { onSuccess: leave });
+    else leave();
+  };
+
   const choices = [...routines.map((r) => ({ value: r.id, label: r.title })), { value: REST, label: 'Rest' }];
   const routineOf = (choice: string) => (choice === REST ? null : choice);
   const noRoutines =
@@ -152,11 +164,17 @@ function ScheduleEditor({
   return (
     <Editor
       title="Schedule"
-      dirty={contents(draft) !== contents(saved)}
+      dirty={planned || moving}
       busy={save.isPending}
-      onSave={() => save.mutate(undefined, { onSuccess: leave })}
+      onSave={onSave}
       cancelTo="/fitness"
-      error={save.error ?? error}
+      error={
+        save.error ??
+        error ??
+        (unsent && moving
+          ? 'A session you typed the dates for hasn’t been moved. Press Move, or clear the dates.'
+          : null)
+      }
     >
       <div className="page-body narrow">
         <Segmented
@@ -249,18 +267,24 @@ function ScheduleEditor({
             )}
           </Section>
         )}
-        {view.schedule && <MovedSessions moves={view.moves} />}
+        {view.schedule && <MovedSessions moves={view.moves} dates={move} onDates={setMove} />}
       </div>
     </Editor>
   );
 }
 
 /** One-off moves. They're saved at once, apart from the plan above. */
-function MovedSessions({ moves }: { moves: readonly Schemas['FitScheduleMove'][] }) {
+function MovedSessions({
+  moves,
+  dates: { from, to },
+  onDates,
+}: {
+  moves: readonly Schemas['FitScheduleMove'][];
+  dates: { from: string; to: string };
+  onDates: (d: { from: string; to: string }) => void;
+}) {
   const keepFocus = useKeepFocus();
   const button = useRef<HTMLButtonElement>(null);
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
   const move = useMoveSession();
   const undo = useUndoMove();
   const recent = moves.filter((m) => m.from_date >= addDays(today(), -30));
@@ -290,8 +314,13 @@ function MovedSessions({ moves }: { moves: readonly Schemas['FitScheduleMove'][]
             </div>
           );
         })}
-        <FieldRow label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <FieldRow label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <FieldRow
+          label="From"
+          type="date"
+          value={from}
+          onChange={(e) => onDates({ from: e.target.value, to })}
+        />
+        <FieldRow label="To" type="date" value={to} onChange={(e) => onDates({ from, to: e.target.value })} />
         <div className="list-row">
           <AppButton
             ref={button}
@@ -303,8 +332,7 @@ function MovedSessions({ moves }: { moves: readonly Schemas['FitScheduleMove'][]
                 { from, to },
                 {
                   onSuccess: (id) => {
-                    setFrom('');
-                    setTo('');
+                    onDates({ from: '', to: '' });
                     // Without dates the button is disabled, which would lose the focus: on to the new row.
                     if (document.activeElement === button.current) {
                       button.current?.blur();

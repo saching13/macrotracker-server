@@ -99,7 +99,7 @@ const routinesQuery = {
   queryKey: ['fitness', 'routines'],
   queryFn: () => unwrap(api.GET('/fitness/v1/routines')),
 };
-const foldersQuery = {
+export const foldersQuery = {
   queryKey: ['fitness', 'routine-folders'],
   queryFn: () => unwrap(api.GET('/fitness/v1/routine-folders')),
 };
@@ -137,10 +137,13 @@ export function useMove() {
   const arranged = useArranged();
   // The lists without the moves that aren't saved, to go back to.
   const saved = useRef<Lists | null>(null);
-  return useMutation({
+  // The mutation only knows its last move: one that failed before it must still be said.
+  const [error, setError] = useState<Error | null>(null);
+  const m = useMutation({
     ...arranging,
     onMutate: async (move: Move) => {
       const first = qc.isMutating({ mutationKey: arranging.mutationKey }) === 1;
+      if (first) setError(null);
       await Promise.all([
         qc.cancelQueries({ queryKey: routinesQuery.queryKey }),
         qc.cancelQueries({ queryKey: foldersQuery.queryKey }),
@@ -165,7 +168,8 @@ export function useMove() {
     onSuccess: (_, move) => {
       if (saved.current) saved.current = applyMove(saved.current, move);
     },
-    onError: () => {
+    onError: (e) => {
+      setError(e);
       if (saved.current) show(qc, saved.current);
     },
     onSettled: () => {
@@ -173,6 +177,11 @@ export function useMove() {
       return arranged();
     },
   });
+  const reset = () => {
+    if (!m.isPending) setError(null);
+    m.reset();
+  };
+  return { ...m, error, reset };
 }
 
 /** Deleted here or, just before, on another device: both are what was asked for. */

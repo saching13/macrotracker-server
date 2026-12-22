@@ -300,3 +300,167 @@ test('a routine: order, supersets, backups, progression and Delete', async ({ pa
   const gone = await request.get(`/fitness/v1/routines/${routine}`, { headers: a.headers });
   expect(gone.status()).toBe(404);
 });
+
+test('an editor starts from what the server has now, not from what was read before', async ({
+  page,
+  request,
+}) => {
+  const { a, ids, names, routine, workout, wire, wireRoutine } = await setUp(page, request);
+  const ex = page.getByTestId(/^(routine|editor)-exercise$/);
+  for (const [from, link, api, read] of [
+    ['/fitness', 'Lift day', `/fitness/v1/routines/${routine}`, wireRoutine],
+    [`/fitness/workouts/${workout}`, 'Edit', `/fitness/v1/workouts/${workout}`, wire],
+  ] as const) {
+    await open(page, from);
+    const to = page.getByRole('link', { name: new RegExp(`^${link}`) });
+    await to.click();
+    await expect(ex).toHaveCount(3);
+    await cancel(page).click();
+    await expect(to).toBeVisible();
+    // Another device adds one; Forward opens the editor again without loading the page anew.
+    const now = await read();
+    await call(request, a, 'PUT', api, {
+      ...now,
+      exercises: [...now.exercises, { exercise_id: ids[0], sets: [] }],
+    });
+    await page.goForward();
+    await expect(ex).toHaveCount(4);
+    await expect(ex.last()).toContainText(names[0]!);
+  }
+});
+
+test('a routine whose folder is gone can be saved; another folder puts it last there', async ({
+  page,
+  request,
+}) => {
+  const { a, routine } = await setUp(page, request);
+  const get = () =>
+    call<{ folder_id: string | null; position: number }>(
+      request,
+      a,
+      'GET',
+      `/fitness/v1/routines/${routine}`,
+    );
+  await page.route(`**/fitness/v1/routines/${routine}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), folder_id: randomUUID() } });
+  });
+  await open(page, `/fitness/routines/${routine}`);
+  await page.getByLabel('Routine Name').fill('Lift day 2');
+  await page.waitForLoadState('networkidle');
+  await save(page).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
+  expect((await get()).folder_id).toBeNull();
+  await page.unrouteAll();
+
+  const folder = randomUUID();
+  await call(request, a, 'POST', '/fitness/v1/routine-folders', { id: folder, title: 'Push' });
+  for (const position of [0, 4]) {
+    await call(request, a, 'POST', '/fitness/v1/routines', {
+      id: randomUUID(),
+      title: `In it ${position}`,
+      folder_id: folder,
+      position,
+      exercises: [],
+    });
+  }
+  await open(page, `/fitness/routines/${routine}`);
+  await page.getByLabel('Folder').selectOption({ label: 'Push' });
+  await page.waitForLoadState('networkidle');
+  await save(page).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
+  expect(await get()).toMatchObject({ folder_id: folder, position: 5 });
+});
+
+test('nothing can be changed while it is being saved', async ({ page, request }) => {
+  const { workout, wire } = await setUp(page, request);
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route('**/fitness/v1/workouts', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.continue();
+  });
+  await open(page, `/fitness/workouts/${workout}/edit`);
+  const title = page.getByLabel('Title');
+  await title.fill('Sent');
+  await save(page).click();
+  await expect(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+  await expect(page.locator('.page-body').first()).toHaveJSProperty('inert', true);
+  expect((await wire()).title).toBe('Three lifts');
+  release();
+  await expect(page.getByRole('heading', { name: 'Sent' }).first()).toBeVisible();
+});
+
+test('a rest typed as seconds shows as a time, and a distance with a decimal comma is one', async ({
+  page,
+  request,
+}) => {
+  const { a, names } = await setUp(page, request);
+  const run = randomUUID();
+  await call(request, a, 'POST', '/fitness/v1/exercises', {
+    id: run,
+    title: `Run ${names[0]}`,
+    type: 'distance_duration',
+    equipment: 'none',
+    primary_muscle: 'cardio',
+  });
+  const routine = randomUUID();
+  await call(request, a, 'POST', '/fitness/v1/routines', {
+    id: routine,
+    title: 'Run day',
+    exercises: [{ exercise_id: run, sets: [{ type: 'normal' }] }],
+  });
+  await open(page, `/fitness/routines/${routine}`);
+  const rest = page.getByLabel('Rest', { exact: true });
+  await rest.fill('2');
+  await rest.blur();
+  await expect(rest).toHaveValue('0:02');
+  await page.getByLabel('Set 1 distance').fill('5,125');
+  await save(page).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
+  const saved = await call<{ exercises: { rest_seconds: number; sets: { distance_m: number }[] }[] }>(
+    request,
+    a,
+    'GET',
+    `/fitness/v1/routines/${routine}`,
+  );
+  expect(saved.exercises[0]!.rest_seconds).toBe(2);
+  expect(saved.exercises[0]!.sets[0]!.distance_m).toBeCloseTo(5125, 0);
+});
+
+test('Undo keeps a superset apart from one made since', async ({ page, request }) => {
+  const { a, ids, workout, wire } = await setUp(page, request);
+  const now = await wire();
+  await call(request, a, 'PUT', `/fitness/v1/workouts/${workout}`, {
+    ...now,
+    exercises: [0, 1, 2, 0].map((i, n) => ({
+      exercise_id: ids[i],
+      superset_group: n < 2 ? 0 : null,
+      sets: [],
+    })),
+  });
+  await open(page, `/fitness/workouts/${workout}/edit`);
+  const ex = page.getByTestId('editor-exercise');
+  const menu = async (n: number, item: string) => {
+    await ex
+      .nth(n)
+      .getByRole('button', { name: / options$/ })
+      .first()
+      .click();
+    await page.getByRole('menuitem', { name: item, exact: true }).click();
+  };
+  await menu(1, 'Remove');
+  await expect(ex).toHaveCount(3);
+  await menu(1, 'Superset with Next');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(ex).toHaveCount(4);
+  await save(page).click();
+  await expect(page.getByRole('button', { name: 'Workout options' })).toBeVisible();
+  const [w, x, y, z] = (await wire()).exercises.map((e) => e.superset_group);
+  expect(w).not.toBeNull();
+  expect(x).toBe(w);
+  expect(y).not.toBeNull();
+  expect(z).toBe(y);
+  expect(y).not.toBe(w);
+});

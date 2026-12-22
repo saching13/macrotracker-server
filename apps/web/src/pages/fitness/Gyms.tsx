@@ -4,7 +4,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
 import { ErrorText, ListRow, Loading, Page, Section } from '../../ui';
-import { useUnits } from './common';
+import { readNow, useUnits } from './common';
 import { GymEditor } from './GymEditor';
 
 /*
@@ -17,8 +17,10 @@ import { GymEditor } from './GymEditor';
 export type GymOut = Schemas['FitGym'];
 export const gymsKey = ['fitness', 'gyms'] as const;
 
+const gymsQuery = { queryKey: gymsKey, queryFn: () => unwrap(api.GET('/fitness/v1/gyms')) };
+
 export function useGyms() {
-  return useQuery({ queryKey: gymsKey, queryFn: () => unwrap(api.GET('/fitness/v1/gyms')) });
+  return useQuery(gymsQuery);
 }
 
 /**
@@ -88,22 +90,18 @@ function summary(g: GymOut): string {
 
 export function GymEditPage() {
   const { id } = useParams({ from: '/fitness/gyms/$id' });
-  const gyms = useGyms();
+  const gyms = useQuery({ ...gymsQuery, refetchOnMount: 'always' });
+  const list = readNow(gyms);
   const units = useUnits();
   // The gym as it was opened: the editor stays while the list is fetched again, also when that no
   // longer has the gym, as after a delete.
   const [opened, setOpened] = useState<GymOut | null>(null);
-  const found = gyms.data?.gyms.find((g) => g.id === id);
+  const found = list?.gyms.find((g) => g.id === id);
   if (found && opened?.id !== id) setOpened(found);
   const gym = opened?.id === id ? opened : found;
-  if (gym || (id === 'new' && gyms.data)) {
+  if (gym || (id === 'new' && list)) {
     return (
-      <GymEditor
-        key={id}
-        gym={gym ?? null}
-        active={gyms.data?.active_gym_id === id}
-        unit={units.unit_weight}
-      />
+      <GymEditor key={id} gym={gym ?? null} active={list?.active_gym_id === id} unit={units.unit_weight} />
     );
   }
   return (

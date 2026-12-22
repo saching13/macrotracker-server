@@ -176,7 +176,7 @@ async function check(page: Page, what: string) {
     .flatMap((v) => v.nodes.map((n) => `${n.target.join(' ')}: ${n.any.map((c) => c.message).join(' ')}`))
     .filter((t) => t.includes('list'))
     // What an open menu covers was measured on the page itself.
-    .filter((t) => !(menuOpen && t.includes('overlapped') && !t.includes('.menu')));
+    .filter((t) => !menuOpen || /\.menu(?!-)/.test(t));
   expect(skipped, `${what}: not measured`).toEqual([]);
 }
 
