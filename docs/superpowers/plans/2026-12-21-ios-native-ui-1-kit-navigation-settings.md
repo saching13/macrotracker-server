@@ -440,4 +440,18 @@ Account holds the email, server, sync status, last synced, waiting to send, refu
 
 ## Trial results
 
-Filled in by Task 1.
+Release build on the iPhone 18 Pro simulator, iOS 27.0, 2026-12-21. Everything passed; no fallback is needed.
+
+| Check                      | Result                                                                                                                                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Accessory                  | Counted for 125 seconds in each of `regular` and `inline` with no flicker (measured on recordings). A tap opens the modal in both.                                                              |
+| Numeric entry in the modal | Typed values save, a dragged scroll ends editing, Finish and Skip stay reachable. iOS adds its own Done button. The simulator uses the Mac's keyboard, so the on-screen pad itself wasn't seen. |
+| Menu                       | Opens in place inside a `ScrollView`; checked, disabled and destructive items look right; the row reads as one element.                                                                         |
+| Segmented                  | Fills the width, follows dark mode, and Maestro selects a segment by its text.                                                                                                                  |
+| Tabs                       | Maestro taps a tab by `testID`.                                                                                                                                                                 |
+
+For later tasks:
+
+- While scrolling has shrunk the tab bar, the other tabs aren't on screen. Maestro flows scroll up before changing tabs.
+- The accessory needs label colors that follow dark mode (the trial's fixed black didn't).
+- On this SDK a header gets the system's Liquid Glass bar only if nothing sets its background, so stacks leave `headerStyle` alone on iOS.
