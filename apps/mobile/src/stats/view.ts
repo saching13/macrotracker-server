@@ -10,17 +10,20 @@ import {
   type MuscleGroup,
   type MuscleRecovery,
   type MuscleSeries,
+  type MuscleSets,
   type Overview,
   type RecordHolder,
   type RecordKind,
   type ReportPeriod,
   type StrengthLevel,
   type StrengthResult,
+  type Totals,
   type WeightUnit,
   MUSCLE_GROUPS,
   RECORD_KINDS,
   addDays,
   bucketStart,
+  daysBetween,
   nextBucketStart,
   units,
   weekStartOf,
@@ -60,6 +63,13 @@ export function durationText(seconds: number): string {
 export function hoursThisWeek(seconds: number): string {
   const h = Math.round((seconds / 3600) * 10) / 10;
   return `${oneDecimal.format(h)} ${h === 1 ? 'hour' : 'hours'} this week`;
+}
+
+/** This week's total of the chart's metric: "1.5 hours this week", "12,345 kg this week". */
+export function weekFigure(week: Totals, metric: HeaderMetric, unit: WeightUnit): string {
+  if (metric === 'duration') return hoursThisWeek(week.duration_s);
+  if (metric === 'volume') return `${volumeText(week.volume_kg, unit)} this week`;
+  return `${grouped.format(week.reps)} ${week.reps === 1 ? 'rep' : 'reps'} this week`;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -151,13 +161,16 @@ export interface Shade {
 
 const setsText = (n: number) => `${oneDecimal.format(n)} ${n === 1 ? 'set' : 'sets'}`;
 
-/** Volume: the last 7 days' effective sets per muscle, against the most-trained one. */
-export function volumeShades(o: Overview): Shade[] {
-  const max = Math.max(0, ...o.last_7_days.muscles.map((m) => m.sets));
-  return o.last_7_days.muscles
+/** Volume: effective sets per muscle over a range, against the range's most-trained one. */
+export function rangeVolumeShades(muscles: readonly MuscleSets[]): Shade[] {
+  const max = Math.max(0, ...muscles.map((m) => m.sets));
+  return muscles
     .filter((m) => m.sets > 0)
     .map((m) => ({ muscle: m.muscle, intensity: m.sets / max, tone: 'load', text: setsText(m.sets) }));
 }
+
+/** Volume of the overview's last 7 days. */
+export const volumeShades = (o: Overview): Shade[] => rangeVolumeShades(o.last_7_days.muscles);
 
 /** Frequency: days of the period each muscle was trained (`days` per muscle), out of the period's days. */
 export function frequencyShades(days: ReadonlyMap<MuscleGroup, number>, periodDays: number): Shade[] {
@@ -170,6 +183,23 @@ export function frequencyShades(days: ReadonlyMap<MuscleGroup, number>, periodDa
       tone: 'load',
       text: `${n} ${n === 1 ? 'day' : 'days'}`,
     }));
+}
+
+/** Whether a range is longer than a week, so its Frequency is an average. */
+export const overAWeek = (range: DateRange) => daysBetween(range.from, range.to) >= 7;
+
+/**
+ * Frequency over a range: days trained for a week or less, and past that the
+ * average number of days a week, so the shades of every range compare.
+ */
+export function rangeFrequencyShades(days: ReadonlyMap<MuscleGroup, number>, range: DateRange): Shade[] {
+  if (!overAWeek(range)) return frequencyShades(days, 7);
+  const weeks = (daysBetween(range.from, range.to) + 1) / 7;
+  const average = new Map([...days].map(([muscle, n]) => [muscle, n / weeks]));
+  return frequencyShades(average, 7).map((s) => {
+    const n = oneDecimal.format(average.get(s.muscle)!);
+    return { ...s, text: `${n === '0' ? 'Under 0.1' : n} ${n === '1' ? 'day' : 'days'} a week` };
+  });
 }
 
 export const FATIGUED_BELOW = 50;
@@ -190,6 +220,25 @@ export function recoveryShades(rs: readonly MuscleRecovery[]): Shade[] {
         text: `${tone === 'fatigued' ? 'Fatigued' : tone === 'recovering' ? 'Recovering' : 'Fresh'}, ${r.score}%`,
       };
     });
+}
+
+export interface MuscleRow {
+  muscle: MuscleGroup;
+  label: string;
+  text: string;
+}
+
+/** Groups that aren't one muscle: listed only when there's something to say. */
+const NOT_A_MUSCLE: ReadonlySet<MuscleGroup> = new Set(['cardio', 'full_body', 'other']);
+
+/** Every muscle with its value: the shaded ones as they come, then the rest with `none`. */
+export function muscleRows(shades: readonly Shade[], none: string): MuscleRow[] {
+  const shaded = new Set(shades.map((s) => s.muscle));
+  const rest = MUSCLE_GROUPS.filter((m) => !shaded.has(m) && !NOT_A_MUSCLE.has(m));
+  return [
+    ...shades.map(({ muscle, text }) => ({ muscle, label: enumLabel(muscle), text })),
+    ...rest.map((muscle) => ({ muscle, label: enumLabel(muscle), text: none })),
+  ];
 }
 
 // ── Exercise detail ──
@@ -335,8 +384,8 @@ export function strengthView(s: StrengthResult, unit: WeightUnit): StrengthView 
 export const RANGES = ['30d', '3m', '1y', 'all'] as const;
 export type RangeKey = (typeof RANGES)[number];
 export const RANGE_LABEL: Record<RangeKey, string> = {
-  '30d': '30 days',
-  '3m': '3 months',
+  '30d': '30 Days',
+  '3m': '3 Months',
   '1y': 'Year',
   all: 'All',
 };
@@ -347,6 +396,28 @@ export function rangeOf(key: RangeKey, today: string, firstDate: string | null):
   if (back !== null) return { from: addDays(today, -back), to: today };
   return { from: firstDate && firstDate < today ? firstDate : today, to: today };
 }
+
+/** The Muscles screen's ranges. */
+export const MUSCLE_RANGES = ['7d', ...RANGES] as const;
+export type MuscleRangeKey = (typeof MUSCLE_RANGES)[number];
+export const MUSCLE_RANGE_LABEL: Record<MuscleRangeKey, string> = {
+  '7d': 'Last 7 Days',
+  '30d': 'Last 30 Days',
+  '3m': 'Last 3 Months',
+  '1y': 'Last Year',
+  all: 'All Time',
+};
+/** Where nothing was found: "No sets in the last 7 days." */
+export const MUSCLE_RANGE_PHRASE: Record<MuscleRangeKey, string> = {
+  '7d': 'in the last 7 days',
+  '30d': 'in the last 30 days',
+  '3m': 'in the last 3 months',
+  '1y': 'in the last year',
+  all: 'yet',
+};
+
+export const muscleRangeOf = (key: MuscleRangeKey, today: string, firstDate: string | null): DateRange =>
+  key === '7d' ? { from: addDays(today, -6), to: today } : rangeOf(key, today, firstDate);
 
 /** The bucket a preset's series uses. */
 export const bucketOf = (key: RangeKey) =>
@@ -459,6 +530,17 @@ export function isCalendarDate(s: string): boolean {
 }
 
 /**
+ * The day a report opened on or stepped to stands on. A year stands on its
+ * last day so far, so switching it to Month shows a month that can have
+ * workouts.
+ */
+export function reportDay(period: ReportPeriod, date: string, today: string): string {
+  if (period === 'month') return date;
+  const end = `${date.slice(0, 4)}-12-31`;
+  return end > today ? today : end;
+}
+
+/**
  * The month or year before (-1) or after (+1) the one holding `date`, or
  * null past the bounds: nothing after the current one, nothing before the
  * one holding the first workout.
@@ -473,6 +555,7 @@ export function stepReport(
   const start = bucketStart(date, period, 'mon');
   const next = delta === 1 ? nextBucketStart(start, period) : bucketStart(addDays(start, -1), period, 'mon');
   if (next > bucketStart(today, period, 'mon')) return null;
+  if (delta === 1) return next;
   // The default (last month or year) is always reachable, even before the first workout.
   const first = bucketStart(firstDate ?? today, period, 'mon');
   const last = defaultReportDate(period, today);

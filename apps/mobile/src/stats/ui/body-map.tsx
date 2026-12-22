@@ -1,8 +1,9 @@
+import { colors as dataColors } from '@macrotracker/design-tokens';
+import { useAppTheme } from '@macrotracker/native-ui';
 import type { MuscleGroup } from '@macrotracker/shared';
 import { Fragment } from 'react';
 import { View } from 'react-native';
 import Svg, { Ellipse, G, Polygon, Rect } from 'react-native-svg';
-import { useTheme } from '../../theme';
 import { type Shade, enumLabel } from '../view';
 
 /*
@@ -105,13 +106,14 @@ export function BodyMap({
   shades: readonly Shade[];
   width?: number;
 }) {
-  const { colors } = useTheme();
+  const { scheme, hex } = useAppTheme();
+  const data = dataColors[scheme];
   const byMuscle = new Map(shades.map((s) => [s.muscle, s]));
   const toneColor = {
-    load: colors.kcal,
-    fatigued: colors.danger,
-    recovering: colors.fat,
-    fresh: colors.carb,
+    load: data.kcal,
+    fatigued: data.danger,
+    recovering: data.fat,
+    fresh: data.carb,
   } as const;
   const regions = side === 'front' ? FRONT : BACK;
   const shown = regions.filter((r) => byMuscle.has(r.muscle));
@@ -123,10 +125,10 @@ export function BodyMap({
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label}>
       <Svg width={width} height={(width * 380) / 200} viewBox="0 0 200 380">
-        <G fill={colors.fill}>{OUTLINE.map((s, i) => draw(s, `o${i}`))}</G>
+        <G fill={hex.fill}>{OUTLINE.map((s, i) => draw(s, `o${i}`))}</G>
         {regions.map((r) => {
           const shade = byMuscle.get(r.muscle);
-          const fill = shade ? toneColor[shade.tone] : colors.fill;
+          const fill = shade ? toneColor[shade.tone] : hex.fill;
           const opacity = shade ? 0.35 + 0.65 * Math.max(0, Math.min(1, shade.intensity)) : 1;
           return (
             <G key={r.muscle} testID={`${side}-${r.muscle}`} fill={fill} fillOpacity={opacity}>
