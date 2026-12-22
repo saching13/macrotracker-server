@@ -3,6 +3,7 @@ export * from './text.tsx';
 export * from './icon.tsx';
 export { usePageBottomInset } from './inset.tsx';
 export * from './list.tsx';
+export * from './grouped-list.tsx';
 export * from './button.tsx';
 export * from './controls.tsx';
 export * from './dialog.tsx';
