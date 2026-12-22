@@ -1,6 +1,6 @@
 # Web app: the same design as the phone app (step 2 of 3)
 
-Status: waiting for the owner's approval. Mockups: "MacroTracker web redesign" (private canvas, link in chat).
+Status: approved by the owner on 2026-12-22. Mockups: "MacroTracker web redesign" (private canvas, link in chat).
 
 ## Why
 
@@ -117,7 +117,8 @@ The web is two separate areas, like the two phone apps (the owner's choice, 2026
   They're long, and a page can be reloaded and linked to. Leaving one with unsaved changes asks first.
   - The set table has the phone's columns and plain numbers. It keeps the web's separate RPE and RIR
     columns, so a set can hold either. Tab and Enter move to the next cell; Enter never saves the page.
-- **Settings:** grouped rows, one page per area on a computer, and a page per section on a phone.
+- **Settings:** one page of grouped rows per area, at every size, as in the mockups. Units and switches change in place;
+  rows with a chevron open their own page (`/macro/settings/devices`).
   - Both have the same Account section, since it's one account: password, signed-in devices, access tokens, connected
     apps, webhooks, people on this server (for an admin) and Sign Out.
   - `/macro/settings` adds nutrition's units: weight and energy.
