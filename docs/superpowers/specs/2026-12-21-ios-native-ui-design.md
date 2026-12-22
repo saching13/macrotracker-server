@@ -96,9 +96,9 @@ Four tabs instead of five:
 
 - **Workout:** a card for today's session with Start Workout, and Move in its menu. Then Start Empty Workout, then the
   routines in their folders. While a session runs, starting another is disabled and the card shows Resume.
-  - **Folders** replace the Manage Routines screen. Each is a heading (20, semibold, with a blue arrow) outside the card, with its
-    number of routines in gray; tapping it opens or closes it in place. Its routines sit in a card below, in regular
-    weight with a small gray exercise preview, so a folder never looks like a routine. Several can be open. Routines in no folder come last, under Not in a Folder; without any
+  - **Folders** replace the Manage Routines screen. Each is a quiet line above its card, in gray 15 regular: an arrow, the name and the number of
+    routines. Tapping it opens or closes it in place. Its routines sit in the card below with semibold names and a small
+    gray exercise preview, so the routines stand out and the folders don't (the owner's choice). Several can be open. Routines in no folder come last, under Not in a Folder; without any
     folders, the routines are one plain list.
   - The phone remembers which folders are open (on the device only, not synced). The first time, only the folder with the
     routine you did last is open.
