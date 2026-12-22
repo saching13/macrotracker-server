@@ -137,8 +137,8 @@ Four tabs instead of five:
 - **Statistics:** 30 Days, 3 Months, Year or All, then sets per muscle (the top six, with Show All), each muscle's share
   of sets against the period before, and the main exercises. The body graph that's here today is only on Muscles.
 - **Measurements:** one card with the chosen measurement (from a menu), its latest value, the range and the line chart.
-  Below it, the latest value of every measurement: Body (weight, body fat, lean mass) and Tape Measurements (all 14 the
-  app stores, with left and right biceps, forearms, thighs and calves). Tapping one shows its chart and scrolls up to
+  Below it, one list with the latest value of every measurement: weight, body fat, lean mass and the 14 sizes the app
+  stores, with left and right biceps, forearms, thighs and calves. Tapping one shows its chart and scrolls up to
   it. All Entries opens the history by date, where tapping a day edits it. Body weight keeps its goal band.
   - The + button opens the form: the date, then every measurement, with only the ones you took filled in.
 - **Photos:** a grid grouped by day with the pose on each photo, filtered by All, Front, Side or Back (photos with the
