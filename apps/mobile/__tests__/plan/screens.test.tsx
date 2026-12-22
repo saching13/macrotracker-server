@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
+import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MeasureEditScreen } from '../../src/measures/ui/measure-edit';
 import { MeasuresScreen } from '../../src/measures/ui/measures-screen';
@@ -20,22 +21,28 @@ import { IDS, libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../t
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockNavigate = jest.fn();
+let mockGuard: { on: boolean; leave: (e: { repeat: () => void }) => void };
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('../../jest/expo-router-screens'),
   useRouter: () => ({ push: mockPush, back: mockBack, navigate: mockNavigate }),
   useIsFocused: () => true,
+  usePreventRemove: (on: boolean, leave: (e: { repeat: () => void }) => void) => {
+    mockGuard = { on, leave };
+  },
 }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
 }));
 
 let mockLive: LiveWorkout | null = null;
+const mockNoStore = () => () => undefined;
 jest.mock('../../src/workout/provider', () => {
   const { useSyncExternalStore } = jest.requireActual<{ useSyncExternalStore: typeof UseStore }>('react');
   return {
     useLiveWorkout: () => {
-      const live = mockLive!;
-      return { live, snap: useSyncExternalStore(live.subscribe, live.getSnapshot) };
+      const live = mockLive;
+      const snap = useSyncExternalStore(live?.subscribe ?? mockNoStore, live?.getSnapshot ?? (() => null));
+      return { live, snap };
     },
   };
 });
@@ -184,41 +191,94 @@ describe('Today on the Workout tab', () => {
 });
 
 describe('Schedule editor', () => {
+  const button = (name: string) => screen.getByRole('button', { name });
+  /** The nth open menu's item with this name (every menu on the sheet is open here). */
+  const choose = (name: string, nth: number) =>
+    fireEvent.press(screen.getAllByRole('menuitem', { name })[nth]!);
+  const settle = () => act(flush);
+  const save = async () => {
+    await fireEvent.press(button('Save'));
+    await settle();
+  };
+  const routine = (id: string, title: string, position: number): LocalWrite => ({
+    table: 'fit_routines',
+    op: 'upsert',
+    row: { id, folder_id: null, title, notes: null, position },
+  });
+  /** What another phone did, arriving while the sheet is open. */
+  const synced = (writes: LocalWrite[]) =>
+    act(async () => {
+      await p.seed(writes);
+      await p.live.load();
+    });
+  const rotationOf = (...ids: (string | null)[]): LocalWrite => ({
+    table: 'fit_schedule',
+    op: 'upsert',
+    row: {
+      id: 'sched',
+      mode: 'rotation',
+      week_start: 'mon',
+      slots: ids.map((routine_id, slot) => ({ slot, routine_id })),
+      active: true,
+    },
+  });
+
   it('plans Push A on Mondays and Thursdays and saves it', async () => {
     await show(<ScheduleScreen />);
-    await fireEvent.press(screen.getByLabelText('Mon: Rest'));
-    await fireEvent.press(screen.getByText('Push A'));
+    const write = jest.spyOn(p.live, 'save');
+    expect(screen.getByText('The same routine on the same weekday each week.')).toBeTruthy();
+    expect(screen.getByLabelText('Mon: Rest')).toBeTruthy();
+    await choose('Push A', 0);
     expect(screen.getByLabelText('Mon: Push A')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Thu: Rest'));
-    // The sheet's choice (Monday's row says Push A too).
-    await fireEvent.press(screen.getAllByText('Push A').at(-1)!);
-    await fireEvent.press(screen.getByLabelText('Week starts on: Sunday'));
-    await fireEvent.press(screen.getByText('Save schedule'));
-    await flush();
-    expect(mockBack).toHaveBeenCalled();
-    expect(snap().schedule).toMatchObject({
-      mode: 'weekly',
-      week_start: 'sun',
-      active: true,
-      slots: [
-        { slot: 1, routine_id: IDS.routine },
-        { slot: 4, routine_id: IDS.routine },
+    await choose('Push A', 3);
+    expect(screen.getByLabelText('Thu: Push A')).toBeTruthy();
+    await choose('Sunday', 0);
+    expect(screen.getByLabelText('Week Starts On: Sunday')).toBeTruthy();
+    // The week now starts with Sunday's row.
+    expect(screen.getAllByLabelText(/^(Sun|Mon): /).map((r) => r.props.accessibilityLabel)).toEqual([
+      'Sun: Rest',
+      'Mon: Push A',
+    ]);
+    await save();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(write.mock.calls).toEqual([
+      [
+        [
+          {
+            table: 'fit_schedule',
+            op: 'upsert',
+            row: {
+              id: expect.any(String),
+              mode: 'weekly',
+              week_start: 'sun',
+              active: true,
+              slots: [
+                { slot: 1, routine_id: IDS.routine },
+                { slot: 4, routine_id: IDS.routine },
+              ],
+            },
+          },
+        ],
       ],
-    });
+    ]);
+    expect(snap().schedule).toMatchObject({ mode: 'weekly', week_start: 'sun', active: true });
   });
 
   it('builds a rotation, and refuses an empty one', async () => {
     await show(<ScheduleScreen />);
-    await fireEvent.press(screen.getByLabelText('Schedule type: Rotation'));
-    await fireEvent.press(screen.getByText('Save schedule'));
-    expect(screen.getByText('Add a day with a routine.')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Add day'));
-    await fireEvent.press(screen.getByText('Push A'));
-    await fireEvent.press(screen.getByText('Add day'));
-    await fireEvent.press(screen.getByText('Rest day'));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Rotation' }));
+    expect(screen.getByText(/^Routines in order, one day each/)).toBeTruthy();
+    expect(screen.getByText('No days yet. Add the routines in the order you do them.')).toBeTruthy();
+    await save();
+    expect(screen.getByRole('alert')).toHaveTextContent('Add a day with a routine.');
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(button('Add Day')).toBeTruthy();
+    // Add Day is the last menu.
+    await choose('Push A', 0);
+    await choose('Rest', 1);
+    expect(screen.getByLabelText('Day 1: Push A')).toBeTruthy();
     expect(screen.getByLabelText('Day 2: Rest')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Save schedule'));
-    await flush();
+    await save();
     expect(snap().schedule).toMatchObject({
       mode: 'rotation',
       slots: [
@@ -226,6 +286,152 @@ describe('Schedule editor', () => {
         { slot: 1, routine_id: null },
       ],
     });
+  });
+
+  it('changes, moves and removes rotation days', async () => {
+    await synced([routine('pull', 'Pull A', 1), rotationOf(IDS.routine, 'pull', null)]);
+    await show(<ScheduleScreen />);
+    const days = () => screen.getAllByLabelText(/^Day \d+: /).map((r) => r.props.accessibilityLabel);
+    const off = (name: string) =>
+      screen.getAllByRole('menuitem', { name }).map((i) => i.props.accessibilityState.disabled);
+    expect(off('Move Up')).toEqual([true, false, false]);
+    expect(off('Move Down')).toEqual([false, false, true]);
+    await choose('Move Up', 1);
+    expect(days()).toEqual(['Day 1: Pull A', 'Day 2: Push A', 'Day 3: Rest']);
+    await choose('Move Down', 1);
+    expect(days()).toEqual(['Day 1: Pull A', 'Day 2: Rest', 'Day 3: Push A']);
+    await choose('Pull A', 2);
+    expect(days()).toEqual(['Day 1: Pull A', 'Day 2: Rest', 'Day 3: Pull A']);
+    await choose('Remove Day', 0);
+    expect(days()).toEqual(['Day 1: Rest', 'Day 2: Pull A']);
+    await save();
+    expect(snap().schedule).toMatchObject({
+      id: 'sched',
+      slots: [
+        { slot: 0, routine_id: null },
+        { slot: 1, routine_id: 'pull' },
+      ],
+    });
+  });
+
+  it('stops adding days at the most a rotation holds', async () => {
+    await synced([rotationOf(...Array.from({ length: 64 }, () => IDS.routine))]);
+    await show(<ScheduleScreen />);
+    expect(button('Add Day')).toBeDisabled();
+    // One "Rest" for each day's menu, and none to add.
+    expect(screen.getAllByRole('menuitem', { name: 'Rest' })).toHaveLength(64);
+  });
+
+  it('switches the schedule off without changing its days', async () => {
+    await synced([weeklyOnTuesday]);
+    await show(<ScheduleScreen />);
+    await fireEvent(screen.getByLabelText('Use This Schedule'), 'valueChange', false);
+    await save();
+    expect(snap().schedule).toBeNull();
+    expect(snap().schedules).toEqual([{ ...weeklyOnTuesday.row, active: false }]);
+  });
+
+  it('asks before closing only while something differs from what it opened with', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await show(<ScheduleScreen />);
+    expect(mockGuard.on).toBe(false);
+    await choose('Push A', 0);
+    expect(mockGuard.on).toBe(true);
+    await choose('Rest', 0);
+    expect(mockGuard.on).toBe(false);
+    await choose('Push A', 0);
+    await fireEvent.press(button('Cancel'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+
+    const repeat = jest.fn();
+    await act(async () => mockGuard.leave({ repeat }));
+    expect(alert.mock.calls[0]![0]).toBe('Discard Changes?');
+    const answers = alert.mock.calls[0]![2]!;
+    await act(async () => answers.find((b) => b.text === 'Cancel')!.onPress!());
+    expect(repeat).not.toHaveBeenCalled();
+    expect(mockGuard.on).toBe(true);
+    await act(async () => mockGuard.leave({ repeat }));
+    await act(async () => alert.mock.calls[1]![2]!.find((b) => b.text === 'Discard Changes')!.onPress!());
+    expect(repeat).toHaveBeenCalledTimes(1);
+    expect(snap().schedules).toEqual([]);
+    alert.mockRestore();
+  });
+
+  it('a failed save stays open with the reason and the changes', async () => {
+    await show(<ScheduleScreen />);
+    await choose('Push A', 0);
+    const write = jest.spyOn(p.live, 'save').mockRejectedValueOnce(new Error('The disk is full'));
+    await save();
+    expect(screen.getByRole('alert')).toHaveTextContent('The disk is full');
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Mon: Push A')).toBeTruthy();
+    expect(mockGuard.on).toBe(true);
+    write.mockRestore();
+    await save();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockGuard.on).toBe(false);
+  });
+
+  it('can’t save twice or cancel while saving', async () => {
+    await show(<ScheduleScreen />);
+    await choose('Push A', 0);
+    let done = () => {};
+    const write = jest
+      .spyOn(p.live, 'save')
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (done = resolve)));
+    await fireEvent.press(button('Save'));
+    expect(button('Save')).toBeDisabled();
+    expect(button('Cancel')).toBeDisabled();
+    await act(async () => done());
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('a routine renamed or deleted by sync while the sheet is open', async () => {
+    await synced([weeklyOnTuesday]);
+    await show(<ScheduleScreen />);
+    await synced([routine(IDS.routine, 'Push Day', 0)]);
+    expect(screen.getByLabelText('Tue: Push Day')).toBeTruthy();
+    await synced([{ table: 'fit_routines', op: 'delete', id: IDS.routine }]);
+    expect(screen.getByLabelText('Tue: A deleted routine')).toBeTruthy();
+    expect(mockGuard.on).toBe(false);
+    await save();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'A routine in the schedule was deleted; pick another or rest.',
+    );
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(snap().schedule).toMatchObject(weeklyOnTuesday.row);
+    // Tuesday's rest, then the schedule off: nothing is left to plan.
+    await choose('Rest', 1);
+    await fireEvent(screen.getByLabelText('Use This Schedule'), 'valueChange', false);
+    await save();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(snap().schedules).toEqual([{ ...weeklyOnTuesday.row, slots: [], active: false }]);
+  });
+
+  it('a deleted routine in a rotation can be replaced', async () => {
+    await synced([rotationOf('gone', IDS.routine)]);
+    await show(<ScheduleScreen />);
+    expect(screen.getByLabelText('Day 1: A deleted routine')).toBeTruthy();
+    await choose('Push A', 0);
+    await save();
+    expect(snap().schedule!.slots.map((s) => s.routine_id)).toEqual([IDS.routine, IDS.routine]);
+  });
+
+  it('without routines says to make one first', async () => {
+    await synced([{ table: 'fit_routines', op: 'delete', id: IDS.routine }]);
+    await show(<ScheduleScreen />);
+    expect(screen.getByText('Make a routine first: a schedule plans your routines.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Rotation' }));
+    expect(screen.getByText('Make a routine first: a schedule plans your routines.')).toBeTruthy();
+  });
+
+  it('can be closed while the phone’s data loads', async () => {
+    mockLive = null;
+    await show(<ScheduleScreen />);
+    expect(screen.getByLabelText('Loading')).toBeTruthy();
+    await fireEvent.press(button('Cancel'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });
 

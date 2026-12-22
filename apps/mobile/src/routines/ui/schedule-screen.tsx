@@ -1,21 +1,42 @@
-import { layout, space, typography } from '@macrotracker/design-tokens';
+import {
+  ErrorText,
+  HeaderActions,
+  Icon,
+  ListRow,
+  Loading,
+  Menu,
+  type MenuItem,
+  Page,
+  PickerRow,
+  RowContent,
+  Section,
+  Segmented,
+  SwitchRow,
+  rowLabel,
+  useAppTheme,
+} from '@macrotracker/native-ui';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { Loading, StackPage } from '../../stack-page';
-import { Segmented } from '../../stats/ui/charts';
-import { useTheme } from '../../theme';
-import { Body, Button, Card, SectionHeader } from '../../ui';
+import { StyleSheet, View } from 'react-native';
+import { useUnsavedChanges } from '../../navigation/unsaved';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
-import { ActionSheet, type SheetAction } from '../../workout/ui/sheet';
 import { WEEKDAY, slotTitle } from '../planned';
 import * as se from '../schedule-editor';
 
-/** Which slot the routine picker is choosing for. */
-type Picking =
-  { kind: 'weekday'; day: number } | { kind: 'rotation'; index: number } | { kind: 'add' } | null;
+const MODES = [
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'rotation', label: 'Rotation' },
+] as const;
+
+const WEEK_STARTS = [
+  { value: 'mon', label: 'Monday' },
+  { value: 'sun', label: 'Sunday' },
+] as const;
+
+/** The choice for a day without a routine (routines are chosen by id). */
+const REST = 'rest';
 
 /**
  * The schedule editor: a weekly plan (a routine or rest on each day, with a
@@ -25,221 +46,207 @@ type Picking =
  */
 export function ScheduleScreen() {
   const { live, snap } = useLiveWorkout();
-  if (!live || !snap?.loaded) return <Loading title="Schedule" />;
-  return <Editor live={live} snap={snap} />;
+  const router = useRouter();
+  if (live && snap?.loaded) return <Editor live={live} snap={snap} />;
+  return (
+    <>
+      <HeaderActions placement="left" actions={[{ label: 'Cancel', onPress: () => router.back() }]} />
+      <Loading />
+    </>
+  );
 }
 
 function Editor({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
   const router = useRouter();
-  const { colors } = useTheme();
-  const [draft, setDraft] = useState(() =>
+  // The schedule as it was when the sheet opened, to tell whether anything changed.
+  const [base] = useState(() =>
     se.draftFrom(se.scheduleToEdit(snap.schedule, snap.schedules, snap.stamps.fit_schedule), randomUUID()),
   );
-  const [picking, setPicking] = useState<Picking>(null);
-  const [dayMenu, setDayMenu] = useState<number | null>(null);
+  const [draft, setDraft] = useState(base);
   const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState(0);
   const [busy, setBusy] = useState(false);
+  const leave = useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(base));
 
-  const save = () => {
+  const save = async () => {
+    setBusy(true);
     setError(null);
-    let writes;
     try {
-      writes = se.scheduleWrites(draft, snap.schedules, snap.routines);
+      const now = live.getSnapshot();
+      await live.save(se.scheduleWrites(draft, now.schedules, now.routines));
+      leave(() => router.back());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-      return;
+      setFailures((n) => n + 1);
+      setBusy(false);
     }
-    setBusy(true);
-    live.save(writes).then(
-      () => router.back(),
-      (e: unknown) => {
-        setBusy(false);
-        setError(e instanceof Error ? e.message : String(e));
-      },
-    );
   };
 
-  const choose = (routineId: string | null) => {
-    if (!picking) return;
-    if (picking.kind === 'weekday') setDraft((d) => se.setWeekday(d, picking.day, routineId));
-    else if (picking.kind === 'rotation') setDraft((d) => se.setRotationDay(d, picking.index, routineId));
-    else setDraft((d) => se.addRotationDay(d, routineId));
-  };
-  const routineActions: SheetAction[] = picking
-    ? [
-        ...snap.routines.map((r) => ({ key: r.id, label: r.title, onPress: () => choose(r.id) })),
-        { key: 'rest', label: 'Rest day', onPress: () => choose(null) },
-      ]
-    : [];
-  const dayActions: SheetAction[] =
-    dayMenu === null
-      ? []
-      : [
-          {
-            label: 'Change routine',
-            afterClose: true,
-            onPress: () => setPicking({ kind: 'rotation', index: dayMenu }),
-          },
-          {
-            label: 'Move up',
-            disabled: dayMenu === 0,
-            onPress: () => setDraft((d) => se.moveRotationDay(d, dayMenu, -1)),
-          },
-          {
-            label: 'Move down',
-            disabled: dayMenu === draft.rotation.length - 1,
-            onPress: () => setDraft((d) => se.moveRotationDay(d, dayMenu, 1)),
-          },
-          {
-            label: 'Remove day',
-            tone: 'danger',
-            onPress: () => setDraft((d) => se.removeRotationDay(d, dayMenu)),
-          },
-        ];
-
-  const row = (key: string, label: string, value: string, onPress: () => void, i: number) => (
-    <Pressable
-      key={key}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-        { opacity: pressed ? 0.6 : 1 },
-      ]}
-    >
-      <Text style={[typography.body, { color: colors.label, width: 64 }]}>{label}</Text>
-      <Text
-        style={[typography.body, { flex: 1, color: value === 'Rest' ? colors.secondaryLabel : colors.label }]}
-        numberOfLines={1}
-      >
-        {value}
-      </Text>
-    </Pressable>
-  );
+  const { routines } = snap;
+  const choices = [...routines.map((r) => ({ value: r.id, label: r.title })), { value: REST, label: 'Rest' }];
+  const routineOf = (choice: string) => (choice === REST ? null : choice);
+  /** The routines and Rest as menu items, with the current one checked. */
+  const routineItems = (onPick: (routineId: string | null) => void, current?: string | null): MenuItem[] =>
+    choices.map((c) => ({
+      key: `to-${c.value}`,
+      title: c.label,
+      checked: current === undefined ? undefined : routineOf(c.value) === current,
+      onPress: () => onPick(routineOf(c.value)),
+    }));
+  const dayItems = (i: number, current: string | null): MenuItem[] => [
+    {
+      key: 'change',
+      title: 'Change Routine',
+      icon: 'swap',
+      submenu: routineItems((r) => setDraft((d) => se.setRotationDay(d, i, r)), current),
+    },
+    {
+      key: 'up',
+      title: 'Move Up',
+      icon: 'up',
+      disabled: i === 0,
+      onPress: () => setDraft((d) => se.moveRotationDay(d, i, -1)),
+    },
+    {
+      key: 'down',
+      title: 'Move Down',
+      icon: 'down',
+      disabled: i === draft.rotation.length - 1,
+      onPress: () => setDraft((d) => se.moveRotationDay(d, i, 1)),
+    },
+    {
+      key: 'remove',
+      title: 'Remove Day',
+      icon: 'trash',
+      destructive: true,
+      section: 1,
+      onPress: () => setDraft((d) => se.removeRotationDay(d, i)),
+    },
+  ];
+  const noRoutines =
+    routines.length === 0 ? 'Make a routine first: a schedule plans your routines.' : undefined;
 
   return (
-    <StackPage title="Schedule">
-      <Card>
-        <View style={styles.row}>
-          <Text style={[typography.body, { color: colors.label, flex: 1 }]}>Use this schedule</Text>
-          <Switch
-            accessibilityLabel="Use this schedule"
+    <>
+      <HeaderActions
+        placement="left"
+        actions={[{ label: 'Cancel', disabled: busy, onPress: () => router.back() }]}
+      />
+      <HeaderActions
+        actions={[{ label: 'Save', prominent: true, disabled: busy, onPress: () => void save() }]}
+      />
+      {/* A new page after a failed save starts at the top, where the reason is. */}
+      <Page key={failures}>
+        {error ? <ErrorText>{error}</ErrorText> : null}
+        <Section>
+          <SwitchRow
+            title="Use This Schedule"
             value={draft.active}
-            onValueChange={(v) => setDraft((d) => se.setActive(d, v))}
+            onChange={(on) => setDraft((d) => se.setActive(d, on))}
           />
-        </View>
-      </Card>
+          <PickerRow
+            title="Week Starts On"
+            value={draft.week_start}
+            choices={WEEK_STARTS}
+            onChange={(w) => setDraft((d) => se.setWeekStart(d, w))}
+          />
+        </Section>
 
-      <SectionHeader>Type</SectionHeader>
-      <Segmented
-        name="Schedule type"
-        options={['weekly', 'rotation'] as const}
-        value={draft.mode}
-        onChange={(m) => setDraft((d) => se.setMode(d, m))}
-      />
-      <Text style={[typography.footnote, styles.hint, { color: colors.secondaryLabel }]}>
-        {draft.mode === 'weekly'
-          ? 'The same routine on the same weekday each week.'
-          : 'Routines in order, one day each; the next one is due the day after the last one you did.'}
-      </Text>
-
-      <SectionHeader>Week starts on</SectionHeader>
-      <Segmented
-        name="Week starts on"
-        options={['mon', 'sun'] as const}
-        labels={{ mon: 'Monday', sun: 'Sunday' }}
-        value={draft.week_start}
-        onChange={(w) => setDraft((d) => se.setWeekStart(d, w))}
-      />
-
-      {draft.mode === 'weekly' ? (
-        <>
-          <SectionHeader>Week</SectionHeader>
-          <Card>
-            {se
-              .weekdayOrder(draft.week_start)
-              .map((day, i) =>
-                row(
-                  `d${day}`,
-                  WEEKDAY[day]!,
-                  slotTitle(draft.weekly[day] ?? null, snap.routines),
-                  () => setPicking({ kind: 'weekday', day }),
-                  i,
-                ),
-              )}
-          </Card>
-        </>
-      ) : (
-        <>
-          <SectionHeader>Rotation</SectionHeader>
-          <Card>
-            {draft.rotation.length === 0 ? (
-              <View style={{ padding: space.l }}>
-                <Body secondary>No days yet. Add the routines in the order you do them.</Body>
-              </View>
-            ) : (
-              draft.rotation.map((r, i) =>
-                row(`r${i}`, `Day ${i + 1}`, slotTitle(r, snap.routines), () => setDayMenu(i), i),
-              )
-            )}
-          </Card>
-          <View style={{ marginTop: space.m }}>
-            <Button
-              title="Add day"
-              tone="tonal"
-              disabled={draft.rotation.length >= se.MAX_ROTATION_DAYS}
-              onPress={() => setPicking({ kind: 'add' })}
+        <Section
+          title="Type"
+          footer={
+            draft.mode === 'weekly'
+              ? 'The same routine on the same weekday each week.'
+              : 'Routines in order, one day each; the next one is due the day after the last one you did.'
+          }
+        >
+          <View style={styles.type}>
+            <Segmented
+              name="Schedule type"
+              options={MODES}
+              value={draft.mode}
+              onChange={(m) => setDraft((d) => se.setMode(d, m))}
             />
           </View>
-        </>
-      )}
+        </Section>
 
-      {snap.routines.length === 0 ? (
-        <Text style={[typography.footnote, styles.hint, { color: colors.secondaryLabel }]}>
-          Make a routine first: a schedule plans your routines.
-        </Text>
-      ) : null}
-      {error ? (
-        <Text style={[typography.footnote, styles.hint, { color: colors.danger }]} accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : null}
-      <View style={{ marginTop: space.xl }}>
-        <Button title="Save schedule" disabled={busy} onPress={save} />
-      </View>
+        {draft.mode === 'weekly' ? (
+          <Section title="Week" footer={noRoutines}>
+            {se.weekdayOrder(draft.week_start).map((day) => {
+              const id = draft.weekly[day] ?? null;
+              const known = id === null || routines.some((r) => r.id === id);
+              return (
+                <PickerRow
+                  key={day}
+                  title={WEEKDAY[day]!}
+                  value={known ? (id ?? REST) : null}
+                  valueLabel={slotTitle(id, routines)}
+                  choices={choices}
+                  onChange={(c) => setDraft((d) => se.setWeekday(d, day, routineOf(c)))}
+                />
+              );
+            })}
+          </Section>
+        ) : (
+          <Section title="Rotation" footer={noRoutines}>
+            {draft.rotation.length === 0 ? (
+              <ListRow title="No days yet. Add the routines in the order you do them." />
+            ) : null}
+            {draft.rotation.map((id, i) => (
+              <MenuRow
+                key={i}
+                title={`Day ${i + 1}`}
+                value={slotTitle(id, routines)}
+                items={dayItems(i, id)}
+              />
+            ))}
+            {draft.rotation.length >= se.MAX_ROTATION_DAYS ? (
+              <ListRow title="Add Day" tone="tint" disabled onPress={() => undefined} />
+            ) : (
+              <MenuRow
+                title="Add Day"
+                tone="tint"
+                items={routineItems((r) => setDraft((d) => se.addRotationDay(d, r)))}
+              />
+            )}
+          </Section>
+        )}
+      </Page>
+    </>
+  );
+}
 
-      <ActionSheet
-        visible={picking !== null}
-        onClose={() => setPicking(null)}
-        title={
-          picking?.kind === 'weekday'
-            ? WEEKDAY[picking.day]
-            : picking?.kind === 'rotation'
-              ? `Day ${picking.index + 1}`
-              : 'Add a day'
-        }
-        actions={routineActions}
-      />
-      <ActionSheet
-        visible={dayMenu !== null}
-        onClose={() => setDayMenu(null)}
-        title={dayMenu === null ? '' : `Day ${dayMenu + 1}`}
-        actions={dayActions}
-      />
-    </StackPage>
+/** A row that opens a menu wherever it's tapped. The menu's trigger is given the row's width, to fill it. */
+function MenuRow({
+  title,
+  value,
+  tone,
+  items,
+}: {
+  title: string;
+  value?: string;
+  tone?: 'tint';
+  items: readonly MenuItem[];
+}) {
+  const { colors } = useAppTheme();
+  const [width, setWidth] = useState<number>();
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <Menu items={items} width={width} accessibilityLabel={rowLabel(title, value)}>
+        <View style={styles.fill}>
+          <RowContent
+            title={title}
+            value={value}
+            tone={tone}
+            accessory={tone ? undefined : <Icon name="more" size={18} color={colors.tertiaryLabel} />}
+          />
+        </View>
+      </Menu>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.m,
-    minHeight: layout.minTouch,
-    paddingVertical: space.m,
-    paddingHorizontal: space.l,
-  },
-  hint: { marginTop: space.s, marginHorizontal: space.l },
+  type: { padding: 12 },
+  fill: { flex: 1 },
 });
