@@ -67,7 +67,7 @@ export interface SetRowProps {
 export function SetRow(p: SetRowProps) {
   const { colors, hex } = useAppTheme();
   const { set, exerciseType: type, unit, distanceUnit: dist } = p;
-  const { width, textScale, previousBeside } = useSetColumns({
+  const { width, textScale, previousBeside, endPadding } = useSetColumns({
     type,
     check: !!p.onToggle,
     stopwatch: !!p.onStopwatch,
@@ -96,7 +96,7 @@ export function SetRow(p: SetRowProps) {
 
   const row = (
     <View
-      style={[styles.wrap, { backgroundColor: colors.secondaryGroupedBackground }]}
+      style={[styles.wrap, { paddingRight: endPadding, backgroundColor: colors.secondaryGroupedBackground }]}
       testID={`set-${set.id}`}
     >
       <View style={styles.row}>
@@ -320,7 +320,7 @@ export function SetRow(p: SetRowProps) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingLeft: 10, paddingRight: 6 },
+  wrap: { paddingLeft: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   badge: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   previous: { flex: 1 },

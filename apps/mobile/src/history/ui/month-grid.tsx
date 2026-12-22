@@ -6,7 +6,7 @@ import { type CalendarMonth, weekdayHeaders } from '../calendar';
 /** Up to half strength the day's number stays readable in the label color; only a full day needs white. */
 const SHADE = [0, 0.15, 0.3, 0.5, 1];
 /** A cell is a seventh of the screen: larger numbers wouldn't fit. */
-const MAX_TEXT_SCALE = 1.6;
+export const MAX_TEXT_SCALE = 1.6;
 
 /** The month's grid: a cell per day, shaded by its level; days with a workout can be tapped. */
 export function MonthGrid({

@@ -178,6 +178,22 @@ it('stays open and says why when Delete fails', async () => {
   expect(mockBack).not.toHaveBeenCalled();
 });
 
+it('doesn’t say the routine is missing while its own Delete closes the screen', async () => {
+  await open();
+  await fireEvent.press(item('Delete Routine'));
+  await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  expect(snap().routines).toHaveLength(0);
+  expect(screen.queryByText(/isn’t on this phone/)).toBeNull();
+});
+
+it('names an archived exercise, as the Workout tab does', async () => {
+  const bench = snap().library.get(IDS.bench)!;
+  await seed([{ table: 'fit_exercises', op: 'upsert', row: { ...bench.own!, archived: true } }]);
+  expect(snap().library.has(IDS.bench)).toBe(false);
+  await open();
+  expect(screen.getByText(bench.title)).toBeTruthy();
+});
+
 it('a routine that’s gone, or was never here, says so', async () => {
   const gone = 'This routine isn’t on this phone. It was deleted, or hasn’t synced yet.';
   await open();

@@ -1,13 +1,4 @@
-import {
-  AppText,
-  ErrorText,
-  Icon,
-  ListRow,
-  Loading,
-  Page,
-  Section,
-  useAppTheme,
-} from '@macrotracker/native-ui';
+import { AppText, Icon, ListRow, Loading, Page, Section, useAppTheme } from '@macrotracker/native-ui';
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -15,7 +6,7 @@ import { useLiveWorkout } from '../../workout/provider';
 import { calendarMonth, monthOf, shiftMonth } from '../calendar';
 import { useDeleteWorkout } from '../delete';
 import { dayLabel, monthLabel } from '../feed';
-import { MonthGrid } from './month-grid';
+import { MAX_TEXT_SCALE, MonthGrid } from './month-grid';
 import { useHistory } from './use-history';
 import { WorkoutRow } from './workout-row';
 
@@ -26,7 +17,7 @@ export function CalendarScreen() {
   const { snap } = useLiveWorkout();
   const data = useHistory(snap);
   const router = useRouter();
-  const { remove, error } = useDeleteWorkout();
+  const remove = useDeleteWorkout();
   const [month, setMonth] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const shown = month ?? (data ? monthOf(data.today) : null);
@@ -60,7 +51,12 @@ export function CalendarScreen() {
           <View style={styles.calendar}>
             <View style={styles.month}>
               <Arrow label="Previous month" back onPress={() => go(-1)} />
-              <AppText variant="headline" accessibilityRole="header" style={styles.name}>
+              <AppText
+                variant="headline"
+                accessibilityRole="header"
+                maxFontSizeMultiplier={MAX_TEXT_SCALE}
+                style={styles.name}
+              >
                 {monthLabel(shown)}
               </AppText>
               <Arrow label="Next month" onPress={() => go(1)} />
@@ -73,7 +69,6 @@ export function CalendarScreen() {
             />
           </View>
         </Section>
-        {error ? <ErrorText>{error}</ErrorText> : null}
         {selected ? (
           <Section title={dayLabel(selected, data.today)}>
             {cards.length === 0 ? <ListRow title="No workout this day." /> : null}

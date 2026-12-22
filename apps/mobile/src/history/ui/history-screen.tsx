@@ -1,4 +1,4 @@
-import { AppText, ErrorText, GroupedList, Loading, Section } from '@macrotracker/native-ui';
+import { AppText, GroupedList, Loading, Section } from '@macrotracker/native-ui';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -17,7 +17,7 @@ export function HistoryScreen() {
   const { snap } = useLiveWorkout();
   const data = useHistory(snap);
   const router = useRouter();
-  const { remove, error } = useDeleteWorkout();
+  const remove = useDeleteWorkout();
   const sections = useMemo(
     () =>
       data
@@ -34,7 +34,6 @@ export function HistoryScreen() {
     <GroupedList
       sections={sections}
       keyOf={(c) => c.id}
-      header={error ? <ErrorText>{error}</ErrorText> : null}
       empty={
         <Section>
           <View style={styles.empty}>
