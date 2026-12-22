@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Icon } from './icon.tsx';
+import { usePageBottomInset } from './navigation.tsx';
 import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
 
@@ -31,10 +32,11 @@ export function Page({
   onRefresh?: () => void;
 }) {
   const { colors } = useAppTheme();
+  const bottom = usePageBottomInset();
   return (
     <ScrollView
       style={{ backgroundColor: colors.groupedBackground }}
-      contentContainerStyle={styles.page}
+      contentContainerStyle={[styles.page, { paddingBottom: bottom + margin * 2 }]}
       contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"

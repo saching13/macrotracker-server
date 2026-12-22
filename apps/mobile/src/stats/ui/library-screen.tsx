@@ -38,6 +38,7 @@ export function LibraryScreen() {
   return (
     <StackPage title="Exercises" scroll={false}>
       <FlatList
+        contentInsetAdjustmentBehavior="automatic"
         data={list}
         keyExtractor={(e) => e.id}
         keyboardDismissMode="on-drag"

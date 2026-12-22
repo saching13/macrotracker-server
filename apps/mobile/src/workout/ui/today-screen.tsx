@@ -24,7 +24,7 @@ export function TodayScreen() {
   const today = localDateOf(useNow(true, 60_000));
   if (!live || !snap?.loaded) {
     return (
-      <Screen title="Today">
+      <Screen>
         <View style={{ alignItems: 'center', marginTop: space.xl }}>
           <Orb />
         </View>
@@ -37,7 +37,7 @@ export function TodayScreen() {
   for (const re of snap.routineExercises) counts.set(re.routine_id, (counts.get(re.routine_id) ?? 0) + 1);
 
   return (
-    <Screen title="Today">
+    <Screen>
       {s ? (
         <Card>
           <View style={{ padding: space.l, gap: space.m }}>

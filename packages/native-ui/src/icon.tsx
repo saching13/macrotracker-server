@@ -18,6 +18,7 @@ const SYMBOLS = {
   choose: { ios: 'chevron.up.chevron.down', android: 'unfold_more' },
   chevron: { ios: 'chevron.right', android: 'chevron_right' },
   check: { ios: 'checkmark', android: 'check' },
+  minimize: { ios: 'chevron.down', android: 'keyboard_arrow_down' },
   close: { ios: 'xmark', android: 'close' },
   trash: { ios: 'trash', android: 'delete' },
   trophy: { ios: 'trophy', android: 'trophy' },

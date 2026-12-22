@@ -73,7 +73,7 @@ export function ProgressScreen() {
 
   if (!data || !ov) {
     return (
-      <Screen title="Progress">
+      <Screen>
         <View style={{ alignItems: 'center', marginTop: space.xl }}>
           <Orb />
         </View>
@@ -84,7 +84,7 @@ export function ProgressScreen() {
   const lastMonth = defaultReportDate('month', today);
   const lastYear = defaultReportDate('year', today);
   return (
-    <Screen title="Progress">
+    <Screen>
       <Card>
         <View style={styles.pad}>
           <View style={styles.figures}>

@@ -1,4 +1,5 @@
 import { layout, radius, sectionHeaderLetterSpacing, space, typography } from '@macrotracker/design-tokens';
+import { usePageBottomInset } from '@macrotracker/native-ui';
 import { type ReactNode, useEffect, useRef } from 'react';
 import {
   Animated,
@@ -11,7 +12,6 @@ import {
   type TextInputProps,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion, useTheme } from './theme';
 
 /*
@@ -19,25 +19,16 @@ import { useReduceMotion, useTheme } from './theme';
  * grouped background. Glass is reserved for the tab bar and sheets.
  */
 
-/** A scrolling page with a large title, clear of the floating tab bar. */
-export function Screen({ title, children }: { title: string; children?: ReactNode }) {
+/** A scrolling page under the navigation bar, which carries the title. */
+export function Screen({ children }: { children?: ReactNode }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottom = usePageBottomInset();
   return (
     <ScrollView
       style={{ backgroundColor: colors.groupedBackground }}
-      contentContainerStyle={{
-        paddingTop: insets.top + space.l,
-        paddingHorizontal: space.l,
-        paddingBottom: insets.bottom + layout.tabHeight + space.xl * 2,
-      }}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: space.l, paddingBottom: bottom + space.xl * 2 }}
     >
-      <Text
-        accessibilityRole="header"
-        style={[typography.largeTitle, { color: colors.label, marginBottom: space.m }]}
-      >
-        {title}
-      </Text>
       {children}
     </ScrollView>
   );

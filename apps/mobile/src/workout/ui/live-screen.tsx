@@ -1,10 +1,11 @@
 import { layout, radius, space, typography } from '@macrotracker/design-tokens';
+import { usePageBottomInset } from '@macrotracker/native-ui';
 import { SET_TYPES } from '@macrotracker/shared';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCloseLive } from '../../navigation/close-live';
 import { useTheme } from '../../theme';
 import { Body, Button, Card, Orb } from '../../ui';
 import { isStale } from '../derive';
@@ -43,14 +44,14 @@ export function LiveScreen() {
 
 function Page({ children, title }: { children: ReactNode; title: string }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottom = usePageBottomInset();
   return (
     <ScrollView
       style={{ backgroundColor: colors.groupedBackground }}
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
-        paddingTop: insets.top + space.l,
         paddingHorizontal: space.l,
-        paddingBottom: insets.bottom + layout.tabHeight + space.xl * 2,
+        paddingBottom: bottom + space.xl * 2,
       }}
     >
       <Text
@@ -65,9 +66,13 @@ function Page({ children, title }: { children: ReactNode; title: string }) {
 }
 
 function NoSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
-  const router = useRouter();
   const { colors } = useTheme();
+  const close = useCloseLive();
   const f = snap.finished;
+  // Discarded, or done with the summary: there's nothing left to show.
+  useEffect(() => {
+    if (!f) close();
+  }, [f, close]);
   if (f) {
     return (
       <Page title="Workout saved">
@@ -85,17 +90,7 @@ function NoSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
       </Page>
     );
   }
-  return (
-    <Page title="Workout">
-      <Card>
-        <View style={{ padding: space.l, gap: space.m }}>
-          <Body>No workout in progress.</Body>
-          <Button title="Quick start" onPress={() => void live.quickStart()} />
-          <Button title="Start a routine" tone="tonal" onPress={() => router.navigate('/')} />
-        </View>
-      </Card>
-    </Page>
-  );
+  return null;
 }
 
 function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
@@ -172,16 +167,16 @@ function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
 
   const stale = isStale(session, now);
   const swapping = picker?.mode === 'swap' ? picker.exerciseId : null;
-  const floatBottom = insets.bottom + layout.tabHeight + space.s;
+  const floatBottom = insets.bottom + space.s;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.groupedBackground }}>
       <StayAwake />
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          paddingTop: insets.top + space.l,
           paddingHorizontal: space.l,
           paddingBottom: floatBottom + (snap.rest ? 120 : 0) + space.xl * 2,
         }}
