@@ -19,8 +19,8 @@ export const DISCARD = {
 };
 
 /** Whether the open page has changes that would be lost, for what leaves without navigating (Sign Out). */
-let unsaved = false;
-export const hasUnsaved = () => unsaved;
+let unsaved = 0;
+export const hasUnsaved = () => unsaved > 0;
 
 /** Goes back to the page this one was opened from, or to `to` when it was opened by its address; asks nothing. */
 export function useLeave(to: LinkProps['to'], params?: Record<string, string>) {
@@ -40,9 +40,10 @@ export function useUnsaved(dirty: boolean) {
   const ask = useCallback(async () => !(await confirm(DISCARD)), [confirm]);
   useBlocker({ shouldBlockFn: ask, enableBeforeUnload: true, disabled: !dirty });
   useEffect(() => {
-    unsaved = dirty;
+    if (!dirty) return;
+    unsaved++;
     return () => {
-      unsaved = false;
+      unsaved--;
     };
   }, [dirty]);
 }

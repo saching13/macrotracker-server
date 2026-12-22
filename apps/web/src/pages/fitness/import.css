@@ -1,5 +1,9 @@
 /* Import and export. */
 
+.import-form {
+  display: contents;
+}
+
 .import-actions {
   display: flex;
   flex-wrap: wrap;

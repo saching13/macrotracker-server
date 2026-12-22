@@ -30,6 +30,49 @@ test('a file that can’t be used is said, and another one can be chosen', async
   await expect(status(page)).toContainText('Ready to Review');
 });
 
+test('another app’s file isn’t kept, and leaving while it’s read stays left', async ({ page, request }) => {
+  const a = await newAccount(request);
+  await signInAs(page, a.email);
+  await page.waitForLoadState('networkidle');
+  await page.goto('/fitness/import');
+  await page.getByLabel('CSV File').setInputFiles(HEVY);
+  await expect(preview(page)).toBeEnabled();
+  await page.getByLabel('From').selectOption('strong');
+  await expect(preview(page)).toBeDisabled();
+
+  await page.getByLabel('From').selectOption('hevy-csv');
+  await page.getByLabel('CSV File').setInputFiles(HEVY);
+  let answer = () => {};
+  const held = new Promise<void>((go) => (answer = go));
+  await page.route('**/fitness/v1/import/hevy-csv', async (r) => {
+    await held;
+    await r.continue();
+  });
+  await preview(page).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'History' }).click();
+  await expect(page).toHaveURL(/\/fitness\/workouts$/);
+  const answered = page.waitForResponse('**/fitness/v1/import/hevy-csv');
+  answer();
+  await (await answered).finished();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/fitness\/workouts$/);
+});
+
+test('from the keyboard: Enter starts it, and the focus follows each step', async ({ page, request }) => {
+  const a = await newAccount(request);
+  await signInAs(page, a.email);
+  await page.waitForLoadState('networkidle');
+  await page.goto('/fitness/import');
+  const title = page.getByRole('heading', { level: 1 });
+  await page.getByLabel('CSV File').setInputFiles(HEVY);
+  await page.getByLabel('Time Zone').press('Enter');
+  await expect(status(page)).toContainText('Ready to Review');
+  await expect(title).toBeFocused();
+  await page.getByRole('button', { name: 'Import', exact: true }).press('Enter');
+  await expect(status(page)).toContainText('Imported', { timeout: 20_000 });
+  await expect(title).toBeFocused();
+});
+
 test('a reload keeps the import; Cancel asks once something was matched by hand', async ({
   page,
   request,

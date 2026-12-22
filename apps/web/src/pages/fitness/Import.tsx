@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
 import {
   AppButton,
@@ -43,10 +43,23 @@ const WEIGHT_UNITS = [
 
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
+/** Each step takes away the button that had the focus: on to the title. */
+function useRefocus(step: string | undefined) {
+  const before = useRef(step);
+  useEffect(() => {
+    if (before.current === step) return;
+    before.current = step;
+    if (!document.activeElement || document.activeElement === document.body) {
+      document.querySelector<HTMLElement>('main h1')?.focus();
+    }
+  }, [step]);
+}
+
 /** Moving in from Hevy, Strong or FitNotes: preview → check how the exercises match → import. And export. */
 export function ImportPage() {
   const { job } = useSearch({ from: '/fitness/import' });
   const navigate = useNavigate();
+  useRefocus(job);
   const show = (id?: string) =>
     void navigate({ to: '/fitness/import', search: id ? { job: id } : {}, replace: true });
   return (
@@ -79,64 +92,70 @@ function StartImport({ onStarted }: { onStarted: (id: string) => void }) {
             : api.POST('/fitness/v1/import/fitnotes', { body }),
       );
     },
-    onSuccess: (job) => {
-      setKey('');
-      onStarted(job.id);
-    },
   });
   const ready = source === 'hevy' ? key.trim().length > 0 : file !== null;
   return (
-    <>
-      <Section header="Import" footer={SOURCES.find((s) => s.value === source)!.help}>
-        <PickerRow
-          title="From"
-          value={source}
-          options={SOURCES}
-          onChange={(s) => {
-            start.reset();
-            setSource(s);
-          }}
-        />
-        {source === 'hevy' ? (
-          <FieldRow
-            label="Hevy API Key"
-            type="password"
-            autoComplete="off"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-          />
-        ) : (
-          <FieldRow
-            // A new field for another app: its file isn't this one's.
-            key={source}
-            label="CSV File"
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(e) => {
+    <form
+      className="import-form"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        // Here, so an import that's ready after they left the page doesn't pull them back.
+        if (ready && !start.isPending) start.mutate(undefined, { onSuccess: (job) => onStarted(job.id) });
+      }}
+    >
+      <fieldset className="import-form" disabled={start.isPending}>
+        <Section header="Import" footer={SOURCES.find((s) => s.value === source)!.help}>
+          <PickerRow
+            title="From"
+            value={source}
+            options={SOURCES}
+            onChange={(s) => {
               start.reset();
-              setFile(e.target.files?.[0] ?? null);
+              setFile(null);
+              setSource(s);
             }}
           />
-        )}
-        {source === 'strong' && (
-          <PickerRow
-            title="Weights in the File"
-            value={weightUnit}
-            options={WEIGHT_UNITS}
-            onChange={setWeightUnit}
-          />
-        )}
-        <FieldRow label="Time Zone" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
-      </Section>
+          {source === 'hevy' ? (
+            <FieldRow
+              label="Hevy API Key"
+              type="password"
+              autoComplete="off"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+            />
+          ) : (
+            <FieldRow
+              // A new field for another app: its file isn't this one's.
+              key={source}
+              label="CSV File"
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => {
+                start.reset();
+                setFile(e.target.files?.[0] ?? null);
+              }}
+            />
+          )}
+          {source === 'strong' && (
+            <PickerRow
+              title="Weights in the File"
+              value={weightUnit}
+              options={WEIGHT_UNITS}
+              onChange={setWeightUnit}
+            />
+          )}
+          <FieldRow label="Time Zone" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+        </Section>
+      </fieldset>
       <ErrorText error={start.error} />
-      <AppButton kind="filled" wide disabled={!ready || start.isPending} onClick={() => start.mutate()}>
+      <AppButton type="submit" kind="filled" wide disabled={!ready || start.isPending}>
         {start.isPending ? 'Reading…' : 'Preview Import'}
       </AppButton>
       <p className="note">
         Nothing is saved until you’ve seen the preview and import it. Importing the same history again updates
         it; nothing is doubled.
       </p>
-    </>
+    </form>
   );
 }
 
@@ -177,6 +196,7 @@ function JobView({ id, onDone }: { id: string; onDone: () => void }) {
     if (committed) void invalidate();
   }, [committed]);
   const reviewing = j?.status === 'ready' || j?.status === 'failed';
+  useRefocus(j?.status);
   useUnsaved(mappings.size > 0 && reviewing && !commit.isPending);
 
   if (!j) {

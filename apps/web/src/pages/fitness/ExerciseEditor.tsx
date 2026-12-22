@@ -1,7 +1,6 @@
 import { EQUIPMENT, EXERCISE_TYPES, type ExerciseType, MUSCLE_GROUPS } from '@macrotracker/shared/fitness';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useBlocker } from '@tanstack/react-router';
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { api, newId, unwrap } from '../../api/client';
 import {
   AppButton,
@@ -14,7 +13,7 @@ import {
   Sheet,
   useConfirm,
 } from '../../ui';
-import { DISCARD } from '../../ui/Editor';
+import { DISCARD, useUnsaved } from '../../ui/Editor';
 import { type FitExercise, label, readNow, useInvalidateFitness } from './common';
 import { equipmentName } from './ExercisePicker';
 import './exercises.css';
@@ -52,12 +51,8 @@ export function useExerciseSaved() {
 /** Leaving the page asks first while `dirty`; what's returned asks before closing a form in it. */
 export function useDiscard(dirty: boolean): () => Promise<boolean> {
   const confirm = useConfirm();
-  const ask = useCallback(
-    async () => !dirty || (await confirm({ ...DISCARD, message: 'What you changed hasn’t been saved.' })),
-    [confirm, dirty],
-  );
-  useBlocker({ shouldBlockFn: async () => !(await ask()), enableBeforeUnload: true, disabled: !dirty });
-  return ask;
+  useUnsaved(dirty);
+  return async () => !dirty || (await confirm(DISCARD));
 }
 
 type Fields = Pick<FitExercise, 'title' | 'type' | 'equipment' | 'primary_muscle' | 'secondary_muscles'>;

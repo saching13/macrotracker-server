@@ -527,3 +527,23 @@ test('pressing Escape again and again never drops what was typed', async ({ page
   }
   await expect(sheet.getByLabel('Name')).toHaveValue('Sled Push');
 });
+
+test('a note being typed survives a narrower window, and Sign Out asks about it', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize(WIDE);
+  await openAs(page, await newAccount(request), `/fitness/exercises/${BENCH}`);
+  await page.getByRole('button', { name: 'Add a Note' }).click();
+  const field = page.getByRole('textbox', { name: 'Pinned note' });
+  await field.fill('Seat at 4');
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(h1(page)).toHaveText(BENCH_TITLE);
+  await expect(field).toHaveValue('Seat at 4');
+
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('menuitem', { name: 'Sign Out' }).click();
+  const question = page.getByRole('alertdialog', { name: 'Discard Changes?' });
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(field).toHaveValue('Seat at 4');
+});

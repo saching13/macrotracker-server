@@ -9,7 +9,7 @@ const region = (page: Page, name: string) => page.getByRole('region', { name, ex
 async function send(
   request: APIRequestContext,
   { headers }: Account,
-  method: 'POST' | 'PATCH',
+  method: 'POST' | 'PUT' | 'PATCH',
   path: string,
   data: unknown,
 ) {
@@ -190,6 +190,30 @@ test('Muscles: the figures and the list, by volume, frequency and recovery', asy
 
   await expect(region(page, 'Sets per Muscle by Week')).toContainText(/Chest.*0\.7 sets a week/);
   await expect(region(page, 'Recovery')).toContainText(/Chest.*%.*hours ago/);
+});
+
+test('Muscles: This Week begins on the schedule’s first day', async ({ page, request }) => {
+  const account = await newAccount(request);
+  const press = await addExercise(request, account, 'Test Press', 'chest');
+  await addWorkout(request, account, press, daysAgo(0));
+  for (const [week_start, first] of [
+    ['sun', 0],
+    ['mon', 1],
+  ] as const) {
+    await send(request, account, 'PUT', '/schedule', { mode: 'weekly', week_start, slots: [] });
+    if (week_start === 'sun') await openAs(page, account, '/fitness/muscles');
+    else await page.reload();
+    const asked = page.waitForRequest((r) => {
+      const u = new URL(r.url());
+      if (!u.pathname.endsWith('/stats/muscles/distribution')) return false;
+      const from = u.searchParams.get('from')!;
+      const days = (Date.parse(daysAgo(0)) - Date.parse(from)) / 86_400_000;
+      return new Date(from).getUTCDay() === first && days < 7;
+    });
+    await page.getByLabel('Range').selectOption({ label: 'This Week' });
+    await asked;
+    await expect(page.getByRole('img', { name: /^Front: / })).toHaveAccessibleName('Front: Chest 1 set.');
+  }
 });
 
 test('Muscles and Statistics: all time, however long ago it began', async ({ page, request }) => {

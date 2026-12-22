@@ -7,7 +7,7 @@ import {
   lengthUnitToCm,
   massLabel,
 } from '@macrotracker/shared/units';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { api, ApiError, unwrap } from '../../api/client';
 import { Icon } from '../../ui/Icon';
@@ -341,9 +341,10 @@ function MeasureChart({
           points={points.map((p) => `${x(p)},${y(p.value)}`).join(' ')}
           vectorEffect="non-scaling-stroke"
         />
-        {(points.length <= 40 ? points : [last]).map((p) => (
+        {(points.length <= 40 ? points : [last]).map((p, i) => (
           <line
-            key={p.date}
+            // A day can have several weigh-ins.
+            key={i}
             className="dot"
             x1={x(p)}
             x2={x(p)}
@@ -378,13 +379,16 @@ function EntrySheet({
   onClose: () => void;
 }) {
   const confirm = useConfirm();
+  const qc = useQueryClient();
   const invalidate = useInvalidateFitness();
   // A unit changed elsewhere must not change what the typed numbers mean.
   const [units] = useState(settings);
   const now = today();
   const [date, setDate] = useState(openedDate ?? now);
-  /** Only what was typed; the other fields show the entry as it's stored now. */
-  const [texts, setTexts] = useState<Partial<Record<MeasureKey, string>>>({});
+  /** Only what was typed; the other fields show the entry as it's stored now. `on` is the entry it was typed in. */
+  const [typed, setTyped] = useState<Partial<Record<MeasureKey, { text: string; on?: string }>>>({});
+  /** The date a moved entry couldn't be deleted from. */
+  const [leftover, setLeftover] = useState<string | null>(null);
   const measurements = useQuery({ ...entriesQuery, refetchOnMount: 'always' });
   const entries = readNow(measurements)?.measurements;
   const on = (d: string) => entries?.find((e) => e.date === d);
@@ -395,10 +399,17 @@ function EntrySheet({
   const entry = taken ?? opened;
   const moving = !!entry && entry.date !== date;
 
+  // A field emptied in one entry doesn't clear another's.
+  const texts = Object.fromEntries(
+    Object.entries(typed)
+      .filter(([, t]) => t.text.trim() !== '' || t.on === entry?.date)
+      .map(([m, t]) => [m, t.text]),
+  ) as Partial<Record<MeasureKey, string>>;
   const shown = (m: MeasureKey, e = entry) =>
     e?.[m] == null ? '' : String(round(toDisplay(m, e[m], units)));
   const changed = MEASURES.filter((m) => texts[m] !== undefined && texts[m].trim() !== shown(m));
-  const dirty = moving || changed.length > 0;
+  const dirty = !leftover && (moving || changed.length > 0);
+  const replaced = taken && taken !== opened ? changed.filter((m) => taken[m] != null) : [];
   const hasValue = MEASURES.some((m) => (changed.includes(m) ? texts[m]!.trim() !== '' : entry?.[m] != null));
 
   /** What was typed, as stored; throws when it can't be. */
@@ -424,25 +435,40 @@ function EntrySheet({
 
   const save = useMutation({
     mutationFn: async () => {
-      const typed = Object.fromEntries(changed.map((m) => [m, read(m)]));
+      if (leftover) return deleteOn(leftover);
+      const values = Object.fromEntries(changed.map((m) => [m, read(m)]));
       const path = (d: string) => ({ params: { path: { date: d } } });
       if (entry && !moving) {
-        await unwrap(api.PATCH('/fitness/v1/body-measurements/{date}', { ...path(date), body: typed }));
+        await unwrap(api.PATCH('/fitness/v1/body-measurements/{date}', { ...path(date), body: values }));
         return;
+      }
+      // Setting a date clears what isn't sent: not over an entry that came from another device meanwhile.
+      const fresh = await qc.fetchQuery({ ...entriesQuery, staleTime: 0 });
+      if (fresh.measurements.some((e) => e.date === date)) {
+        throw new Error(
+          `${dayName(date, now)} has an entry since you opened this. Check it, then save again.`,
+        );
       }
       const kept = Object.fromEntries(MEASURES.map((m) => [m, entry?.[m] ?? null]));
       await unwrap(
-        api.PUT('/fitness/v1/body-measurements/{date}', { ...path(date), body: { ...kept, ...typed } }),
+        api.PUT('/fitness/v1/body-measurements/{date}', { ...path(date), body: { ...kept, ...values } }),
       );
       // The old date's goes only once the new one is safe.
-      if (entry) await deleteOn(entry.date);
+      if (!entry) return;
+      try {
+        await deleteOn(entry.date);
+      } catch (e) {
+        setLeftover(entry.date);
+        throw e;
+      }
     },
     // Also after an error: the entry may be on both dates.
     onSettled: invalidate,
   });
   const remove = useMutation({ mutationFn: deleteOn, onSettled: invalidate });
   const busy = save.isPending || remove.isPending;
-  const gone = openedDate !== null && !!entries && !opened && !busy && !save.isSuccess && !remove.isSuccess;
+  const gone =
+    !leftover && openedDate !== null && !!entries && !opened && !busy && !save.isSuccess && !remove.isSuccess;
   const future = date > now;
   const canSave = !!entries && !gone && dirty && hasValue && isStatDate(date) && !future && !busy;
 
@@ -450,13 +476,6 @@ function EntrySheet({
   const close = async () => {
     if (busy) return;
     if (!dirty || (await confirm(DISCARD))) onClose();
-  };
-  const onDate = (d: string) => {
-    setDate(d);
-    // A field emptied in one entry must not clear another's.
-    if ((on(d) ?? opened) !== entry) {
-      setTexts((t) => Object.fromEntries(Object.entries(t).filter(([, text]) => text.trim() !== '')));
-    }
   };
   const onDelete = async (d: string) => {
     if (busy) return;
@@ -473,7 +492,17 @@ function EntrySheet({
   return (
     <Sheet title={entry || openedDate ? 'Edit Entry' : 'New Entry'} onClose={() => void close()}>
       {!entries && (measurements.error ? <ErrorText error={measurements.error} /> : <Loading />)}
-      {entries && (
+      {leftover && !busy && (
+        <>
+          <ErrorText
+            error={`Saved on ${dayName(date, now)}, but the entry for ${dayName(leftover, now)} couldn’t be deleted.`}
+          />
+          <AppButton kind="filled" wide onClick={() => save.mutate(undefined, { onSuccess: onClose })}>
+            Try Again
+          </AppButton>
+        </>
+      )}
+      {entries && (!leftover || busy) && (
         <form
           className="measure-form"
           noValidate
@@ -493,7 +522,10 @@ function EntrySheet({
                 max={now}
                 value={date}
                 aria-invalid={future || undefined}
-                onChange={(e) => onDate(e.target.value)}
+                onChange={(e) => {
+                  save.reset();
+                  setDate(e.target.value);
+                }}
               />
             </Section>
             <div role="status">
@@ -501,6 +533,10 @@ function EntrySheet({
                 <p className="list-footer">
                   {dayName(date, now)} already has an entry, so you’re editing that one.
                   {opened && ` The entry for ${dayName(opened.date, now)} stays as it was.`}
+                  {replaced.length > 0 &&
+                    ` Saving replaces ${replaced
+                      .map((m) => `${LABELS[m]} ${fmtValue(m, taken[m]!, units)}`)
+                      .join(', ')}.`}
                 </p>
               )}
             </div>
@@ -525,7 +561,7 @@ function EntrySheet({
                 aria-invalid={invalid(m) || undefined}
                 onChange={(e) => {
                   save.reset();
-                  setTexts((t) => ({ ...t, [m]: e.target.value }));
+                  setTyped((t) => ({ ...t, [m]: { text: e.target.value, on: entry?.date } }));
                 }}
               />
             ))}

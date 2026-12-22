@@ -1,7 +1,7 @@
 import { addDays, CHART_METRICS, type ChartMetric, RECORD_KINDS } from '@macrotracker/shared/fitness';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
 import { Icon } from '../../ui/Icon';
 import { today } from '../../format';
@@ -33,8 +33,21 @@ type Records = Schemas['FitExerciseRecords'];
 
 const BACK = { to: '/fitness/exercises', label: 'Exercises' } as const;
 
+/** A pinned note being typed. The page keeps it, as crossing 1,200 px puts the exercise in another place. */
+export type NoteDraft = RefObject<{ id: string; base: string; text: string } | null>;
+
 /** An exercise: a page of its own, or `beside` the list, which then has the page's title. */
-export function ExerciseDetail({ id, beside, onEdit }: { id: string; beside?: boolean; onEdit: () => void }) {
+export function ExerciseDetail({
+  id,
+  beside,
+  draft,
+  onEdit,
+}: {
+  id: string;
+  beside?: boolean;
+  draft: NoteDraft;
+  onEdit: () => void;
+}) {
   const confirm = useConfirm();
   const exercise = useQuery(exerciseQuery(id));
   const records = useQuery(recordsQuery(id));
@@ -125,7 +138,7 @@ export function ExerciseDetail({ id, beside, onEdit }: { id: string; beside?: bo
       <Bests records={records.data} error={records.error} />
       {records.data && <Chart id={id} records={records.data} />}
       <StrengthLevel id={id} />
-      <PinnedNote exercise={e} />
+      <PinnedNote exercise={e} draft={draft} />
       {e.instructions.length > 0 && (
         <Section header="How To">
           <ol className="ex-steps">
@@ -341,8 +354,8 @@ function StrengthLevel({ id }: { id: string }) {
   );
 }
 
-function PinnedNote({ exercise }: { exercise: FitExercise }) {
-  const [editing, setEditing] = useState(false);
+function PinnedNote({ exercise, draft }: { exercise: FitExercise; draft: NoteDraft }) {
+  const [editing, setEditing] = useState(() => draft.current?.id === exercise.id);
   const row = useRef<HTMLButtonElement>(null);
   const edited = useRef(false);
   useEffect(() => {
@@ -352,7 +365,14 @@ function PinnedNote({ exercise }: { exercise: FitExercise }) {
   return (
     <Section header="Pinned Note" footer="Shown on this exercise every session, like “seat at 4”.">
       {editing ? (
-        <NoteEditor id={exercise.id} onClose={() => setEditing(false)} />
+        <NoteEditor
+          id={exercise.id}
+          draft={draft}
+          onClose={() => {
+            draft.current = null;
+            setEditing(false);
+          }}
+        />
       ) : (
         <button
           ref={row}
@@ -369,16 +389,26 @@ function PinnedNote({ exercise }: { exercise: FitExercise }) {
   );
 }
 
-function NoteEditor({ id, onClose }: { id: string; onClose: () => void }) {
+function NoteEditor({ id, draft, onClose }: { id: string; draft: NoteDraft; onClose: () => void }) {
   const exercise = useQuery({ ...exerciseQuery(id), refetchOnMount: 'always' });
   const now = readNow(exercise);
-  if (!now) return <Loading label="Loading the note" />;
-  return <NoteForm id={id} note={now.pinned_note ?? ''} onClose={onClose} />;
+  if (!now && !draft.current) return <Loading label="Loading the note" />;
+  return <NoteForm id={id} note={now?.pinned_note ?? ''} draft={draft} onClose={onClose} />;
 }
 
-function NoteForm({ id, note, onClose }: { id: string; note: string; onClose: () => void }) {
-  const [base] = useState(note);
-  const [text, setText] = useState(base);
+function NoteForm({
+  id,
+  note,
+  draft,
+  onClose,
+}: {
+  id: string;
+  note: string;
+  draft: NoteDraft;
+  onClose: () => void;
+}) {
+  const [base] = useState(() => draft.current?.base ?? note);
+  const [text, setText] = useState(() => draft.current?.text ?? base);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => field.current?.focus(), []);
   const discard = useDiscard(text !== base);
@@ -409,7 +439,10 @@ function NoteForm({ id, note, onClose }: { id: string; note: string; onClose: ()
         maxLength={500}
         value={text}
         readOnly={save.isPending}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          draft.current = { id, base, text: e.target.value };
+        }}
       />
       <ErrorText error={save.error} />
       <div className="ex-note-actions">

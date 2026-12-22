@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../ui/Icon';
 import { AppButton, ErrorText, ListRow, Loading, Page, Section, Segmented } from '../../ui';
 import { type FitExercise, label } from './common';
-import { ExerciseDetail } from './ExerciseDetail';
+import { ExerciseDetail, type NoteDraft } from './ExerciseDetail';
 import { ExerciseSheet } from './ExerciseEditor';
 import { ExerciseThumb } from './ExerciseMedia';
 import {
@@ -45,6 +45,8 @@ const MOST = 1000;
 function useFilters() {
   const qc = useQueryClient();
   const key = ['exercise-filters'];
+  // Nothing observes them, so they'd be dropped after five minutes.
+  qc.setQueryDefaults(key, { gcTime: Infinity });
   const [filters, setFilters] = useState(() => qc.getQueryData<Filters>(key) ?? NONE);
   const change = (patch: Partial<Filters>) => {
     const next = { ...filters, shown: PAGE, ...patch };
@@ -62,9 +64,20 @@ export function ExercisesPage() {
   // Which exercise the form is for (none: a new one), and the address it was opened at: Back closes it.
   const [form, setForm] = useState<{ edits?: string; at?: string } | null>(null);
   if (form && form.at !== id) setForm(null);
+  const draft: NoteDraft = useRef(null);
+  // Left for another exercise, which asked first: that note is dropped.
+  useEffect(() => {
+    if (draft.current?.id !== id) draft.current = null;
+  }, [id]);
 
   const detail = id && (
-    <ExerciseDetail key={id} id={id} beside={wide} onEdit={() => setForm({ edits: id, at: id })} />
+    <ExerciseDetail
+      key={id}
+      id={id}
+      beside={wide}
+      draft={draft}
+      onEdit={() => setForm({ edits: id, at: id })}
+    />
   );
   return (
     <>

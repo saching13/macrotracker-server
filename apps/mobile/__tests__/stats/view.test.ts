@@ -548,6 +548,7 @@ describe('advanced and reports', () => {
       sets,
       volume_kg: 0,
       workouts: 1,
+      days: 1,
       duration_s: 0,
       share: share(s),
     });

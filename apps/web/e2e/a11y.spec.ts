@@ -253,7 +253,7 @@ async function fits(page: Page, what: string) {
   const over = await page.evaluate(() => {
     const cut = [
       ...document.querySelectorAll<HTMLElement>(
-        '.sections a span, .app-button, h1, input.cell, .set-number, .macros .value, .week-row span:not(.visually-hidden)',
+        '.sections a span, .app-button, .list-row.field label, h1, input.cell, .set-number, .macros .value, .week-row span:not(.visually-hidden)',
       ),
     ]
       .filter(

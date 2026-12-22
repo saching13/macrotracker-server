@@ -151,6 +151,63 @@ test('a date that has an entry is edited, not replaced', async ({ page, request 
   expect(await (await read(request, account, mine)).json()).toMatchObject({ waist_cm: 90, neck_cm: 40 });
 });
 
+test('a value that would be replaced is named first', async ({ page, request }) => {
+  const account = await newAccount(request);
+  const taken = daysAgo(2);
+  await put(request, account, taken, { waist_cm: 95, neck_cm: 40 });
+  await openAs(page, account);
+  await page.getByRole('button', { name: 'Add Entry' }).click();
+  await field(page, 'Waist').fill('80');
+  await field(page, 'Date').fill(taken);
+  await expect(sheet(page).getByRole('status')).toContainText('Saving replaces Waist 95 cm.');
+
+  // Emptied here, looked at another date, and back: still emptied.
+  await field(page, 'Neck').fill('');
+  await field(page, 'Date').fill(daysAgo(3));
+  await field(page, 'Date').fill(taken);
+  await expect(field(page, 'Neck')).toHaveValue('');
+  await save(page).click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(await (await read(request, account, taken)).json()).toMatchObject({ waist_cm: 80, neck_cm: null });
+});
+
+test('a move that stops halfway can be finished', async ({ page, request }) => {
+  const account = await newAccount(request);
+  const [from, to] = [daysAgo(4), daysAgo(6)];
+  await put(request, account, from, { waist_cm: 90.2 });
+  await openAs(page, account);
+  await rows(page).first().click();
+  await field(page, 'Date').fill(to);
+  const old = `**/fitness/v1/body-measurements/${from}`;
+  await page.route(old, (r) => (r.request().method() === 'DELETE' ? r.abort() : r.continue()));
+  await save(page).click();
+  await expect(sheet(page).getByRole('alert')).toContainText(`${dayName(from)} couldn’t be deleted`);
+  await expect(sheet(page).getByRole('button', { name: 'Delete Entry' })).toHaveCount(0);
+  await page.unroute(old);
+  await sheet(page).getByRole('button', { name: 'Try Again' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(1);
+  expect((await read(request, account, from)).status()).toBe(404);
+  expect(await (await read(request, account, to)).json()).toMatchObject({ waist_cm: 90.2 });
+});
+
+test('an entry from another device meanwhile isn’t wiped', async ({ page, request }) => {
+  const account = await newAccount(request);
+  await openAs(page, account);
+  await page.getByRole('button', { name: 'Add Entry' }).click();
+  await field(page, 'Waist').fill('80');
+  await put(request, account, daysAgo(0), { neck_cm: 40 });
+  await save(page).click();
+  await expect(sheet(page).getByRole('alert')).toContainText('has an entry since you opened this');
+  await expect(field(page, 'Neck')).toHaveValue('40');
+  await save(page).click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(await (await read(request, account, daysAgo(0))).json()).toMatchObject({
+    waist_cm: 80,
+    neck_cm: 40,
+  });
+});
+
 test('what can’t be saved, and leaving with changes', async ({ page, request }) => {
   const account = await newAccount(request);
   await put(request, account, daysAgo(1), { waist_cm: 80 });
@@ -192,6 +249,7 @@ test('the chart: its measurement, ranges and goal', async ({ page, request }) =>
   });
   for (const [ago, cm] of [
     [400, 90],
+    [250, 88],
     [150, 86],
     [20, 84],
     [2, 83],
@@ -206,8 +264,8 @@ test('the chart: its measurement, ranges and goal', async ({ page, request }) =>
   const range = page.getByRole('group', { name: 'Range' });
   for (const [name, n] of [
     ['6M', 3],
-    ['1Y', 3],
-    ['All', 4],
+    ['1Y', 4],
+    ['All', 5],
   ] as const) {
     await range.getByRole('button', { name, exact: true }).click();
     await expect(chart).toHaveAccessibleName(new RegExp(`${n} measurements`));
