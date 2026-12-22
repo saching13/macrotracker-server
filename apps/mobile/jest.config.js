@@ -11,5 +11,10 @@ module.exports = {
   // packages/native-ui uses the app's copies of native packages.
   resolver: './jest.resolver.js',
   // packages/shared imports `./x.js` meaning `./x.ts` (Node ESM style).
-  moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
+  moduleNameMapper: {
+    '^(\\.{1,2}/.*)\\.js$': '$1',
+    // System menus and segmented controls: stand-ins that render their items.
+    '^@expo/ui/community/menu$': '<rootDir>/jest/expo-ui-menu.tsx',
+    '^@expo/ui/community/segmented-control$': '<rootDir>/jest/expo-ui-segmented.tsx',
+  },
 };

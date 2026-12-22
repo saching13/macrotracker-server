@@ -1,0 +1,91 @@
+import { AppButton, Menu, PickerRow, Segmented, confirm } from '@macrotracker/native-ui';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert, Text } from 'react-native';
+
+afterEach(() => jest.restoreAllMocks());
+
+// Testing Library only matches `checked` on checkboxes, radios and switches.
+const checkedItems = () =>
+  screen
+    .getAllByRole('menuitem')
+    .filter((i) => i.props.accessibilityState.checked)
+    .map((i) => i.props.accessibilityLabel);
+
+const units = [
+  { value: 'kg', label: 'kg' },
+  { value: 'lb', label: 'lb' },
+] as const;
+
+it('PickerRow checks the current choice and reports a new one', async () => {
+  const onChange = jest.fn();
+  await render(<PickerRow title="Weight" value="kg" choices={units} onChange={onChange} />);
+  expect(screen.getByLabelText('Weight: kg')).toBeTruthy();
+  expect(checkedItems()).toEqual(['kg']);
+  await fireEvent.press(screen.getByRole('menuitem', { name: 'lb' }));
+  expect(onChange).toHaveBeenCalledWith('lb');
+});
+
+it('PickerRow shows a stored value that isn’t a choice, and checks nothing', async () => {
+  await render(
+    <PickerRow title="Round" value={null} valueLabel="1.25 kg" choices={units} onChange={() => {}} />,
+  );
+  expect(screen.getByLabelText('Round: 1.25 kg')).toBeTruthy();
+  expect(checkedItems()).toEqual([]);
+  expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+});
+
+it('Menu runs only the pressed item, and not a disabled one', async () => {
+  const [up, down, remove] = [jest.fn(), jest.fn(), jest.fn()];
+  await render(
+    <Menu
+      accessibilityLabel="Bench Press options"
+      items={[
+        { key: 'up', title: 'Move Up', disabled: true, onPress: up },
+        { key: 'down', title: 'Move Down', onPress: down },
+        { key: 'remove', title: 'Remove', icon: 'trash', destructive: true, section: 1, onPress: remove },
+      ]}
+    >
+      <Text>…</Text>
+    </Menu>,
+  );
+  expect(screen.getByLabelText('Bench Press options')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('menuitem', { name: 'Move Up' }));
+  await fireEvent.press(screen.getByRole('menuitem', { name: 'Remove' }));
+  expect([up, down, remove].map((f) => f.mock.calls.length)).toEqual([0, 0, 1]);
+});
+
+it('Segmented reports the value, not the label', async () => {
+  const onChange = jest.fn();
+  await render(
+    <Segmented
+      name="Range"
+      options={[
+        { value: '30d', label: '30 Days' },
+        { value: '1y', label: 'Year' },
+      ]}
+      value="30d"
+      onChange={onChange}
+    />,
+  );
+  expect(screen.getByRole('tab', { name: '30 Days' })).toBeSelected();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Year' }));
+  expect(onChange).toHaveBeenCalledWith('1y');
+});
+
+it('a disabled button does nothing', async () => {
+  const onPress = jest.fn();
+  await render(<AppButton title="Save" onPress={onPress} disabled />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(onPress).not.toHaveBeenCalled();
+});
+
+it('confirm resolves false when dismissed or canceled, true for its action', async () => {
+  const alert = jest.spyOn(Alert, 'alert');
+  alert.mockImplementation((_t, _m, _b, o) => o?.onDismiss?.());
+  await expect(confirm({ title: 'Sign Out?', action: 'Sign Out' })).resolves.toBe(false);
+  alert.mockImplementation((_t, _m, b) => b?.find((x) => x.style === 'cancel')?.onPress?.());
+  await expect(confirm({ title: 'Sign Out?', action: 'Sign Out' })).resolves.toBe(false);
+  alert.mockImplementation((_t, _m, b) => b?.find((x) => x.text === 'Sign Out')?.onPress?.());
+  await expect(confirm({ title: 'Sign Out?', action: 'Sign Out', destructive: true })).resolves.toBe(true);
+  expect(alert.mock.calls.at(-1)![2]!.map((b) => b.style)).toEqual(['cancel', 'destructive']);
+});

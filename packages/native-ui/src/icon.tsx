@@ -15,6 +15,7 @@ const SYMBOLS = {
   calendar: { ios: 'calendar', android: 'calendar_month' },
   filter: { ios: 'line.3.horizontal.decrease', android: 'filter_list' },
   more: { ios: 'ellipsis', android: 'more_horiz' },
+  choose: { ios: 'chevron.up.chevron.down', android: 'unfold_more' },
   chevron: { ios: 'chevron.right', android: 'chevron_right' },
   check: { ios: 'checkmark', android: 'check' },
   close: { ios: 'xmark', android: 'close' },
