@@ -3,16 +3,16 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  Link,
   Outlet,
+  type ParsedLocation,
+  redirect,
   RouterProvider,
-  useRouterState,
 } from '@tanstack/react-router';
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ApiError } from './api/client';
-import { AuthProvider, useAuth } from './auth';
-import { Icon, OrbLoader } from './components/ui';
+import { AuthProvider } from './auth';
+import { OrbLoader } from './components/ui';
 import { DashboardPage } from './pages/Dashboard';
 import { DiaryPage } from './pages/Diary';
 import { useFitnessEnabled } from './pages/fitness/common';
@@ -27,11 +27,14 @@ import { EditRoutinePage, NewRoutinePage } from './pages/fitness/RoutineEditor';
 import { RoutinesPage } from './pages/fitness/Routines';
 import { EditWorkoutPage, NewWorkoutPage } from './pages/fitness/WorkoutEditor';
 import { WorkoutDetailPage, WorkoutsPage } from './pages/fitness/Workouts';
-import { LoginPage } from './pages/Login';
 import { RecipesPage } from './pages/Recipes';
 import { SettingsPage } from './pages/Settings';
+import { SettingsSectionPage } from './pages/settings/SectionPage';
 import { WeightPage } from './pages/Weight';
+import { Shell } from './shell';
 import './styles.css';
+import { ListRow, Page, Section } from './ui';
+import './ui/ui.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,83 +46,50 @@ const queryClient = new QueryClient({
   },
 });
 
-const TABS = [
-  { to: '/', label: 'Dashboard', icon: 'dashboard' },
-  { to: '/diary', label: 'Diary', icon: 'diary' },
-  { to: '/recipes', label: 'Recipes', icon: 'recipes' },
-  { to: '/weight', label: 'Weight', icon: 'weight' },
-  { to: '/fitness', label: 'Fitness', icon: 'fitness' },
-  { to: '/settings', label: 'Settings', icon: 'settings' },
-] as const;
-
-const isCurrent = (to: string, path: string) =>
-  to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`);
-
-function Shell() {
-  const { session } = useAuth();
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  const scrolled = useScrolled(48);
-  if (session === undefined) return <OrbLoader message="Connecting…" />;
-  if (session === null) return <LoginPage />;
-  return <SignedIn path={path} scrolled={scrolled} />;
-}
-
-function SignedIn({ path, scrolled }: { path: string; scrolled: boolean }) {
-  // The Fitness tab shows once the server says it has fitness (a 404 means FITNESS_ENABLED=false).
-  const fitness = useFitnessEnabled();
-  const tabs = TABS.filter((t) => t.to !== '/fitness' || fitness === true);
-  const title = TABS.find((t) => isCurrent(t.to, path))?.label ?? 'MacroTracker';
-  return (
-    <>
-      <header className={`nav-bar glass${scrolled ? ' scrolled' : ''}`}>
-        <span className="title">{title}</span>
-      </header>
-      <main>
-        <Outlet />
-      </main>
-      <nav className="tab-bar glass" aria-label="Sections">
-        {tabs.map((t) => (
-          <Link key={t.to} to={t.to} aria-current={isCurrent(t.to, path) ? 'page' : undefined}>
-            <Icon name={t.icon} />
-            {t.label}
-          </Link>
-        ))}
-      </nav>
-    </>
-  );
-}
-
-function useScrolled(past: number): boolean {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > past);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
-  }, [past]);
-  return scrolled;
-}
-
 const root = createRootRoute({ component: Shell });
-const routes = [
-  createRoute({ getParentRoute: () => root, path: '/', component: DashboardPage }),
+const macro = createRoute({ getParentRoute: () => root, path: '/macro' });
+const macroRoutes = [
+  createRoute({ getParentRoute: () => macro, path: '/', component: DashboardPage }),
   createRoute({
-    getParentRoute: () => root,
+    getParentRoute: () => macro,
     path: '/diary',
     component: DiaryPage,
     validateSearch: (s: Record<string, unknown>): { date?: string } =>
       typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? { date: s.date } : {},
   }),
-  createRoute({ getParentRoute: () => root, path: '/recipes', component: RecipesPage }),
-  createRoute({ getParentRoute: () => root, path: '/weight', component: WeightPage }),
-  createRoute({ getParentRoute: () => root, path: '/settings', component: SettingsPage }),
+  createRoute({ getParentRoute: () => macro, path: '/recipes', component: RecipesPage }),
+  createRoute({ getParentRoute: () => macro, path: '/weight', component: WeightPage }),
+  createRoute({ getParentRoute: () => macro, path: '/settings', component: SettingsPage }),
+  createRoute({ getParentRoute: () => macro, path: '/settings/$section', component: SettingsSectionPage }),
+];
+
+/** Nutrition's addresses from before it moved to /macro, with their query and # part kept. */
+const movedTo =
+  (to: string) =>
+  ({ location }: { location: ParsedLocation }) => {
+    throw redirect({ to, search: location.search, hash: location.hash, replace: true });
+  };
+const moved = [
+  createRoute({ getParentRoute: () => root, path: '/', beforeLoad: movedTo('/macro') }),
+  createRoute({ getParentRoute: () => root, path: '/diary', beforeLoad: movedTo('/macro/diary') }),
+  createRoute({ getParentRoute: () => root, path: '/recipes', beforeLoad: movedTo('/macro/recipes') }),
+  createRoute({ getParentRoute: () => root, path: '/weight', beforeLoad: movedTo('/macro/weight') }),
+  createRoute({ getParentRoute: () => root, path: '/settings', beforeLoad: movedTo('/macro/settings') }),
 ];
 
 /** Fitness pages, behind the server's FITNESS_ENABLED. */
 function FitnessGate() {
   const enabled = useFitnessEnabled();
   if (enabled === undefined) return <OrbLoader message="Loading…" />;
-  if (!enabled) return <p className="secondary">Fitness is switched off on this server.</p>;
+  if (!enabled) {
+    return (
+      <Page title="Fitness">
+        <Section footer="Fitness is switched off on this server.">
+          <ListRow title="Open MacroTracker" to="/macro" />
+        </Section>
+      </Page>
+    );
+  }
   return <Outlet />;
 }
 const fitness = createRoute({ getParentRoute: () => root, path: '/fitness', component: FitnessGate });
@@ -154,11 +124,12 @@ const fitnessRoutes = [
   createRoute({ getParentRoute: () => fitness, path: '/measures', component: MeasuresPage }),
   createRoute({ getParentRoute: () => fitness, path: '/import', component: ImportPage }),
   createRoute({ getParentRoute: () => fitness, path: '/settings', component: FitnessSettingsPage }),
+  createRoute({ getParentRoute: () => fitness, path: '/settings/$section', component: SettingsSectionPage }),
   createRoute({ getParentRoute: () => fitness, path: '/gyms', component: GymsPage }),
   createRoute({ getParentRoute: () => fitness, path: '/gyms/$id', component: GymEditPage }),
 ];
 const router = createRouter({
-  routeTree: root.addChildren([...routes, fitness.addChildren(fitnessRoutes)]),
+  routeTree: root.addChildren([...moved, macro.addChildren(macroRoutes), fitness.addChildren(fitnessRoutes)]),
 });
 
 declare module '@tanstack/react-router' {

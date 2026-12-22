@@ -1,0 +1,444 @@
+/* The shared parts (src/ui): the phone's look in plain CSS. Sizes in rem follow the browser's text size. */
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin: 12px 0 18px;
+}
+
+.page-head h1 {
+  flex: 1 1 60%;
+  margin: 0;
+  font-size: 2.125rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.back-link {
+  flex: 0 0 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  color: var(--tint-text);
+  text-decoration: none;
+}
+
+.back-link svg {
+  width: 20px;
+  height: 20px;
+  margin-left: -6px;
+}
+
+.page-body,
+.columns {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ── Lists ── */
+
+.list-section {
+  min-width: 0;
+}
+
+.list-header {
+  margin: 0 16px 7px;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--secondary-label);
+}
+
+.list {
+  border-radius: var(--radius-card);
+  background: var(--secondary-grouped-background);
+  overflow: hidden;
+}
+
+/* A hairline above every row but the first, inset to the text. */
+.list > * + * {
+  position: relative;
+}
+
+.list > * + *::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: var(--separator);
+  pointer-events: none;
+}
+
+.list-footer {
+  margin: 7px 16px 0;
+  font-size: 0.8125rem;
+  color: var(--secondary-label);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 0;
+  background-color: transparent;
+  color: var(--label);
+  text-align: left;
+  text-decoration: none;
+}
+
+a.list-row,
+button.list-row,
+label.list-row {
+  cursor: pointer;
+}
+
+a.list-row:hover,
+button.list-row:hover {
+  background-color: var(--tertiary-fill);
+}
+
+/* The hover gray is close to a button's. */
+.list-row.action:hover {
+  color: var(--tint-on-fill);
+}
+
+.list-row.destructive:hover {
+  color: var(--red-on-fill);
+}
+
+.list-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.list-row.action {
+  color: var(--tint-text);
+}
+
+.list-row.destructive {
+  color: var(--red);
+}
+
+.row-text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.row-detail {
+  font-size: 0.875rem;
+  color: var(--secondary-label);
+}
+
+.row-value {
+  color: var(--secondary-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  display: inline-flex;
+  color: var(--secondary-label);
+}
+
+.chevron svg {
+  width: 14px;
+  height: 14px;
+}
+
+.picker {
+  max-width: 60%;
+  min-height: 44px;
+  margin: -8px -8px -8px 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--secondary-grouped-background);
+  color: var(--secondary-label);
+  text-align: right;
+  text-align-last: right;
+  cursor: pointer;
+}
+
+.toggle {
+  appearance: none;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+  border-radius: 16px;
+  /* 3:1 against the card, so an off switch is visible. */
+  background: #8a8a8e;
+  cursor: pointer;
+  transition: background 200ms ease-out;
+}
+
+.toggle::before {
+  content: '';
+  display: block;
+  width: 27px;
+  height: 27px;
+  margin: 2px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 200ms ease-out;
+}
+
+.toggle:checked {
+  background: var(--switch-on);
+}
+
+.toggle:checked::before {
+  transform: translateX(20px);
+}
+
+.list-row.field label {
+  flex: 0 0 38%;
+  min-width: 0;
+}
+
+.list-row.field input {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  margin: -8px 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--label);
+}
+
+.list-row.field.short label {
+  flex: 1 1 0;
+}
+
+.list-row.field.short input {
+  flex: 0 0 5.5em;
+  text-align: right;
+}
+
+.list-row.field input::placeholder {
+  color: var(--secondary-label);
+}
+
+/* ── Buttons ── */
+
+.app-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--tint-on-fill);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-button.filled {
+  background: var(--tint-fill);
+  color: var(--on-tint);
+}
+
+.app-button.plain {
+  background: none;
+  padding: 0 8px;
+}
+
+.app-button.destructive {
+  color: var(--red-on-fill);
+}
+
+.app-button.wide {
+  width: 100%;
+  min-height: 50px;
+}
+
+.app-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.list-row .app-button {
+  flex: none;
+}
+
+/* ── Dialogs and status ── */
+
+dialog.alert {
+  width: min(320px, calc(100vw - 32px));
+  max-height: 88dvh;
+  padding: 20px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--secondary-grouped-background);
+  color: var(--label);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+dialog.alert::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+dialog.alert h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+dialog.alert p {
+  margin: 6px 0 0;
+  font-size: 0.9375rem;
+  color: var(--secondary-label);
+}
+
+.alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.alert-actions .app-button {
+  flex: 1 1 auto;
+}
+
+.error-text,
+.reveal {
+  /* Clear of the bars when scrolled to. */
+  scroll-margin: calc(var(--bar-height) + 8px) 0 calc(var(--tab-height) + 32px);
+}
+
+.error-text {
+  margin: 0 16px;
+  color: var(--red);
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  margin: 24px auto;
+  border: 3px solid var(--fill);
+  border-top-color: var(--secondary-label);
+  border-radius: 50%;
+  animation: orb-spin 0.9s linear infinite;
+}
+
+.copy-text {
+  display: block;
+  margin-top: 4px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.sign-in {
+  max-width: 420px;
+  margin: 8dvh auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sign-in h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 2.125rem;
+  line-height: 1.2;
+}
+
+.sign-in p {
+  margin: 0;
+}
+
+.sign-in form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Pages that are one form or list: a comfortable line length on a computer. */
+.page-body.narrow {
+  max-width: 640px;
+}
+
+@media (min-width: 900px) {
+  .page-head h1 {
+    font-size: 1.75rem;
+  }
+
+  .list-row {
+    min-height: 44px;
+  }
+
+  .row-detail {
+    font-size: 0.8125rem;
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .columns > div {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* Rebuilt pages: the title sits beside the profile button, and content may be wider. */
+  main:has(> .page-head) {
+    max-width: 1064px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  main > .page-head {
+    margin-top: 0;
+  }
+}
+
+.columns > div {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* Contrast themes drop our colors, so the switch goes back to the browser's own. */
+@media (forced-colors: active) {
+  .toggle {
+    appearance: auto;
+    width: 22px;
+    height: 22px;
+  }
+
+  .toggle::before {
+    content: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle,
+  .toggle::before {
+    transition: none;
+  }
+
+  .spinner {
+    animation-duration: 3s;
+  }
+}

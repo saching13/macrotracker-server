@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
+import { openSettings } from './helpers';
 
 /**
  * F6: the fitness pages. Log a workout after the fact and see its records in
@@ -56,9 +57,8 @@ async function open(path: string) {
 const fitnessTab = (name: string) =>
   page.getByRole('navigation', { name: 'Fitness' }).getByRole('link', { name, exact: true }).click();
 
-test('the Fitness tab opens the fitness home', async () => {
-  await open('/');
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Fitness' }).click();
+test('/fitness opens the fitness home', async () => {
+  await open('/fitness');
   await expect(page.getByRole('heading', { name: 'Fitness', exact: true })).toBeVisible();
   await expect(page.getByTestId('profile-header')).toContainText('Workouts');
 });
@@ -188,21 +188,19 @@ test('imports a Hevy CSV through preview and commit', async () => {
 
 test('switching to pounds shows lb everywhere', async () => {
   await open('/fitness/settings');
-  await page.getByRole('group', { name: 'Weight unit' }).getByRole('button', { name: 'lb' }).click();
-  await expect(
-    page.getByRole('group', { name: 'Weight unit' }).getByRole('button', { name: 'lb' }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('Weight rounding step')).toHaveValue('5');
-  await fitnessTab('Workouts');
+  await page.getByLabel('Weight', { exact: true }).selectOption('lb');
+  await expect(page.getByLabel('Weight', { exact: true })).toHaveValue('lb');
+  await expect(page.getByLabel('Weight Rounding Step')).toHaveValue('5');
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'History' }).click();
   await expect(page.getByTestId('workout-card').first()).toContainText(' lb');
   await page.getByTestId('workout-card').first().click();
   await expect(page.getByTestId('set-row').first()).toContainText('lb');
 
   // Back to kilograms for the other tests.
   await page.getByRole('link', { name: '‹ Workouts' }).click();
-  await fitnessTab('Settings');
-  await page.getByRole('group', { name: 'Weight unit' }).getByRole('button', { name: 'kg' }).click();
-  await expect(page.getByLabel('Weight rounding step')).toHaveValue('2.5');
+  await openSettings(page);
+  await page.getByLabel('Weight', { exact: true }).selectOption('kg');
+  await expect(page.getByLabel('Weight Rounding Step')).toHaveValue('2.5');
 });
 
 test('adds a body measurement', async () => {

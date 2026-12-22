@@ -16,7 +16,7 @@ test('create an account from the web page', async ({ page }) => {
   await page.getByLabel('Confirm password').fill('a-long-password-1');
   await page.getByRole('button', { name: 'Create account' }).click();
   // Signed in: the app's navigation shows up.
-  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible();
 
   // The same email can't sign up twice.
   await page.context().clearCookies();

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext, type Page, test } from '@playwright/test';
+import { openSettings } from './helpers';
 
 /**
  * plan-11 S5 exit: sign in → log food → the dashboard updates → edit and
@@ -149,8 +150,8 @@ test('a session survives a reload, and signing out ends it', async ({ page }) =>
   await signIn(page);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  await tab(page, 'Settings');
-  await page.getByRole('button', { name: 'Sign out' }).last().click();
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Sign Out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
@@ -165,45 +166,63 @@ test('logs a weigh-in and makes an access token', async ({ page }) => {
   await page.getByRole('button', { name: /Delete the weigh-in on Today/ }).click();
   await expect(page.getByText('70.5 kg')).toHaveCount(0);
 
-  await tab(page, 'Settings');
+  await openSettings(page);
+  await page.getByRole('link', { name: /Access Tokens/ }).click();
   await page.getByLabel('Token name').fill(`e2e ${test.info().project.name}`);
-  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('button', { name: 'Create Token' }).click();
   await expect(page.getByTestId('new-token')).toContainText('mt_pat_');
+});
+
+test('the two weight units are separate', async ({ page }) => {
+  await signIn(page);
+  await openSettings(page);
+  const nutrition = page.getByLabel('Weight and Height');
+  await nutrition.selectOption('lb');
+  await page.waitForLoadState('networkidle');
+  await page.goto('/fitness/settings');
+  await expect(page.getByLabel('Weight', { exact: true })).toHaveValue('kg');
+  await page.goto('/macro/settings');
+  await expect(nutrition).toHaveValue('lb');
+  await nutrition.selectOption('kg');
+  await page.waitForLoadState('networkidle');
+  await page.reload();
+  await expect(nutrition).toHaveValue('kg');
 });
 
 test('webhooks: secrets stay shown per hook; delete and a new secret ask first', async ({ page }) => {
   await signIn(page);
-  await tab(page, 'Settings');
-  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Webhooks' }) });
+  await openSettings(page);
+  await page.getByRole('link', { name: /Webhooks/ }).click();
   const run = randomUUID().slice(0, 8);
   // Private addresses on the stack's network: allowed by default.
   const urls = [`http://auth:9999/hook-${run}-a`, `http://auth:9999/hook-${run}-b`];
   for (const url of urls) {
-    await section.getByLabel('Webhook URL').fill(url);
-    await section.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByLabel('Webhook address').fill(url);
+    await page.getByRole('button', { name: 'Add Webhook' }).click();
     await expect(page.getByTestId('webhook').filter({ hasText: url })).toBeVisible();
   }
+  const hook = (url: string) => page.getByRole('group', { name: `Webhook to ${url}` });
   // Both secrets still shown: adding the second didn't hide the first.
   const secrets = page.getByTestId('webhook-secret');
   await expect(secrets).toHaveCount(2);
   const first = await secrets.first().textContent();
 
   // A new secret asks first; cancelling changes nothing.
-  await page.getByRole('button', { name: `New secret for ${urls[0]}` }).click();
-  const confirm = page.getByTestId('webhook-confirm');
-  await expect(confirm).toContainText('Replace the signing secret?');
+  await hook(urls[0]!).getByRole('button', { name: 'New Secret' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText('Replace the Signing Secret?');
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirm).toHaveCount(0);
   await expect(secrets.first()).toHaveText(first!);
-  await page.getByRole('button', { name: `New secret for ${urls[0]}` }).click();
-  await confirm.getByRole('button', { name: 'Replace secret' }).click();
+  await hook(urls[0]!).getByRole('button', { name: 'New Secret' }).click();
+  await confirm.getByRole('button', { name: 'Replace' }).click();
   await expect(secrets.first()).not.toHaveText(first!);
   await expect(secrets).toHaveCount(2);
 
   // Delete asks first too.
   for (const url of urls) {
-    await page.getByRole('button', { name: `Delete the webhook to ${url}` }).click();
-    await expect(confirm).toContainText('Delete this webhook?');
+    await hook(url).getByRole('button', { name: 'Delete Webhook' }).click();
+    await expect(confirm).toContainText('Delete This Webhook?');
     await expect(page.getByTestId('webhook').filter({ hasText: url })).toBeVisible();
     await confirm.getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByTestId('webhook').filter({ hasText: url })).toHaveCount(0);

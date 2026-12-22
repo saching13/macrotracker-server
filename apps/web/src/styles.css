@@ -1,37 +1,11 @@
 /*
- * The app's design system on the web (MacroTracker docs/design/DESIGN.md):
- * iOS semantic colors for light and dark, solid grouped surfaces for content,
- * glass only on the navigation bar and tab bar, and opaque surfaces when the
- * reader asks for less transparency or more contrast.
+ * The web app's look: Apple's Human Interface Guidelines, like the phone app
+ * (docs/superpowers/specs/2026-12-22-web-design.md). This file has the shell
+ * and the pages not rebuilt yet; the shared parts' styles are in ui/ui.css.
  */
 
 /* Colors, radii and spacing: generated from packages/design-tokens. */
 @import './tokens.css';
-
-@font-face {
-  font-family: Figtree;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/fonts/Figtree-400.ttf') format('truetype');
-}
-@font-face {
-  font-family: Figtree;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/fonts/Figtree-500.ttf') format('truetype');
-}
-@font-face {
-  font-family: Figtree;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/fonts/Figtree-600.ttf') format('truetype');
-}
-@font-face {
-  font-family: Figtree;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/fonts/Figtree-700.ttf') format('truetype');
-}
 
 * {
   box-sizing: border-box;
@@ -42,15 +16,27 @@ body {
   margin: 0;
   background: var(--grouped-background);
   color: var(--label);
-  font-family:
-    Figtree,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
-  font-size: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-size: 1.0625rem;
+}
+
+:root {
+  --radius-card: 26px;
+}
+
+@media (min-width: 900px) {
+  body {
+    font-size: 0.9375rem;
+  }
+
+  :root {
+    --radius-card: 16px;
+  }
 }
 
 #root {
@@ -122,6 +108,14 @@ h2 {
   transition: opacity 200ms ease-out;
 }
 
+/* Clear until something scrolls under it. */
+.nav-bar:not(.scrolled) {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
 /* The large title scrolled away: show the small one (iOS navigation bars). */
 .nav-bar.scrolled .title {
   opacity: 1;
@@ -133,43 +127,180 @@ h2 {
   }
 }
 
-.tab-bar {
+.nav-bar .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An area's places: a floating tab bar, or a sidebar from 900 px. */
+
+.sections {
   position: fixed;
   left: 50%;
-  bottom: var(--space-m);
+  bottom: calc(var(--space-m) + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 10;
   display: flex;
-  gap: var(--space-xs);
+  width: min(26rem, 100vw - 1.5rem);
   padding: var(--space-xs);
-  border-radius: 999px;
+  border-radius: 2rem;
   box-shadow:
-    0 8px 30px var(--glass-shadow),
+    0 2px 16px var(--glass-shadow),
     0 0 0 0.5px var(--separator);
 }
 
-.tab-bar a {
+.sections .area-name {
+  display: none;
+}
+
+.sections a {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 50px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 60px;
-  min-height: 48px;
   justify-content: center;
-  padding: var(--space-xs) var(--space-s);
-  border-radius: 999px;
-  text-decoration: none;
-  font-size: 12px;
+  gap: 2px;
+  border-radius: 1.75rem;
   color: var(--label);
+  /* Grows with the text size only as far as four labels fit side by side. */
+  font-size: min(0.6875rem, 4vw);
+  font-weight: 500;
+  text-decoration: none;
 }
 
-.tab-bar a[aria-current='page'] {
+.sections a[aria-current='page'] {
   background: var(--fill);
-  font-weight: 700;
+  color: var(--tint-on-fill);
 }
 
-.tab-bar svg {
+.sections svg {
   width: 22px;
   height: 22px;
+}
+
+@media (min-width: 900px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .sections {
+    position: sticky;
+    top: 0;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    width: auto;
+    height: 100dvh;
+    overflow-y: auto;
+    flex-direction: column;
+    gap: 2px;
+    padding: 24px 12px;
+    border-radius: 0;
+    background: var(--sidebar);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .sections .area-name {
+    display: block;
+    padding: 0 10px 16px;
+    font-size: 1.0625rem;
+    font-weight: 700;
+  }
+
+  .sections a {
+    flex: none;
+    min-height: 44px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 0 10px;
+    border-radius: 10px;
+    font-size: 0.9375rem;
+    font-weight: 400;
+  }
+
+  .sections a[aria-current='page'] {
+    font-weight: 600;
+  }
+
+  .sections svg {
+    color: var(--tint-text);
+  }
+}
+
+/* ── Menus and the profile button ── */
+
+.menu-box {
+  position: relative;
+}
+
+.profile-button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--tint-on-fill);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  min-width: 240px;
+  max-width: calc(100vw - 32px);
+  border-radius: 16px;
+  background: var(--secondary-grouped-background);
+  box-shadow:
+    0 8px 32px var(--glass-shadow),
+    0 0 0 0.5px var(--separator);
+  overflow: hidden;
+}
+
+.menu-header {
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+
+.menu-name {
+  font-weight: 600;
+}
+
+.menu [role='menuitem'] {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--label);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-header + [role='menu'],
+.menu [role='menuitem'] + [role='menuitem'] {
+  border-top: 0.5px solid var(--separator);
+}
+
+.menu [role='menuitem']:hover,
+.menu [role='menuitem']:focus-visible {
+  background: var(--tertiary-fill);
+  outline-offset: -3px;
+}
+
+.menu .destructive {
+  color: var(--red);
 }
 
 /* ── Content layer: solid grouped surfaces ── */
@@ -181,9 +312,8 @@ main {
 }
 
 .section-header {
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  font-size: 13px;
+  font-size: inherit;
+  font-weight: 600;
   color: var(--secondary-label);
   margin: var(--space-xl) var(--space-l) var(--space-s);
 }
@@ -263,8 +393,8 @@ select {
   padding: 0 var(--space-xl);
   border-radius: 999px;
   border: 0;
-  background: var(--label);
-  color: var(--secondary-grouped-background);
+  background: var(--tint-fill);
+  color: var(--on-tint);
   font-weight: 600;
   cursor: pointer;
 }
@@ -277,12 +407,12 @@ select {
 
 .button.tonal {
   background: var(--fill);
-  color: var(--label);
+  color: var(--tint-on-fill);
 }
 
 .button.plain {
   background: none;
-  color: var(--label);
+  color: var(--tint-text);
   padding: 0 var(--space-m);
 }
 
@@ -348,7 +478,7 @@ label.field > span {
 }
 
 :focus-visible {
-  outline: 3px solid var(--kcal);
+  outline: 3px solid var(--tint);
   outline-offset: 2px;
 }
 
@@ -383,8 +513,9 @@ label.field > span {
 /* ── Sheets (functional layer) ── */
 
 dialog.sheet {
-  /* Thicker than the bars: text-heavy, and what's under it shouldn't show through. */
-  background: var(--sheet-tint);
+  background: var(--grouped-background);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 0;
   padding: 0;
   width: min(560px, 100vw);
@@ -535,12 +666,6 @@ dialog.sheet .sheet-head h2 {
   font-size: 20px;
 }
 
-.center {
-  max-width: 420px;
-  margin: 10dvh auto 0;
-  padding: 0 var(--space-l);
-}
-
 .token {
   font-family: ui-monospace, Menlo, monospace;
   word-break: break-all;
@@ -582,8 +707,8 @@ dialog.sheet .sheet-head h2 {
 }
 
 .subnav a[aria-current='page'] {
-  background: var(--label);
-  color: var(--secondary-grouped-background);
+  background: var(--tint-fill);
+  color: var(--on-tint);
   font-weight: 600;
 }
 

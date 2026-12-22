@@ -9,6 +9,13 @@ export const webDir = new URL('../../web/', import.meta.url);
 
 /** The web app's pages; each serves the same document and the app routes itself. */
 export const WEB_PAGES = [
+  '/macro',
+  '/macro/diary',
+  '/macro/recipes',
+  '/macro/weight',
+  '/macro/settings',
+  '/macro/settings/:section',
+  // From before nutrition moved to /macro: the app redirects them.
   '/',
   '/diary',
   '/recipes',
@@ -30,6 +37,7 @@ export const WEB_PAGES = [
   '/fitness/measures',
   '/fitness/import',
   '/fitness/settings',
+  '/fitness/settings/:section',
   '/fitness/gyms',
   '/fitness/gyms/:id',
 ];

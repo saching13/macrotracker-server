@@ -3,7 +3,8 @@
  * design: system color fallbacks, blue shades with enough contrast for text
  * and buttons, the iOS text styles and list metrics. On iOS the apps use the
  * system's own colors where they can (packages/native-ui); these hex values
- * are for Android, charts and SVG. The web app doesn't use them yet.
+ * are for Android, charts and SVG. The web app gets
+ * them as CSS variables (css.ts).
  */
 import { type ColorScheme, type Colors, type Weight, colors } from './tokens.ts';
 

@@ -1,6 +1,6 @@
 /**
  * The app's design system tokens (MacroTracker docs/design/DESIGN.md), for the
- * web app (generated into apps/web/src/tokens.css, see `toCss`) and the
+ * web app (generated into apps/web/src/tokens.css, see css.ts) and the
  * mobile app (React Native style values). One source, two platforms.
  *
  * - iOS semantic colors for light and dark.
@@ -157,61 +157,4 @@ export const glass = {
 export function orbStops(scheme: ColorScheme): string[] {
   const c = colors[scheme];
   return [c.kcal, c.protein, c.carb, c.fat, c.kcal];
-}
-
-const cssNames: Record<keyof Colors, string> = {
-  label: 'label',
-  secondaryLabel: 'secondary-label',
-  tertiaryLabel: 'tertiary-label',
-  fill: 'fill',
-  secondaryFill: 'secondary-fill',
-  tertiaryFill: 'tertiary-fill',
-  separator: 'separator',
-  groupedBackground: 'grouped-background',
-  secondaryGroupedBackground: 'secondary-grouped-background',
-  glassTint: 'glass-tint',
-  glassShadow: 'glass-shadow',
-  sheetTint: 'sheet-tint',
-  danger: 'danger',
-  kcal: 'kcal',
-  protein: 'protein',
-  carb: 'carb',
-  fat: 'fat',
-  weight: 'weight',
-};
-
-function colorVars(scheme: ColorScheme, indent: string): string[] {
-  return (Object.keys(cssNames) as (keyof Colors)[]).map(
-    (k) => `${indent}--${cssNames[k]}: ${colors[scheme][k]};`,
-  );
-}
-
-/**
- * The CSS custom properties the web app's styles.css uses, light by default
- * and dark under `prefers-color-scheme: dark`. Written to
- * apps/web/src/tokens.css by `pnpm --filter @macrotracker/design-tokens gen:css`.
- */
-export function toCss(): string {
-  return [
-    '/* Generated from packages/design-tokens (pnpm --filter @macrotracker/design-tokens gen:css). Do not edit. */',
-    '',
-    ':root {',
-    '  color-scheme: light dark;',
-    ...colorVars('light', '  '),
-    '',
-    `  --radius-card: ${radius.card}px;`,
-    `  --radius-control: ${radius.control}px;`,
-    `  --radius-sheet: ${radius.sheet}px;`,
-    ...Object.entries(space).map(([k, v]) => `  --space-${k}: ${v}px;`),
-    `  --bar-height: ${layout.barHeight}px;`,
-    `  --tab-height: ${layout.tabHeight}px;`,
-    '}',
-    '',
-    '@media (prefers-color-scheme: dark) {',
-    '  :root {',
-    ...colorVars('dark', '    '),
-    '  }',
-    '}',
-    '',
-  ].join('\n');
 }

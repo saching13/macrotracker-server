@@ -2,11 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { api, ApiError, unwrap } from '../api/client';
 import { useAuth } from '../auth';
+import { AppButton, ErrorText, FieldRow, Section } from '../ui';
 
 type Mode = 'signIn' | 'signUp';
 
 /** Sign in, or (when the server allows it) create an account. */
-export function LoginPage() {
+export function LoginPage({ areaName }: { areaName: string }) {
   const { signIn, signUp } = useAuth();
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => unwrap(api.GET('/v1/meta')) });
   const open = meta.data?.signup === 'open';
@@ -46,45 +47,39 @@ export function LoginPage() {
   }
 
   return (
-    <main className="center">
-      <h1>MacroTracker</h1>
+    <main className="sign-in">
+      <h1>{areaName}</h1>
       <p className="secondary">
         {creating
-          ? 'Create an account to sync your diary, weight and targets across your phone and the web.'
+          ? 'Create an account to sync your phone and the web.'
           : open
-            ? 'Sign in to see your diary, weight and targets.'
-            : 'Sign in to see your diary, weight and targets. Accounts are by invite: ask the person who runs ' +
+            ? 'Sign in with the account you use in the app.'
+            : 'Sign in with the account you use in the app. Accounts are by invite: ask the person who runs ' +
               'this server.'}
       </p>
       <form onSubmit={submit}>
-        {creating && (
-          <label className="field">
-            <span>Name (optional)</span>
-            <input
-              className="input"
-              type="text"
+        <Section footer={creating ? 'The password needs at least 10 characters.' : undefined}>
+          {creating && (
+            <FieldRow
+              label="Name"
+              aria-label="Name (optional)"
+              placeholder="Optional"
               autoComplete="name"
               maxLength={80}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-          </label>
-        )}
-        <label className="field">
-          <span>Email</span>
-          <input
-            className="input"
+          )}
+          <FieldRow
+            label="Email"
             type="email"
             autoComplete="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-        </label>
-        <label className="field">
-          <span>Password</span>
-          <input
-            className="input"
+          <FieldRow
+            label="Password"
             type="password"
             autoComplete={creating ? 'new-password' : 'current-password'}
             required
@@ -92,12 +87,10 @@ export function LoginPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-        </label>
-        {creating && (
-          <label className="field">
-            <span>Confirm password</span>
-            <input
-              className="input"
+          {creating && (
+            <FieldRow
+              label="Confirm"
+              aria-label="Confirm password"
               type="password"
               autoComplete="new-password"
               required
@@ -105,31 +98,17 @@ export function LoginPage() {
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
             />
-          </label>
-        )}
-        {creating && <p className="secondary">At least 10 characters.</p>}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <p>
-          <button className="button wide" type="submit" disabled={busy}>
-            {creating ? (busy ? 'Creating account…' : 'Create account') : busy ? 'Signing in…' : 'Sign in'}
-          </button>
-        </p>
+          )}
+        </Section>
+        <ErrorText error={error} />
+        <AppButton kind="filled" type="submit" wide disabled={busy}>
+          {creating ? (busy ? 'Creating Account…' : 'Create Account') : busy ? 'Signing In…' : 'Sign In'}
+        </AppButton>
       </form>
       {open && (
-        <p className="secondary">
-          {creating ? 'Already have an account? ' : 'New here? '}
-          <button
-            className="button plain"
-            type="button"
-            onClick={() => switchTo(creating ? 'signIn' : 'signUp')}
-          >
-            {creating ? 'Sign in' : 'Create an account'}
-          </button>
-        </p>
+        <AppButton kind="plain" onClick={() => switchTo(creating ? 'signIn' : 'signUp')}>
+          {creating ? 'I Have an Account' : 'Create an Account'}
+        </AppButton>
       )}
     </main>
   );

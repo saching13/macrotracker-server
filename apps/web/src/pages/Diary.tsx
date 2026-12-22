@@ -33,7 +33,7 @@ function useInvalidate() {
 }
 
 export function DiaryPage() {
-  const { date: param } = useSearch({ from: '/diary' });
+  const { date: param } = useSearch({ from: '/macro/diary' });
   const date = param ?? today();
   const navigate = useNavigate();
   const energy = useEnergyUnit();
@@ -43,7 +43,8 @@ export function DiaryPage() {
   });
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Entry | null>(null);
-  const go = (d: string) => void navigate({ to: '/diary', search: { date: d === today() ? undefined : d } });
+  const go = (d: string) =>
+    void navigate({ to: '/macro/diary', search: { date: d === today() ? undefined : d } });
 
   return (
     <>
