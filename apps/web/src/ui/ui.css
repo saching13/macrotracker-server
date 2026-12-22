@@ -4,12 +4,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 12px;
+  gap: 8px 12px;
   margin: 12px 0 18px;
 }
 
 .page-head h1 {
-  flex: 1 1 60%;
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   font-size: 2.125rem;
   line-height: 1.2;
@@ -55,7 +56,17 @@
 .list {
   border-radius: var(--radius-card);
   background: var(--secondary-grouped-background);
-  overflow: hidden;
+}
+
+/* Not clipped, so a row's menu can reach outside; the end rows round themselves. */
+.list > :first-child {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+.list > :last-child {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
 }
 
 /* A hairline above every row but the first, inset to the text. */
@@ -217,6 +228,11 @@ button.list-row:hover {
   color: var(--label);
 }
 
+.list-row.field input:is([type='date'], [type='time']) {
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+
 .list-row.field.short label {
   flex: 1 1 0;
 }
@@ -261,6 +277,17 @@ button.list-row:hover {
   color: var(--red-on-fill);
 }
 
+.app-button.delete {
+  background: none;
+  padding: 0 8px;
+  color: var(--red);
+}
+
+.app-button svg {
+  width: 20px;
+  height: 20px;
+}
+
 .app-button.wide {
   width: 100%;
   min-height: 50px;
@@ -273,6 +300,215 @@ button.list-row:hover {
 
 .list-row .app-button {
   flex: none;
+}
+
+/* ── Controls ── */
+
+.segments {
+  display: flex;
+  padding: 2px;
+  border-radius: 20px;
+  background: var(--fill);
+}
+
+.segments button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--label);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.segments button[aria-pressed='true'] {
+  background: var(--segment-on);
+  font-weight: 600;
+}
+
+.search-field {
+  position: relative;
+}
+
+.search-field svg {
+  position: absolute;
+  left: 12px;
+  top: calc(50% - 10px);
+  width: 20px;
+  height: 20px;
+  color: var(--secondary-label);
+  pointer-events: none;
+}
+
+.search-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px 0 40px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--fill);
+  color: var(--label);
+}
+
+.search-field input::placeholder {
+  color: var(--label);
+  opacity: 0.7;
+}
+
+.date-field {
+  min-width: 0;
+  max-width: 100%;
+  /* The whole date still fits a narrow screen with large text. */
+  font-size: min(1em, 7vw);
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--fill);
+  color: var(--label);
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-actions .icon-button {
+  width: 44px;
+  height: 44px;
+  background: var(--fill);
+}
+
+/* ── Numbers and charts ── */
+
+.macros {
+  display: grid;
+  /* Two by two, one column when text is very large. */
+  grid-template-columns: repeat(auto-fit, minmax(max(7rem, 40%), 1fr));
+  gap: 16px;
+  padding: 16px;
+}
+
+.macros > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.macros .value {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.macros .caption {
+  font-size: 0.8125rem;
+  color: var(--secondary-label);
+}
+
+.trend-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 12px 16px;
+}
+
+.trend-chart polyline {
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trend-chart circle {
+  fill: var(--tint);
+  opacity: 0.4;
+}
+
+.week-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  padding: 14px 8px;
+  text-align: center;
+  font-size: min(0.875rem, 3.4vw);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-row .today {
+  font-weight: 700;
+}
+
+.week-row span {
+  display: block;
+}
+
+/* ── Sheets ── */
+
+dialog.app-sheet {
+  width: 100%;
+  max-width: 100%;
+  max-height: calc(100dvh - 24px);
+  margin: auto 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 26px 26px 0 0;
+  background: var(--grouped-background);
+  color: var(--label);
+  overflow: auto;
+}
+
+dialog.app-sheet::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.app-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  background: var(--grouped-background);
+}
+
+.app-sheet-head h2 {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.app-sheet-head .icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.app-sheet-head span.icon-button {
+  visibility: hidden;
+}
+
+.app-sheet-body {
+  padding: 8px 16px calc(24px + env(safe-area-inset-bottom));
+}
+
+.note {
+  margin: 0 16px;
+  color: var(--secondary-label);
 }
 
 /* ── Dialogs and status ── */
@@ -375,7 +611,21 @@ dialog.alert p {
   max-width: 640px;
 }
 
+@media (min-width: 700px) {
+  dialog.app-sheet {
+    width: 520px;
+    max-height: 88dvh;
+    margin: auto;
+    border-radius: 26px;
+  }
+}
+
 @media (min-width: 900px) {
+  /* Read first, shown on the right. */
+  .columns.aside-first > :first-child {
+    order: 2;
+  }
+
   .page-head h1 {
     font-size: 1.75rem;
   }

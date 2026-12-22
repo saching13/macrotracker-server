@@ -9,6 +9,10 @@ const email = process.env.E2E_EMAIL ?? 'e2e@example.test';
 const password = process.env.E2E_PASSWORD ?? 'e2e-password-1234';
 
 const PAGES = [
+  '/macro',
+  '/macro/diary',
+  '/macro/recipes',
+  '/macro/weight',
   '/macro/settings',
   '/fitness/settings',
   ...['password', 'devices', 'tokens', 'connections', 'webhooks', 'people'].map(
@@ -62,6 +66,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     await page.getByRole('button', { name: 'Account', exact: true }).click();
     await check(page, 'profile menu');
+    await open(page, '/macro/diary');
+    await page.getByRole('button', { name: 'Log Food' }).click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByPlaceholder('Search foods').fill('banana raw');
+    await expect(sheet.getByTestId('food-result').first()).toBeVisible();
+    await check(page, 'log food');
+    await sheet.getByTestId('food-result').first().click();
+    await expect(sheet.getByLabel('Amount')).toBeVisible();
+    await check(page, 'amount');
+    await page.keyboard.press('Escape');
     await open(page, '/macro/settings/devices');
     await page
       .getByRole('button', { name: /^Sign Out / })
@@ -89,7 +103,12 @@ test('200% text on a small screen', async ({ page }) => {
       const outside = [...document.querySelectorAll<HTMLElement>('.sections a span')]
         .filter((e) => e.offsetParent && e.getBoundingClientRect().width > e.parentElement!.clientWidth)
         .map((e) => e.textContent);
-      return { sideways: document.documentElement.scrollWidth - window.innerWidth, cut, outside };
+      const sheet = document.querySelector('dialog[open]');
+      const sideways = Math.max(
+        document.documentElement.scrollWidth - window.innerWidth,
+        sheet ? sheet.scrollWidth - sheet.clientWidth : 0,
+      );
+      return { sideways, cut, outside };
     });
     expect(over, what).toEqual({ sideways: 0, cut: [], outside: [] });
   };
@@ -101,4 +120,13 @@ test('200% text on a small screen', async ({ page }) => {
     await open(page, path);
     await fits(path);
   }
+  await open(page, '/macro/diary');
+  await page.getByRole('button', { name: 'Log Food' }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByPlaceholder('Search foods').fill('banana raw');
+  await expect(sheet.getByTestId('food-result').first()).toBeVisible();
+  await fits('log food');
+  await sheet.getByTestId('food-result').first().click();
+  await expect(sheet.getByLabel('Amount')).toBeVisible();
+  await fits('amount');
 });

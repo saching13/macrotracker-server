@@ -27,6 +27,7 @@
   --green: #34c759;
   --red: #d70015;
   --yellow: #ffcc00;
+  --segment-on: #ffffff;
   --sidebar: #ececf0;
   --switch-on: #248a3d;
   --tint-on-fill: #0058b0;
@@ -71,6 +72,7 @@
     --green: #30d158;
     --red: #ff6961;
     --yellow: #ffd60a;
+    --segment-on: #636366;
     --sidebar: #161618;
     --switch-on: #248a3d;
     --tint-on-fill: #5cb8ff;

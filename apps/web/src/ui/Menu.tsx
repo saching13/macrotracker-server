@@ -35,7 +35,9 @@ export function Menu({
 
   useEffect(() => {
     if (!open) return;
-    options()[0]?.focus();
+    // Focus alone could leave the end of the menu under the tab bar.
+    list.current?.scrollIntoView({ block: 'nearest' });
+    options()[0]?.focus({ preventScroll: true });
     const outside = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };

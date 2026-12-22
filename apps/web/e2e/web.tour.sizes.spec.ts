@@ -29,9 +29,34 @@ for (const [name, options] of [
     await page.goto('/macro/settings/tokens');
     await expect(page.getByLabel('Token name')).toBeVisible();
     await shots('tokens');
+    for (const [path, what] of [
+      ['/macro', 'dashboard'],
+      ['/macro/diary', 'diary'],
+      ['/macro/recipes', 'recipes'],
+      ['/macro/weight', 'weight'],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.locator('main .list').first()).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      await shots(what);
+    }
+    await page.goto('/macro/diary');
+    await page.getByRole('button', { name: 'Log Food' }).click();
+    await page.getByRole('dialog').getByPlaceholder('Search foods').fill('banana raw');
+    await expect(page.getByTestId('food-result').first()).toBeVisible();
+    await shots('log-food');
+    await page.getByTestId('food-result').first().click();
+    await shots('amount');
     await page.goto('/macro');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.waitForLoadState('networkidle');
+    const checkIn = page.getByRole('button', { name: 'Check In' });
+    if (await checkIn.isVisible()) {
+      await checkIn.click();
+      await expect(page.getByText('Days Logged')).toBeVisible();
+      await shots('check-in');
+      await page.keyboard.press('Escape');
+    }
     await page.getByRole('button', { name: 'Account', exact: true }).click();
     await shots('profile-menu');
   });

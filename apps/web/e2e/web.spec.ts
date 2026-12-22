@@ -54,6 +54,46 @@ async function seed(request: APIRequestContext) {
       },
     },
   ];
+  rows.push({
+    table: 'programs',
+    row: {
+      id: randomUUID(),
+      goal_type: 'lose',
+      rate_value: 0.5,
+      rate_unit: 'mass_per_week',
+      diet_style: 'custom',
+      protein_policy: 'g_per_kg_bodyweight',
+      custom_protein_pct: 30,
+      custom_carb_pct: 40,
+      custom_fat_pct: 30,
+      program_style: 'coached',
+      macro_style: 'custom',
+      protein_level: 'moderate',
+      day_plan: null,
+      calorie_floor: 'standard',
+      training: 'none',
+      goal_id: goalId,
+      started_at: `${daysAgo(14)}T08:00:00.000Z`,
+      active: 1,
+    },
+  });
+  for (let weekday = 1; weekday <= 7; weekday++) {
+    rows.push({
+      table: 'targets',
+      row: {
+        id: randomUUID(),
+        effective_date: daysAgo(14),
+        kcal: 1655,
+        protein_g: 124,
+        carb_g: 165,
+        fat_g: 55,
+        expenditure_estimate: 2200,
+        generated_at: `${daysAgo(14)}T08:00:00.000Z`,
+        reason: 'initial',
+        weekday,
+      },
+    });
+  }
   for (let i = 14; i >= 1; i--) {
     rows.push({
       table: 'weight_entries',
@@ -95,7 +135,7 @@ test.beforeAll(async ({ request }) => {
 test('sign in, log a food, see the dashboard follow, edit and delete it', async ({ page }) => {
   await signIn(page);
   await expect(page.getByText('Trend weight').first()).toBeVisible();
-  await expect(kcalToday(page)).toHaveText('0');
+  await expect(kcalToday(page)).toHaveText(/^0\b/);
 
   // Log 120 g of a USDA food.
   await tab(page, 'Diary');
@@ -116,7 +156,7 @@ test('sign in, log a food, see the dashboard follow, edit and delete it', async 
 
   // The dashboard shows it.
   await tab(page, 'Dashboard');
-  await expect(kcalToday(page)).toHaveText('107');
+  await expect(kcalToday(page)).toHaveText(/^107\b/);
 
   // Double it in the diary.
   await tab(page, 'Diary');
@@ -137,13 +177,67 @@ test('sign in, log a food, see the dashboard follow, edit and delete it', async 
   await expect(page.getByTestId('entry').filter({ hasText: 'Bananas, raw' })).toHaveCount(0);
 
   await tab(page, 'Dashboard');
-  await expect(kcalToday(page)).toHaveText('300');
+  await expect(kcalToday(page)).toHaveText(/^300\b/);
 
   // Clean up for the next project's run.
   await tab(page, 'Diary');
   await page.getByTestId('entry').filter({ hasText: 'Quick Add' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByTestId('entry')).toHaveCount(0);
+});
+
+test('logs from the Dashboard; Back keeps the search; an empty amount can’t be saved', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Log Food' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByPlaceholder('Search foods')).toBeFocused();
+  await sheet.getByPlaceholder('Search foods').fill('banana raw');
+  const result = sheet.getByTestId('food-result').filter({ hasText: 'Bananas, raw' }).first();
+  await result.click();
+  await sheet.getByRole('button', { name: 'Back' }).click();
+  await expect(sheet.getByPlaceholder('Search foods')).toHaveValue('banana raw');
+  await result.click();
+  await sheet.getByLabel('Amount').fill('50,5');
+  await sheet.getByRole('button', { name: 'Log', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(kcalToday(page)).toHaveText(/^45\b/);
+
+  await tab(page, 'Diary');
+  const entry = page.getByTestId('entry').filter({ hasText: 'Bananas, raw' });
+  await expect(entry).toContainText('50.5 g');
+  await entry.click();
+  await sheet.getByLabel('Amount').fill('');
+  await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await sheet.getByRole('button', { name: 'Delete' }).click();
+  await expect(entry).toHaveCount(0);
+});
+
+test('the diary goes to a day by its date, and back to today', async ({ page }) => {
+  await signIn(page);
+  await tab(page, 'Diary');
+  await expect(page.getByRole('button', { name: 'Today' })).toHaveCount(0);
+  await page.getByLabel('Go to date').fill(daysAgo(10));
+  await expect(page).toHaveURL(new RegExp(`/macro/diary\\?date=${daysAgo(10)}$`));
+  await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(page.getByLabel('Go to date')).toHaveValue(daysAgo(9));
+  await page.getByRole('button', { name: 'Today' }).click();
+  await expect(page).toHaveURL(/\/macro\/diary$/);
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+});
+
+test('shows the week’s targets, and a check-in replaces them', async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByTestId('macro-protein').getByRole('meter')).toHaveAttribute(
+    'aria-valuetext',
+    /g of 124 g$/,
+  );
+  await expect(page.getByText('1,655', { exact: true })).toHaveCount(7);
+  await page.getByRole('button', { name: 'Check In' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('Days Logged')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Use These Targets' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText(/^Next check-in (tomorrow|in \d days)$/)).toBeVisible();
 });
 
 test('a session survives a reload, and signing out ends it', async ({ page }) => {
@@ -160,7 +254,7 @@ test('a session survives a reload, and signing out ends it', async ({ page }) =>
 test('logs a weigh-in and makes an access token', async ({ page }) => {
   await signIn(page);
   await tab(page, 'Weight');
-  await page.getByLabel('Weight (kg)').fill('70.5');
+  await page.getByLabel('Weight (kg)').fill('70,5');
   await page.getByRole('button', { name: 'Add' }).click();
   await expect(page.getByText('70.5 kg')).toBeVisible();
   await page.getByRole('button', { name: /Delete the weigh-in on Today/ }).click();
