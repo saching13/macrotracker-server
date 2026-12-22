@@ -1,16 +1,15 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { CIRCUMFERENCES } from '@macrotracker/shared';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
-import { StyleSheet } from 'react-native';
+import { Alert, Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { MeasuresScreen } from '../../src/measures/ui/measures-screen';
-import { photoDays } from '../../src/photos/photos';
 import { PhotosProvider } from '../../src/photos/provider';
 import { UPLOADS_KEY } from '../../src/photos/uploads';
 import { CompareScreen } from '../../src/photos/ui/compare-screen';
 import { CompareSlider } from '../../src/photos/ui/compare-slider';
 import { PhotoEditScreen } from '../../src/photos/ui/photo-edit';
-import { PhotoGrid } from '../../src/photos/ui/photo-grid';
 import { PhotoViewScreen } from '../../src/photos/ui/photo-view';
+import { PhotosScreen } from '../../src/photos/ui/photos-screen';
 import type { LocalWrite } from '../../src/sync/types';
 import type { LiveWorkout } from '../../src/workout/live';
 import type { ProgressPhotoRow } from '../../src/workout/types';
@@ -26,7 +25,7 @@ import { type WorkoutPhone, workoutPhone } from '../../test/workout';
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
-  Stack: { Screen: () => null },
+  ...jest.requireActual<object>('../../jest/expo-router-screens'),
   useRouter: () => ({ push: mockPush, back: mockBack }),
   useIsFocused: () => true,
 }));
@@ -71,6 +70,7 @@ const metrics = {
 const TUE = '2026-12-01';
 
 let p: WorkoutPhone;
+let clock: ManualClock;
 let files: MemoryFiles;
 const encoded = jpeg({ exif: true, width: 1536, height: 2048 });
 const clean = jpeg({ width: 1536, height: 2048 });
@@ -106,16 +106,63 @@ const photoRow = (
 });
 const seedPhotos = (rows: ProgressPhotoRow[]) =>
   p.seed(rows.map((row): LocalWrite => ({ table: 'fit_progress_photos', op: 'upsert', row: { ...row } })));
+/** An image on this phone; its hash. */
+const image = async (seed: number) => {
+  const img = jpeg({ seed });
+  await files.write(sha256Sync(img), img);
+  return sha256Sync(img);
+};
+const button = (name: string) => screen.getByRole('button', { name });
+const thumbs = () =>
+  screen
+    .getAllByRole('button')
+    .map((b) => b.props.accessibilityLabel as string)
+    .filter((l) => /\bphoto.*, /i.test(l) && !/^(Before|After):/.test(l));
+/** Photos deleted on another phone, as a sync brings it. */
+const deletedElsewhere = async (...ids: string[]) => {
+  await p.seed(ids.map((id): LocalWrite => ({ table: 'fit_progress_photos', op: 'delete', id })));
+  await act(async () => {
+    await p.live.load();
+  });
+  await flush();
+};
+const settings = (modules: Record<string, boolean>): LocalWrite => ({
+  table: 'fit_settings',
+  op: 'upsert',
+  row: {
+    id: 'me',
+    modules,
+    unit_weight: 'kg',
+    unit_distance: 'km',
+    unit_length: 'cm',
+    weight_step: 2.5,
+    weight_step_unit: 'kg',
+    warmup_scheme: null,
+    goal_weight_min_kg: null,
+    goal_weight_max_kg: null,
+    default_rest_seconds: null,
+  },
+});
 
 beforeAll(() => {
   jest.spyOn(Date, 'now').mockReturnValue(Date.parse(`${TUE}T12:00:00`));
 });
 afterAll(() => jest.restoreAllMocks());
+let alert: jest.SpyInstance;
+let answer: 'cancel' | 'action';
 beforeEach(async () => {
+  answer = 'action';
+  alert = jest
+    .spyOn(Alert, 'alert')
+    .mockClear()
+    .mockImplementation((_t, _m, b) =>
+      b?.find((x) => (x.style === 'cancel') === (answer === 'cancel'))?.onPress?.(),
+    );
   mockPush.mockClear();
   mockBack.mockClear();
   resize.mockClear();
-  p = await workoutPhone(new ManualClock(), { localDate: TUE });
+  clock = new ManualClock();
+  p = await workoutPhone(clock, { localDate: TUE });
   mockLive = p.live;
   mockDb = p.db;
   mockStore = p.store;
@@ -132,20 +179,119 @@ const flush = async () => {
   });
 };
 
-describe('PhotoGrid', () => {
-  it('shows the photos by date, newest first, and opens one', async () => {
-    const rows = [
-      photoRow('f1', '2026-11-01', 'front', H('1')),
-      photoRow('s1', '2026-11-01', 'side', H('2')),
+describe('Photos', () => {
+  const library = (uri: string) => async () =>
+    ({ kind: 'picked', photo: { uri, width: 3024, height: 4032 } }) as const;
+
+  it('shows the photos by day, newest first, and opens one', async () => {
+    await seedPhotos([
+      photoRow('f1', '2025-11-01', 'front', H('1')),
+      photoRow('s1', '2025-11-01', 'side', H('2')),
       photoRow('f2', TUE, 'front', H('3')),
-    ];
-    const onOpen = jest.fn();
-    await show(<PhotoGrid days={photoDays(rows)} today={TUE} onOpen={onOpen} />);
-    expect(screen.getByText('Today')).toBeTruthy();
-    const thumbs = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
-    expect(thumbs).toEqual(['Front photo, 2026-12-01', 'Front photo, 2026-11-01', 'Side photo, 2026-11-01']);
-    await fireEvent.press(screen.getByLabelText('Side photo, 2026-11-01'));
-    expect(onOpen).toHaveBeenCalledWith('s1');
+    ]);
+    await p.live.load();
+    await show(<PhotosScreen />);
+    await flush();
+    expect(screen.getAllByRole('header').map((h) => h.children[0])).toEqual(['Today', 'Sat, Nov 1, 2025']);
+    expect(thumbs()).toEqual([
+      'Front photo, Dec 1, not uploaded yet',
+      'Front photo, Nov 1, 2025, not uploaded yet',
+      'Side photo, Nov 1, 2025, not uploaded yet',
+    ]);
+    await fireEvent.press(screen.getByLabelText(/Side photo/));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/photos/[id]', params: { id: 's1' } });
+  });
+
+  it('filters by pose; Other shows under All', async () => {
+    await seedPhotos([
+      photoRow('f', TUE, 'front', H('1')),
+      photoRow('s', TUE, 'side', H('2')),
+      photoRow('o', TUE, 'other', H('3')),
+    ]);
+    await p.live.load();
+    await show(<PhotosScreen />);
+    await flush();
+    expect(screen.getAllByRole('tab').map((t) => t.props.accessibilityState.selected)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+    expect(thumbs()).toHaveLength(3);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Side' }));
+    expect(thumbs()).toEqual(['Side photo, Dec 1, not uploaded yet']);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Back' }));
+    expect(screen.getByText('No photos of that pose yet.')).toBeTruthy();
+  });
+
+  it('tells apart two photos of one pose on one day', async () => {
+    await seedPhotos([
+      photoRow('a', TUE, 'front', await image(1)),
+      photoRow('b', TUE, 'front', await image(2)),
+    ]);
+    await p.live.load();
+    await show(<PhotosScreen />);
+    await flush();
+    expect(thumbs()).toEqual(['Front photo 1 of 2, Dec 1', 'Front photo 2 of 2, Dec 1']);
+  });
+
+  it('chooses a photo and opens the form with it', async () => {
+    const pick = jest.fn(library('file:///1.jpg'));
+    await show(<PhotosScreen pick={pick} />);
+    await flush();
+    expect(screen.getByText(/No progress photos yet/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Choose Photo' }));
+    expect(pick).toHaveBeenCalledWith('library');
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/photos/add',
+      params: { uri: 'file:///1.jpg', width: '3024', height: '4032' },
+    });
+  });
+
+  it('says why the camera didn’t open, and nothing when it was canceled', async () => {
+    const pick = jest.fn(async () => ({ kind: 'canceled' }) as { kind: 'canceled' | 'denied' });
+    await show(<PhotosScreen pick={pick} />);
+    await flush();
+    const take = () => fireEvent.press(screen.getByRole('menuitem', { name: 'Take Photo' }));
+    await take();
+    expect(pick).toHaveBeenCalledWith('camera');
+    expect(alert).not.toHaveBeenCalled();
+    pick.mockResolvedValueOnce({ kind: 'denied' });
+    await take();
+    expect(alert.mock.calls[0]!.slice(0, 2).join(' ')).toMatch(/camera.*Settings/);
+    pick.mockRejectedValueOnce(new Error('no camera'));
+    await take();
+    expect(alert.mock.calls[1]![0]).toBe('Couldn’t Open the Camera');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('compares once a pose has two photos, starting with the pose shown', async () => {
+    await seedPhotos([photoRow('f1', '2026-10-01', 'front', H('1')), photoRow('s1', TUE, 'side', H('2'))]);
+    await p.live.load();
+    await show(<PhotosScreen />);
+    await flush();
+    expect(button('Compare')).toBeDisabled();
+    await seedPhotos([photoRow('f2', TUE, 'front', H('3')), photoRow('s0', '2026-09-01', 'side', H('4'))]);
+    await act(async () => {
+      await p.live.load();
+    });
+    await fireEvent.press(button('Compare'));
+    expect(mockPush).toHaveBeenLastCalledWith('/photos/compare');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Side' }));
+    await fireEvent.press(button('Compare'));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/photos/compare',
+      params: { before: 's0', after: 's1' },
+    });
+  });
+
+  it('says so when photos are switched off', async () => {
+    await p.seed([settings({ photos: false })]);
+    await p.live.load();
+    await show(<PhotosScreen />);
+    await flush();
+    expect(screen.getByText(/switched off/)).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Take Photo' })).toBeNull();
   });
 });
 
@@ -215,9 +361,9 @@ describe('adding a photo', () => {
     const picked = { uri: 'file:///picker/1.jpg', width: 3024, height: 4032 };
     await show(<PhotoEditScreen picked={picked} id={null} />);
     await flush();
-    await fireEvent.press(screen.getByLabelText('Pose: Side'));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Side' }));
     await fireEvent.changeText(screen.getByLabelText('Note'), 'week 4');
-    await fireEvent.press(screen.getByText('Save'));
+    await fireEvent.press(button('Save'));
     await flush();
 
     expect(resize).toHaveBeenCalledWith(picked.uri);
@@ -234,11 +380,73 @@ describe('adding a photo', () => {
     await show(<PhotoEditScreen picked={{ uri: 'file:///x', width: 1, height: 1 }} id={null} />);
     await flush();
     await fireEvent.changeText(screen.getByLabelText('Date'), '2026-13-01');
-    await fireEvent.press(screen.getByText('Save'));
+    await fireEvent.press(button('Save'));
     await flush();
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a date as YYYY-MM-DD');
     expect(resize).not.toHaveBeenCalled();
     expect(mockBack).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Date').props.value).toBe('2026-13-01');
+  });
+
+  it('can be canceled, whatever it shows', async () => {
+    const view = await show(<PhotoEditScreen picked={null} id={null} />);
+    await flush();
+    expect(screen.getByText('No photo was picked.')).toBeTruthy();
+    await fireEvent.press(button('Cancel'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    await view.unmount();
+    await show(<PhotoEditScreen picked={{ uri: 'file:///x', width: 1, height: 1 }} id={null} />);
+    await flush();
+    await fireEvent.press(button('Cancel'));
+    expect(mockBack).toHaveBeenCalledTimes(2);
+    expect(await p.rows('fit_progress_photos')).toEqual([]);
+  });
+});
+
+describe('editing a photo', () => {
+  it('changes its pose, date and note', async () => {
+    const row = photoRow('ph', TUE, 'front', await image(1));
+    await seedPhotos([row]);
+    await p.live.load();
+    await show(<PhotoEditScreen picked={null} id="ph" />);
+    await flush();
+    expect(screen.getByText('Edit Photo')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Back' }));
+    await fireEvent.changeText(screen.getByLabelText('Date'), '2026-11-30');
+    await fireEvent.changeText(screen.getByLabelText('Note'), 'cut');
+    await fireEvent.press(button('Save'));
+    await flush();
+    expect(await p.rows('fit_progress_photos')).toEqual([
+      { ...row, pose: 'back', date: '2026-11-30', note: 'cut' },
+    ]);
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('keeps what was typed when saving fails, and says why', async () => {
+    await seedPhotos([photoRow('ph', TUE, 'front', await image(1))]);
+    await p.live.load();
+    await show(<PhotoEditScreen picked={null} id="ph" />);
+    await flush();
+    await fireEvent.changeText(screen.getByLabelText('Note'), 'cut');
+    jest.spyOn(p.live, 'save').mockRejectedValueOnce(new Error('The disk is full'));
+    await fireEvent.press(button('Save'));
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent('The disk is full');
+    expect(screen.getByLabelText('Note').props.value).toBe('cut');
+    expect(button('Save')).toBeEnabled();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('doesn’t bring back a photo deleted on another phone meanwhile', async () => {
+    await seedPhotos([photoRow('ph', TUE, 'front', await image(1))]);
+    await p.live.load();
+    await show(<PhotoEditScreen picked={null} id="ph" />);
+    await flush();
+    await deletedElsewhere('ph');
+    expect(screen.getByText(/It was deleted/)).toBeTruthy();
+    expect(button('Save')).toBeDisabled();
+    await fireEvent.press(button('Cancel'));
+    expect(mockBack).toHaveBeenCalled();
   });
 });
 
@@ -253,13 +461,23 @@ describe('viewing and deleting', () => {
     await flush();
     expect(mockServer.calls).toContain(`GET ${sha.slice(0, 8)}`);
     expect(files.map.get(sha)).toEqual(img);
-    expect(screen.getByLabelText(`Front photo, ${TUE}`).props.source).toEqual({
+    expect(screen.getByLabelText('Front photo, Dec 1').props.source).toEqual({
       uri: `file:///photos/${sha}`,
     });
 
-    await fireEvent.press(screen.getByText('Delete photo'));
-    await fireEvent.press(screen.getAllByText('Delete photo').at(-1)!);
+    answer = 'cancel';
+    await fireEvent.press(button('Delete Photo'));
     await flush();
+    expect(await p.rows('fit_progress_photos')).toHaveLength(1);
+    answer = 'action';
+    await fireEvent.press(button('Delete Photo'));
+    await flush();
+    expect(alert).toHaveBeenCalledWith(
+      'Delete This Photo?',
+      expect.stringMatching(/your server/),
+      expect.arrayContaining([expect.objectContaining({ text: 'Delete Photo', style: 'destructive' })]),
+      expect.anything(),
+    );
     expect(await p.rows('fit_progress_photos')).toEqual([]);
     const outbox = await p.store.outbox(10);
     expect(outbox).toEqual([
@@ -290,64 +508,248 @@ describe('viewing and deleting', () => {
     await p.live.load();
     await show(<PhotoViewScreen id="mid" />);
     await flush();
-    await fireEvent.press(screen.getByText('Compare before and after'));
+    await fireEvent.press(button('Compare'));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/photos/compare',
       params: { before: 'old', after: 'mid' },
     });
+    await fireEvent.press(button('Edit'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/photos/add', params: { id: 'mid' } });
+  });
+
+  it('says what comparing needs when it’s the only one of its pose', async () => {
+    await seedPhotos([photoRow('one', TUE, 'back', H('1'))]);
+    await p.live.load();
+    await show(<PhotoViewScreen id="one" />);
+    await flush();
+    expect(button('Compare')).toBeDisabled();
+    expect(screen.getByText('Take another back photo to compare them.')).toBeTruthy();
+  });
+
+  it('tries again to download a photo that couldn’t be (offline)', async () => {
+    const img = jpeg({ seed: 3 });
+    const sha = sha256Sync(img);
+    mockServer.stored.set(sha, { bytes: img, type: 'image/jpeg' });
+    mockServer.offline = true;
+    await seedPhotos([photoRow('ph', TUE, 'front', sha)]);
+    await p.live.load();
+    await show(<PhotoViewScreen id="ph" />);
+    await flush();
+    expect(screen.getByText(/Check the connection/)).toBeTruthy();
+    mockServer.offline = false;
+    await fireEvent.press(button('Try Again'));
+    await flush();
+    expect(screen.getByLabelText('Front photo, Dec 1').props.source).toEqual({
+      uri: `file:///photos/${sha}`,
+    });
+    expect(screen.queryByText('Try Again')).toBeNull();
+  });
+
+  it('stays, saying why, when a photo couldn’t be deleted', async () => {
+    await seedPhotos([photoRow('ph', TUE, 'front', await image(1))]);
+    await p.live.load();
+    await show(<PhotoViewScreen id="ph" />);
+    await flush();
+    jest.spyOn(p.live, 'save').mockRejectedValueOnce(new Error('The disk is full'));
+    await fireEvent.press(button('Delete Photo'));
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent('The disk is full');
+    expect(button('Delete Photo')).toBeEnabled();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('says so when the photo is deleted on another phone while open', async () => {
+    await seedPhotos([photoRow('ph', TUE, 'front', await image(1))]);
+    await p.live.load();
+    await show(<PhotoViewScreen id="ph" />);
+    await flush();
+    await deletedElsewhere('ph');
+    expect(screen.getByText(/It was deleted/)).toBeTruthy();
+    expect(screen.queryByText('Delete Photo')).toBeNull();
+    expect(mockBack).not.toHaveBeenCalled();
   });
 });
 
-describe('the comparison screen', () => {
-  it('shows the slider once both images are here, and switches the other side', async () => {
-    const a = jpeg({ seed: 5 });
-    const b = jpeg({ seed: 6 });
-    await files.write(sha256Sync(a), a);
-    await files.write(sha256Sync(b), b);
-    await seedPhotos([
-      photoRow('old', '2026-09-01', 'front', sha256Sync(a)),
-      photoRow('new', TUE, 'front', sha256Sync(b)),
-      photoRow('side', '2026-10-01', 'side', H('9')),
-    ]);
-    await p.live.load();
-    await show(<CompareScreen before="old" after="new" />);
-    await flush();
-    expect(screen.getByTestId('compare-slider').props.accessibilityLabel).toBe(
-      `Before 2026-09-01, after ${TUE}`,
-    );
-    expect(screen.getByText('BEFORE · Front, 2026-09-01')).toBeTruthy();
-    // The before row lists the same pose first; picking a side photo switches to it.
-    await fireEvent.press(screen.getAllByLabelText('Side photo, 2026-10-01')[0]!);
-    await flush();
-    expect(screen.getByText('BEFORE · Side, 2026-10-01')).toBeTruthy();
+describe('Compare', () => {
+  const side = (which: 'Before' | 'After') => screen.getByLabelText(new RegExp(`^${which}: `));
+  const label = (which: 'Before' | 'After') => side(which).props.accessibilityLabel as string;
+  const both = () => [label('Before'), label('After')];
+  const measured = (id: string, date: string, bf: number | null): LocalWrite => ({
+    table: 'fit_body_measurements',
+    op: 'upsert',
+    row: {
+      ...Object.fromEntries(
+        [...CIRCUMFERENCES, 'lean_mass_kg'].map((k) => [k, k === 'waist_cm' ? 80 : null]),
+      ),
+      id,
+      date,
+      bf_percent: bf,
+    } as LocalWrite extends { row: infer R } ? R : never,
   });
-});
-
-describe('the comparison screen, picked the other way round', () => {
-  it('shows the older photo as before', async () => {
-    const imgs = [jpeg({ seed: 7 }), jpeg({ seed: 8 }), jpeg({ seed: 13 })];
-    for (const i of imgs) await files.write(sha256Sync(i), i);
+  beforeEach(async () => {
     await seedPhotos([
-      photoRow('old', '2026-09-01', 'front', sha256Sync(imgs[0]!)),
-      photoRow('mid', '2026-10-01', 'front', sha256Sync(imgs[1]!)),
-      photoRow('new', TUE, 'front', sha256Sync(imgs[2]!)),
+      photoRow('f1', '2025-09-01', 'front', await image(1)),
+      photoRow('f2', '2026-10-01', 'front', await image(2)),
+      photoRow('f3', TUE, 'front', await image(3)),
+      photoRow('s1', '2026-10-01', 'side', await image(4)),
+      photoRow('s2', TUE, 'side', await image(5)),
+      photoRow('b1', TUE, 'back', await image(6)),
     ]);
     await p.live.load();
-    await show(<CompareScreen before="new" after="mid" />);
+  });
+
+  it('starts with the oldest and newest of a pose side by side, with the body fat of each day', async () => {
+    await p.seed([measured('m1', '2025-09-01', 22.5), measured('m2', '2026-11-30', 18)]);
+    await p.live.load();
+    await show(<CompareScreen />);
     await flush();
-    expect(screen.getByTestId('compare-slider').props.accessibilityLabel).toBe(
-      `Before 2026-10-01, after ${TUE}`,
-    );
-    expect(screen.getByText('BEFORE · Front, 2026-10-01')).toBeTruthy();
-    expect(screen.getByText(`AFTER · Front, ${TUE}`)).toBeTruthy();
-    // Picking an "after" older than "before" swaps them.
-    await fireEvent.press(screen.getAllByLabelText('Front photo, 2026-09-01')[1]!);
+    expect(both()).toEqual(['Before: Front photo, Sep 1, 2025, 22.5% body fat', 'After: Front photo, Dec 1']);
+    expect(screen.getByText('22.5% body fat')).toBeTruthy();
+    expect(screen.queryByTestId('compare-slider')).toBeNull();
+  });
+
+  it('reads a day’s body fat from its last changed measurement', async () => {
+    await p.seed([measured('z', TUE, 25)]);
+    clock.advance(1000);
+    await p.seed([measured('a', TUE, 17)]);
+    await p.live.load();
+    await show(<CompareScreen />);
     await flush();
-    expect(screen.getByTestId('compare-slider').props.accessibilityLabel).toBe(
-      'Before 2026-09-01, after 2026-10-01',
-    );
-    expect(screen.getByText('BEFORE · Front, 2026-09-01')).toBeTruthy();
-    expect(screen.getByText('AFTER · Front, 2026-10-01')).toBeTruthy();
+    expect(label('After')).toBe('After: Front photo, Dec 1, 17% body fat');
+  });
+
+  it('opens the two it’s given, the older one as before', async () => {
+    await show(<CompareScreen before="f3" after="f2" />);
+    await flush();
+    expect(both()).toEqual(['Before: Front photo, Oct 1', 'After: Front photo, Dec 1']);
+  });
+
+  it('keeps the order given for two photos of one day', async () => {
+    const view = await show(<CompareScreen before="s2" after="b1" />);
+    await flush();
+    expect(both()).toEqual(['Before: Side photo, Dec 1', 'After: Back photo, Dec 1']);
+    await view.unmount();
+    await show(<CompareScreen before="b1" after="s2" />);
+    await flush();
+    expect(both()).toEqual(['Before: Back photo, Dec 1', 'After: Side photo, Dec 1']);
+  });
+
+  it('changes the side that was tapped, and follows a photo to the other side', async () => {
+    await show(<CompareScreen />);
+    await flush();
+    // "After" is chosen first; the other side’s photo isn’t offered.
+    expect(side('After').props.accessibilityState).toEqual({ selected: true });
+    expect(thumbs()).toEqual([
+      'Front photo, Dec 1',
+      'Front photo, Oct 1',
+      'Side photo, Dec 1',
+      'Back photo, Dec 1',
+      'Side photo, Oct 1',
+    ]);
+    await fireEvent.press(side('Before'));
+    expect(side('Before').props.accessibilityState).toEqual({ selected: true });
+    await fireEvent.press(button('Front photo, Oct 1'));
+    expect(both()).toEqual(['Before: Front photo, Oct 1', 'After: Front photo, Dec 1']);
+    // An "after" older than "before" becomes the before, and stays the one being changed.
+    await fireEvent.press(side('After'));
+    await fireEvent.press(button('Front photo, Sep 1, 2025'));
+    expect(both()).toEqual(['Before: Front photo, Sep 1, 2025', 'After: Front photo, Oct 1']);
+    expect(side('Before').props.accessibilityState).toEqual({ selected: true });
+  });
+
+  it('switches pose from the menu, leaving out poses without two photos', async () => {
+    await show(<CompareScreen />);
+    await flush();
+    expect(screen.getByRole('menuitem', { name: 'Front' }).props.accessibilityState.checked).toBe(true);
+    expect(screen.getByRole('menuitem', { name: 'Back' })).toBeDisabled();
+    expect(screen.getByRole('menuitem', { name: 'Other' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Side' }));
+    expect(both()).toEqual(['Before: Side photo, Oct 1', 'After: Side photo, Dec 1']);
+  });
+
+  it('keeps the slider, with a row of photos for each side', async () => {
+    await show(<CompareScreen />);
+    await flush();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Slider' }));
+    const slider = () => screen.getByTestId('compare-slider').props.accessibilityLabel as string;
+    expect(slider()).toBe('Before Sep 1, 2025, after Dec 1');
+    expect(screen.getByText('Before · Front, Sep 1, 2025')).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Front photo, Oct 1' })[1]!);
+    expect(slider()).toBe('Before Sep 1, 2025, after Oct 1');
+  });
+
+  it('asks for another when one is deleted on another phone, and takes it', async () => {
+    await show(<CompareScreen />);
+    await flush();
+    await deletedElsewhere('f1');
+    expect(both()).toEqual(['Before: This photo was deleted', 'After: Front photo, Dec 1']);
+    // The missing side is the one to change, whichever was chosen before.
+    expect(side('Before').props.accessibilityState).toEqual({ selected: true });
+    await fireEvent.press(screen.getByRole('tab', { name: 'Slider' }));
+    expect(screen.queryByTestId('compare-slider')).toBeNull();
+    expect(screen.getByText('One of these photos was deleted. Choose another below.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Side by Side' }));
+    await fireEvent.press(button('Front photo, Oct 1'));
+    expect(both()).toEqual(['Before: Front photo, Oct 1', 'After: Front photo, Dec 1']);
+  });
+
+  it('falls back to another pair when both are gone, and explains when there’s none', async () => {
+    await show(<CompareScreen before="gone1" after="gone2" />);
+    await flush();
+    expect(both()).toEqual(['Before: Front photo, Sep 1, 2025', 'After: Front photo, Dec 1']);
+    await deletedElsewhere('f1', 'f2', 'f3', 's1');
+    expect(screen.getByText(/two photos of the same pose/)).toBeTruthy();
+  });
+
+  it('pairs a single photo with the oldest of its pose', async () => {
+    await show(<CompareScreen before="f2" />);
+    await flush();
+    expect(both()).toEqual(['Before: Front photo, Sep 1, 2025', 'After: Front photo, Oct 1']);
+  });
+
+  it('says why a photo isn’t there (offline) and tries again', async () => {
+    const img = jpeg({ seed: 20 });
+    const sha = sha256Sync(img);
+    mockServer.stored.set(sha, { bytes: img, type: 'image/jpeg' });
+    mockServer.offline = true;
+    await seedPhotos([photoRow('far', '2025-01-01', 'front', sha)]);
+    await p.live.load();
+    await show(<CompareScreen />);
+    await flush();
+    expect(label('Before')).toMatch(/^Before: Front photo, Jan 1, 2025, .*Check the connection/);
+    mockServer.offline = false;
+    await fireEvent.press(button('Try Again'));
+    await flush();
+    expect(label('Before')).toBe('Before: Front photo, Jan 1, 2025');
+    expect(screen.queryByText('Try Again')).toBeNull();
+  });
+
+  it('gives photos of different shapes the same frame, each shown whole', async () => {
+    await seedPhotos([
+      { ...photoRow('wide', '2025-01-01', 'front', await image(21)), width: 2000, height: 1000 },
+    ]);
+    await p.live.load();
+    await show(<CompareScreen />);
+    await flush();
+    const frames = screen.getAllByTestId('compare-frame').map((f) => StyleSheet.flatten(f.props.style));
+    expect(frames[0]!.minHeight).toBe(frames[1]!.minHeight);
+    expect(screen.getAllByTestId('compare-image').map((i) => i.props.resizeMode)).toEqual([
+      'contain',
+      'contain',
+    ]);
+  });
+
+  it('puts the two under each other at the largest text sizes', async () => {
+    const direction = () =>
+      StyleSheet.flatten(screen.getByTestId('compare-sides').props.style).flexDirection as string;
+    const view = await show(<CompareScreen />);
+    await flush();
+    expect(direction()).toBe('row');
+    await view.unmount();
+    Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 3 } });
+    await show(<CompareScreen />);
+    await flush();
+    expect(direction()).toBe('column');
   });
 });
 
@@ -395,20 +797,7 @@ describe('the photo files and queue over time', () => {
   });
 });
 
-describe('Measures → Photos', () => {
-  it('shows the photos tab when both modules are on', async () => {
-    await seedPhotos([photoRow('ph', TUE, 'front', H('1'))]);
-    await p.live.load();
-    await show(<MeasuresScreen />);
-    await flush();
-    expect(screen.getByText('Add measurement')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Show: Photos'));
-    expect(screen.getByLabelText(`Front photo, ${TUE}`)).toBeTruthy();
-    expect(screen.getByText('Take photo')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Poses: Side'));
-    expect(screen.getByText('No photos of that pose yet.')).toBeTruthy();
-  });
-
+describe('upload problems', () => {
   it('notes paused uploads (photos off on the server) and tries again on request', async () => {
     const img = jpeg({ seed: 9 });
     const sha = sha256Sync(img);
@@ -420,15 +809,14 @@ describe('Measures → Photos', () => {
     });
     await p.live.load();
     mockServer.disabled = true;
-    await show(<MeasuresScreen />);
+    await show(<PhotosScreen />);
     await flush();
-    await fireEvent.press(screen.getByLabelText('Show: Photos'));
     expect(
       screen.getByText(/Photo uploads are paused: this server has progress photos switched off/),
     ).toBeTruthy();
 
     mockServer.disabled = false;
-    await fireEvent.press(screen.getByText('Try again'));
+    await fireEvent.press(screen.getByText('Try Again'));
     await flush();
     expect(mockServer.stored.has(sha)).toBe(true);
     expect(screen.queryByText(/paused/)).toBeNull();
@@ -445,65 +833,11 @@ describe('Measures → Photos', () => {
       items: [{ sha256: sha, content_type: 'image/jpeg', attempts: 0, next_at: 0, error: null }],
       paused: false,
     });
-    await show(<MeasuresScreen />);
+    await show(<PhotosScreen />);
     await flush();
-    await fireEvent.press(screen.getByLabelText('Show: Photos'));
     expect(screen.getByText(/Couldn’t upload a photo. The server found metadata/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Dismiss'));
     await flush();
     expect(screen.queryByText(/Couldn’t upload/)).toBeNull();
-  });
-
-  it('shows only photos with the body module off, and nothing about photos with theirs off', async () => {
-    await p.seed([
-      {
-        table: 'fit_settings',
-        op: 'upsert',
-        row: {
-          id: 'me',
-          modules: { body: false },
-          unit_weight: 'kg',
-          unit_distance: 'km',
-          unit_length: 'cm',
-          weight_step: 2.5,
-          weight_step_unit: 'kg',
-          warmup_scheme: null,
-          goal_weight_min_kg: null,
-          goal_weight_max_kg: null,
-          default_rest_seconds: null,
-        },
-      },
-    ]);
-    await p.live.load();
-    const view = await show(<MeasuresScreen />);
-    await flush();
-    expect(screen.queryByLabelText('Show: Photos')).toBeNull();
-    expect(screen.getByText('Take photo')).toBeTruthy();
-    view.unmount();
-
-    await p.seed([
-      {
-        table: 'fit_settings',
-        op: 'upsert',
-        row: {
-          id: 'me',
-          modules: { photos: false },
-          unit_weight: 'kg',
-          unit_distance: 'km',
-          unit_length: 'cm',
-          weight_step: 2.5,
-          weight_step_unit: 'kg',
-          warmup_scheme: null,
-          goal_weight_min_kg: null,
-          goal_weight_max_kg: null,
-          default_rest_seconds: null,
-        },
-      },
-    ]);
-    await p.live.load();
-    await show(<MeasuresScreen />);
-    await flush();
-    expect(screen.queryByText('Take photo')).toBeNull();
-    expect(screen.getByText('Add measurement')).toBeTruthy();
   });
 });

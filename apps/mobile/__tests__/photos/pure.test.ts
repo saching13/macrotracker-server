@@ -7,10 +7,13 @@ import {
   frameSize,
   nudge,
   ordered,
+  posePairs,
   photoDays,
+  photoNames,
   photoRow,
   resizeTarget,
   splitAt,
+  startPair,
 } from '../../src/photos/photos';
 import type { ProgressPhotoRow } from '../../src/workout/types';
 
@@ -80,6 +83,53 @@ describe('before and after', () => {
   it('orders any two photos by date', () => {
     expect(ordered(rows[4]!, rows[0]!)).toMatchObject({ before: { id: 'a1' }, after: { id: 'a3' } });
     expect(ordered(rows[0]!, rows[4]!)).toMatchObject({ before: { id: 'a1' }, after: { id: 'a3' } });
+  });
+});
+
+describe('the pair to start with', () => {
+  it('is the oldest and newest of each pose that has two', () => {
+    expect(posePairs(rows)).toMatchObject([{ pose: 'front', before: { id: 'a1' }, after: { id: 'a3' } }]);
+    expect(posePairs([...rows, photo('c2', '2026-09-01', 'side', H('6'))]).map((x) => x.pose)).toEqual([
+      'front',
+      'side',
+    ]);
+    expect(posePairs([])).toEqual([]);
+  });
+
+  it('is the two asked for, even when one is gone', () => {
+    expect(startPair(rows, 'a2', 'c1')).toEqual({ before: 'a2', after: 'c1' });
+    expect(startPair(rows, 'gone', 'a3')).toEqual({ before: 'gone', after: 'a3' });
+  });
+
+  it('is the first pose’s without two different ones, or with neither left', () => {
+    expect(startPair(rows)).toEqual({ before: 'a1', after: 'a3' });
+    expect(startPair(rows, 'gone', 'gone too')).toEqual({ before: 'a1', after: 'a3' });
+    expect(startPair(rows, 'a2')).toEqual({ before: 'a1', after: 'a2' });
+    expect(startPair(rows, undefined, 'a1')).toEqual({ before: 'a1', after: 'a3' });
+    expect(startPair(rows, 'a2', 'a2')).toEqual({ before: 'a1', after: 'a2' });
+    expect(startPair(rows, 'c1')).toEqual({ before: 'a1', after: 'a3' }); // the only side photo
+    expect(startPair(rows.slice(1, 2))).toBeNull();
+  });
+
+  it('keeps two of the same day in the order given', () => {
+    const [x, y] = [photo('x', '2026-12-01', 'front', H('6')), photo('y', '2026-12-01', 'front', H('7'))];
+    expect(ordered(x, y)).toEqual({ before: x, after: y });
+    expect(ordered(y, x)).toEqual({ before: y, after: x });
+  });
+});
+
+describe('names', () => {
+  it('say the pose and date, with the year when it’s another, and number those alike', () => {
+    const more = [
+      ...rows,
+      photo('a4', '2026-12-01', 'front', H('6')),
+      photo('o', '2025-12-01', 'other', H('7')),
+    ];
+    const names = photoNames(more, '2026-12-05');
+    expect(names.get('b1')).toBe('Back photo, Oct 1');
+    expect(names.get('a3')).toBe('Front photo 1 of 2, Dec 1');
+    expect(names.get('a4')).toBe('Front photo 2 of 2, Dec 1');
+    expect(names.get('o')).toBe('Photo, Dec 1, 2025');
   });
 });
 

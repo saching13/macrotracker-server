@@ -1,100 +1,156 @@
-import { radius, space, typography } from '@macrotracker/design-tokens';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Image, Text, View, useWindowDimensions } from 'react-native';
-import { dayLabel } from '../../routines/planned';
-import { Loading, StackPage } from '../../stack-page';
-import { useTheme } from '../../theme';
-import { Body, Button } from '../../ui';
+import { apple } from '@macrotracker/design-tokens';
+import {
+  AppButton,
+  AppText,
+  ErrorText,
+  HeaderActions,
+  ListRow,
+  Loading,
+  Page,
+  Section,
+  confirm,
+  useAppTheme,
+} from '@macrotracker/native-ui';
+import { Stack, useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { dayLabel } from '../../history/feed';
 import { localDateOf } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
-import { ActionSheet } from '../../workout/ui/sheet';
-import { POSE_LABEL, defaultPair, frameSize } from '../photos';
-import { usePhotoImage, usePhotos } from '../provider';
-import { ImagePlaceholder } from './photo-image';
+import type { ProgressPhotoRow } from '../../workout/types';
+import { POSE_LABEL, defaultPair, frameSize, photoNames } from '../photos';
+import { type Photos, usePhotoImage, usePhotos } from '../provider';
+import { ImagePlaceholder, whyMissing } from './photo-image';
 
 /**
- * One photo, as large as the screen allows, with its pose, date and note;
- * compare it, edit its tags, or delete it. Viewing one of this phone's photos
- * checks the server has it, and queues it for upload again when it doesn't.
+ * One photo, as wide as the screen, with its pose, date and note; compare it,
+ * edit its tags, or delete it. Viewing one of this phone's photos checks the
+ * server has it, and queues it for upload again when it doesn't.
  */
 export function PhotoViewScreen({ id }: { id: string }) {
   const { snap } = useLiveWorkout();
   const photos = usePhotos();
+  // Tried again: a new key asks for the image again.
+  const [attempt, setAttempt] = useState(0);
+  // A photo deleted here stays on screen while the screen closes.
+  const [deleted, setDeleted] = useState<ProgressPhotoRow | null>(null);
+  const row = snap?.loaded ? (snap.photos.find((p) => p.id === id) ?? deleted) : null;
+  return (
+    <>
+      <Stack.Screen options={{ title: 'Photo' }} />
+      {!snap?.loaded || !photos ? (
+        <Loading />
+      ) : row ? (
+        <Photo
+          key={`${id}:${attempt}`}
+          row={row}
+          rows={snap.photos}
+          photos={photos}
+          onRetry={() => setAttempt((n) => n + 1)}
+          onDeleting={setDeleted}
+        />
+      ) : (
+        <Page>
+          <ErrorText>This photo isn’t on this phone. It was deleted, or hasn’t synced yet.</ErrorText>
+        </Page>
+      )}
+    </>
+  );
+}
+
+function Photo({
+  row,
+  rows,
+  photos,
+  onRetry,
+  onDeleting,
+}: {
+  row: ProgressPhotoRow;
+  rows: readonly ProgressPhotoRow[];
+  photos: Photos;
+  onRetry: () => void;
+  onDeleting: (row: ProgressPhotoRow | null) => void;
+}) {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors } = useAppTheme();
   const { width, height } = useWindowDimensions();
-  const row = snap?.loaded ? (snap.photos.find((p) => p.id === id) ?? null) : null;
   const image = usePhotoImage(row, { verify: true });
-  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!snap?.loaded || !photos) return <Loading title="Photo" />;
-  if (!row) {
-    return (
-      <StackPage title="Photo">
-        <Body secondary>This photo was deleted.</Body>
-      </StackPage>
-    );
-  }
   const today = localDateOf(Date.now());
-  const frame = frameSize(row, width - space.l * 2, height * 0.6);
-  const pair = defaultPair(snap.photos, row.id);
-  const remove = () => {
+  const names = useMemo(() => photoNames(rows, today), [rows, today]);
+  const frame = frameSize(row, width, height * 0.7);
+  const pair = defaultPair(rows, row.id);
+
+  const remove = async () => {
+    const ok = await confirm({
+      title: 'Delete This Photo?',
+      message: 'It’s deleted from all your devices and your server.',
+      action: 'Delete Photo',
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
-    photos.remove(row.id).then(
-      () => router.back(),
-      (e: unknown) => {
-        setBusy(false);
-        setError(e instanceof Error ? e.message : String(e));
-      },
-    );
+    onDeleting(row);
+    try {
+      await photos.remove(row.id);
+      router.back();
+    } catch (e) {
+      onDeleting(null);
+      setBusy(false);
+      setError(e instanceof Error ? e.message : String(e));
+    }
   };
 
   return (
-    <StackPage title={`${POSE_LABEL[row.pose]} · ${row.date}`}>
-      <View
-        style={{
-          width: frame.width,
-          height: frame.height,
-          alignSelf: 'center',
-          borderRadius: radius.card,
-          overflow: 'hidden',
-          backgroundColor: colors.fill,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
+    <Page>
+      <HeaderActions
+        actions={[
+          {
+            label: 'Edit',
+            disabled: busy,
+            onPress: () => router.push({ pathname: '/photos/add', params: { id: row.id } }),
+          },
+        ]}
+      />
+      <View style={[styles.frame, { minHeight: frame.height, backgroundColor: colors.fill }]}>
         {image.kind === 'local' ? (
           <Image
-            accessibilityLabel={`${POSE_LABEL[row.pose]} photo, ${row.date}`}
+            accessible
+            accessibilityRole="image"
+            accessibilityIgnoresInvertColors
+            accessibilityLabel={names.get(row.id) ?? 'Photo'}
             source={{ uri: image.uri }}
-            style={{ width: frame.width, height: frame.height }}
+            style={frame}
             resizeMode="contain"
           />
         ) : (
-          <ImagePlaceholder state={image} />
+          <>
+            <ImagePlaceholder state={image} />
+            {whyMissing(image) ? <AppButton title="Try Again" kind="plain" onPress={onRetry} /> : null}
+          </>
         )}
       </View>
-      <View style={{ marginTop: space.l, gap: space.xs }}>
-        <Text style={[typography.headline, { color: colors.label }]}>
-          {POSE_LABEL[row.pose]} · {dayLabel(row.date, today)}
-        </Text>
-        {row.note ? <Text style={[typography.body, { color: colors.label }]}>{row.note}</Text> : null}
-      </View>
-      {error ? (
-        <Text
-          style={[typography.footnote, { color: colors.danger, marginTop: space.m }]}
-          accessibilityRole="alert"
-        >
-          {error}
-        </Text>
-      ) : null}
-      <View style={{ marginTop: space.xl, gap: space.m }}>
-        <Button
-          title="Compare before and after"
-          disabled={!pair}
+      <Section>
+        <View accessible style={styles.about}>
+          <AppText variant="headline">{row.date === today ? 'Today' : dayLabel(row.date, today)}</AppText>
+          <AppText variant="subheadline" color="secondaryLabel">
+            {POSE_LABEL[row.pose]}
+          </AppText>
+          {row.note ? <AppText style={styles.note}>{row.note}</AppText> : null}
+        </View>
+      </Section>
+      <Section
+        footer={
+          pair
+            ? undefined
+            : `Take another ${row.pose === 'other' ? 'photo with the pose Other' : `${row.pose} photo`} to compare them.`
+        }
+      >
+        <ListRow
+          title="Compare"
+          disabled={!pair || busy}
           onPress={() =>
             pair &&
             router.push({
@@ -103,20 +159,19 @@ export function PhotoViewScreen({ id }: { id: string }) {
             })
           }
         />
-        {!pair ? <Body secondary>Take another {row.pose} photo to compare them.</Body> : null}
-        <Button
-          title="Edit pose, date or note"
-          tone="tonal"
-          onPress={() => router.push({ pathname: '/photos/add', params: { id: row.id } })}
-        />
-        <Button title="Delete photo" tone="danger" disabled={busy} onPress={() => setConfirm(true)} />
-      </View>
-      <ActionSheet
-        visible={confirm}
-        onClose={() => setConfirm(false)}
-        title="Delete this photo from all your devices and your server?"
-        actions={[{ label: 'Delete photo', tone: 'danger', onPress: remove }]}
-      />
-    </StackPage>
+      </Section>
+      <ErrorText>{error}</ErrorText>
+      <Section>
+        <ListRow title="Delete Photo" tone="destructive" disabled={busy} onPress={() => void remove()} />
+      </Section>
+    </Page>
   );
 }
+
+const { margin } = apple.metrics;
+const styles = StyleSheet.create({
+  // To the screen's edges, past the page's margins.
+  frame: { marginHorizontal: -margin, marginTop: -margin, alignItems: 'center', justifyContent: 'center' },
+  about: { paddingHorizontal: margin, paddingVertical: 12, gap: 2 },
+  note: { marginTop: 8 },
+});
