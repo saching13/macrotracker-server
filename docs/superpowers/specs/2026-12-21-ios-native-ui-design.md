@@ -23,7 +23,7 @@ The whole program, one design and set of PRs per step:
 
 ## Not in this step
 
-- New features, or changes to data, sync, the API, or `packages/shared`.
+- New features, except managing custom exercises (below), or changes to data, sync, the API, or `packages/shared`.
 - The web app. It must look exactly as it does now after this step.
 - Android polish. Android keeps working and gets the new layout, with plain fallbacks where a control is iOS-only.
 - iPad, widgets, Live Activities, Apple Watch.
@@ -73,7 +73,7 @@ Four tabs instead of five:
 | Workout | Today's session, routines, starting a workout |
 | History | Past workouts by week; calendar in the toolbar |
 | Exercises | The library with search and filters (was Progress › More) |
-| Progress | Charts, last 7 days, muscles, statistics, measurements, photos, reports |
+| Progress | Charts, last 7 days with the body graph, statistics, measurements, photos, reports |
 
 - Home and Workout merge, because Workout was empty unless a session was running.
 - Profile goes away. A person button at the top right of each tab opens **Settings** as a sheet, holding account, sync,
@@ -112,8 +112,13 @@ Four tabs instead of five:
   with a confirmation.
 - **Exercises:** the system search field, with muscle and equipment filters in a toolbar menu. Adding or swapping an
   exercise in a workout or routine opens the same list as a sheet, with suggested swaps first and New Exercise.
-- **Progress:** the weekly chart with its figure, the last 7 days, then rows. The body graph moves to its own Muscles
-  screen, with the Volume, Frequency and Recovery switch.
+  - Your own exercises come first, in their own section. The + button makes one: name, how it's logged, equipment and
+    main muscle, as in the picker's form today.
+  - A custom exercise's screen gets Edit and Archive. Archiving hides it from the lists and keeps its history. An
+    Archived filter lists them, to restore one.
+- **Progress:** the weekly chart with its figure. Then the last 7 days in one card: the days trained, the Volume,
+  Frequency and Recovery switch, and the body graph, front and back, with the muscles listed below it. Then rows for
+  the rest. The body graph stays on this screen (the owner asked for that) and keeps its current art.
 - **Settings:** grouped rows. Choices open system pop-up menus in place, not sheets. Switches save at once, as now.
 - **Editors** (routine, past workout, gym, measurement, custom exercise): sheets with Cancel and Save. Closing one with
   unsaved changes asks first.
