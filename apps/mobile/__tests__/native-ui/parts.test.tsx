@@ -130,6 +130,8 @@ it('SwipeRow keeps its row and offers the action beside it', async () => {
     </SwipeRow>,
   );
   expect(screen.getByText('100 kg')).toBeTruthy();
+  // Out of sight, a wrapped label would still make the row taller.
+  expect(screen.getByText('Delete').props.numberOfLines).toBe(1);
   await fireEvent.press(screen.getByRole('button', { name: 'Delete set 1' }));
   expect(remove).toHaveBeenCalledTimes(1);
 });

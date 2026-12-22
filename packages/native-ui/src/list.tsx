@@ -21,6 +21,9 @@ const { listRadius, margin, minTouch, rowHeight } = apple.metrics;
 /** Above this text size a row's value goes under its title instead of beside it. */
 const STACK_FROM = 1.5;
 
+/** Whether text is so large that things side by side should go under each other. */
+export const useLargeText = (): boolean => useWindowDimensions().fontScale > STACK_FROM;
+
 /** A grouped-list screen: scrolls under the system bars, and dragging puts the keyboard away. */
 export function Page({
   children,
@@ -104,7 +107,7 @@ export function RowContent({
   accessory?: ReactNode;
   testID?: string;
 }) {
-  const stacked = useWindowDimensions().fontScale > STACK_FROM;
+  const stacked = useLargeText();
   const color = tone === 'tint' ? 'tintText' : tone === 'destructive' ? 'red' : 'label';
   return (
     <View style={styles.row}>
