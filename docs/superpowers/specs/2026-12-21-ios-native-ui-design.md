@@ -1,6 +1,6 @@
 # Fitness app: native iOS design (step 1 of 3)
 
-Status: waiting for final approval. Mockups: "Fitness iOS redesign: before and after" (private canvas, link in chat).
+Status: approved by the owner on 2026-12-21. Mockups: "Fitness iOS redesign: before and after" (private canvas, link in chat).
 
 ## Why
 
