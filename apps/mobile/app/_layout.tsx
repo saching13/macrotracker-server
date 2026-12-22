@@ -63,6 +63,22 @@ function Root() {
           name="schedule"
           options={{ headerShown: true, title: 'Schedule', presentation: 'modal' }}
         />
+        <Stack.Screen
+          name="pick-exercise"
+          options={{ headerShown: true, title: 'Add Exercise', presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="exercises/[id]/edit"
+          options={{ headerShown: true, title: 'Edit Exercise', presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="measures/edit"
+          options={{ headerShown: true, title: 'Measurements', presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="photos/add"
+          options={{ headerShown: true, title: 'Photo', presentation: 'modal' }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />

@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { MeasureEditScreen } from '../../../../src/measures/ui/measure-edit';
+import { MeasureEditScreen } from '../../src/measures/ui/measure-edit';
 
 export default function MeasureEditRoute() {
   const { date } = useLocalSearchParams<{ date?: string }>();

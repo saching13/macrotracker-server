@@ -206,6 +206,36 @@ export function PickerRow<T extends string>({
   return <FullWidth testID={testID}>{row}</FullWidth>;
 }
 
+/** A row that opens a menu wherever it's tapped. */
+export function MenuRow({
+  title,
+  value,
+  tone,
+  items,
+  testID,
+}: {
+  title: string;
+  value?: string;
+  tone?: 'tint';
+  items: readonly MenuItem[];
+  testID?: string;
+}) {
+  const { colors } = useAppTheme();
+  const row = (width: number | undefined) => (
+    <Menu testID={testID} items={items} width={width} accessibilityLabel={rowLabel(title, value)}>
+      <View style={styles.fill}>
+        <RowContent
+          title={title}
+          value={value}
+          tone={tone}
+          accessory={tone ? undefined : <Icon name="more" size={18} color={colors.tertiaryLabel} />}
+        />
+      </View>
+    </Menu>
+  );
+  return <FullWidth testID={testID}>{row}</FullWidth>;
+}
+
 /** The system's segmented control. `name` says what it switches, for screen readers. */
 export function Segmented<T extends string>({
   name,

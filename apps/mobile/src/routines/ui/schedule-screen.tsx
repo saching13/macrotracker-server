@@ -1,19 +1,15 @@
 import {
   ErrorText,
   HeaderActions,
-  Icon,
   ListRow,
   Loading,
-  Menu,
+  MenuRow,
   type MenuItem,
   Page,
   PickerRow,
-  RowContent,
   Section,
   Segmented,
   SwitchRow,
-  rowLabel,
-  useAppTheme,
 } from '@macrotracker/native-ui';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
@@ -216,37 +212,6 @@ function Editor({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
   );
 }
 
-/** A row that opens a menu wherever it's tapped. The menu's trigger is given the row's width, to fill it. */
-function MenuRow({
-  title,
-  value,
-  tone,
-  items,
-}: {
-  title: string;
-  value?: string;
-  tone?: 'tint';
-  items: readonly MenuItem[];
-}) {
-  const { colors } = useAppTheme();
-  const [width, setWidth] = useState<number>();
-  return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <Menu items={items} width={width} accessibilityLabel={rowLabel(title, value)}>
-        <View style={styles.fill}>
-          <RowContent
-            title={title}
-            value={value}
-            tone={tone}
-            accessory={tone ? undefined : <Icon name="more" size={18} color={colors.tertiaryLabel} />}
-          />
-        </View>
-      </Menu>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   type: { padding: 12 },
-  fill: { flex: 1 },
 });
