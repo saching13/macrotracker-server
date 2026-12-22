@@ -14,6 +14,7 @@ export const WEB_PAGES = [
   '/macro/recipes',
   '/macro/weight',
   '/macro/settings',
+  '/macro/settings/:section',
   // From before nutrition moved to /macro: the app redirects them.
   '/',
   '/diary',
@@ -36,6 +37,7 @@ export const WEB_PAGES = [
   '/fitness/measures',
   '/fitness/import',
   '/fitness/settings',
+  '/fitness/settings/:section',
   '/fitness/gyms',
   '/fitness/gyms/:id',
 ];

@@ -54,15 +54,20 @@ phone over USB or `ADB_CONNECT`; `make mobile-emulator` for a headless emulator 
   checks every row validates with no column dropped. Refresh it with `scripts/sync-engine-fixtures.sh` whenever the
   app's synced tables change.
 - **Reference foods (USDA, INDB) never reach the server.** INDB may not be redistributed.
-- **The web app follows the app's design system** (MacroTracker `docs/design/DESIGN.md`): tokens in
-  `apps/web/src/styles.css`, glass only on the nav bar, tab bar and sheets, solid cards for content, opaque under
-  reduced transparency / more contrast, the orb for loading. It talks to the API only through the shared generated
-  client (`@macrotracker/api-client`, wrapped for the cookie session in `apps/web/src/api/client.ts`;
-  `make gen-openapi`). Plain HTTP must keep working (tailnet): no secure-context-only browser APIs, no
-  `upgrade-insecure-requests` without HTTPS.
+- **The web app follows the same design as the mobile app** (Apple's Human Interface Guidelines; spec:
+  `docs/superpowers/specs/2026-12-22-web-design.md`), moving over in four parts. It has two areas that never list each
+  other's pages: `/macro` (nutrition only) and `/fitness` (fitness only), defined in `apps/web/src/shell.tsx`; the link
+  between them is a row in Settings, and Settings and Sign Out are in the profile menu. New and rebuilt pages use the parts
+  in `apps/web/src/ui` (styles in `ui/ui.css`); pages not rebuilt yet use `components/ui.tsx` and `styles.css`. Colors
+  come from `packages/design-tokens` (`make gen-tokens`): blue text is `--tint-text`, or `--tint-on-fill` on gray; filled
+  buttons are `--tint-fill`, at most one a page. A new address also goes in `WEB_PAGES` (`apps/api/src/routes/web.ts`), and
+  an old one keeps working through a redirect. Add rebuilt pages to `e2e/a11y.spec.ts`. It talks to the API only through
+  the shared generated client (`@macrotracker/api-client`, wrapped for the cookie session in
+  `apps/web/src/api/client.ts`; `make gen-openapi`). Plain HTTP must keep working (tailnet): no secure-context-only
+  browser APIs, no `upgrade-insecure-requests` without HTTPS.
 - **The mobile app follows Apple's Human Interface Guidelines**, on iOS and Android, through `packages/native-ui`: the
   system's controls, colors, text styles and symbols (spec: `docs/superpowers/specs/2026-12-21-ios-native-ui-design.md`).
-  The web app keeps DESIGN.md until it moves to the same design. The kit has no routes, no data access and nothing named
+  The kit has no routes, no data access and nothing named
   after fitness (the MacroTracker app will share it); it, not the screens, checks `Platform.OS`. System blue is the only
   accent: use `tintText` for blue text and `tintFill` for filled buttons, which have the contrast `tint` lacks. Leave
   `headerStyle` unset on iOS, or the header loses the system's glass. Buttons, menu items and section headers use title

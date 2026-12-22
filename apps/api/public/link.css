@@ -3,11 +3,12 @@
   --bg: #f2f2f7;
   --surface: #ffffff;
   --label: #000000;
-  --secondary-label: rgba(60, 60, 67, 0.6);
+  --secondary-label: rgba(60, 60, 67, 0.75);
   --separator: rgba(60, 60, 67, 0.29);
   --fill: rgba(118, 118, 128, 0.12);
-  --accent: #007aff;
-  --danger: #ff3b30;
+  --accent: #0071e3;
+  --link: #0064c8;
+  --danger: #d70015;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -17,8 +18,9 @@
     --secondary-label: rgba(235, 235, 245, 0.6);
     --separator: rgba(84, 84, 88, 0.6);
     --fill: rgba(118, 118, 128, 0.24);
-    --accent: #0a84ff;
-    --danger: #ff453a;
+    --accent: #0071e3;
+    --link: #0091ff;
+    --danger: #ff6961;
   }
 }
 * {
@@ -43,7 +45,7 @@ body {
   width: 100%;
   max-width: 400px;
   background: var(--surface);
-  border-radius: 16px;
+  border-radius: 26px;
   padding: 24px;
 }
 h1 {
@@ -63,7 +65,7 @@ input {
   font: inherit;
   padding: 12px;
   border-radius: 10px;
-  border: 1px solid var(--separator);
+  border: 0;
   background: var(--fill);
   color: var(--label);
 }
@@ -87,7 +89,7 @@ button {
   font: inherit;
   font-weight: 600;
   border: 0;
-  border-radius: 12px;
+  border-radius: 999px;
   background: var(--accent);
   color: #fff;
   cursor: pointer;
@@ -102,9 +104,8 @@ code {
 
 .secondary-button {
   margin-top: 8px;
-  background: transparent;
-  color: inherit;
-  border: 1px solid currentColor;
+  background: var(--fill);
+  color: var(--link);
 }
 
 ul {

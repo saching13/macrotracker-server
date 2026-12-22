@@ -54,8 +54,10 @@ test('consent page sends the connector back with a code', async ({ page, request
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await openSettings(page);
-  const row = page.locator('.row').filter({ hasText: 'Test connector' });
+  await page.getByRole('link', { name: /Connected Apps/ }).click();
+  const row = page.locator('.list-row').filter({ hasText: 'Test connector' });
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Disconnect' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Disconnect' }).click();
   await expect(row).toHaveCount(0);
 });

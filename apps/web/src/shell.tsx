@@ -52,8 +52,9 @@ export function useArea(): Area {
 
 export function Shell() {
   const { session } = useAuth();
+  const area = AREAS[useArea()];
   if (session === undefined) return <OrbLoader message="Connecting…" />;
-  if (session === null) return <LoginPage />;
+  if (session === null) return <LoginPage areaName={area.name} />;
   return <SignedIn />;
 }
 

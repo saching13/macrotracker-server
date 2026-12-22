@@ -29,6 +29,7 @@
   --yellow: #ffcc00;
   --sidebar: #ececf0;
   --switch-on: #248a3d;
+  --tint-on-fill: #0058b0;
 
   --radius-card: 16px;
   --radius-control: 12px;
@@ -71,5 +72,6 @@
     --yellow: #ffd60a;
     --sidebar: #161618;
     --switch-on: #248a3d;
+    --tint-on-fill: #5cb8ff;
   }
 }

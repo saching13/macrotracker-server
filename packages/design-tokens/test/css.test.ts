@@ -11,6 +11,13 @@ function parse(c: string): Rgba {
   return c.match(/[\d.]+/g)!.map(Number) as Rgba;
 }
 
+/** A see-through color laid over an opaque one. */
+function over(fg: string, bg: string): string {
+  const [f, b] = [parse(fg), parse(bg)];
+  const mix = [0, 1, 2].map((i) => Math.round(f[i]! * f[3] + b[i]! * (1 - f[3])));
+  return `rgba(${mix.join(', ')}, 1)`;
+}
+
 /** WCAG contrast of `fg` (which may be see-through) on an opaque `bg`. */
 function contrast(fg: string, bg: string): number {
   const b = parse(bg);
@@ -56,6 +63,10 @@ describe('the web app’s colors', () => {
       for (const fg of ['label', 'secondary-label', 'tint-text', 'red']) {
         expect(contrast(v[fg]!, v[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
+    }
+    // Blue on the gray fill, which itself lies on a card, the page or the sidebar.
+    for (const bg of ['grouped-background', 'secondary-grouped-background', 'sidebar']) {
+      expect(contrast(v['tint-on-fill']!, over(v.fill!, v[bg]!)), bg).toBeGreaterThanOrEqual(4.5);
     }
     expect(contrast(v['on-tint']!, v['tint-fill']!)).toBeGreaterThanOrEqual(4.5);
     // The switch: its white knob against the track.

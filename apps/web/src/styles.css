@@ -1,37 +1,11 @@
 /*
- * The app's design system on the web (MacroTracker docs/design/DESIGN.md):
- * iOS semantic colors for light and dark, solid grouped surfaces for content,
- * glass only on the navigation bar and tab bar, and opaque surfaces when the
- * reader asks for less transparency or more contrast.
+ * The web app's look: Apple's Human Interface Guidelines, like the phone app
+ * (docs/superpowers/specs/2026-12-22-web-design.md). This file has the shell
+ * and the pages not rebuilt yet; the shared parts' styles are in ui/ui.css.
  */
 
 /* Colors, radii and spacing: generated from packages/design-tokens. */
 @import './tokens.css';
-
-@font-face {
-  font-family: Figtree;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/fonts/Figtree-400.ttf') format('truetype');
-}
-@font-face {
-  font-family: Figtree;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/fonts/Figtree-500.ttf') format('truetype');
-}
-@font-face {
-  font-family: Figtree;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/fonts/Figtree-600.ttf') format('truetype');
-}
-@font-face {
-  font-family: Figtree;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/fonts/Figtree-700.ttf') format('truetype');
-}
 
 * {
   box-sizing: border-box;
@@ -42,15 +16,27 @@ body {
   margin: 0;
   background: var(--grouped-background);
   color: var(--label);
-  font-family:
-    Figtree,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
-  font-size: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-size: 1.0625rem;
+}
+
+:root {
+  --radius-card: 26px;
+}
+
+@media (min-width: 900px) {
+  body {
+    font-size: 0.9375rem;
+  }
+
+  :root {
+    --radius-card: 16px;
+  }
 }
 
 #root {
@@ -122,6 +108,14 @@ h2 {
   transition: opacity 200ms ease-out;
 }
 
+/* Clear until something scrolls under it. */
+.nav-bar:not(.scrolled) {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
 /* The large title scrolled away: show the small one (iOS navigation bars). */
 .nav-bar.scrolled .title {
   opacity: 1;
@@ -171,14 +165,15 @@ h2 {
   gap: 2px;
   border-radius: 1.75rem;
   color: var(--label);
-  font-size: 0.6875rem;
+  /* Grows with the text size only as far as four labels fit side by side. */
+  font-size: min(0.6875rem, 4vw);
   font-weight: 500;
   text-decoration: none;
 }
 
 .sections a[aria-current='page'] {
   background: var(--fill);
-  color: var(--tint-text);
+  color: var(--tint-on-fill);
 }
 
 .sections svg {
@@ -251,7 +246,7 @@ h2 {
   border: 0;
   border-radius: 50%;
   background: var(--fill);
-  color: var(--tint-text);
+  color: var(--tint-on-fill);
   font-size: 1.0625rem;
   font-weight: 600;
   cursor: pointer;
@@ -317,9 +312,8 @@ main {
 }
 
 .section-header {
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  font-size: 13px;
+  font-size: inherit;
+  font-weight: 600;
   color: var(--secondary-label);
   margin: var(--space-xl) var(--space-l) var(--space-s);
 }
@@ -399,8 +393,8 @@ select {
   padding: 0 var(--space-xl);
   border-radius: 999px;
   border: 0;
-  background: var(--label);
-  color: var(--secondary-grouped-background);
+  background: var(--tint-fill);
+  color: var(--on-tint);
   font-weight: 600;
   cursor: pointer;
 }
@@ -413,12 +407,12 @@ select {
 
 .button.tonal {
   background: var(--fill);
-  color: var(--label);
+  color: var(--tint-on-fill);
 }
 
 .button.plain {
   background: none;
-  color: var(--label);
+  color: var(--tint-text);
   padding: 0 var(--space-m);
 }
 
@@ -484,7 +478,7 @@ label.field > span {
 }
 
 :focus-visible {
-  outline: 3px solid var(--kcal);
+  outline: 3px solid var(--tint);
   outline-offset: 2px;
 }
 
@@ -519,8 +513,9 @@ label.field > span {
 /* ── Sheets (functional layer) ── */
 
 dialog.sheet {
-  /* Thicker than the bars: text-heavy, and what's under it shouldn't show through. */
-  background: var(--sheet-tint);
+  background: var(--grouped-background);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 0;
   padding: 0;
   width: min(560px, 100vw);
@@ -671,12 +666,6 @@ dialog.sheet .sheet-head h2 {
   font-size: 20px;
 }
 
-.center {
-  max-width: 420px;
-  margin: 10dvh auto 0;
-  padding: 0 var(--space-l);
-}
-
 .token {
   font-family: ui-monospace, Menlo, monospace;
   word-break: break-all;
@@ -718,8 +707,8 @@ dialog.sheet .sheet-head h2 {
 }
 
 .subnav a[aria-current='page'] {
-  background: var(--label);
-  color: var(--secondary-grouped-background);
+  background: var(--tint-fill);
+  color: var(--on-tint);
   font-weight: 600;
 }
 

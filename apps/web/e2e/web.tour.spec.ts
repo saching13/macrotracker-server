@@ -78,7 +78,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await shot('fitness-measures');
     await openSettings(page);
     await shot('fitness-settings');
-    await page.getByRole('link', { name: /Import from Hevy/ }).click();
+    await page.getByRole('link', { name: /Import and Export/ }).click();
     await shot('fitness-import');
   });
 }

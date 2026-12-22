@@ -29,9 +29,12 @@ import { EditWorkoutPage, NewWorkoutPage } from './pages/fitness/WorkoutEditor';
 import { WorkoutDetailPage, WorkoutsPage } from './pages/fitness/Workouts';
 import { RecipesPage } from './pages/Recipes';
 import { SettingsPage } from './pages/Settings';
+import { SettingsSectionPage } from './pages/settings/SectionPage';
 import { WeightPage } from './pages/Weight';
 import { Shell } from './shell';
 import './styles.css';
+import { ConfirmProvider, ListRow, Page, Section } from './ui';
+import './ui/ui.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,6 +60,7 @@ const macroRoutes = [
   createRoute({ getParentRoute: () => macro, path: '/recipes', component: RecipesPage }),
   createRoute({ getParentRoute: () => macro, path: '/weight', component: WeightPage }),
   createRoute({ getParentRoute: () => macro, path: '/settings', component: SettingsPage }),
+  createRoute({ getParentRoute: () => macro, path: '/settings/$section', component: SettingsSectionPage }),
 ];
 
 /** Nutrition's addresses from before it moved to /macro, with their query and # part kept. */
@@ -77,7 +81,15 @@ const moved = [
 function FitnessGate() {
   const enabled = useFitnessEnabled();
   if (enabled === undefined) return <OrbLoader message="Loading…" />;
-  if (!enabled) return <p className="secondary">Fitness is switched off on this server.</p>;
+  if (!enabled) {
+    return (
+      <Page title="Fitness">
+        <Section footer="Fitness is switched off on this server.">
+          <ListRow title="Open MacroTracker" to="/macro" />
+        </Section>
+      </Page>
+    );
+  }
   return <Outlet />;
 }
 const fitness = createRoute({ getParentRoute: () => root, path: '/fitness', component: FitnessGate });
@@ -112,6 +124,7 @@ const fitnessRoutes = [
   createRoute({ getParentRoute: () => fitness, path: '/measures', component: MeasuresPage }),
   createRoute({ getParentRoute: () => fitness, path: '/import', component: ImportPage }),
   createRoute({ getParentRoute: () => fitness, path: '/settings', component: FitnessSettingsPage }),
+  createRoute({ getParentRoute: () => fitness, path: '/settings/$section', component: SettingsSectionPage }),
   createRoute({ getParentRoute: () => fitness, path: '/gyms', component: GymsPage }),
   createRoute({ getParentRoute: () => fitness, path: '/gyms/$id', component: GymEditPage }),
 ];
@@ -129,7 +142,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <RouterProvider router={router} />
+        <ConfirmProvider>
+          <RouterProvider router={router} />
+        </ConfirmProvider>
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,

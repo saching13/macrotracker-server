@@ -139,7 +139,7 @@ controls underneath: a real `button`, `a`, `select`, `input` and `dialog`, so th
 `Menu` is the one hand-made control, with arrow keys, Escape and focus returned to its button. The only new dependency
 is for tests: `@axe-core/playwright` (free), for the accessibility check.
 
-`packages/design-tokens` writes the new values into `tokens.css`. The old ones, Figtree and its license file go once
+`packages/design-tokens` writes the new values into `tokens.css`. The old ones, Figtree goes with part 1, since nothing uses it, and the rest go once
 nothing uses them. The macro and chart colors stay.
 
 ## Order of work
