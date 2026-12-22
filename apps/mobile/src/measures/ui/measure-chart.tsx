@@ -1,8 +1,7 @@
-import { typography } from '@macrotracker/design-tokens';
+import { AppText, useAppTheme } from '@macrotracker/native-ui';
 import { useState } from 'react';
-import { type LayoutChangeEvent, Text, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
-import { useTheme } from '../../theme';
 import type { MeasureChart as Chart } from '../measures';
 
 /**
@@ -19,7 +18,7 @@ export function MeasureChart({
   /** Tests pass a width; on the phone it's the container's. */
   width?: number;
 }) {
-  const { colors } = useTheme();
+  const { hex } = useAppTheme();
   const [measured, setMeasured] = useState(0);
   const width = given ?? measured;
   const onLayout = (e: LayoutChangeEvent) => setMeasured(Math.round(e.nativeEvent.layout.width));
@@ -42,7 +41,7 @@ export function MeasureChart({
   return (
     <View
       onLayout={onLayout}
-      style={{ height }}
+      style={[styles.chart, { minHeight: height }]}
       accessible
       accessibilityLabel={`${chart.metric.label} chart: ${points.length === 1 ? '1 measurement' : `${points.length} measurements`} in range${goal ? ', goal range shown' : ''}`}
     >
@@ -56,7 +55,7 @@ export function MeasureChart({
                 y={Math.min(band.top, band.bottom)}
                 width={width}
                 height={Math.abs(band.bottom - band.top)}
-                fill={colors.carb}
+                fill={hex.green}
                 opacity={0.15}
               />
             ) : null}
@@ -65,34 +64,34 @@ export function MeasureChart({
               x2={width}
               y1={height - 0.5}
               y2={height - 0.5}
-              stroke={colors.separator}
+              stroke={hex.separator}
               strokeWidth={1}
             />
             {points.length > 1 ? (
               <Polyline
                 points={points.map((p) => `${x(p.date)},${y(p.value)}`).join(' ')}
                 fill="none"
-                stroke={colors.kcal}
+                stroke={hex.tint}
                 strokeWidth={2}
                 strokeLinejoin="round"
               />
             ) : null}
             {last ? (
-              <Circle cx={x(last.date)} cy={y(last.value)} r={4} fill={colors.kcal} testID="chart-last" />
+              <Circle cx={x(last.date)} cy={y(last.value)} r={4} fill={hex.tint} testID="chart-last" />
             ) : null}
           </Svg>
         </View>
       ) : null}
       {points.length === 0 ? (
-        <Text
-          style={[
-            typography.footnote,
-            { color: colors.secondaryLabel, textAlign: 'center', marginTop: height / 2 - 10 },
-          ]}
-        >
+        <AppText variant="subheadline" color="secondaryLabel" style={styles.none}>
           Nothing in this range.
-        </Text>
+        </AppText>
       ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  chart: { justifyContent: 'center' },
+  none: { textAlign: 'center' },
+});
