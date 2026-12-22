@@ -1,0 +1,29 @@
+# Opens the routine, changes a set's reps in its editor and sees them on the
+# routine's screen. A value still being typed is part of Save, and closing
+# with one asks first.
+appId: com.macrotracker.fitness
+name: routine-edit
+---
+- launchApp
+- tapOn:
+    id: tab-workout
+- tapOn: 'Maestro Push, .*'
+- extendedWaitUntil:
+    visible: Start Workout
+    timeout: 8000
+- tapOn: Edit
+- tapOn: Set 1 reps to
+- eraseText
+- inputText: '8'
+- tapOn: Cancel
+- extendedWaitUntil:
+    visible: Discard Changes\?
+    timeout: 5000
+# The dialog's own Cancel keeps the editor.
+- tapOn:
+    text: Cancel
+    below: Your changes haven.t been saved.
+- tapOn: Save
+- extendedWaitUntil:
+    visible: '.*5–8.*'
+    timeout: 10000

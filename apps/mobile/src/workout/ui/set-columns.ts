@@ -11,10 +11,14 @@ const PREVIOUS_BESIDE_UNTIL = 1.15;
 const PREVIOUS_WIDTH = 52;
 /** The page's margins, the rows' own padding, and the gap between columns (set-row.tsx). */
 const MARGINS = 32;
-const PADDING = 16;
+const START_PADDING = 10;
+/** The check's own touch area reaches the edge; without it the last field keeps the card's margin. */
+const END_PADDING = { check: 6, plain: 16 };
 const GAP = 6;
 /** The stopwatch button beside the time, with its gap. */
 export const STOPWATCH_WIDTH = 28;
+/** Between a rep range's two fields. */
+export const DASH_WIDTH = 12;
 
 const WIDTH = { set: 32, weight: 60, reps: 46, distance: 60, duration: 58, effort: 46, check: 44 } as const;
 export type SetColumn = keyof typeof WIDTH;
@@ -23,6 +27,8 @@ export interface SetTable {
   type: ExerciseType;
   check: boolean;
   stopwatch: boolean;
+  /** A routine's plan: two rep fields, and no Previous or effort. */
+  repRange?: boolean;
 }
 
 export interface SetColumns {
@@ -30,6 +36,8 @@ export interface SetColumns {
   /** The most the table's text may grow. */
   textScale: number;
   previousBeside: boolean;
+  /** After the last column. */
+  endPadding: number;
 }
 
 /** Column widths that follow the text size as far as the screen has room, so nothing is cut off. */
@@ -37,11 +45,19 @@ export function fitColumns(window: { width: number; fontScale: number }, table: 
   const values = (['weight', 'reps', 'distance', 'duration'] as const).filter((f) =>
     FIELDS[table.type].includes(f),
   );
-  const growing = (['set', ...values, 'effort'] as const).reduce((n, c) => n + WIDTH[c], 0);
-  const gaps = values.length + 2 + (table.check ? 1 : 0);
+  const range = !!table.repRange && values.includes('reps');
+  const growing =
+    WIDTH.set +
+    values.reduce((n, c) => n + WIDTH[c], 0) +
+    (range ? WIDTH.reps : 0) +
+    (table.repRange ? 0 : WIDTH.effort);
+  const gaps = values.length + (table.repRange ? 1 : 2) + (table.check ? 1 : 0);
+  const endPadding = table.check ? END_PADDING.check : END_PADDING.plain;
   const fixed =
-    PADDING +
+    START_PADDING +
+    endPadding +
     GAP * gaps +
+    (range ? DASH_WIDTH : 0) +
     (table.check ? WIDTH.check : 0) +
     (table.stopwatch && values.includes('duration') ? STOPWATCH_WIDTH : 0);
   const room = window.width - MARGINS - fixed;
@@ -49,6 +65,7 @@ export function fitColumns(window: { width: number; fontScale: number }, table: 
   return {
     width: (c) => (c === 'check' ? WIDTH.check : Math.floor(WIDTH[c] * scale)),
     textScale: Math.max(1, scale),
+    endPadding,
     previousBeside: window.fontScale <= PREVIOUS_BESIDE_UNTIL && room - growing * scale >= PREVIOUS_WIDTH,
   };
 }

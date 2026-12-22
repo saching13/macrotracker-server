@@ -21,7 +21,9 @@ executionOrder:
     - minimize-discard
     - kill-relaunch
     - routine-folder
+    - routine-edit
     - edit-past-workout
+    - history-delete
     - measures-entry
     - settings-units
     - settings-sheet

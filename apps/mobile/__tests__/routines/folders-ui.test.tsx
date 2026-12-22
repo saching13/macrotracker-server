@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { deleteRoutineWrites, loadRoutine } from '../../src/routines/editor';
 import { MoveRoutineScreen } from '../../src/routines/ui/move-routine';
+import { useRoutineMenu } from '../../src/routines/ui/routine-menu';
 import type { LocalWrite } from '../../src/sync/types';
 import type { LiveWorkout } from '../../src/workout/live';
 import { WorkoutScreen } from '../../src/workout/ui/workout-screen';
@@ -65,7 +67,7 @@ const folders = () =>
 const item = (name: string, i = 0) => screen.getAllByRole('menuitem', { name })[i]!;
 /** Answers the system's confirmation with its action, or its text dialog with `text`. */
 const answer = (text?: string) => {
-  jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons!.at(-1)!.onPress!());
+  jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.at(-1)?.onPress?.());
   jest
     .spyOn(Alert, 'prompt')
     .mockImplementation((_t, _m, buttons) =>
@@ -142,6 +144,8 @@ it('a routine opens on a tap; its menu edits, moves and deletes it', async () =>
   await show(<WorkoutScreen />);
   await fireEvent.press(await screen.findByRole('button', { name: /^Push A, / }));
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/routines/[id]', params: { id: IDS.routine } });
+  await fireEvent.press(item('Edit'));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/routines/[id]/edit', params: { id: IDS.routine } });
   // The folder's own Move Down comes first, then Push A's.
   await fireEvent.press(
     screen
@@ -160,11 +164,33 @@ it('a routine opens on a tap; its menu edits, moves and deletes it', async () =>
   await fireEvent.press(item('Delete Routine'));
   expect(Alert.alert).toHaveBeenCalledWith(
     'Delete “Push B”?',
-    undefined,
+    'Workouts done from it are kept.',
     expect.anything(),
     expect.anything(),
   );
   await waitFor(() => expect(snap().routines.map((r) => r.title)).not.toContain('Push B'));
+});
+
+it('says why when a change from a menu isn’t saved', async () => {
+  answer();
+  await show(<WorkoutScreen />);
+  await screen.findByText('Push A');
+  jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('The disk is full'));
+  await fireEvent.press(item('Delete Routine'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith('Couldn’t Save', 'The disk is full'));
+  expect(snap().routines).toHaveLength(1);
+});
+
+it('a routine’s menu left open while a sync deletes the routine does nothing', async () => {
+  const save = jest.fn(async () => true);
+  const { result } = await renderHook(() => useRoutineMenu({ live: p.live, save }));
+  const items = result.current(IDS.routine);
+  await seed(deleteRoutineWrites(loadRoutine(snap(), IDS.routine)!));
+  const ask = jest.spyOn(Alert, 'alert');
+  for (const key of ['edit', 'folder', 'delete']) items.find((i) => i.key === key)!.onPress!();
+  expect(mockPush).not.toHaveBeenCalled();
+  expect(ask).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
 });
 
 it('a folder’s menu renames it, adds a routine, and deletes it but not its routines', async () => {
@@ -176,7 +202,7 @@ it('a folder’s menu renames it, adds a routine, and deletes it but not its rou
   await waitFor(() => expect(snap().folders[0]!.title).toBe('Chest'));
   await fireEvent.press(item('New Routine', 1)); // the first is in the toolbar
   expect(mockPush).toHaveBeenCalledWith({
-    pathname: '/routines/[id]',
+    pathname: '/routines/[id]/edit',
     params: { id: expect.any(String), folder: 'f-push' },
   });
   await fireEvent.press(item('Delete Folder'));
@@ -215,7 +241,10 @@ it('+ makes a folder and a routine', async () => {
   await fireEvent.press(item('New Folder'));
   await waitFor(() => expect(snap().folders.map((f) => f.title)).toEqual(['Arms']));
   await fireEvent.press(item('New Routine'));
-  expect(mockPush).toHaveBeenCalledWith({ pathname: '/routines/[id]', params: { id: expect.any(String) } });
+  expect(mockPush).toHaveBeenCalledWith({
+    pathname: '/routines/[id]/edit',
+    params: { id: expect.any(String) },
+  });
 });
 
 describe('Move to Folder', () => {

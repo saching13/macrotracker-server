@@ -31,8 +31,8 @@ import type {
  * its max (the store refuses that row too, through `fitnessRowRule`).
  *
  * The progression rule is stored as entered; the engine that turns it into
- * targets (packages/shared/src/fitness/progression.ts) arrives with server
- * phase F5 and plugs into workout/plan.ts.
+ * targets is packages/shared/src/fitness/progression.ts,
+ * used by workout/plan.ts.
  */
 
 export const MAX_EXERCISES = MAX_NESTED_EXERCISES;

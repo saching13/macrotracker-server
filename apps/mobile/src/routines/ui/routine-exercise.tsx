@@ -1,5 +1,17 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { layout, radius, space, typography } from '@macrotracker/design-tokens';
+import { apple } from '@macrotracker/design-tokens';
+import {
+  AppText,
+  Icon,
+  ListRow,
+  Menu,
+  type MenuItem,
+  PickerRow,
+  RowContent,
+  Section,
+  SwipeRow,
+  useAppTheme,
+  useLargeText,
+} from '@macrotracker/native-ui';
 import {
   type DistanceUnit,
   type ExerciseType,
@@ -9,9 +21,8 @@ import {
   type WeightUnit,
   units,
 } from '@macrotracker/shared';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
   FIELDS,
   SET_TYPE_LABEL,
@@ -28,6 +39,7 @@ import {
 } from '../../workout/fields';
 import type { RoutineExerciseRow, RoutineSetRow } from '../../workout/types';
 import { NumberCell, usePendingEdit } from '../../workout/ui/number-cell';
+import { DASH_WIDTH, useSetColumns, valueColumns } from '../../workout/ui/set-columns';
 import { type RoutineSetPatch, withRule } from '../editor';
 
 export const RULE_NAME: Record<ProgressionRule, string> = {
@@ -38,6 +50,11 @@ export const RULE_NAME: Record<ProgressionRule, string> = {
   time: 'Time',
 };
 
+const RULES = [
+  { value: 'off' as const, label: 'Off' },
+  ...PROGRESSION_RULES.map((r) => ({ value: r, label: RULE_NAME[r] })),
+];
+
 export interface RoutineSetRowProps {
   set: RoutineSetRow;
   /** The working-set number shown for normal sets. */
@@ -46,22 +63,32 @@ export interface RoutineSetRowProps {
   unit: WeightUnit;
   distanceUnit: DistanceUnit;
   onChange: (patch: RoutineSetPatch) => void;
-  /** Set type, delete. */
-  onActions: () => void;
+  /** The number's menu: set type, delete. */
+  menu: readonly MenuItem[];
+  /** Swiping the row left. */
+  onDelete: () => void;
 }
 
-/** One planned set: type · weight · rep range (min–max) · time · distance, by the exercise's kind. */
+/** One planned set: type · weight · rep range (lowest–highest) · distance · time, by the exercise's kind. */
 export function RoutineSetRow(p: RoutineSetRowProps) {
-  const { colors } = useTheme();
+  const { colors } = useAppTheme();
+  const { width, textScale } = useSetColumns({
+    type: p.exerciseType,
+    check: false,
+    stopwatch: false,
+    repRange: true,
+  });
   const { set, exerciseType: type, unit, distanceUnit: dist } = p;
   const fields = FIELDS[type];
   const name = set.type === 'normal' ? `Set ${p.number}` : `${SET_TYPE_NAME[set.type]} set`;
   const badge = set.type === 'normal' ? String(p.number) : SET_TYPE_LABEL[set.type];
+  const badgeColor = set.type === 'normal' ? 'label' : set.type === 'failure' ? 'red' : 'secondaryLabel';
   const badRange = set.reps_min !== null && set.reps_max !== null && set.reps_min > set.reps_max;
   const reps = (key: 'reps_min' | 'reps_max', label: string, placeholder: string) => (
     <NumberCell
       label={`${name} ${label}`}
-      width={44}
+      width={width('reps')}
+      textScale={textScale}
       keyboardType="number-pad"
       value={set[key] === null ? '' : String(set[key])}
       placeholder={placeholder}
@@ -73,75 +100,83 @@ export function RoutineSetRow(p: RoutineSetRowProps) {
     />
   );
   return (
-    <View style={styles.row} testID={`routine-set-${set.id}`}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${name} options`}
-        onPress={p.onActions}
-        style={styles.badge}
-        hitSlop={6}
+    <SwipeRow action="Delete" accessibilityLabel={`Delete ${name.toLowerCase()}`} onAction={p.onDelete}>
+      <View
+        style={[styles.set, { backgroundColor: colors.secondaryGroupedBackground }]}
+        testID={`routine-set-${set.id}`}
       >
-        <Text
-          style={[
-            typography.body,
-            { color: set.type === 'normal' ? colors.label : colors.weight, fontWeight: '700' },
-          ]}
-        >
-          {badge}
-        </Text>
-      </Pressable>
-      {fields.includes('weight') ? (
-        <NumberCell
-          label={`${name} weight (${units.massLabel(unit)})`}
-          value={set.weight_kg === null ? '' : weightText(set.weight_kg, unit)}
-          placeholder={units.massLabel(unit)}
-          onCommit={(t) => {
-            const v = readCell(t, parseNumber);
-            if (v === undefined) return false;
-            p.onChange({ weight_kg: v === null ? null : units.displayToKg(v, unit) });
-          }}
-        />
-      ) : null}
-      {fields.includes('reps') ? (
-        <View style={styles.range}>
-          {reps('reps_min', 'reps from', 'min')}
-          <Text style={[typography.body, { color: badRange ? colors.danger : colors.secondaryLabel }]}>
-            –
-          </Text>
-          {reps('reps_max', 'reps to', 'max')}
-          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>reps</Text>
+        <View style={styles.setLine}>
+          <Menu items={p.menu} accessibilityLabel={`${name} options`}>
+            <View style={[styles.badge, { width: width('set') }]}>
+              <AppText color={badgeColor} maxFontSizeMultiplier={textScale}>
+                {badge}
+              </AppText>
+            </View>
+          </Menu>
+          <View style={styles.spacer} />
+          {fields.includes('weight') ? (
+            <NumberCell
+              label={`${name} weight (${units.massLabel(unit)})`}
+              width={width('weight')}
+              textScale={textScale}
+              value={set.weight_kg === null ? '' : weightText(set.weight_kg, unit)}
+              placeholder={units.massLabel(unit)}
+              onCommit={(t) => {
+                const v = readCell(t, parseNumber);
+                if (v === undefined) return false;
+                p.onChange({ weight_kg: v === null ? null : units.displayToKg(v, unit) });
+              }}
+            />
+          ) : null}
+          {fields.includes('reps') ? (
+            <View style={styles.range}>
+              {reps('reps_min', 'reps from', 'min')}
+              <AppText
+                color={badRange ? 'red' : 'secondaryLabel'}
+                maxFontSizeMultiplier={1}
+                style={styles.dash}
+              >
+                –
+              </AppText>
+              {reps('reps_max', 'reps to', 'max')}
+            </View>
+          ) : null}
+          {fields.includes('distance') ? (
+            <NumberCell
+              label={`${name} distance (${distanceUnit(type, dist)})`}
+              width={width('distance')}
+              textScale={textScale}
+              value={set.distance_m === null ? '' : metersToField(set.distance_m, type, dist)}
+              placeholder={distanceUnit(type, dist)}
+              onCommit={(t) => {
+                const v = readCell(t, parseNumber);
+                if (v === undefined) return false;
+                p.onChange({ distance_m: v === null ? null : fieldToMeters(v, type, dist) });
+              }}
+            />
+          ) : null}
+          {fields.includes('duration') ? (
+            <NumberCell
+              label={`${name} time`}
+              width={width('duration')}
+              textScale={textScale}
+              value={set.duration_s === null ? '' : clock(set.duration_s)}
+              placeholder="0:00"
+              onCommit={(t) => {
+                const v = readCell(t, parseClock);
+                if (v === undefined) return false;
+                p.onChange({ duration_s: v === null ? null : Math.round(v) });
+              }}
+            />
+          ) : null}
         </View>
-      ) : null}
-      {fields.includes('distance') ? (
-        <NumberCell
-          label={`${name} distance (${distanceUnit(type, dist)})`}
-          value={set.distance_m === null ? '' : metersToField(set.distance_m, type, dist)}
-          placeholder={distanceUnit(type, dist)}
-          onCommit={(t) => {
-            const v = readCell(t, parseNumber);
-            if (v === undefined) return false;
-            p.onChange({ distance_m: v === null ? null : fieldToMeters(v, type, dist) });
-          }}
-        />
-      ) : null}
-      {fields.includes('duration') ? (
-        <NumberCell
-          label={`${name} time`}
-          value={set.duration_s === null ? '' : clock(set.duration_s)}
-          placeholder="0:00"
-          onCommit={(t) => {
-            const v = readCell(t, parseClock);
-            if (v === undefined) return false;
-            p.onChange({ duration_s: v === null ? null : Math.round(v) });
-          }}
-        />
-      ) : null}
-      {badRange ? (
-        <Text accessibilityRole="alert" style={[typography.caption, { color: colors.danger }]}>
-          min &gt; max
-        </Text>
-      ) : null}
-    </View>
+        {badRange ? (
+          <AppText variant="caption" color="red" accessibilityRole="alert" style={styles.badRange}>
+            The lowest reps are above the highest.
+          </AppText>
+        ) : null}
+      </View>
+    </SwipeRow>
   );
 }
 
@@ -157,288 +192,243 @@ export interface RoutineExerciseCardProps {
   /** Backup exercises, by id, with titles. */
   backups: { id: string; title: string }[];
   defaultRestSeconds: number;
-  onMenu: () => void;
+  menu: readonly MenuItem[];
+  setMenu: (setId: string) => readonly MenuItem[];
   onSetChange: (setId: string, patch: RoutineSetPatch) => void;
-  onSetActions: (setId: string) => void;
+  onDeleteSet: (setId: string) => void;
   /** Null at the set limit. */
   onAddSet: (() => void) | null;
   onChange: (patch: Partial<Pick<RoutineExerciseRow, 'rest_seconds' | 'notes' | 'progression'>>) => void;
   onRemoveBackup: (exerciseId: string) => void;
 }
 
-/** A routine exercise: its sets, rest, notes, backups and progression rule. */
+/** A section per exercise: its set table and Add Set, then rest, note, backups and progression as rows. */
 export function RoutineExerciseCard(p: RoutineExerciseCardProps) {
-  const { colors, scheme } = useTheme();
-  const [notes, setNotes] = useState(p.exercise.notes ?? '');
-  const [editingNotes, setEditingNotes] = useState(false);
+  const { colors, scheme } = useAppTheme();
+  const { width, textScale } = useSetColumns({
+    type: p.type,
+    check: false,
+    stopwatch: false,
+    repRange: true,
+  });
+  const [note, setNote] = useState(p.exercise.notes ?? '');
+  const [editingNote, setEditingNote] = useState(false);
   useEffect(() => {
-    if (!editingNotes) setNotes(p.exercise.notes ?? '');
-  }, [p.exercise.notes, editingNotes]);
-  const commitNotes = () => {
-    if (notes.trim() !== (p.exercise.notes ?? '')) p.onChange({ notes: notes.trim() || null });
+    if (!editingNote) setNote(p.exercise.notes ?? '');
+  }, [p.exercise.notes, editingNote]);
+  const commitNote = () => {
+    if (note.trim() !== (p.exercise.notes ?? '')) p.onChange({ notes: note.trim() || null });
   };
-  // The editor's Save commits notes still being typed.
-  usePendingEdit(commitNotes);
+  // The editor's Save commits a note still being typed.
+  usePendingEdit(commitNote);
   let n = 0;
   const prog = p.exercise.progression;
   const setProg = (next: Progression | null) => p.onChange({ progression: next });
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: colors.secondaryGroupedBackground },
-        p.superset ? { borderLeftWidth: 4, borderLeftColor: colors.kcal } : null,
-      ]}
-      accessibilityLabel={`${p.title} exercise`}
-    >
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          {p.superset ? (
-            <Text style={[typography.caption, { color: colors.kcal, fontWeight: '600' }]}>{p.superset}</Text>
-          ) : null}
-          <Text accessibilityRole="header" style={[typography.headline, { color: colors.label }]}>
-            {p.title}
-          </Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${p.title} options`}
-          onPress={p.onMenu}
-          hitSlop={8}
-          style={styles.icon}
-        >
-          <Ionicons name="ellipsis-horizontal" size={22} color={colors.label} />
-        </Pressable>
-      </View>
+    <View accessibilityLabel={`${p.title} exercise`}>
+      <Section>
+        <View style={styles.body}>
+          <View style={styles.header}>
+            <View style={styles.names}>
+              {p.superset ? (
+                <AppText variant="footnote" color="tintText">
+                  {p.superset}
+                </AppText>
+              ) : null}
+              <AppText variant="headline" accessibilityRole="header">
+                {p.title}
+              </AppText>
+            </View>
+            <Menu items={p.menu} accessibilityLabel={`${p.title} options`}>
+              <View style={styles.icon}>
+                <Icon name="more" color={colors.secondaryLabel} />
+              </View>
+            </Menu>
+          </View>
 
-      {p.backups.length ? (
-        <View style={styles.chips}>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>Backups:</Text>
-          {p.backups.map((b) => (
+          <View style={styles.columns}>
+            <Heading textScale={textScale} width={width('set')}>
+              Set
+            </Heading>
+            <View style={styles.spacer} />
+            {valueColumns(p.type, p.unit, p.distanceUnit).map((c) => (
+              <Heading
+                key={c.key}
+                textScale={textScale}
+                width={c.key === 'reps' ? width('reps') * 2 + DASH_WIDTH : width(c.key)}
+              >
+                {c.heading}
+              </Heading>
+            ))}
+          </View>
+
+          {p.sets.map((s) => {
+            if (s.type === 'normal') n++;
+            return (
+              <RoutineSetRow
+                key={s.id}
+                set={s}
+                number={s.type === 'normal' ? n : 0}
+                exerciseType={p.type}
+                unit={p.unit}
+                distanceUnit={p.distanceUnit}
+                onChange={(patch) => p.onSetChange(s.id, patch)}
+                menu={p.setMenu(s.id)}
+                onDelete={() => p.onDeleteSet(s.id)}
+              />
+            );
+          })}
+        </View>
+        <ListRow title="Add Set" tone="tint" disabled={!p.onAddSet} onPress={() => p.onAddSet?.()} />
+
+        <NumberRow title="Rest">
+          <NumberCell
+            label={`${p.title} rest`}
+            width={72}
+            keyboardType="numbers-and-punctuation"
+            value={p.exercise.rest_seconds === null ? '' : clock(p.exercise.rest_seconds)}
+            placeholder={clock(p.defaultRestSeconds)}
+            onCommit={(t) => {
+              const v = readCell(t, parseClock);
+              if (v === undefined || (v !== null && v > 24 * 3600)) return false;
+              p.onChange({ rest_seconds: v === null ? null : Math.round(v) });
+            }}
+          />
+        </NumberRow>
+        <TextInput
+          accessibilityLabel={`${p.title} note`}
+          value={note}
+          placeholder="Note"
+          maxLength={4000}
+          placeholderTextColor={colors.tertiaryLabel}
+          keyboardAppearance={scheme}
+          multiline
+          submitBehavior="blurAndSubmit"
+          onFocus={() => setEditingNote(true)}
+          onChangeText={setNote}
+          onBlur={() => {
+            setEditingNote(false);
+            commitNote();
+          }}
+          style={[apple.text.body, styles.note, { color: colors.label }]}
+        />
+        {p.backups.map((b) => (
+          <View key={b.id} style={styles.backup}>
+            <View style={styles.spacer}>
+              <RowContent title={b.title} subtitle="Backup" />
+            </View>
             <Pressable
-              key={b.id}
               accessibilityRole="button"
               accessibilityLabel={`Remove backup ${b.title}`}
               onPress={() => p.onRemoveBackup(b.id)}
-              style={[styles.chip, { backgroundColor: colors.fill }]}
+              style={styles.icon}
             >
-              <Text style={[typography.footnote, { color: colors.label }]}>{b.title} ×</Text>
+              <Icon name="remove" color={colors.red} />
             </Pressable>
-          ))}
-        </View>
-      ) : null}
-
-      <TextInput
-        accessibilityLabel={`${p.title} notes`}
-        value={notes}
-        placeholder="Notes"
-        maxLength={4000}
-        placeholderTextColor={colors.tertiaryLabel}
-        keyboardAppearance={scheme}
-        onFocus={() => setEditingNotes(true)}
-        onChangeText={setNotes}
-        onBlur={() => {
-          setEditingNotes(false);
-          commitNotes();
-        }}
-        style={[
-          typography.footnote,
-          styles.note,
-          { color: colors.label, backgroundColor: colors.tertiaryFill },
-        ]}
-      />
-
-      {p.sets.map((s) => {
-        if (s.type === 'normal') n++;
-        return (
-          <RoutineSetRow
-            key={s.id}
-            set={s}
-            number={s.type === 'normal' ? n : 0}
-            exerciseType={p.type}
-            unit={p.unit}
-            distanceUnit={p.distanceUnit}
-            onChange={(patch) => p.onSetChange(s.id, patch)}
-            onActions={() => p.onSetActions(s.id)}
-          />
-        );
-      })}
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !p.onAddSet }}
-        disabled={!p.onAddSet}
-        onPress={p.onAddSet ?? undefined}
-        style={[styles.addSet, { backgroundColor: colors.fill, opacity: p.onAddSet ? 1 : 0.4 }]}
-      >
-        <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]}>+ Add set</Text>
-      </Pressable>
-
-      <View style={styles.line}>
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, flex: 1 }]}>
-          Rest after each set
-        </Text>
-        <NumberCell
-          label={`${p.title} rest`}
-          width={64}
-          keyboardType="numbers-and-punctuation"
-          value={p.exercise.rest_seconds === null ? '' : clock(p.exercise.rest_seconds)}
-          placeholder={clock(p.defaultRestSeconds)}
-          onCommit={(t) => {
-            const v = readCell(t, parseClock);
-            if (v === undefined || (v !== null && v > 24 * 3600)) return false;
-            p.onChange({ rest_seconds: v === null ? null : Math.round(v) });
-          }}
+          </View>
+        ))}
+        <PickerRow
+          title="Progression"
+          testID={`progression-${p.exercise.id}`}
+          value={prog?.rule ?? 'off'}
+          choices={RULES}
+          onChange={(rule) => setProg(withRule(prog, rule === 'off' ? null : rule, p.unit))}
         />
-      </View>
-
-      <Text
-        style={[
-          typography.footnote,
-          { color: colors.secondaryLabel, marginHorizontal: space.l, marginTop: space.s },
-        ]}
-      >
-        Progression
-      </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rules}>
-        {[null, ...PROGRESSION_RULES].map((rule) => {
-          const on = (prog?.rule ?? null) === rule;
-          return (
-            <Pressable
-              key={rule ?? 'off'}
-              accessibilityRole="radio"
-              accessibilityLabel={`${p.title} progression: ${rule ? RULE_NAME[rule] : 'Off'}`}
-              accessibilityState={{ selected: on }}
-              onPress={() => setProg(withRule(prog, rule, p.unit))}
-              style={[styles.chip, { backgroundColor: on ? colors.label : colors.fill }]}
-            >
-              <Text
-                style={[
-                  typography.footnote,
-                  { color: on ? colors.secondaryGroupedBackground : colors.label },
-                ]}
-              >
-                {rule ? RULE_NAME[rule] : 'Off'}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-      {prog ? (
-        <View style={styles.progression}>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>+</Text>
-          <NumberCell
-            label={`${p.title} increment (${prog.increment_unit})`}
-            value={trimNumber(prog.increment)}
-            onCommit={(t) => {
-              const v = parseNumber(t);
-              if (v === null || v <= 0 || v > 1000) return false;
-              setProg({ ...prog, increment: v });
-            }}
-          />
-          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
-            {prog.increment_unit} · deload after
-          </Text>
-          <NumberCell
-            label={`${p.title} misses before a deload`}
-            width={40}
-            keyboardType="number-pad"
-            value={String(prog.stall_limit)}
-            onCommit={(t) => {
-              const v = parseNumber(t);
-              if (v === null || v < 1 || v > 20) return false;
-              setProg({ ...prog, stall_limit: Math.round(v) });
-            }}
-          />
-          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>misses, by</Text>
-          <NumberCell
-            label={`${p.title} deload percent`}
-            width={44}
-            value={trimNumber(prog.deload_percent)}
-            onCommit={(t) => {
-              const v = parseNumber(t);
-              if (v === null || v > 50) return false;
-              setProg({ ...prog, deload_percent: v });
-            }}
-          />
-          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>%</Text>
-        </View>
-      ) : null}
-      {prog ? (
-        <Text style={[typography.caption, { color: colors.tertiaryLabel, marginHorizontal: space.l }]}>
-          Saved with the routine; targets from it arrive with the progression engine.
-        </Text>
-      ) : null}
+        {prog ? (
+          <NumberRow title="Increase By" unit={prog.increment_unit}>
+            <NumberCell
+              label={`${p.title} increment (${prog.increment_unit})`}
+              value={trimNumber(prog.increment)}
+              onCommit={(t) => {
+                const v = parseNumber(t);
+                if (v === null || v <= 0 || v > 1000) return false;
+                setProg({ ...prog, increment: v });
+              }}
+            />
+          </NumberRow>
+        ) : null}
+        {prog ? (
+          <NumberRow title="Deload After" unit={prog.stall_limit === 1 ? 'miss' : 'misses'}>
+            <NumberCell
+              label={`${p.title} misses before a deload`}
+              keyboardType="number-pad"
+              value={String(prog.stall_limit)}
+              onCommit={(t) => {
+                const v = parseNumber(t);
+                if (v === null || v < 1 || v > 20) return false;
+                setProg({ ...prog, stall_limit: Math.round(v) });
+              }}
+            />
+          </NumberRow>
+        ) : null}
+        {prog ? (
+          <NumberRow title="Deload By" unit="%">
+            <NumberCell
+              label={`${p.title} deload percent`}
+              value={trimNumber(prog.deload_percent)}
+              onCommit={(t) => {
+                const v = parseNumber(t);
+                if (v === null || v > 50) return false;
+                setProg({ ...prog, deload_percent: v });
+              }}
+            />
+          </NumberRow>
+        ) : null}
+      </Section>
     </View>
   );
 }
 
+function Heading({ width, textScale, children }: { width: number; textScale: number; children: string }) {
+  return (
+    <AppText
+      variant="caption"
+      color="secondaryLabel"
+      numberOfLines={1}
+      maxFontSizeMultiplier={textScale}
+      style={[styles.heading, { width }]}
+    >
+      {children}
+    </AppText>
+  );
+}
+
+/** A row with a number field at its end, and the number's unit. */
+function NumberRow({ title, unit, children }: { title: string; unit?: string; children: ReactNode }) {
+  const field = (
+    <View style={styles.number}>
+      {children}
+      {unit ? <AppText color="secondaryLabel">{unit}</AppText> : null}
+    </View>
+  );
+  return useLargeText() ? (
+    <View>
+      <RowContent title={title} />
+      <View style={styles.under}>{field}</View>
+    </View>
+  ) : (
+    <RowContent title={title} accessory={field} />
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.card,
-    overflow: 'hidden',
-    paddingVertical: space.m,
-    marginBottom: space.m,
-    gap: space.xs,
-  },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.l, gap: space.s },
-  icon: {
-    minWidth: layout.minTouch,
-    minHeight: layout.minTouch,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  note: {
-    marginHorizontal: space.l,
-    paddingHorizontal: space.m,
-    paddingVertical: space.s,
-    borderRadius: radius.control,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s,
-    paddingHorizontal: space.m,
-    minHeight: layout.minTouch - 4,
-  },
-  badge: { width: 28, alignItems: 'center' },
-  range: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  addSet: {
-    marginHorizontal: space.l,
-    marginTop: space.xs,
-    minHeight: 40,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  line: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s,
-    paddingHorizontal: space.l,
-    marginTop: space.s,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: space.s,
-    paddingHorizontal: space.l,
-    paddingVertical: space.xs,
-  },
-  rules: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s,
-    paddingHorizontal: space.l,
-    paddingVertical: space.xs,
-  },
-  chip: { paddingHorizontal: space.m, minHeight: 32, justifyContent: 'center', borderRadius: radius.pill },
-  progression: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.l,
-  },
+  body: { paddingTop: 10, paddingBottom: 4 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: 16, paddingRight: 6 },
+  names: { flex: 1, gap: 1, paddingTop: 4 },
+  icon: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  spacer: { flex: 1 },
+  // The padding and gap of the set rows below, so the headings line up.
+  columns: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 10, paddingRight: 16 },
+  heading: { textAlign: 'center' },
+  set: { paddingLeft: 10, paddingRight: 16 },
+  setLine: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  badge: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  range: { flexDirection: 'row', alignItems: 'center' },
+  dash: { width: DASH_WIDTH, textAlign: 'center' },
+  badRange: { textAlign: 'right', paddingBottom: 6 },
+  // The line height would push the typed text off center on iOS.
+  note: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 11, lineHeight: undefined },
+  backup: { flexDirection: 'row', alignItems: 'center', paddingRight: 6 },
+  under: { alignItems: 'flex-start', paddingHorizontal: 16, paddingBottom: 10 },
+  number: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

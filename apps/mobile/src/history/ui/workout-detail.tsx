@@ -1,48 +1,61 @@
-import { space, typography } from '@macrotracker/design-tokens';
+import { AppText, ErrorText, HeaderActions, ListRow, Loading, Page, Section } from '@macrotracker/native-ui';
 import type { ExerciseType } from '@macrotracker/shared';
 import { randomUUID } from 'expo-crypto';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { routineFromWorkout, saveRoutineWrites, supersetNames } from '../../routines/editor';
 import { nextRoutinePosition } from '../../routines/list';
-import { Loading, StackPage } from '../../stack-page';
-import { useTheme } from '../../theme';
-import { Body, Button } from '../../ui';
+import { RECORD_LABEL } from '../../workout/derive';
+import { clock } from '../../workout/fields';
 import { useLiveWorkout } from '../../workout/provider';
 import { exercisesOf, setsOf } from '../../workout/session';
-import { ActionSheet } from '../../workout/ui/sheet';
-import { PrList, Stats } from '../../workout/ui/summary';
-import { deleteWrites, deviceClock, pastPrs, pastTotals, sessionOf } from '../edit';
+import type { Session } from '../../workout/types';
+import { volumeLabel } from '../../workout/ui/summary';
+import { useDeleteWorkout } from '../delete';
+import { deviceClock, pastPrs, pastTotals, sessionOf } from '../edit';
 import { dayLabel } from '../feed';
 import { PastExercise } from './past-exercise';
 import { useHistory } from './use-history';
 
-/** A finished workout: its exercises and sets with PR badges; edit, save as a routine, or delete. */
+/** A finished workout: its totals, records, exercises and sets; edit, save as a routine, or delete. */
 export function WorkoutDetail({ id }: { id: string }) {
   const { live, snap } = useLiveWorkout();
   const data = useHistory(snap);
   const router = useRouter();
-  const { colors } = useTheme();
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const remove = useDeleteWorkout();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Still shown while it's being deleted, and as the screen slides away.
+  const [deleting, setDeleting] = useState<Session | null>(null);
   const past = snap?.past;
   const history = snap?.history;
-  const session = useMemo(() => (past ? sessionOf(past, id) : null), [past, id]);
+  const stored = useMemo(() => (past ? sessionOf(past, id) : null), [past, id]);
+  const session = deleting ?? stored;
   const prs = useMemo(
     () => (session && data && history ? pastPrs(session, history, data.ctx) : null),
     [session, data, history],
   );
 
-  if (!live || !snap?.loaded || !data) return <Loading title="Workout" />;
+  const title = <Stack.Screen options={{ title: 'Workout' }} />;
+  if (!live || !snap?.loaded || !data) {
+    return (
+      <>
+        {title}
+        <Loading />
+      </>
+    );
+  }
   if (!session || !prs) {
     return (
-      <StackPage title="Workout">
-        <Body secondary>
-          This workout isn’t on this phone any more. It may have been deleted on another device.
-        </Body>
-      </StackPage>
+      <>
+        {title}
+        <Page>
+          <Section>
+            <ListRow title="This workout isn’t on this phone any more. It may have been deleted on another device." />
+          </Section>
+        </Page>
+      </>
     );
   }
   const w = session.workout;
@@ -59,45 +72,97 @@ export function WorkoutDetail({ id }: { id: string }) {
   const start = Date.parse(w.started_at);
   const timeRange = `${deviceClock.timeOf(start)}${w.ended_at ? ` – ${deviceClock.timeOf(Date.parse(w.ended_at))}` : ''}`;
 
-  const run = async (fn: () => Promise<void>) => {
+  const saveAsRoutine = async () => {
     setBusy(true);
     setError(null);
     try {
-      await fn();
+      const routineId = randomUUID();
+      const { folders, routines } = live.getSnapshot();
+      const draft = routineFromWorkout(
+        session,
+        { id: routineId, position: nextRoutinePosition(folders, routines, null) },
+        randomUUID,
+      );
+      await live.save(saveRoutineWrites(null, draft));
+      router.push({ pathname: '/routines/[id]', params: { id: routineId } });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
+  const deleteWorkout = async () => {
+    setError(null);
+    setDeleting(session);
+    if ((await remove(id)) && router.canGoBack()) router.back();
+    else setDeleting(null);
+  };
 
-  const saveAsRoutine = () =>
-    run(async () => {
-      const routineId = randomUUID();
-      const draft = routineFromWorkout(
-        session,
-        { id: routineId, position: nextRoutinePosition(snap.folders, snap.routines, null) },
-        randomUUID,
-      );
-      await live.save(saveRoutineWrites(null, draft));
-      router.push({ pathname: '/routines/[id]', params: { id: routineId } });
-    });
-
+  const off = busy || deleting !== null;
   return (
-    <StackPage title="Workout">
-      <Text accessibilityRole="header" style={[typography.title, { color: colors.label }]}>
-        {w.title}
-      </Text>
-      <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: space.m }]}>
-        {dayLabel(w.local_date, data.today)} · {timeRange}
-      </Text>
-      <Stats durationS={totals.duration_s} volumeKg={totals.volume_kg} sets={totals.sets} unit={unit} />
-      <PrList prs={prs.list.map((p) => ({ ...p, title: titleOf(p.exercise_id) }))} />
-      {w.notes ? (
-        <Text style={[typography.body, { color: colors.label, marginTop: space.m }]}>{w.notes}</Text>
-      ) : null}
-
-      <View style={{ marginTop: space.l }}>
+    <>
+      {title}
+      <HeaderActions
+        actions={[
+          {
+            label: 'Edit',
+            disabled: off,
+            onPress: () => router.push({ pathname: '/workouts/[id]/edit', params: { id } }),
+          },
+          {
+            icon: 'more',
+            label: 'Workout options',
+            menu: [
+              {
+                key: 'routine',
+                title: 'Save as Routine',
+                icon: 'copy',
+                disabled: off,
+                onPress: () => void saveAsRoutine(),
+              },
+              {
+                key: 'delete',
+                title: 'Delete Workout',
+                icon: 'trash',
+                destructive: true,
+                disabled: off,
+                onPress: () => void deleteWorkout(),
+              },
+            ],
+          },
+        ]}
+      />
+      <Page>
+        {error ? <ErrorText>{error}</ErrorText> : null}
+        <Section>
+          <View style={styles.name}>
+            <AppText variant="title2" accessibilityRole="header">
+              {w.title}
+            </AppText>
+            <AppText variant="subheadline" color="secondaryLabel">
+              {`${dayLabel(w.local_date, data.today)} · ${timeRange}`}
+            </AppText>
+          </View>
+          <ListRow title="Duration" value={clock(totals.duration_s)} />
+          <ListRow title="Volume" value={volumeLabel(totals.volume_kg, unit)} />
+          <ListRow title="Sets" value={String(totals.sets)} />
+        </Section>
+        {prs.list.length ? (
+          <Section title="Records">
+            {prs.list.map((p) => (
+              <ListRow
+                key={`${p.exercise_id}-${p.kind}`}
+                title={titleOf(p.exercise_id)}
+                subtitle={RECORD_LABEL[p.kind]}
+              />
+            ))}
+          </Section>
+        ) : null}
+        {w.notes ? (
+          <Section title="Notes">
+            <ListRow title={w.notes} />
+          </Section>
+        ) : null}
         {exercises.map((e) => (
           <PastExercise
             key={e.id}
@@ -112,36 +177,11 @@ export function WorkoutDetail({ id }: { id: string }) {
             sessionPrs={prs.byExercise.get(e.id) ?? []}
           />
         ))}
-      </View>
-
-      {error ? (
-        <Text style={[typography.footnote, { color: colors.danger, marginBottom: space.m }]}>{error}</Text>
-      ) : null}
-      <View style={{ gap: space.m }}>
-        <Button
-          title="Edit workout"
-          disabled={busy}
-          onPress={() => router.push({ pathname: '/workouts/[id]/edit', params: { id } })}
-        />
-        <Button title="Save as routine" tone="tonal" disabled={busy} onPress={() => void saveAsRoutine()} />
-        <Button title="Delete workout" tone="danger" disabled={busy} onPress={() => setConfirmDelete(true)} />
-      </View>
-      <ActionSheet
-        visible={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        title="Delete this workout?"
-        actions={[
-          {
-            label: 'Delete workout',
-            tone: 'danger',
-            onPress: () =>
-              void run(async () => {
-                await live.save(deleteWrites(session));
-                if (router.canGoBack()) router.back();
-              }),
-          },
-        ]}
-      />
-    </StackPage>
+      </Page>
+    </>
   );
 }
+
+const styles = StyleSheet.create({
+  name: { padding: 16, gap: 2 },
+});

@@ -1,10 +1,12 @@
-import { radius, typography } from '@macrotracker/design-tokens';
+import { AppText, useAppTheme } from '@macrotracker/native-ui';
 import type { WeekStart } from '@macrotracker/shared';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { type CalendarMonth, weekdayHeaders } from '../calendar';
 
-const SHADE = [0, 0.3, 0.55, 0.8, 1];
+/** Up to half strength the day's number stays readable in the label color; only a full day needs white. */
+const SHADE = [0, 0.15, 0.3, 0.5, 1];
+/** A cell is a seventh of the screen: larger numbers wouldn't fit. */
+export const MAX_TEXT_SCALE = 1.6;
 
 /** The month's grid: a cell per day, shaded by its level; days with a workout can be tapped. */
 export function MonthGrid({
@@ -18,17 +20,16 @@ export function MonthGrid({
   selected: string | null;
   onSelect: (date: string) => void;
 }) {
-  const { colors } = useTheme();
+  const { colors } = useAppTheme();
   return (
     <View>
       <View style={styles.week}>
         {weekdayHeaders(weekStart).map((d, i) => (
-          <Text
-            key={i}
-            style={[typography.caption, styles.cell, { color: colors.secondaryLabel, textAlign: 'center' }]}
-          >
-            {d}
-          </Text>
+          <View key={i} style={styles.weekday}>
+            <AppText variant="caption" color="secondaryLabel" maxFontSizeMultiplier={MAX_TEXT_SCALE}>
+              {d}
+            </AppText>
+          </View>
         ))}
       </View>
       {cal.weeks.map((week) => (
@@ -51,25 +52,21 @@ export function MonthGrid({
                   <View
                     style={[
                       styles.dot,
-                      { backgroundColor: colors.carb, opacity: c.inMonth ? SHADE[c.level] : 0.25 },
+                      { backgroundColor: colors.tintFill, opacity: c.inMonth ? SHADE[c.level] : 0.25 },
                     ]}
                   />
                 ) : null}
                 {c.date === selected ? (
                   <View style={[styles.dot, { borderWidth: 2, borderColor: colors.label }]} />
                 ) : null}
-                <Text
-                  style={[
-                    typography.footnote,
-                    styles.dayNumber,
-                    {
-                      color: !c.inMonth ? colors.tertiaryLabel : c.level >= 3 ? '#fff' : colors.label,
-                      fontWeight: c.isToday ? '700' : '400',
-                    },
-                  ]}
+                <AppText
+                  variant="subheadline"
+                  color={!c.inMonth ? 'tertiaryLabel' : c.level === 4 ? 'onTint' : 'label'}
+                  maxFontSizeMultiplier={MAX_TEXT_SCALE}
+                  style={[styles.dayNumber, { fontWeight: c.isToday ? '700' : '400' }]}
                 >
                   {Number(c.date.slice(8))}
-                </Text>
+                </AppText>
               </Pressable>
             );
           })}
@@ -82,6 +79,7 @@ export function MonthGrid({
 const styles = StyleSheet.create({
   week: { flexDirection: 'row' },
   cell: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', top: 3, left: 3, right: 3, bottom: 3, borderRadius: radius.control },
+  weekday: { flex: 1, alignItems: 'center', paddingVertical: 4 },
+  dot: { position: 'absolute', top: 3, left: 3, right: 3, bottom: 3, borderRadius: 12 },
   dayNumber: { fontVariant: ['tabular-nums'] },
 });

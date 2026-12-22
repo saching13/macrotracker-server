@@ -79,7 +79,9 @@ it.each([
   '/measures',
   '/workouts/w1',
   '/exercises/e1',
-  '/routines/new',
+  '/routines/r1',
+  '/routines/r1/edit',
+  '/workouts/w1/edit',
   '/move-routine',
   '/finish',
   '/settings',
@@ -99,12 +101,15 @@ it('the old routines list is the Workout tab', async () => {
   expect(screen).toHavePathname('/');
 });
 
-it.each(['/workout', '/settings', '/move-routine'])('a link to %s has the tabs under it', async (url) => {
-  await renderRouter('./app', { initialUrl: url });
-  expect(router.canGoBack()).toBe(true);
-  await act(async () => router.back());
-  expect(screen).toHavePathname('/');
-});
+it.each(['/workout', '/settings', '/move-routine', '/schedule', '/workouts/w1/edit', '/routines/r1/edit'])(
+  'a link to %s has the tabs under it',
+  async (url) => {
+    await renderRouter('./app', { initialUrl: url });
+    expect(router.canGoBack()).toBe(true);
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/');
+  },
+);
 
 it('a link to a workout has a tab’s root under it', async () => {
   const app = await renderRouter('./app', { initialUrl: '/workouts/w1' });

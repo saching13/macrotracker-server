@@ -1,0 +1,27 @@
+# Swipes the newest workout in History and deletes it, after the question.
+appId: com.macrotracker.fitness
+name: history-delete
+---
+- launchApp
+- tapOn:
+    id: tab-history
+- extendedWaitUntil:
+    visible: Maestro Edited .*
+    timeout: 8000
+- swipe:
+    from:
+      text: Maestro Edited .*
+      index: 0
+    direction: LEFT
+    duration: 400
+# The row is one element to VoiceOver, so its red button is tapped by place.
+- tapOn:
+    point: '88%,29%'
+- extendedWaitUntil:
+    visible: Delete .Maestro Edited .*
+    timeout: 5000
+- takeScreenshot: history-delete
+- tapOn: Delete
+- extendedWaitUntil:
+    notVisible: Delete .Maestro Edited .*
+    timeout: 8000

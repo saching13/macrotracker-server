@@ -2,7 +2,9 @@ import {
   AppTabs,
   ContextMenu,
   HeaderActions,
+  Page,
   SwipeRow,
+  closeOpenSwipe,
   usePageBottomInset,
   useTextPrompt,
 } from '@macrotracker/native-ui';
@@ -136,6 +138,50 @@ it('SwipeRow keeps its row and offers the action beside it', async () => {
   expect(remove).toHaveBeenCalledTimes(1);
 });
 
+describe('only one row stays swiped open', () => {
+  const swipe = (name: string, x: number) =>
+    fireEvent(screen.getByTestId(`swipe-${name}`), 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x } },
+    });
+  beforeEach(async () => {
+    await render(
+      <>
+        {['a', 'b'].map((n) => (
+          <SwipeRow
+            key={n}
+            testID={`swipe-${n}`}
+            action="Delete"
+            accessibilityLabel={`Delete ${n}`}
+            onAction={() => undefined}
+          >
+            <Text>{n}</Text>
+          </SwipeRow>
+        ))}
+      </>,
+    );
+  });
+
+  it('forgets a row that closed itself', async () => {
+    await swipe('a', 88);
+    await swipe('a', 0);
+    expect(closeOpenSwipe()).toBe(false);
+  });
+
+  it('counts a row let go once it’s fully open, which has nothing left to slow down', async () => {
+    await fireEvent(screen.getByTestId('swipe-a'), 'scrollEndDrag', {
+      nativeEvent: { contentOffset: { x: 88 }, targetContentOffset: { x: 88 } },
+    });
+    expect(closeOpenSwipe()).toBe(true);
+  });
+
+  it('closes the open one when another opens, or the page scrolls', async () => {
+    await swipe('a', 88);
+    await swipe('b', 88);
+    expect(closeOpenSwipe()).toBe(true); // b
+    expect(closeOpenSwipe()).toBe(false); // a was closed already
+  });
+});
+
 describe('the bar above the tabs', () => {
   let inset = -1;
   const Page = () => {
@@ -169,4 +215,27 @@ describe('the bar above the tabs', () => {
     await show();
     expect(inset).toBe(os === 'ios' ? 0 : 34);
   });
+});
+
+it('a page makes room for its own keyboard, not one in a sheet over it', async () => {
+  const { setFocused } = jest.requireMock<{ setFocused: (on: boolean) => void }>('expo-router');
+  const page = (
+    <SafeAreaProvider initialMetrics={metrics}>
+      <Page>
+        <Text>Row</Text>
+      </Page>
+    </SafeAreaProvider>
+  );
+  const adjusts = () => {
+    let node = screen.getByText('Row').parent;
+    while (node && node.props.automaticallyAdjustKeyboardInsets === undefined) node = node.parent;
+    return node?.props.automaticallyAdjustKeyboardInsets;
+  };
+  await render(page);
+  expect(adjusts()).toBe(true);
+  setFocused(false);
+  await screen.unmount();
+  await render(page);
+  setFocused(true);
+  expect(adjusts()).toBe(false);
 });

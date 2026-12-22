@@ -51,6 +51,18 @@ function Root() {
           name="move-routine"
           options={{ headerShown: true, title: 'Move to Folder', presentation: 'modal' }}
         />
+        <Stack.Screen
+          name="workouts/[id]/edit"
+          options={{ headerShown: true, title: 'Edit Workout', presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="routines/[id]/edit"
+          options={{ headerShown: true, title: 'Edit Routine', presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="schedule"
+          options={{ headerShown: true, title: 'Schedule', presentation: 'modal' }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
