@@ -759,3 +759,177 @@ dialog.alert p {
     animation-duration: 3s;
   }
 }
+
+/* ── Charts ── */
+
+.chart-empty {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--secondary-label);
+}
+
+.bar-chart {
+  position: relative;
+  padding: 28px 16px 12px;
+}
+
+.bar-chart .bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2%;
+  height: 150px;
+  border-bottom: 1px solid var(--separator);
+}
+
+.bar-chart .bar {
+  flex: 1 1 0;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+}
+
+/* The newest one stands out. */
+.bar-chart .bar > div {
+  width: 100%;
+  min-height: 1px;
+  border-radius: 3px 3px 0 0;
+  background: color-mix(in srgb, var(--tint) 50%, var(--secondary-grouped-background));
+}
+
+.bar-chart .bar:last-child > div {
+  background: var(--tint);
+}
+
+.bar-chart .bar-max {
+  position: absolute;
+  top: 6px;
+  right: 16px;
+  font-size: 0.8125rem;
+  color: var(--secondary-label);
+}
+
+.chart-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.8125rem;
+  color: var(--secondary-label);
+}
+
+.line-chart {
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.line-chart svg {
+  display: block;
+  width: 100%;
+  height: 160px;
+  overflow: visible;
+}
+
+.line-chart polyline {
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.line-chart .dot {
+  stroke: var(--tint);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.hbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 16px;
+}
+
+.hbar-label {
+  overflow-wrap: anywhere;
+}
+
+.hbar-text {
+  color: var(--secondary-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.hbar-track {
+  flex: 0 0 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hbar-value,
+.hbar-previous {
+  min-width: 1px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--tint);
+}
+
+.hbar-previous {
+  height: 3px;
+  background: var(--secondary-label);
+}
+
+/* Contrast themes drop our colors. */
+@media (forced-colors: active) {
+  .bar-chart .bar > div,
+  .hbar-value,
+  .hbar-previous {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
+.heatmap-wrap {
+  padding: 12px 16px;
+}
+
+.heatmap {
+  display: grid;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column;
+  gap: 1px;
+  /* The shades are the data: contrast themes keep them. */
+  forced-color-adjust: none;
+}
+
+@media (min-width: 700px) {
+  .heatmap {
+    gap: 2px;
+  }
+}
+
+.heatmap .cell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--fill);
+}
+
+.heatmap .cell.out {
+  visibility: hidden;
+}
+
+.heatmap .cell.l1 {
+  background: color-mix(in srgb, var(--tint-fill) 35%, var(--secondary-grouped-background));
+}
+
+.heatmap .cell.l2 {
+  background: color-mix(in srgb, var(--tint-fill) 55%, var(--secondary-grouped-background));
+}
+
+.heatmap .cell.l3 {
+  background: color-mix(in srgb, var(--tint-fill) 78%, var(--secondary-grouped-background));
+}
+
+.heatmap .cell.l4 {
+  background: var(--tint-fill);
+}

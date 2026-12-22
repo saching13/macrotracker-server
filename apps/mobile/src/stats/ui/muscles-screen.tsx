@@ -1,4 +1,5 @@
 import { ListRow, Loading, Page, PickerRow, Section, Segmented } from '@macrotracker/native-ui';
+import { DRAWN } from '@macrotracker/shared';
 import { Stack, useIsFocused } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { localDateOf } from '../../workout/live';
@@ -21,7 +22,6 @@ import {
   rangeVolumeShades,
   recoveryShades,
 } from '../view';
-import { DRAWN } from './body-map';
 import { BodyGraph } from './parts';
 
 const MODES = BODY_MODES.map((value) => ({ value, label: enumLabel(value) }));

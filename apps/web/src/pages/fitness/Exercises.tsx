@@ -10,7 +10,7 @@ import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { api, newId, type Schemas, unwrap } from '../../api/client';
-import { LineChart } from '../../components/charts';
+import { LineChart } from '../../ui/charts';
 import { Icon, OrbLoader, Section, Sheet, SmallOrb } from '../../components/ui';
 import { today } from '../../format';
 import {

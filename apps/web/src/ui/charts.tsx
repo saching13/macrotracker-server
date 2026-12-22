@@ -17,31 +17,30 @@ export function BarChart({
   points,
   format,
   summary,
-  color = 'var(--kcal)',
 }: {
   points: BarPoint[];
   format: (v: number) => string;
   summary: string;
-  color?: string;
 }) {
-  if (points.length === 0) return <div className="row secondary">No data in this range.</div>;
+  if (points.length === 0) return <p className="chart-empty">No data in this range.</p>;
   const max = Math.max(...points.map((p) => p.value), 0);
-  const every = Math.ceil(points.length / 8);
+  // The first, the middle and the last, like the phone: more would run into each other.
+  const labeled = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])];
   return (
     <div className="bar-chart" role="img" aria-label={summary}>
       <div className="bars">
         {points.map((p) => (
           <div key={p.key} className="bar" title={`${p.label}: ${format(p.value)}`}>
-            <div style={{ height: `${max > 0 ? (p.value / max) * 100 : 0}%`, background: color }} />
+            <div style={{ height: `${max > 0 ? (p.value / max) * 100 : 0}%` }} />
           </div>
         ))}
       </div>
-      <div className="bar-labels secondary small" aria-hidden="true">
-        {points.map((p, i) => (
-          <span key={p.key}>{i % every === 0 ? p.label : ''}</span>
+      <div className="chart-labels" aria-hidden="true">
+        {labeled.map((i) => (
+          <span key={i}>{points[i]!.label}</span>
         ))}
       </div>
-      <div className="bar-max secondary small" aria-hidden="true">
+      <div className="bar-max" aria-hidden="true">
         {format(max)}
       </div>
     </div>
@@ -59,14 +58,12 @@ export function LineChart({
   points,
   format,
   name,
-  color = 'var(--weight)',
 }: {
   points: LinePoint[];
   format: (v: number) => string;
   name: string;
-  color?: string;
 }) {
-  if (points.length === 0) return <div className="row secondary">No data in this range.</div>;
+  if (points.length === 0) return <p className="chart-empty">No data in this range.</p>;
   const values = points.map((p) => p.value);
   const lo = Math.min(...values);
   const hi = Math.max(...values);
@@ -84,7 +81,6 @@ export function LineChart({
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={summary}>
         <polyline
           points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')}
-          style={{ stroke: color }}
           vectorEffect="non-scaling-stroke"
         />
         {points.length <= 40 &&
@@ -95,13 +91,12 @@ export function LineChart({
               x2={x(i)}
               y1={y(p.value)}
               y2={y(p.value)}
-              style={{ stroke: color }}
               className="dot"
               vectorEffect="non-scaling-stroke"
             />
           ))}
       </svg>
-      <figcaption className="chart-legend secondary small">
+      <figcaption className="chart-labels">
         <span>{first.label}</span>
         <span>
           Latest <strong className="numeric">{format(last.value)}</strong> · best{' '}
@@ -164,22 +159,36 @@ export function HeatMap({
   );
 }
 
-/** A horizontal share bar with an optional mark for the previous period. */
-export function ShareBar({
-  value,
+/**
+ * One of several values compared by length: its name, the bar and the value.
+ * `previous` draws the thin bar of the period before.
+ */
+export function HBar({
+  label,
+  fraction,
   previous,
+  text,
   color,
 }: {
-  value: number;
-  previous?: number | null;
+  label: string;
+  /** 0–1 of the longest. */
+  fraction: number;
+  previous?: number;
+  text: string;
   color?: string;
 }) {
+  const width = (n: number) => `${Math.max(0, Math.min(1, n)) * 100}%`;
   return (
-    <div className="meter share" aria-hidden="true">
-      <div style={{ width: `${Math.min(100, value * 100)}%`, background: color ?? 'var(--kcal)' }} />
-      {previous != null && (
-        <span className="previous" style={{ left: `${Math.min(100, previous * 100)}%` }} />
-      )}
+    <div className="hbar">
+      <span className="hbar-label">{label}</span>
+      <span className="hbar-text">{text}</span>
+      <span className="hbar-track" aria-hidden="true">
+        <span
+          className="hbar-value"
+          style={{ width: width(fraction), ...(color ? { background: color } : {}) }}
+        />
+        {previous !== undefined && <span className="hbar-previous" style={{ width: width(previous) }} />}
+      </span>
     </div>
   );
 }

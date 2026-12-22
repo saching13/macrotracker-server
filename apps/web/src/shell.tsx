@@ -35,7 +35,7 @@ export const AREAS = {
         to: '/fitness/progress',
         label: 'Progress',
         icon: 'progress',
-        also: ['/fitness/reports', '/fitness/measures'],
+        also: ['/fitness/muscles', '/fitness/statistics', '/fitness/reports', '/fitness/measures'],
       },
     ],
   },

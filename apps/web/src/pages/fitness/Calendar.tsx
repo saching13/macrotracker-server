@@ -2,7 +2,7 @@ import type { WeekStart } from '@macrotracker/shared/fitness';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
-import { HeatMap } from '../../components/charts';
+import { HeatMap } from '../../ui/charts';
 import { Icon } from '../../components/ui';
 import { addDays, today, weekdayLetter, weekdayName } from '../../format';
 import { Columns, ErrorText, ListRow, Loading, Page, Reveal, Section } from '../../ui';

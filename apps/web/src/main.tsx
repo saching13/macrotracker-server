@@ -19,14 +19,17 @@ import { OrbLoader } from './components/ui';
 import { DashboardPage } from './pages/Dashboard';
 import { DiaryPage } from './pages/Diary';
 import { useFitnessEnabled } from './pages/fitness/common';
-import { ExerciseDetailPage, ExercisesPage } from './pages/fitness/Exercises';
+import { ExercisesPage } from './pages/fitness/Exercises';
 import { FitnessSettingsPage } from './pages/fitness/FitnessSettings';
 import { CalendarPage } from './pages/fitness/Calendar';
 import { GymEditPage, GymsPage } from './pages/fitness/Gyms';
 import { HistoryPage } from './pages/fitness/History';
 import { ImportPage } from './pages/fitness/Import';
 import { MeasuresPage } from './pages/fitness/Measures';
-import { ProgressPage, ReportPage } from './pages/fitness/Progress';
+import { MusclesPage } from './pages/fitness/Muscles';
+import { ProgressPage } from './pages/fitness/Progress';
+import { ReportPage, ReportsPage } from './pages/fitness/Reports';
+import { StatisticsPage } from './pages/fitness/Statistics';
 import { EditRoutinePage, NewRoutinePage } from './pages/fitness/RoutineEditor';
 import { SchedulePage } from './pages/fitness/Schedule';
 import { WorkoutPage } from './pages/fitness/Workout';
@@ -101,6 +104,12 @@ const historyRoutes = [
   createRoute({ getParentRoute: () => history, path: '/workouts' }),
   createRoute({ getParentRoute: () => history, path: '/workouts/$id' }),
 ];
+/** The exercises and one of them: one page, so the list stays when they're side by side. */
+const library = createRoute({ getParentRoute: () => fitness, id: 'library', component: ExercisesPage });
+const libraryRoutes = [
+  createRoute({ getParentRoute: () => library, path: '/exercises' }),
+  createRoute({ getParentRoute: () => library, path: '/exercises/$id' }),
+];
 const fitnessRoutes = [
   createRoute({ getParentRoute: () => fitness, path: '/', component: WorkoutPage }),
   createRoute({ getParentRoute: () => fitness, path: '/schedule', component: SchedulePage }),
@@ -132,8 +141,6 @@ const fitnessRoutes = [
       typeof s.folder === 'string' ? { folder: s.folder } : {},
   }),
   createRoute({ getParentRoute: () => fitness, path: '/routines/$id', component: EditRoutinePage }),
-  createRoute({ getParentRoute: () => fitness, path: '/exercises', component: ExercisesPage }),
-  createRoute({ getParentRoute: () => fitness, path: '/exercises/$id', component: ExerciseDetailPage }),
   createRoute({
     getParentRoute: () => fitness,
     path: '/progress',
@@ -143,6 +150,9 @@ const fitnessRoutes = [
       if (location.hash === 'calendar') throw redirect({ to: '/fitness/calendar', replace: true });
     },
   }),
+  createRoute({ getParentRoute: () => fitness, path: '/muscles', component: MusclesPage }),
+  createRoute({ getParentRoute: () => fitness, path: '/statistics', component: StatisticsPage }),
+  createRoute({ getParentRoute: () => fitness, path: '/reports', component: ReportsPage }),
   createRoute({ getParentRoute: () => fitness, path: '/reports/$period/$date', component: ReportPage }),
   createRoute({ getParentRoute: () => fitness, path: '/measures', component: MeasuresPage }),
   createRoute({ getParentRoute: () => fitness, path: '/import', component: ImportPage }),
@@ -157,7 +167,11 @@ const router = createRouter({
   routeTree: root.addChildren([
     ...moved,
     macro.addChildren(macroRoutes),
-    fitness.addChildren([history.addChildren(historyRoutes), ...fitnessRoutes]),
+    fitness.addChildren([
+      history.addChildren(historyRoutes),
+      library.addChildren(libraryRoutes),
+      ...fitnessRoutes,
+    ]),
   ]),
 });
 
