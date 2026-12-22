@@ -136,8 +136,11 @@ Four tabs instead of five:
   Frequency and Recovery switch, the body graph front and back with its current art, and the list of muscles.
 - **Statistics:** 30 Days, 3 Months, Year or All, then sets per muscle (the top six, with Show All), each muscle's share
   of sets against the period before, and the main exercises. The body graph that's here today is only on Muscles.
-- **Measurements:** one card with the metric (picked from a menu), its latest value, the range and the line chart, then
-  the history. The + button adds a measurement; tapping a day edits it. Body weight keeps its goal band.
+- **Measurements:** one card with the chosen measurement (from a menu), its latest value, the range and the line chart.
+  Below it, the latest value of every measurement: Body (weight, body fat, lean mass) and Tape Measurements (all 14 the
+  app stores, with left and right biceps, forearms, thighs and calves). Tapping one shows its chart and scrolls up to
+  it. All Entries opens the history by date, where tapping a day edits it. Body weight keeps its goal band.
+  - The + button opens the form: the date, then every measurement, with only the ones you took filled in.
 - **Photos:** a grid grouped by day with the pose on each photo, filtered by All, Front, Side or Back (photos with the
   pose Other show under All). The + button offers Take Photo and Choose Photo. Upload problems show above the grid.
   Measurements and Photos are separate rows on Progress instead of one screen with a switch.
