@@ -13,6 +13,8 @@ import {
 import type { WeightUnit } from '@macrotracker/shared';
 import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
+import { usePreventRemove } from 'expo-router';
+import { useUnsavedChanges } from '../../navigation/unsaved';
 import { useCloseLive } from '../../navigation/close-live';
 import { RECORD_LABEL } from '../derive';
 import { clock } from '../fields';
@@ -66,12 +68,20 @@ function Form({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const undone = session.sets.filter((s) => s.completed_at === null).length;
+  // A swipe closes the sheet too. Nothing closes it while it saves.
+  const leave = useUnsavedChanges(
+    !busy && (title !== session.workout.title || notes !== (session.workout.notes ?? '')),
+  );
+  usePreventRemove(busy, () => undefined);
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      if (await live.finish({ title, notes: notes.trim() || null })) return onClose();
-      setError(live.getSnapshot().error ?? 'Couldn’t save the workout.');
+      if (!live.getSnapshot().session) {
+        setError('This workout was already finished or discarded on another device.');
+      } else if (await live.finish({ title, notes: notes.trim() || null })) {
+        leave(onClose);
+      } else setError(live.getSnapshot().error ?? 'Couldn’t save the workout.');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

@@ -32,6 +32,16 @@ export function firstOpen(
 export const toggleOpen = (open: readonly string[], key: string): string[] =>
   open.includes(key) ? open.filter((k) => k !== key) : [...open, key];
 
+/**
+ * The stored list without folders that are gone. Their routines are now under
+ * Not in a Folder, so that opens in their place.
+ */
+export function stillOpen(stored: readonly string[], groups: readonly RoutineGroup[]): string[] {
+  const keys = new Set([NO_FOLDER, ...groups.map(groupKey)]);
+  const open = stored.filter((k) => keys.has(k));
+  return open.length < stored.length && !open.includes(NO_FOLDER) ? [...open, NO_FOLDER] : open;
+}
+
 /** Null until the person has opened or closed one. */
 export const readOpen = (kv: KeyValue) => kv.get<string[]>(KV.openFolders);
 export const saveOpen = (kv: KeyValue, open: readonly string[]) => kv.set(KV.openFolders, open);
@@ -55,7 +65,7 @@ export function useOpenFolders(
   }, [kv]);
   const first = useMemo(() => firstOpen(groups, workouts), [groups, workouts]);
   if (stored === undefined) return null;
-  const open = stored ?? first;
+  const open = stored ? stillOpen(stored, groups) : first;
   return {
     open,
     toggle: (key) => {

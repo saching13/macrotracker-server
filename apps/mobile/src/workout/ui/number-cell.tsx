@@ -58,6 +58,7 @@ export function NumberCell({
   onCommit,
   label,
   width = 56,
+  textScale = MAX_TEXT_SCALE,
   done,
   edits,
   keyboardType = 'decimal-pad',
@@ -69,6 +70,7 @@ export function NumberCell({
   onCommit: (text: string) => boolean | void;
   label: string;
   width?: number;
+  textScale?: number;
   done?: boolean;
   edits?: PendingEdits;
 } & Pick<TextInputProps, 'keyboardType' | 'testID'>) {
@@ -102,7 +104,7 @@ export function NumberCell({
       keyboardType={keyboardType}
       keyboardAppearance={scheme}
       selectTextOnFocus
-      maxFontSizeMultiplier={MAX_TEXT_SCALE}
+      maxFontSizeMultiplier={textScale}
       hitSlop={{ top: 4, bottom: 4 }}
       returnKeyType="done"
       onFocus={() => setEditing(true)}

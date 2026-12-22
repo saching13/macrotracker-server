@@ -107,9 +107,10 @@ it('a folder opens and closes in place, and a vanished folder’s routine still 
 
 it('Start starts the routine, and says why when it can’t', async () => {
   await show(<WorkoutScreen />);
+  const say = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const start = jest.spyOn(p.live, 'startRoutine').mockRejectedValueOnce(new Error('The disk is full'));
   await fireEvent.press(await screen.findByLabelText('Start Push A'));
-  expect(await screen.findByText('The disk is full')).toBeTruthy();
+  await waitFor(() => expect(say).toHaveBeenCalledWith('Couldn’t Start', 'The disk is full'));
   expect(mockNavigate).not.toHaveBeenCalled();
   start.mockRestore();
   await fireEvent.press(screen.getByLabelText('Start Push A'));
@@ -119,9 +120,10 @@ it('Start starts the routine, and says why when it can’t', async () => {
 
 it('Start Empty Workout says why when it can’t start', async () => {
   await show(<WorkoutScreen />);
+  const say = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('The disk is full'));
   await fireEvent.press(await screen.findByText('Start Empty Workout'));
-  expect(await screen.findByText('The disk is full')).toBeTruthy();
+  await waitFor(() => expect(say).toHaveBeenCalledWith('Couldn’t Start', 'The disk is full'));
   expect(mockNavigate).not.toHaveBeenCalled();
 });
 
@@ -180,6 +182,30 @@ it('a folder’s menu renames it, adds a routine, and deletes it but not its rou
   await fireEvent.press(item('Delete Folder'));
   await waitFor(() => expect(snap().folders.map((f) => f.title)).toEqual(['Legs']));
   expect(snap().routines.map((r) => r.title)).toEqual(expect.arrayContaining(['Push A', 'Push B']));
+});
+
+it('a change that can’t be saved says so wherever the page is scrolled', async () => {
+  await folders();
+  await show(<WorkoutScreen />);
+  await screen.findByText('Push A');
+  const say = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('The disk is full'));
+  await fireEvent.press(
+    screen
+      .getAllByRole('menuitem', { name: 'Move Down' })
+      .filter((i) => !i.props.accessibilityState.disabled)[0]!,
+  );
+  await waitFor(() => expect(say).toHaveBeenCalledWith('Couldn’t Save', 'The disk is full'));
+});
+
+it('deleting the open folder leaves its routines in view', async () => {
+  answer();
+  await folders();
+  await show(<WorkoutScreen />);
+  await fireEvent.press(await screen.findByLabelText('Legs, 1 routine'));
+  await fireEvent.press(item('Delete Folder'));
+  await screen.findByLabelText('Not in a Folder, 3 routines');
+  expect(screen.getByText('Push A')).toBeTruthy();
 });
 
 it('+ makes a folder and a routine', async () => {

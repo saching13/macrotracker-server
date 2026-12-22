@@ -1,5 +1,5 @@
 import { space } from '@macrotracker/design-tokens';
-import { AppText } from '@macrotracker/native-ui';
+import { AppText, useLargeText } from '@macrotracker/native-ui';
 import { type WeightUnit, units } from '@macrotracker/shared';
 import { StyleSheet, View } from 'react-native';
 import { RECORD_LABEL } from '../derive';
@@ -25,8 +25,9 @@ export function Stats({
   sets: number;
   unit: WeightUnit;
 }) {
+  const stacked = useLargeText();
   const item = (label: string, value: string) => (
-    <View style={styles.stat} accessibilityLabel={`${label} ${value}`}>
+    <View style={stacked ? null : styles.stat} accessibilityLabel={`${label} ${value}`}>
       <AppText variant="footnote" color="secondaryLabel">
         {label}
       </AppText>
@@ -36,7 +37,7 @@ export function Stats({
     </View>
   );
   return (
-    <View style={styles.stats}>
+    <View style={stacked ? styles.stacked : styles.stats}>
       {item('Duration', clock(durationS))}
       {item('Volume', volumeLabel(volumeKg, unit))}
       {item('Sets', String(sets))}
@@ -94,6 +95,7 @@ export function NextTargets({ plan, unit }: { plan: PlannedExercise[]; unit: Wei
 }
 
 const styles = StyleSheet.create({
+  stacked: { gap: space.s },
   stats: { flexDirection: 'row', gap: space.m },
   stat: { flex: 1 },
 });

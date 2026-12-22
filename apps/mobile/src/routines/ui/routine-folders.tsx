@@ -8,6 +8,7 @@ import {
   Section,
   confirm,
   useAppTheme,
+  useLargeText,
 } from '@macrotracker/native-ui';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
@@ -250,9 +251,10 @@ function RoutineRowView({
   onStart: () => void;
 }) {
   const { colors } = useAppTheme();
+  const stacked = useLargeText();
   return (
-    <View style={styles.row}>
-      <View style={styles.open}>
+    <View style={stacked ? null : styles.row}>
+      <View style={stacked ? null : styles.open}>
         <ContextMenu items={items} accessibilityLabel={`${title}, ${preview}`} onPress={onOpen}>
           <View style={styles.text}>
             <AppText variant="headline">{title}</AppText>
@@ -268,7 +270,11 @@ function RoutineRowView({
         accessibilityState={{ disabled: startDisabled }}
         disabled={startDisabled}
         onPress={onStart}
-        style={({ pressed }) => [styles.startArea, { opacity: startDisabled ? 0.4 : pressed ? 0.6 : 1 }]}
+        style={({ pressed }) => [
+          styles.startArea,
+          stacked && styles.startUnder,
+          { opacity: startDisabled ? 0.4 : pressed ? 0.6 : 1 },
+        ]}
       >
         <View style={[styles.start, { backgroundColor: colors.fill }]}>
           <AppText variant="subheadline" color="tintText" style={styles.startText}>
@@ -290,6 +296,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'stretch' },
   open: { flex: 1 },
   text: { paddingLeft: 16, paddingVertical: 12, gap: 2 },
+  startUnder: { alignItems: 'flex-start', paddingBottom: 12 },
   startArea: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
   start: { minHeight: 32, justifyContent: 'center', borderRadius: 16, paddingHorizontal: 14 },
   startText: { fontWeight: '600' },

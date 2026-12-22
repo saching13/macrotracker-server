@@ -44,7 +44,16 @@ export function SwipeRow({
           onPress={onAction}
           style={[styles.action, { backgroundColor: colors.red }]}
         >
-          <AppText color="onTint">{action}</AppText>
+          {/* One line that fits the button: at large sizes a wrapped label made every row taller. */}
+          <AppText
+            color="onTint"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.35}
+            style={styles.label}
+          >
+            {action}
+          </AppText>
         </Pressable>
       </ScrollView>
     </View>
@@ -53,4 +62,5 @@ export function SwipeRow({
 
 const styles = StyleSheet.create({
   action: { width: ACTION_WIDTH, alignItems: 'center', justifyContent: 'center' },
+  label: { paddingHorizontal: 8 },
 });

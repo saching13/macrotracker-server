@@ -1,16 +1,15 @@
 import {
   AppButton,
   AppText,
-  ErrorText,
   ListRow,
   Loading,
   Page,
   Section,
+  notify,
   useTextPrompt,
 } from '@macrotracker/native-ui';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SettingsButton } from '../../navigation/settings-button';
 import { newFolder } from '../../routines/list';
@@ -28,19 +27,18 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /**
  * The Workout tab: the session in progress or the schedule's session for
  * today, an empty workout, and the routines in their folders. Everything here
- * reads the local database; starting never waits on the network.
+ * reads the local database; starting never waits on the network. Failures are
+ * alerts: the page scrolls, and a message on it could be out of sight.
  */
 export function WorkoutScreen() {
   const { live, snap } = useLiveWorkout();
   const router = useRouter();
   const { prompt, element } = useTextPrompt();
-  const [error, setError] = useState<string | null>(null);
   // The date rolls over at midnight while the screen is open.
   const today = localDateOf(useNow(true, 60_000));
 
   const save = (writes: LocalWrite[]) => {
-    setError(null);
-    live?.save(writes).catch((e: unknown) => setError(message(e)));
+    live?.save(writes).catch((e: unknown) => notify('Couldn’t Save', message(e)));
   };
   const askName = (o: { title: string; initial?: string }) =>
     prompt({ ...o, placeholder: 'Name', action: 'Save' });
@@ -87,13 +85,12 @@ export function WorkoutScreen() {
 
   const openWorkout = () => router.navigate('/workout');
   const start = async (begin: (l: LiveWorkout) => Promise<unknown>) => {
-    setError(null);
     try {
       await begin(live);
       if (live.getSnapshot().session) openWorkout();
-      else setError(live.getSnapshot().error ?? 'Couldn’t start the workout.');
+      else notify('Couldn’t Start', live.getSnapshot().error ?? 'Try again.');
     } catch (e) {
-      setError(message(e));
+      notify('Couldn’t Start', message(e));
     }
   };
 
@@ -102,7 +99,6 @@ export function WorkoutScreen() {
       {header}
       {element}
       <Page>
-        {error ? <ErrorText>{error}</ErrorText> : null}
         {snap.session ? (
           <InProgress session={snap.session} onResume={openWorkout} />
         ) : (
@@ -114,7 +110,7 @@ export function WorkoutScreen() {
                 try {
                   save(writes());
                 } catch (e) {
-                  setError(message(e));
+                  notify('Couldn’t Save', message(e));
                 }
               }}
               onStart={(s) => void start((l) => l.startRoutine(s.routine_id, { slot: s.slot }))}

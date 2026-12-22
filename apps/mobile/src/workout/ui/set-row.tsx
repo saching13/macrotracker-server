@@ -28,7 +28,7 @@ import {
 import type { SetPatch } from '../session';
 import type { WorkoutSetRow } from '../types';
 import { NumberCell, type PendingEdits, flushEdits } from './number-cell';
-import { MAX_TEXT_SCALE, useSetColumns } from './set-columns';
+import { useSetColumns } from './set-columns';
 
 export type Effort = 'rpe' | 'rir';
 
@@ -66,8 +66,12 @@ export interface SetRowProps {
  */
 export function SetRow(p: SetRowProps) {
   const { colors, hex } = useAppTheme();
-  const { width, previousBeside } = useSetColumns();
   const { set, exerciseType: type, unit, distanceUnit: dist } = p;
+  const { width, textScale, previousBeside } = useSetColumns({
+    type,
+    check: !!p.onToggle,
+    stopwatch: !!p.onStopwatch,
+  });
   // Typed values not committed yet; ✓ commits them before toggling.
   const edits = useRef<PendingEdits>(new Set()).current;
   const fields = FIELDS[type];
@@ -98,7 +102,7 @@ export function SetRow(p: SetRowProps) {
       <View style={styles.row}>
         <Menu items={p.menu} accessibilityLabel={`${name} options`}>
           <View style={[styles.badge, { width: width('set') }]}>
-            <AppText color={badgeColor} maxFontSizeMultiplier={MAX_TEXT_SCALE}>
+            <AppText color={badgeColor} maxFontSizeMultiplier={textScale}>
               {badge}
             </AppText>
           </View>
@@ -111,7 +115,7 @@ export function SetRow(p: SetRowProps) {
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.75}
-            maxFontSizeMultiplier={MAX_TEXT_SCALE}
+            maxFontSizeMultiplier={textScale}
             accessibilityLabel={`${name} previous: ${prev ?? 'none'}`}
           >
             {prev ?? '–'}
@@ -124,6 +128,7 @@ export function SetRow(p: SetRowProps) {
             label={`${name} weight (${units.massLabel(unit)})`}
             testID="set-weight"
             width={width('weight')}
+            textScale={textScale}
             value={set.weight_kg === null ? '' : weightText(set.weight_kg, unit)}
             placeholder={
               set.target_weight_kg !== null
@@ -146,6 +151,7 @@ export function SetRow(p: SetRowProps) {
             label={`${name} reps`}
             testID="set-reps"
             width={width('reps')}
+            textScale={textScale}
             keyboardType="number-pad"
             value={set.reps === null ? '' : String(set.reps)}
             placeholder={
@@ -168,6 +174,7 @@ export function SetRow(p: SetRowProps) {
           <NumberCell
             label={`${name} distance (${distanceUnit(type, dist)})`}
             width={width('distance')}
+            textScale={textScale}
             value={set.distance_m === null ? '' : metersToField(set.distance_m, type, dist)}
             placeholder={
               p.previous?.distance_m != null
@@ -191,7 +198,7 @@ export function SetRow(p: SetRowProps) {
               onPress={p.onStopwatch}
               style={[styles.stopwatch, { backgroundColor: colors.fill }]}
             >
-              <AppText style={styles.figures} maxFontSizeMultiplier={MAX_TEXT_SCALE}>
+              <AppText style={styles.figures} maxFontSizeMultiplier={textScale}>
                 {clock(p.stopwatch.elapsedS)}
               </AppText>
             </Pressable>
@@ -200,6 +207,7 @@ export function SetRow(p: SetRowProps) {
               <NumberCell
                 label={`${name} time`}
                 width={width('duration')}
+                textScale={textScale}
                 value={set.duration_s === null ? '' : clock(set.duration_s)}
                 placeholder={p.previous?.duration_s != null ? clock(p.previous.duration_s) : '0:00'}
                 done={done}
@@ -226,6 +234,7 @@ export function SetRow(p: SetRowProps) {
         <NumberCell
           label={`${name} ${p.effort === 'rpe' ? 'RPE' : 'RIR'}`}
           width={width('effort')}
+          textScale={textScale}
           value={
             p.effort === 'rpe'
               ? set.rpe === null
