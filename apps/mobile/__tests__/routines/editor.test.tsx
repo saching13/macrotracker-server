@@ -3,6 +3,7 @@ import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { deleteRoutineWrites, loadRoutine } from '../../src/routines/editor';
+import { currentPick, finishPick } from '../../src/exercises/pick';
 import { RoutineEditor } from '../../src/routines/ui/routine-editor';
 import type { LocalWrite } from '../../src/sync/types';
 import type { LiveWorkout } from '../../src/workout/live';
@@ -22,6 +23,7 @@ jest.mock('expo-router', () => ({
     mockGuard = { on, leave };
   },
   useRouter: () => ({
+    navigate: () => undefined,
     back: () => (mockGuard.on ? mockGuard.leave({ repeat: mockClosed }) : mockClosed()),
   }),
 }));
@@ -240,17 +242,32 @@ it('a set’s menu changes its type and deletes it; Add Set copies the last one'
 
 it('adds, replaces and backs up exercises from the picker', async () => {
   await editPush();
+  const pick = (id: string) => act(() => finishPick(id));
   await press('Add Exercise');
-  await fireEvent.press(screen.getByRole('button', { name: 'Plank' }));
+  await pick(IDS.plank);
   expect(order().at(-1)).toBe('Plank');
   await fireEvent.press(item('Add Backup Exercise', 3));
-  await fireEvent.press(screen.getByRole('button', { name: 'Cycling' }));
+  expect(currentPick()).toMatchObject({ title: 'Backup Exercise', exclude: new Set([IDS.plank]) });
+  await pick(IDS.bike);
   expect(screen.getByLabelText('Remove backup Cycling')).toBeTruthy();
   await fireEvent.press(item('Replace'));
-  await fireEvent.press(screen.getByRole('button', { name: 'Incline Press (Dumbbell)' }));
+  expect(currentPick()).toMatchObject({ suggestions: [IDS.incline], exclude: new Set([IDS.bench]) });
+  await pick(IDS.incline);
   expect(order()[0]).toBe('Incline Press (Dumbbell)');
   // It was the bench press's backup, so it stops being one.
   expect(screen.queryByLabelText('Remove backup Incline Press (Dumbbell)')).toBeNull();
+});
+
+it('an archived exercise keeps its name and columns', async () => {
+  await arrive([
+    {
+      table: 'fit_exercises',
+      op: 'upsert',
+      row: { ...(await row('fit_exercises', IDS.bench))!, archived: true },
+    },
+  ]);
+  await editPush();
+  expect(order()[0]).toBe('Bench Press (Barbell)');
 });
 
 it('holds at most 30 exercises and 20 backups', async () => {

@@ -1,7 +1,13 @@
 import type { ApiClient } from '@macrotracker/api-client';
 import type { LocalWrite } from '../sync/types';
 import { type KeyValue, KV } from './kv';
-import type { CachedCatalogExercise, ExerciseRow, LibraryExercise } from './types';
+import type {
+  CachedCatalogExercise,
+  ExerciseRow,
+  LibraryExercise,
+  WorkoutExerciseRow,
+  WorkoutSetRow,
+} from './types';
 
 /*
  * The exercise library on the phone: the shared catalog (cached in the
@@ -157,3 +163,28 @@ export function customExerciseRow(id: string, e: NewCustomExercise): ExerciseRow
     archived: false,
   };
 }
+
+/** Whether it's the account's own exercise, not a catalog one (nor its override, cached catalog or not). */
+export const isCustom = (e: LibraryExercise): boolean =>
+  e.own !== null && e.catalog === null && e.own.catalog_id !== e.id;
+
+/** Whether a workout, past or in progress, has a set of the exercise. */
+export function hasSets(
+  exerciseId: string,
+  ...workouts: readonly {
+    exercises: readonly WorkoutExerciseRow[];
+    sets: readonly WorkoutSetRow[];
+  }[]
+): boolean {
+  return workouts.some((w) => {
+    const ids = new Set(w.exercises.filter((e) => e.exercise_id === exerciseId).map((e) => e.id));
+    return ids.size > 0 && w.sets.some((s) => ids.has(s.workout_exercise_id));
+  });
+}
+
+/** Changes the account's row of an exercise: a custom one, or its override of a catalog one. */
+export const exerciseWrite = (own: ExerciseRow, patch: Partial<ExerciseRow>): LocalWrite => ({
+  table: 'fit_exercises',
+  op: 'upsert',
+  row: { ...own, ...patch },
+});

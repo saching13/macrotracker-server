@@ -1,11 +1,5 @@
-import { SettingsButton } from '../../../../src/navigation/settings-button';
-import { LibraryScreen } from '../../../../src/stats/ui/library-screen';
+import { LibraryScreen } from '../../../../src/exercises/ui/library-screen';
 
 export default function ExercisesRoute() {
-  return (
-    <>
-      <SettingsButton />
-      <LibraryScreen />
-    </>
-  );
+  return <LibraryScreen />;
 }

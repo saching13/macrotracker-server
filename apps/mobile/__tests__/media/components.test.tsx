@@ -121,7 +121,7 @@ describe('ExerciseMediaView', () => {
     await view(gifDemo());
     await act(settle);
     expect(screen.queryByTestId('exercise-media-demo')).toBeNull();
-    await fireEvent.press(screen.getByText('Show the animated demo'));
+    await fireEvent.press(screen.getByText('Show the Animated Demo'));
     await act(settle);
     expect(screen.getByTestId('exercise-media-demo')).toBeTruthy();
   });
@@ -158,7 +158,7 @@ describe('ExerciseMediaView', () => {
     await view([mediaEntry(demo, 'demo', { kind: 'image', content_type: 'image/webp', source: 'local' })]);
     await act(settle);
     expect(screen.getByTestId('exercise-media-demo').props.source.uri).toContain(demo);
-    expect(screen.queryByText('Show the animated demo')).toBeNull();
+    expect(screen.queryByText('Show the Animated Demo')).toBeNull();
   });
 
   it('shows the video placeholder for a demo video, and for start/end videos', async () => {
