@@ -3,7 +3,12 @@ import { Pressable, Text, View } from 'react-native';
 
 /** For a screen tested without a navigator: its header buttons, rendered in place. */
 export const Stack = {
-  Screen: () => null,
+  Screen: ({ options }: { options?: { title?: string; headerTitle?: unknown } }) =>
+    typeof options?.headerTitle === 'function' ? (
+      <>{(options.headerTitle as () => ReactNode)()}</>
+    ) : options?.title ? (
+      <Text>{options.title}</Text>
+    ) : null,
   Toolbar: Object.assign(({ children }: { children?: ReactNode }) => <>{children}</>, {
     Button: (p: {
       children?: ReactNode;

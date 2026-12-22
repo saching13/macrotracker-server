@@ -44,6 +44,10 @@ function Root() {
           options={{ headerShown: true, title: '', presentation: 'fullScreenModal' }}
         />
         <Stack.Screen
+          name="finish"
+          options={{ headerShown: true, title: 'Finish Workout', presentation: 'modal' }}
+        />
+        <Stack.Screen
           name="move-routine"
           options={{ headerShown: true, title: 'Move to Folder', presentation: 'modal' }}
         />

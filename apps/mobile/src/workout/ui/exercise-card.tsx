@@ -1,5 +1,5 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { layout, radius, space, typography } from '@macrotracker/design-tokens';
+import { AppText, Icon, ListRow, Menu, type MenuItem, Section, useAppTheme } from '@macrotracker/native-ui';
+import { apple } from '@macrotracker/design-tokens';
 import type {
   DistanceUnit,
   Equipment,
@@ -10,14 +10,14 @@ import type {
   WeightUnit,
 } from '@macrotracker/shared';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { loaderFor, plateLine } from '../../settings/gyms';
 import { RECORD_LABEL } from '../derive';
-import { FIELDS } from '../fields';
+import { FIELDS, clock, setSummary } from '../fields';
 import type { SetPatch } from '../session';
 import type { WorkoutExerciseRow, WorkoutSetRow } from '../types';
 import { usePendingEdit } from './number-cell';
+import { MAX_TEXT_SCALE, useSetColumns, valueColumns } from './set-columns';
 import { type Effort, SetRow } from './set-row';
 
 export interface ExerciseCardProps {
@@ -42,24 +42,48 @@ export interface ExerciseCardProps {
   onSetChange: (setId: string, patch: SetPatch) => void;
   /** ✓ on each set (the live session); left out when editing a past workout. */
   onToggleSet?: (setId: string) => void;
-  onSetActions: (setId: string) => void;
+  setMenu: (setId: string) => readonly MenuItem[];
+  onDeleteSet: (setId: string) => void;
   onStopwatch?: (setId: string) => void;
-  /** Null hides "+ Add set" (at the set limit). */
+  /** Null turns Add Set off (at the set limit). */
   onAddSet: (() => void) | null;
-  onWarmups?: () => void;
-  onMenu: () => void;
+  /** The exercise's menu; Add Note joins it when `onPinnedNote` is given. */
+  menu: readonly MenuItem[];
+  /** The rest after each set, shown beside the target. */
+  restS?: number | null;
+  /** Which effort is logged, when the screen keeps the choice; else the card does. */
+  effort?: Effort;
+  onEffort?: (e: Effort) => void;
   onPinnedNote?: (note: string | null) => void;
   /** The active gym and the exercise's equipment: each set shows how to load it ("20 + 2×(20, 5) kg"). */
   gym?: Gym | null;
   equipment?: Equipment | null;
 }
 
-/** A card per exercise: its pinned note (edited in place), set rows, and add set / warm-ups. */
+/** The target every working set shares, with its reason; null when they differ or have none. */
+function sharedTarget(p: Pick<ExerciseCardProps, 'sets' | 'type' | 'unit' | 'distanceUnit'>) {
+  const of = (s: WorkoutSetRow) => {
+    const v = { weight_kg: s.target_weight_kg, reps: s.target_reps, duration_s: null, distance_m: null };
+    return { text: setSummary(v, p.type, p.unit, p.distanceUnit), reason: s.target_reason };
+  };
+  const working = p.sets.filter((s) => s.type !== 'warmup').map(of);
+  const first = working[0];
+  if (!first?.text) return null;
+  return working.every((t) => t.text === first.text && t.reason === first.reason) ? first : null;
+}
+
+/** A section per exercise: its target and rest, note, set table and Add Set. */
 export function ExerciseCard(p: ExerciseCardProps) {
-  const { colors, scheme } = useTheme();
-  const [effort, setEffort] = useState<Effort>(() => (p.sets.some((s) => s.rir !== null) ? 'rir' : 'rpe'));
+  const { colors, scheme } = useAppTheme();
+  const { width, previousBeside } = useSetColumns();
+  const [ownEffort, setOwnEffort] = useState<Effort>(() =>
+    p.sets.some((s) => s.rir !== null) ? 'rir' : 'rpe',
+  );
+  const effort = p.effort ?? ownEffort;
   const [note, setNote] = useState(p.pinnedNote ?? '');
   const [editingNote, setEditingNote] = useState(false);
+  // Add Note was tapped: the field shows, with the keyboard, before there's a note.
+  const [addingNote, setAddingNote] = useState(false);
   useEffect(() => {
     if (!editingNote) setNote(p.pinnedNote ?? '');
   }, [p.pinnedNote, editingNote]);
@@ -73,189 +97,182 @@ export function ExerciseCard(p: ExerciseCardProps) {
     () => (weighted && p.equipment ? loaderFor(p.gym, { id: exerciseId, equipment: p.equipment }) : null),
     [weighted, p.gym, p.equipment, exerciseId],
   );
+  const target = sharedTarget(p);
+  const plan = [target ? `Target ${target.text}` : null, p.restS ? `Rest ${clock(p.restS)}` : null].filter(
+    (x) => x !== null,
+  );
+  const hasNote = !!p.onPinnedNote && (!!p.pinnedNote || addingNote || editingNote);
+  const items: readonly MenuItem[] =
+    p.onPinnedNote && !hasNote
+      ? [{ key: 'note', title: 'Add Note', icon: 'note', onPress: () => setAddingNote(true) }, ...p.menu]
+      : p.menu;
   let n = 0;
 
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: colors.secondaryGroupedBackground },
-        p.superset ? { borderLeftWidth: 4, borderLeftColor: colors.kcal } : null,
-      ]}
-      accessibilityLabel={`${p.title} exercise`}
-    >
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          {p.superset ? (
-            <Text style={[typography.caption, { color: colors.kcal, fontWeight: '600' }]}>{p.superset}</Text>
+    <View accessibilityLabel={`${p.title} exercise`}>
+      <Section>
+        <View style={styles.body}>
+          <View style={styles.header}>
+            <View style={styles.names}>
+              {p.superset ? (
+                <AppText variant="footnote" color="tintText">
+                  {p.superset}
+                </AppText>
+              ) : null}
+              <AppText variant="headline" accessibilityRole="header">
+                {p.title}
+              </AppText>
+              {p.substitutedFor ? (
+                <AppText variant="footnote" color="secondaryLabel">
+                  {`Instead of ${p.substitutedFor}`}
+                </AppText>
+              ) : null}
+              {plan.length ? (
+                <AppText variant="footnote" color="secondaryLabel">
+                  {plan.join(' · ')}
+                </AppText>
+              ) : null}
+              {target?.reason ? (
+                <AppText variant="footnote" color="secondaryLabel">
+                  {target.reason}
+                </AppText>
+              ) : null}
+            </View>
+            <Menu items={items} accessibilityLabel={`${p.title} options`}>
+              <View style={styles.more}>
+                <Icon name="more" color={colors.secondaryLabel} />
+              </View>
+            </Menu>
+          </View>
+
+          {hasNote ? (
+            <TextInput
+              accessibilityLabel={`${p.title} pinned note`}
+              value={note}
+              placeholder="Seat height, grip…"
+              placeholderTextColor={colors.tertiaryLabel}
+              keyboardAppearance={scheme}
+              autoFocus={addingNote}
+              multiline
+              submitBehavior="blurAndSubmit"
+              onFocus={() => setEditingNote(true)}
+              onChangeText={setNote}
+              onBlur={() => {
+                setEditingNote(false);
+                setAddingNote(false);
+                commitNote();
+              }}
+              style={[apple.text.footnote, styles.note, { color: colors.label }]}
+            />
           ) : null}
-          <Text accessibilityRole="header" style={[typography.headline, { color: colors.label }]}>
-            {p.title}
-          </Text>
-          {p.substitutedFor ? (
-            <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
-              Instead of {p.substitutedFor}
-            </Text>
+
+          {p.sessionPrs.length ? (
+            <View style={styles.sessionPr}>
+              <Icon name="trophy" size={14} color={colors.yellow} />
+              <AppText variant="footnote">{p.sessionPrs.map((k) => RECORD_LABEL[k]).join(', ')}</AppText>
+            </View>
           ) : null}
+
+          <View style={styles.columns}>
+            <Heading width={width('set')}>Set</Heading>
+            <AppText variant="caption" color="secondaryLabel" style={styles.previous} numberOfLines={1}>
+              {previousBeside ? 'Previous' : ''}
+            </AppText>
+            {valueColumns(p.type, p.unit, p.distanceUnit).map((c) => (
+              <Heading
+                key={c.key}
+                // Room for the stopwatch button beside the time.
+                width={width(c.key) + (c.key === 'duration' && p.onStopwatch ? 28 : 0)}
+              >
+                {c.heading}
+              </Heading>
+            ))}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Log ${effort === 'rpe' ? 'RIR' : 'RPE'} instead`}
+              onPress={() => {
+                const next = effort === 'rpe' ? 'rir' : 'rpe';
+                setOwnEffort(next);
+                p.onEffort?.(next);
+              }}
+              hitSlop={{ top: 14, bottom: 8 }}
+              style={{ width: width('effort') }}
+            >
+              <AppText
+                variant="caption"
+                color="tintText"
+                style={styles.heading}
+                maxFontSizeMultiplier={MAX_TEXT_SCALE}
+              >
+                {effort === 'rpe' ? 'RPE' : 'RIR'}
+              </AppText>
+            </Pressable>
+            {p.onToggleSet ? <View style={{ width: width('check') }} /> : null}
+          </View>
+
+          {p.sets.map((s) => {
+            if (s.type === 'normal') n++;
+            return (
+              <SetRow
+                key={s.id}
+                set={s}
+                number={s.type === 'normal' ? n : 0}
+                exerciseType={p.type}
+                unit={p.unit}
+                distanceUnit={p.distanceUnit}
+                previous={p.previous.get(s.id) ?? null}
+                pr={(p.prsBySet.get(s.id)?.length ?? 0) > 0}
+                plates={plateLine(loader, s.weight_kg ?? s.target_weight_kg)}
+                effort={effort}
+                showTarget={!target || s.type === 'warmup'}
+                stopwatch={
+                  p.stopwatch?.setId === s.id ? { running: true, elapsedS: p.stopwatch.elapsedS } : null
+                }
+                onChange={(patch) => p.onSetChange(s.id, patch)}
+                {...(p.onToggleSet ? { onToggle: () => p.onToggleSet?.(s.id) } : {})}
+                menu={p.setMenu(s.id)}
+                onDelete={() => p.onDeleteSet(s.id)}
+                {...(p.onStopwatch ? { onStopwatch: () => p.onStopwatch?.(s.id) } : {})}
+              />
+            );
+          })}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${p.title} options`}
-          onPress={p.onMenu}
-          hitSlop={8}
-          style={styles.icon}
-        >
-          <Ionicons name="ellipsis-horizontal" size={22} color={colors.label} />
-        </Pressable>
-      </View>
-
-      {p.onPinnedNote ? (
-        <TextInput
-          accessibilityLabel={`${p.title} pinned note`}
-          value={note}
-          placeholder="Pinned note (seat height, grip…)"
-          placeholderTextColor={colors.tertiaryLabel}
-          keyboardAppearance={scheme}
-          onFocus={() => setEditingNote(true)}
-          onChangeText={setNote}
-          onBlur={() => {
-            setEditingNote(false);
-            commitNote();
-          }}
-          style={[
-            typography.footnote,
-            styles.note,
-            { color: colors.label, backgroundColor: colors.tertiaryFill },
-          ]}
-        />
-      ) : null}
-
-      {p.sessionPrs.length ? (
-        <View style={styles.sessionPr}>
-          <Ionicons name="trophy" size={14} color={colors.fat} />
-          <Text style={[typography.footnote, { color: colors.label }]}>
-            {p.sessionPrs.map((k) => RECORD_LABEL[k]).join(', ')}
-          </Text>
-        </View>
-      ) : null}
-
-      <View style={styles.columns}>
-        <Text style={[typography.caption, styles.colSet, { color: colors.secondaryLabel }]}>SET</Text>
-        <Text style={[typography.caption, { flex: 1, color: colors.secondaryLabel }]}>PREVIOUS</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Log ${effort === 'rpe' ? 'RIR' : 'RPE'} instead`}
-          onPress={() => setEffort(effort === 'rpe' ? 'rir' : 'rpe')}
-          hitSlop={6}
-        >
-          <Text style={[typography.caption, { color: colors.kcal, fontWeight: '600' }]}>
-            {effort === 'rpe' ? 'RPE' : 'RIR'} ⇄
-          </Text>
-        </Pressable>
-      </View>
-
-      {p.sets.map((s) => {
-        if (s.type === 'normal') n++;
-        return (
-          <SetRow
-            key={s.id}
-            set={s}
-            number={s.type === 'normal' ? n : 0}
-            exerciseType={p.type}
-            unit={p.unit}
-            distanceUnit={p.distanceUnit}
-            previous={p.previous.get(s.id) ?? null}
-            pr={(p.prsBySet.get(s.id)?.length ?? 0) > 0}
-            plates={plateLine(loader, s.weight_kg ?? s.target_weight_kg)}
-            effort={effort}
-            stopwatch={p.stopwatch?.setId === s.id ? { running: true, elapsedS: p.stopwatch.elapsedS } : null}
-            onChange={(patch) => p.onSetChange(s.id, patch)}
-            {...(p.onToggleSet ? { onToggle: () => p.onToggleSet?.(s.id) } : {})}
-            onActions={() => p.onSetActions(s.id)}
-            {...(p.onStopwatch ? { onStopwatch: () => p.onStopwatch?.(s.id) } : {})}
-          />
-        );
-      })}
-
-      <View style={styles.footer}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !p.onAddSet }}
-          disabled={!p.onAddSet}
-          onPress={p.onAddSet ?? undefined}
-          style={[styles.footerButton, { backgroundColor: colors.fill, opacity: p.onAddSet ? 1 : 0.4 }]}
-        >
-          <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]}>+ Add set</Text>
-        </Pressable>
-        {weighted && p.onWarmups ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={p.onWarmups}
-            style={[styles.footerButton, { backgroundColor: colors.tertiaryFill }]}
-          >
-            <Text style={[typography.body, { color: colors.label }]}>Warm-up sets</Text>
-          </Pressable>
-        ) : null}
-      </View>
+        <ListRow title="Add Set" tone="tint" disabled={!p.onAddSet} onPress={() => p.onAddSet?.()} />
+      </Section>
     </View>
   );
 }
 
+function Heading({ width, children }: { width: number; children: string }) {
+  return (
+    <AppText
+      variant="caption"
+      color="secondaryLabel"
+      numberOfLines={1}
+      maxFontSizeMultiplier={MAX_TEXT_SCALE}
+      style={[styles.heading, { width }]}
+    >
+      {children}
+    </AppText>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.card,
-    overflow: 'hidden',
-    paddingVertical: space.m,
-    marginBottom: space.m,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.l,
-    gap: space.s,
-  },
-  icon: {
-    minWidth: layout.minTouch,
-    minHeight: layout.minTouch,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  note: {
-    marginHorizontal: space.l,
-    marginBottom: space.s,
-    paddingHorizontal: space.m,
-    paddingVertical: space.s,
-    borderRadius: radius.control,
-  },
-  sessionPr: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.l,
-    marginBottom: space.s,
-  },
+  body: { paddingTop: 10, paddingBottom: 4 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: 16, paddingRight: 6 },
+  names: { flex: 1, gap: 1, paddingTop: 4 },
+  more: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  note: { marginHorizontal: 16, minHeight: 44, paddingVertical: 8 },
+  sessionPr: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingTop: 4 },
+  // The rows' own padding and gap (set-row.tsx), so the headings line up.
   columns: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.s,
-    paddingHorizontal: space.m,
-    marginBottom: space.xs,
+    gap: 6,
+    paddingLeft: 10,
+    paddingRight: 6,
+    marginTop: 10,
   },
-  colSet: {
-    width: 28,
-    textAlign: 'center',
-  },
-  footer: {
-    flexDirection: 'row',
-    gap: space.s,
-    paddingHorizontal: space.l,
-    marginTop: space.s,
-  },
-  footerButton: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  heading: { textAlign: 'center' },
+  previous: { flex: 1 },
 });

@@ -158,16 +158,17 @@ describe('ExerciseCard when editing a past workout', () => {
         substitutedFor={null}
         stopwatch={null}
         onSetChange={onSetChange}
-        onSetActions={() => undefined}
+        setMenu={() => []}
+        onDeleteSet={() => undefined}
         onAddSet={null}
-        onMenu={() => undefined}
+        menu={[]}
       />,
     );
     expect(screen.queryByLabelText('Complete set 1')).toBeNull();
     expect(screen.queryByLabelText('Set 1 start stopwatch')).toBeNull();
-    expect(screen.queryByText('Warm-up sets')).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Note/ })).toBeNull();
     expect(screen.queryByLabelText('Plank pinned note')).toBeNull();
-    expect(screen.getByRole('button', { name: '+ Add set' }).props.accessibilityState).toMatchObject({
+    expect(screen.getByRole('button', { name: 'Add Set' }).props.accessibilityState).toMatchObject({
       disabled: true,
     });
     const time = screen.getByLabelText('Set 1 time');

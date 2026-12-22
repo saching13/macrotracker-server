@@ -81,6 +81,7 @@ it.each([
   '/exercises/e1',
   '/routines/new',
   '/move-routine',
+  '/finish',
   '/settings',
   '/account',
   '/goal-weight',

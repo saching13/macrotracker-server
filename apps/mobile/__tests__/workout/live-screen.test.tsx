@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { act } from 'react';
+import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { LiveWorkout } from '../../src/workout/live';
 import { exercisesOf, setsOf } from '../../src/workout/session';
@@ -11,8 +12,15 @@ import { libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/w
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
 let mockCanGoBack = true;
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: mockBack, replace: mockReplace, canGoBack: () => mockCanGoBack }),
+  ...jest.requireActual<object>('../../jest/expo-router-screens'),
+  useRouter: () => ({
+    back: mockBack,
+    replace: mockReplace,
+    push: mockPush,
+    canGoBack: () => mockCanGoBack,
+  }),
 }));
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: () => undefined }));
 jest.mock('expo-crypto', () => ({
@@ -71,7 +79,7 @@ it('stays open for the summary of a saved workout until Done', async () => {
   await p.live.toggleSet(p.live.getSnapshot().session!.sets[0]!.id);
   await show(<LiveScreen />);
   await act(() => p.live.finish({ title: 'Push A', notes: null }));
-  expect(screen.getByText('Workout saved')).toBeTruthy();
+  expect(screen.getByText('Workout Saved')).toBeTruthy();
   expect(mockBack).not.toHaveBeenCalled();
   await act(async () => p.live.dismissFinished());
   expect(mockBack).toHaveBeenCalledTimes(1);
@@ -93,19 +101,19 @@ describe('text still being typed', () => {
     const view = await show(<LiveScreen />);
     const lib = exercisesOf(p.live.getSnapshot().session!)[0]!;
     await fireEvent.changeText(weight(), '82.5');
-    await fireEvent.changeText(screen.getByLabelText('Workout title'), 'Heavy day');
+    await fireEvent.press(screen.getAllByRole('menuitem', { name: 'Add Note' })[1]!); // the first is the workout's
     await fireEvent.changeText(screen.getAllByLabelText(`${lib.exercise_title} pinned note`)[0]!, 'Seat 4');
     await act(async () => view.unmount());
     await waitFor(() => expect(stored().weight_kg).toBe(82.5));
-    expect(p.live.getSnapshot().session!.workout.title).toBe('Heavy day');
     expect(p.live.getSnapshot().library.get(lib.exercise_id)!.pinned_note).toBe('Seat 4');
   });
 
   it('counts when finishing', async () => {
     await show(<LiveScreen />);
     await fireEvent.changeText(weight(), '82.5');
-    await fireEvent.press(screen.getByTestId('finish-workout'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(stored().weight_kg).toBe(82.5));
+    expect(mockPush).toHaveBeenCalledWith('/finish');
   });
 
   it('goes with a discarded workout, without an error', async () => {
@@ -118,13 +126,62 @@ describe('text still being typed', () => {
   });
 });
 
-it('discards only once the question has closed, so two modals never close together', async () => {
-  await p.live.quickStart();
+describe('the workout’s menu, under its name', () => {
+  beforeEach(() => p.live.quickStart());
+  afterEach(() => jest.restoreAllMocks());
+  const item = (name: string) => screen.getAllByRole('menuitem', { name })[0]!;
+  const type = (text: string) =>
+    jest
+      .spyOn(Alert, 'prompt')
+      .mockImplementation((_t, _m, buttons) =>
+        (buttons as { onPress: (t?: string) => void }[]).at(-1)!.onPress(text),
+      );
+
+  it('renames it and adds a note', async () => {
+    await show(<LiveScreen />);
+    type('Heavy Day');
+    await fireEvent.press(item('Rename'));
+    await waitFor(() => expect(p.live.getSnapshot().session!.workout.title).toBe('Heavy Day'));
+    type('Slept badly');
+    await fireEvent.press(item('Add Note'));
+    await waitFor(() => expect(p.live.getSnapshot().session!.workout.notes).toBe('Slept badly'));
+    expect(item('Edit Note')).toBeTruthy();
+  });
+
+  it('discards it only after asking', async () => {
+    const ask = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons![0]!.onPress!());
+    await show(<LiveScreen />);
+    await fireEvent.press(item('Discard Workout'));
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(p.live.getSnapshot().session).not.toBeNull();
+    ask.mockImplementation((_t, _m, buttons) => buttons!.at(-1)!.onPress!());
+    await fireEvent.press(item('Discard Workout'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(p.live.getSnapshot().session).toBeNull();
+  });
+});
+
+it('an exercise’s menu adds warm-ups, reorders and removes', async () => {
+  await p.live.startRoutine(p.live.getSnapshot().routines[0]!.id);
   await show(<LiveScreen />);
-  await fireEvent.press(screen.getByText('Discard workout'));
-  await fireEvent.press(screen.getAllByText('Discard workout').at(-1)!);
-  expect(p.live.getSnapshot().session).not.toBeNull();
-  // Jest drops a closed modal without its onDismiss, so the sheet's fallback timer runs it.
-  await waitFor(() => expect(p.live.getSnapshot().session).toBeNull(), { timeout: 3000 });
-  expect(mockBack).toHaveBeenCalledTimes(1);
+  const titles = () => exercisesOf(p.live.getSnapshot().session!).map((e) => e.exercise_title);
+  const [bench, row] = titles();
+  const sets = p.live.getSnapshot().session!.sets.length;
+  const first = (name: string) => screen.getAllByRole('menuitem', { name })[0]!;
+  expect(first('Move Up').props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(first('Add Warm-up Sets'));
+  await waitFor(() => expect(p.live.getSnapshot().session!.sets.length).toBeGreaterThan(sets));
+  await fireEvent.press(first('Move Down'));
+  await waitFor(() => expect(titles().slice(0, 2)).toEqual([row, bench]));
+  await fireEvent.press(first('Remove'));
+  await waitFor(() => expect(titles()).not.toContain(row));
+});
+
+it('keeps RIR after minimizing', async () => {
+  await p.live.startRoutine(p.live.getSnapshot().routines[0]!.id);
+  const view = await show(<LiveScreen />);
+  await fireEvent.press(screen.getAllByLabelText('Log RIR instead')[0]!);
+  await act(async () => view.unmount());
+  await show(<LiveScreen />);
+  expect(screen.getAllByLabelText('Log RPE instead')).toHaveLength(1);
 });

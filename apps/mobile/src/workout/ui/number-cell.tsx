@@ -1,7 +1,8 @@
-import { radius, typography } from '@macrotracker/design-tokens';
+import { apple } from '@macrotracker/design-tokens';
+import { useAppTheme } from '@macrotracker/native-ui';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
-import { useTheme } from '../../theme';
+import { MAX_TEXT_SCALE } from './set-columns';
 
 /**
  * The cells of one row, so a button in the row (✓) can commit what's being
@@ -44,7 +45,8 @@ export function usePendingEdit(commit: () => void, row?: PendingEdits) {
 }
 
 /**
- * A compact number field for a set row. It keeps what's typed while editing
+ * A compact number field for a set row: a plain number with a thin outline
+ * while it's still to fill in, blue while typing, none once the set is done. It keeps what's typed while editing
  * and commits on blur, return, or when the row flushes it (`edits`), so a
  * half-typed "82." never reaches the database; the shown text follows the
  * stored value otherwise. `onCommit` returns false for text that isn't a valid
@@ -70,7 +72,7 @@ export function NumberCell({
   done?: boolean;
   edits?: PendingEdits;
 } & Pick<TextInputProps, 'keyboardType' | 'testID'>) {
-  const { colors, scheme } = useTheme();
+  const { colors, scheme } = useAppTheme();
   const [text, setText] = useState(value);
   const [editing, setEditing] = useState(false);
   // What's typed and not committed yet (refs: a flush can come before a re-render).
@@ -100,6 +102,8 @@ export function NumberCell({
       keyboardType={keyboardType}
       keyboardAppearance={scheme}
       selectTextOnFocus
+      maxFontSizeMultiplier={MAX_TEXT_SCALE}
+      hitSlop={{ top: 4, bottom: 4 }}
       returnKeyType="done"
       onFocus={() => setEditing(true)}
       onChangeText={(t) => {
@@ -109,13 +113,12 @@ export function NumberCell({
       onBlur={end}
       onSubmitEditing={end}
       style={[
-        typography.body,
+        apple.text.body,
         styles.cell,
         {
           width,
-          color: colors.label,
-          backgroundColor: done ? 'transparent' : colors.tertiaryFill,
-          fontWeight: '600',
+          color: done || editing ? colors.label : colors.secondaryLabel,
+          borderColor: editing ? colors.tint : done ? 'transparent' : colors.separator,
         },
       ]}
       {...rest}
@@ -125,10 +128,14 @@ export function NumberCell({
 
 const styles = StyleSheet.create({
   cell: {
-    minHeight: 36,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    borderRadius: radius.control - 4,
+    // Rows are 44 points high; `hitSlop` makes the whole height tappable.
+    height: 36,
+    paddingHorizontal: 2,
+    paddingVertical: 0,
+    borderWidth: 1,
+    borderRadius: 9,
     textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    lineHeight: undefined,
   },
 });

@@ -1,4 +1,8 @@
 import { AppTabs, type TabSpec } from '@macrotracker/native-ui';
+import { memo } from 'react';
+import { ReopenWorkout } from '../../src/navigation/reopen-workout';
+import { useLiveWorkout } from '../../src/workout/provider';
+import { WorkoutAccessory } from '../../src/workout/ui/workout-accessory';
 
 const TABS: readonly TabSpec[] = [
   {
@@ -34,6 +38,17 @@ const TABS: readonly TabSpec[] = [
 /** What's under a link to a screen over the tabs. */
 export const unstable_settings = { anchor: '(workout)' };
 
+// The session changes with every set logged; the tabs only care whether there is one.
+const Tabs = memo(function Tabs({ workout }: { workout: boolean }) {
+  return <AppTabs tabs={TABS} accessory={workout ? <WorkoutAccessory /> : undefined} />;
+});
+
 export default function TabsLayout() {
-  return <AppTabs tabs={TABS} />;
+  const { snap } = useLiveWorkout();
+  return (
+    <>
+      <ReopenWorkout />
+      <Tabs workout={!!snap?.session} />
+    </>
+  );
 }
