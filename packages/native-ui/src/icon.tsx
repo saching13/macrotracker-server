@@ -1,0 +1,45 @@
+import { type SymbolViewProps, SymbolView } from 'expo-symbols';
+import { type ColorValue, View } from 'react-native';
+import { useAppTheme } from './theme.tsx';
+
+type Symbols = Exclude<SymbolViewProps['name'], string>;
+
+/** SF Symbols on iOS, Material Symbols on Android. */
+const SYMBOLS = {
+  workout: { ios: 'dumbbell', android: 'fitness_center' },
+  history: { ios: 'clock', android: 'history' },
+  exercises: { ios: 'list.bullet', android: 'list' },
+  progress: { ios: 'chart.bar', android: 'bar_chart' },
+  account: { ios: 'person', android: 'person' },
+  add: { ios: 'plus', android: 'add' },
+  calendar: { ios: 'calendar', android: 'calendar_month' },
+  filter: { ios: 'line.3.horizontal.decrease', android: 'filter_list' },
+  more: { ios: 'ellipsis', android: 'more_horiz' },
+  chevron: { ios: 'chevron.right', android: 'chevron_right' },
+  check: { ios: 'checkmark', android: 'check' },
+  close: { ios: 'xmark', android: 'close' },
+  trash: { ios: 'trash', android: 'delete' },
+  trophy: { ios: 'trophy', android: 'trophy' },
+  timer: { ios: 'timer', android: 'timer' },
+  folder: { ios: 'folder', android: 'folder' },
+} as const satisfies Record<string, Symbols>;
+
+export type IconName = keyof typeof SYMBOLS;
+
+/** The SF Symbol's name, for native parts that draw the icon themselves. */
+export const sfSymbol = (name: IconName) => SYMBOLS[name].ios;
+
+/** Decorative: the control around it carries the label. */
+export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: ColorValue }) {
+  const { colors } = useAppTheme();
+  return (
+    <View
+      testID={`icon-${name}`}
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <SymbolView name={SYMBOLS[name]} size={size} tintColor={color ?? colors.label} />
+    </View>
+  );
+}
