@@ -19,14 +19,7 @@ import {
 } from './derive';
 import type { KeyValue } from './kv';
 import { KV } from './kv';
-import {
-  type CatalogCache,
-  buildLibrary,
-  cachedCatalog,
-  customExerciseRow,
-  pinnedNoteWrite,
-  type NewCustomExercise,
-} from './library';
+import { type CatalogCache, buildLibrary, cachedCatalog, pinnedNoteWrite } from './library';
 import {
   PLACEHOLDER_TITLE,
   type PlannedExercise,
@@ -589,13 +582,6 @@ export class LiveWorkout {
     const ex = this.snap.library.get(libraryId);
     if (!ex) return;
     await this.commit(ops.addExercise(this.requireSession(), ex, this.ctxOps()));
-  }
-
-  async createCustomExercise(e: NewCustomExercise): Promise<LibraryExercise | null> {
-    if (!e.title.trim()) return null;
-    const row = customExerciseRow(this.deps.uuid(), e);
-    await this.writeLibrary([{ table: 'fit_exercises', op: 'upsert', row: { ...row } }], [row]);
-    return this.snap.library.get(row.id) ?? null;
   }
 
   async setPinnedNote(libraryId: string, note: string | null): Promise<void> {

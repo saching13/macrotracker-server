@@ -243,6 +243,23 @@ describe('Reports', () => {
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Month');
   });
 
+  it('opens on this month or year when the first workout was in it', async () => {
+    p.live.stop();
+    await phone(
+      fixtureWrites().map((w) =>
+        w.table === 'fit_workouts' && w.op === 'upsert'
+          ? ({ ...w, row: { ...w.row, local_date: '2026-12-02' } } as LocalWrite)
+          : w,
+      ),
+    );
+    await show(<ReportScreen period="month" />);
+    expect(screen.getByText('December 2026')).toBeTruthy();
+    expect(button('Previous month')).toBeEnabled();
+    await screen.unmount();
+    await show(<ReportScreen period="year" />);
+    expect(screen.getByText('2026')).toBeTruthy();
+  });
+
   it('switches to the year of the month shown, and back to that month', async () => {
     await show(<ReportScreen period="month" date="2026-10-01" />);
     await fireEvent.press(tab('Year'));
@@ -253,7 +270,7 @@ describe('Reports', () => {
   });
 
   it('switches from a year stepped to, to the last month of it there is', async () => {
-    await show(<ReportScreen period="year" />);
+    await show(<ReportScreen period="year" date="2025-01-01" />);
     expect(screen.getByText('2025')).toBeTruthy();
     expect(screen.getByText('No workouts in 2025.')).toBeTruthy();
     await fireEvent.press(button('Next year'));

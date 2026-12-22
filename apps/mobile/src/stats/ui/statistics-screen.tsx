@@ -1,5 +1,5 @@
 import { HBar, ListRow, Loading, Page, Section, Segmented } from '@macrotracker/native-ui';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { weightLabel } from '../../workout/fields';
 import { localDateOf } from '../../workout/live';
@@ -27,7 +27,7 @@ const TOP = 6;
  */
 export function StatisticsScreen() {
   const { snap } = useLiveWorkout();
-  const data = useStatsData(snap);
+  const data = useStatsData(snap, useIsFocused());
   const router = useRouter();
   const [key, setKey] = useState<RangeKey>('30d');
   const [all, setAll] = useState(false);

@@ -7,6 +7,7 @@ import ExerciseEditRoute from '../../app/exercises/[id]/edit';
 import { type PickRequest, usePickExercise } from '../../src/exercises/pick';
 import { PickExerciseScreen } from '../../src/exercises/ui/pick-exercise-screen';
 import { RoutineEditor } from '../../src/routines/ui/routine-editor';
+import { customExerciseRow } from '../../src/workout/library';
 import type { LiveWorkout } from '../../src/workout/live';
 import { exercisesOf } from '../../src/workout/session';
 import { LiveScreen } from '../../src/workout/ui/live-screen';
@@ -128,6 +129,40 @@ it('says why the list is short without the catalog, and hides cardio when thatâ€
   await fireEvent.changeText(screen.getByLabelText('Search Exercises'), 'zzz');
   expect(screen.getByText('No exercises match.')).toBeTruthy();
   expect(last('New Exercise')).toBeTruthy();
+});
+
+it('a double tap that asks twice still picks, once', async () => {
+  await start();
+  await ask();
+  await ask();
+  const rows = screen.getAllByRole('button', { name: /^Plank/ });
+  await fireEvent.press(rows[0]!);
+  await fireEvent.press(rows[0]!);
+  expect(onPick).toHaveBeenCalledTimes(1);
+  expect(onPick).toHaveBeenCalledWith(IDS.plank);
+});
+
+it('a backup is offered even when its kind of exercise is off', async () => {
+  const settings = (await p.rows('fit_settings'))[0]!;
+  await p.seed([
+    { table: 'fit_settings', op: 'upsert', row: { ...settings, modules: { cardio: false } } },
+    {
+      table: 'fit_exercises',
+      op: 'upsert',
+      row: {
+        ...customExerciseRow('row-1', {
+          title: 'Rowing',
+          type: 'distance_duration',
+          equipment: 'machine',
+          primary_muscle: 'lats',
+        }),
+      },
+    },
+  ]);
+  await p.live.load();
+  await start();
+  await ask({ suggestions: ['row-1'] });
+  expect(screen.getByRole('button', { name: /^Rowing/ })).toBeTruthy();
 });
 
 it('canceling picks nothing, and a later link to the picker doesnâ€™t reach the old request', async () => {

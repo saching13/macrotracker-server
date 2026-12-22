@@ -32,5 +32,5 @@ tags:
 - tapOn:
     id: settings-licenses
 # Each entry reads as one element: "<title>, <license>. <detail>".
-- assertVisible: 'Figtree, .*'
+- assertVisible: 'free-exercise-db, .*'
 - runFlow: common/back.yaml

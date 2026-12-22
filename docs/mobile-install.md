@@ -155,10 +155,10 @@ Run `make mobile-ios` again with the phone connected. The data stays.
    MacroTracker and the web app; an admin invites you, or anyone can sign up on the web with `SIGNUP=open`).
 2. Type the server URL as in "Before you start", for example `100.64.0.7:8080` (the app adds `http://`) or
    `https://box.tailnet.ts.net`. A trailing `/fitness` or `/v1` is dropped.
-3. After signing in, the first sync downloads the exercise catalog and your routines, workouts and settings. Profile ›
-   Sync shows its state; everything works offline from then on and syncs when the server is reachable.
+3. After signing in, the first sync downloads the exercise catalog and your routines, workouts and settings. Settings ›
+   Account shows its state; everything works offline from then on and syncs when the server is reachable.
 
-Settings (Profile › Settings) has units, defaults, modules, the account (server, email, sign out), sync, import and
+Settings (the person button on every tab) has units, defaults, modules, the account (server, email, sign out), sync, import and
 export (they open the web app on the same server), and About (version, build, licenses).
 
 ## Development builds

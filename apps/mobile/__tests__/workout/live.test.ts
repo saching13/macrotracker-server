@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { FakeServer } from '../../test/fake-server';
 import { ManualClock, settle } from '../../test/timers';
 import { KV } from '../../src/workout/kv';
@@ -5,6 +6,7 @@ import { IDS, lastWeeksBench, libraryAndRoutine, workoutPhone, type WorkoutPhone
 import { exercisesOf, setsOf } from '../../src/workout/session';
 import { restRemaining } from '../../src/workout/rest';
 import { PLACEHOLDER_TITLE, ROUTINE_TARGET_REASON } from '../../src/workout/plan';
+import { type NewCustomExercise, customExerciseRow, exerciseWrite } from '../../src/workout/library';
 import type { CachedCatalogExercise } from '../../src/workout/types';
 import type { LocalWrite } from '../../src/sync/types';
 
@@ -31,6 +33,13 @@ const setsAt = (p: WorkoutPhone, i: number) => setsOf(session(p), card(p, i).id)
 
 async function reopen(p: WorkoutPhone, clock: ManualClock) {
   return workoutPhone(clock, { bytes: p.kill() });
+}
+
+/** Saves an exercise of your own, as its form does. */
+async function addOwn(p: WorkoutPhone, e: NewCustomExercise): Promise<string> {
+  const row = customExerciseRow(randomUUID(), e);
+  await p.live.save([exerciseWrite(row, {})]);
+  return row.id;
 }
 
 describe('starting', () => {
@@ -70,27 +79,27 @@ describe('starting', () => {
   it('a custom exercise can be made offline and added', async () => {
     const p = await seeded();
     await p.live.quickStart();
-    const made = await p.live.createCustomExercise({
+    const made = await addOwn(p, {
       title: 'Landmine Press',
       type: 'weight_reps',
       equipment: 'barbell',
       primary_muscle: 'shoulders',
     });
-    await p.live.addExercise(made!.id);
-    expect(card(p, 0).exercise_id).toBe(made!.id);
+    await p.live.addExercise(made);
+    expect(card(p, 0).exercise_id).toBe(made);
     expect((await p.rows('fit_exercises')).some((r) => r.title === 'Landmine Press')).toBe(true);
   });
 
   it('a new custom exercise counts as its own type at once, not weight and reps', async () => {
     const p = await seeded();
     await p.live.quickStart();
-    const made = await p.live.createCustomExercise({
+    const made = await addOwn(p, {
       title: 'Assisted Dip (Machine)',
       type: 'bodyweight_assisted_reps',
       equipment: 'machine',
       primary_muscle: 'triceps',
     });
-    await p.live.addExercise(made!.id);
+    await p.live.addExercise(made);
     expect(p.live.infoFor(card(p, 0).id).type).toBe('bodyweight_assisted_reps');
     const set = setsAt(p, 0)[0]!;
     await p.live.updateSet(set.id, { weight_kg: 20, reps: 8 });

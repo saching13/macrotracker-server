@@ -143,15 +143,12 @@ export const sectionHeaderLetterSpacing = 0.4;
 
 /**
  * Glass (the functional layer). CSS uses `backdrop-filter: blur(24px)
- * saturate(180%)`; on iOS and Android, expo-blur's `intensity` approximates
- * the radius. Under reduced transparency or more contrast, glass becomes the
+ * saturate(180%)`. The mobile app uses the system's own bars instead. Under reduced transparency or more contrast, glass becomes the
  * opaque `secondaryGroupedBackground`.
  */
 export const glass = {
   blurRadius: 24,
   saturate: 1.8,
-  /** expo-blur `intensity` (0–100) that looks closest to the web's blur. */
-  nativeIntensity: 60,
   /** Dims what's behind a sheet. */
   backdrop: 'rgba(0, 0, 0, 0.35)',
 } as const;

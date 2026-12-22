@@ -52,7 +52,13 @@ export function CompareScreen({ before, after }: { before?: string; after?: stri
   const { snap } = useLiveWorkout();
   return (
     <>
-      <Stack.Screen options={{ title: 'Compare' }} />
+      <Stack.Screen
+        options={{
+          title: 'Compare',
+          // Dragging the slider right would go back; a swipe from the edge still does.
+          fullScreenGestureEnabled: false,
+        }}
+      />
       {snap?.loaded ? (
         <Compare key={`${before}:${after}`} snap={snap} before={before} after={after} />
       ) : (

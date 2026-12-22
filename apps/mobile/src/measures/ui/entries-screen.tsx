@@ -1,6 +1,5 @@
 import {
   AppText,
-  ErrorText,
   GroupedList,
   type GroupedSection,
   Loading,
@@ -25,7 +24,7 @@ export function EntriesScreen() {
   const { snap } = useLiveWorkout();
   const router = useRouter();
   const today = localDateOf(useNow(useIsFocused(), 60_000));
-  const { remove, error } = useDeleteEntry();
+  const remove = useDeleteEntry();
   const measurements = snap?.measurements;
   const stamps = snap?.stamps.fit_body_measurements;
   const sections = useMemo(() => {
@@ -50,7 +49,6 @@ export function EntriesScreen() {
         <GroupedList
           sections={sections}
           keyOf={(r) => r.date}
-          header={error ? <ErrorText>{error}</ErrorText> : null}
           empty={
             <Section>
               <View style={styles.empty}>

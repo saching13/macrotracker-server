@@ -237,7 +237,7 @@ describe('All Entries', () => {
     jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('The disk is full'));
     await press('Delete Today');
     await answer('Delete Entry');
-    expect((await screen.findByRole('alert')).props.children).toBe('The disk is full');
+    await waitFor(() => expect(alert).toHaveBeenLastCalledWith('Couldn’t Delete', 'The disk is full'));
     await synced(gone('a'));
     expect(screen.getByText('No entries yet.')).toBeTruthy();
   });

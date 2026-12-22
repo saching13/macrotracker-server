@@ -485,9 +485,13 @@ export function periodLabel(period: ReportPeriod, from: string): string {
     : from.slice(0, 4);
 }
 
-/** The report a period opens on: last month, or last year. */
-export function defaultReportDate(period: ReportPeriod, today: string): string {
+/**
+ * The report a period opens on: last month or year, or the current one when
+ * the first workout was in it and the last would be empty.
+ */
+export function defaultReportDate(period: ReportPeriod, today: string, first: string | null = null): string {
   const current = bucketStart(today, period, 'mon');
+  if (first !== null && first >= current) return current;
   return bucketStart(addDays(current, -1), period, 'mon');
 }
 

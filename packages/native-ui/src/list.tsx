@@ -1,5 +1,5 @@
 import { apple } from '@macrotracker/design-tokens';
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, type ComponentRef, Fragment, type ReactNode, type Ref } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Icon } from './icon.tsx';
-import { useKeyboardRoom, usePageBottomInset } from './inset.tsx';
+import { useKeyboardRoom, useNoHeaderTopInset, usePageBottomInset } from './inset.tsx';
 import { closeOpenSwipe } from './swipe.tsx';
 import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
@@ -30,18 +30,25 @@ export function Page({
   children,
   refreshing = false,
   onRefresh,
+  noHeader = false,
 }: {
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** The screen shows no navigation bar, so the page itself clears the status bar. */
+  noHeader?: boolean;
 }) {
   const { colors } = useAppTheme();
   const bottom = usePageBottomInset();
   const keyboardRoom = useKeyboardRoom();
+  const top = useNoHeaderTopInset();
   return (
     <ScrollView
       style={{ backgroundColor: colors.groupedBackground }}
-      contentContainerStyle={[styles.page, { paddingBottom: bottom + margin * 2 }]}
+      contentContainerStyle={[
+        styles.page,
+        { paddingBottom: bottom + margin * 2, paddingTop: margin + (noHeader ? top : 0) },
+      ]}
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets={keyboardRoom}
       onScrollBeginDrag={closeOpenSwipe}
@@ -241,7 +248,11 @@ export function SwitchRow({
 }
 
 /** A labeled text field in a row, typed at the trailing edge. */
-export function FieldRow({ title, style, ...input }: { title: string } & TextInputProps) {
+export function FieldRow({
+  title,
+  style,
+  ...input
+}: { title: string; ref?: Ref<ComponentRef<typeof TextInput>> } & TextInputProps) {
   const { colors } = useAppTheme();
   const stacked = useWindowDimensions().fontScale > STACK_FROM;
   return (

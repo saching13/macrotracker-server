@@ -11,7 +11,7 @@ import {
   useLargeText,
 } from '@macrotracker/native-ui';
 import { type ReportPeriod, workoutTotals } from '@macrotracker/shared';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { calendarMonth, monthOf } from '../../history/calendar';
@@ -44,7 +44,8 @@ const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /**
  * The report of a month or a year, back to the first workout. It opens on
- * the period and date given, or on the last full month (or year).
+ * the period and date given, or on the last full month (or year), or this
+ * one when the first workout was in it.
  */
 export function ReportScreen({
   period: initialPeriod,
@@ -54,14 +55,15 @@ export function ReportScreen({
   date?: string;
 }) {
   const { snap } = useLiveWorkout();
-  const data = useStatsData(snap);
+  const data = useStatsData(snap, useIsFocused());
   const router = useRouter();
   const openWorkout = useOpenWorkout();
   const large = useLargeText();
   const today = localDateOf(Date.now());
   const [period, setPeriod] = useState(initialPeriod);
-  const [date, setDate] = useState(() =>
-    reportDay(initialPeriod, initialDate ?? defaultReportDate(initialPeriod, today), today),
+  /** The date asked for or stepped to; none until then. */
+  const [chosen, setDate] = useState(() =>
+    initialDate ? reportDay(initialPeriod, initialDate, today) : null,
   );
   /** A day with no workout, or with several to choose from. */
   const [day, setDay] = useState<string | null>(null);
@@ -69,6 +71,7 @@ export function ReportScreen({
   const distance = snap?.prefs.distance ?? 'km';
 
   const first = useMemo(() => (data ? firstWorkoutDate(data) : null), [data]);
+  const date = chosen ?? reportDay(initialPeriod, defaultReportDate(initialPeriod, today, first), today);
   const r = useMemo(() => (data ? report(data, period, date) : null), [data, period, date]);
   const cal = useMemo(() => {
     if (!data || period !== 'month') return null;

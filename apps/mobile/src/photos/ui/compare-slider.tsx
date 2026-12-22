@@ -74,6 +74,7 @@ export function CompareSlider({
         source={{ uri: after.uri }}
         style={[StyleSheet.absoluteFill, { width: frame.width, height: frame.height }]}
         resizeMode="contain"
+        accessibilityIgnoresInvertColors
         pointerEvents="none"
       />
       <View
@@ -86,6 +87,7 @@ export function CompareSlider({
           source={{ uri: before.uri }}
           style={{ width: frame.width, height: frame.height }}
           resizeMode="contain"
+          accessibilityIgnoresInvertColors
         />
       </View>
       <View

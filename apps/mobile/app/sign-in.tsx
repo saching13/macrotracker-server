@@ -5,7 +5,7 @@ import { SignInForm } from '../src/sign-in-form';
 export default function SignIn() {
   const { serverUrl, signIn } = useSession();
   return (
-    <Page>
+    <Page noHeader>
       <AppText variant="largeTitle" accessibilityRole="header">
         MacroTracker Fitness
       </AppText>

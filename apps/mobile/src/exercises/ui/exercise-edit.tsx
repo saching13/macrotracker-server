@@ -11,8 +11,9 @@ import {
 } from '@macrotracker/native-ui';
 import { EQUIPMENT, EXERCISE_TYPES, MUSCLE_GROUPS } from '@macrotracker/shared';
 import { randomUUID } from 'expo-crypto';
-import { Stack, useRouter } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { type NativeStackNavigationProp, Stack, useNavigation, useRouter } from 'expo-router';
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
+import type { TextInput } from 'react-native';
 import { useUnsavedChanges } from '../../navigation/unsaved';
 import {
   type NewCustomExercise,
@@ -109,6 +110,17 @@ function Form({
   const [draft, setDraft] = useState<NewCustomExercise>(base);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Once the sheet is open: a keyboard coming up while it still moves leaves the page scrolled.
+  const name = useRef<ComponentRef<typeof TextInput>>(null);
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
+  useEffect(() => {
+    if (!adding) return;
+    const stop = navigation.addListener('transitionEnd', (e) => {
+      stop();
+      if (!e.data.closing) name.current?.focus();
+    });
+    return stop;
+  }, [adding, navigation]);
   const change = (patch: Partial<NewCustomExercise>) => setDraft((d) => ({ ...d, ...patch }));
 
   const gone = !adding && stored === null;
@@ -163,7 +175,7 @@ function Form({
           value={draft.title}
           placeholder="Exercise Name"
           maxLength={200}
-          autoFocus={adding}
+          ref={name}
           autoCapitalize="words"
           keyboardAppearance={scheme}
           onChangeText={(title) => change({ title })}

@@ -23,7 +23,7 @@ export interface MenuItem {
   /** Items with the same number sit together; a divider separates the groups. */
   section?: number;
   onPress?: () => void;
-  /** Opens these instead (not in a toolbar's menu). */
+  /** Opens these instead. */
   submenu?: readonly MenuItem[];
 }
 

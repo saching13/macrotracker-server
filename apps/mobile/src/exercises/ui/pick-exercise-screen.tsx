@@ -33,6 +33,10 @@ export function PickExerciseScreen() {
     if (navigation.canGoBack()) navigation.goBack();
     else router.replace('/');
   }, [navigation, router]);
+  const cancel = () => {
+    dropPick(currentPick());
+    close();
+  };
   useEffect(() => {
     if (loaded && !request) close();
   }, [loaded, request, close]);
@@ -41,7 +45,7 @@ export function PickExerciseScreen() {
   return (
     <>
       <Stack.Screen options={{ title: request?.title ?? 'Add Exercise' }} />
-      <HeaderActions placement="left" actions={[{ label: 'Cancel', onPress: close }]} />
+      <HeaderActions placement="left" actions={[{ label: 'Cancel', onPress: cancel }]} />
       <ExerciseActions filter={filter} onFilter={(patch) => setFilter((f) => ({ ...f, ...patch }))} />
       <SearchField placeholder="Search Exercises" onChange={(query) => setFilter((f) => ({ ...f, query }))} />
       {snap?.loaded && request ? (
@@ -50,8 +54,9 @@ export function PickExerciseScreen() {
           request={request}
           filter={filter}
           onPick={(id) => {
-            // Answered already: a second tap while the sheet closes.
-            if (currentPick() !== request) return;
+            // Answered already: a second tap while the sheet closes. A double tap that
+            // opened this asked twice, and the later request is the one to answer.
+            if (!currentPick()) return;
             close();
             finishPick(id);
           }}
@@ -76,10 +81,15 @@ function Choices({
 }) {
   const router = useRouter();
   const { library, prefs, history } = snap;
-  const sections = useMemo(
-    () => exerciseSections(pickable(library, prefs), filter, request),
-    [library, prefs, filter, request],
-  );
+  const sections = useMemo(() => {
+    // A backup chosen for this exercise is offered even when its kind is off.
+    const offered = new Map(pickable(library, prefs));
+    for (const id of request.suggestions ?? []) {
+      const e = library.get(id);
+      if (e) offered.set(id, e);
+    }
+    return exerciseSections(offered, filter, request);
+  }, [library, prefs, filter, request]);
   const sessions = useMemo(() => sessionCounts(history), [history]);
   return (
     <GroupedList

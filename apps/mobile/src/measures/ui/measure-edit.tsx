@@ -71,7 +71,7 @@ function Editor({ live, snap, date: asked }: { live: LiveWorkout; snap: LiveSnap
   const [texts, setTexts] = useState(base.texts);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { remove, error: deleteError } = useDeleteEntry();
+  const remove = useDeleteEntry();
   const leave = useUnsavedChanges(
     date !== base.day || MEASURES.some((m) => texts[m.key] !== base.texts[m.key]),
   );
@@ -114,7 +114,7 @@ function Editor({ live, snap, date: asked }: { live: LiveWorkout; snap: LiveSnap
     else setBusy(false);
   };
 
-  const problem = gone ? 'This entry was deleted.' : (error ?? deleteError);
+  const problem = gone ? 'This entry was deleted.' : error;
   return (
     <>
       <Stack.Screen options={{ title: row ? 'Edit Entry' : 'New Entry' }} />
