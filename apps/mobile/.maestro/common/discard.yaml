@@ -1,0 +1,10 @@
+# Discards the open workout from the menu under its name.
+appId: com.macrotracker.fitness
+---
+- tapOn:
+    id: workout-menu
+- tapOn: Discard Workout
+- extendedWaitUntil:
+    visible: Discard this workout\?
+    timeout: 5000
+- tapOn: Discard

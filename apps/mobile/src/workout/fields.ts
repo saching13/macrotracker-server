@@ -34,12 +34,20 @@ export const SET_TYPE_LABEL: Record<SetType, string> = {
   rest_pause: 'RP',
 };
 
+/** Before "set", as in "Drop set". */
 export const SET_TYPE_NAME: Record<SetType, string> = {
   warmup: 'Warm-up',
   normal: 'Normal',
   failure: 'Failure',
-  dropset: 'Drop set',
+  dropset: 'Drop',
   rest_pause: 'Rest-pause',
+};
+
+/** In a menu. */
+export const SET_TYPE_TITLE: Record<SetType, string> = {
+  ...SET_TYPE_NAME,
+  dropset: 'Drop Set',
+  rest_pause: 'Rest-Pause',
 };
 
 /** A number for display: at most `digits` decimals, no trailing zeros. */

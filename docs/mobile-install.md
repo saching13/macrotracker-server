@@ -216,6 +216,8 @@ The Maestro flows in `apps/mobile/.maestro/` drive the real app on a phone, emul
 | `sign-in`               | Seeds the account through the API (`common/seed.js`), signs in from a clean install, syncs |
 | `schedule-move`         | Moves today's scheduled session to tomorrow and back                                       |
 | `start-routine`         | Starts a routine, logs two sets, finishes                                                  |
+| `kill-relaunch`         | The app killed mid-workout opens again on the workout                                      |
+| `routine-folder`        | Makes a folder, moves the routine into it, deletes the folder                              |
 | `edit-past-workout`     | Renames a finished workout from History (a new title each run)                             |
 | `measures-entry`        | Adds a body-fat measurement                                                                |
 | `settings-units`        | Switches weight to lb and back; About and Licenses                                         |

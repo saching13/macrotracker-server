@@ -4,6 +4,8 @@
 //   - one routine, "Maestro Push": Bench Press, 2 sets of 5 at 60 kg (older
 //     "Maestro Push" routines are deleted, and the new one gets a fresh id, so
 //     workouts from earlier runs don't count as today's session);
+//   - no routine folders and no workout in progress (a run that stopped early
+//     leaves them, and they'd sync back to the next clean install);
 //   - a one-day rotation of it, so today's session is due (moves left by
 //     an earlier run, e.g. one that stopped inside schedule-move, are
 //     deleted first: they outlive a new schedule);
@@ -42,6 +44,12 @@ try {
 
   for (const r of call('GET', '/fitness/v1/routines', token).routines) {
     if (r.title === ROUTINE) call('DELETE', '/fitness/v1/routines/' + r.id, token);
+  }
+  for (const f of call('GET', '/fitness/v1/routine-folders', token).folders) {
+    call('DELETE', '/fitness/v1/routine-folders/' + f.id, token);
+  }
+  for (const w of call('GET', '/fitness/v1/workouts', token).workouts) {
+    if (!w.ended_at) call('DELETE', '/fitness/v1/workouts/' + w.id, token);
   }
   const id = 'maestro-push-' + Date.now();
   call('POST', '/fitness/v1/routines', token, {

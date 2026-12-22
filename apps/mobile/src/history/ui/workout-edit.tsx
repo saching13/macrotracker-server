@@ -9,7 +9,6 @@ import { Loading, StackPage } from '../../stack-page';
 import { useTheme } from '../../theme';
 import { Body, Button } from '../../ui';
 import { previousBySet, priorBests } from '../../workout/derive';
-import { SET_TYPE_NAME } from '../../workout/fields';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
 import * as ops from '../../workout/session';

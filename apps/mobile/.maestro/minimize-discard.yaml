@@ -1,14 +1,13 @@
 # The live workout is a screen over the tabs: Minimize keeps the session and a
-# weight still being typed, and Discard ends it and closes the screen.
+# weight still being typed, the bar above the tab bar opens it again, and
+# Discard ends it and closes the screen.
 appId: com.macrotracker.fitness
 name: minimize-discard
 ---
 - launchApp
 - tapOn:
     id: tab-workout
-- tapOn:
-    text: Start Maestro Push
-    index: 0
+- tapOn: Start Maestro Push
 - extendedWaitUntil:
     visible:
       id: set-weight
@@ -19,23 +18,20 @@ name: minimize-discard
 - eraseText
 - inputText: '82.5'
 - tapOn: Minimize
-- tapOn: Resume
+- tapOn:
+    id: tab-history
+- tapOn:
+    id: workout-bar
 - extendedWaitUntil:
     visible:
       id: set-weight
       text: '82.5'
     timeout: 15000
-- scrollUntilVisible:
-    element: Discard workout
-- tapOn: Discard workout
-- extendedWaitUntil:
-    visible: Discard this workout\?
-    timeout: 5000
+- runFlow: common/discard.yaml
 - tapOn:
-    text: Discard workout
-    below: Discard this workout\?
-- extendedWaitUntil:
-    visible: Quick start
-    timeout: 8000
-- assertVisible:
     id: tab-workout
+- extendedWaitUntil:
+    visible: Start Empty Workout
+    timeout: 8000
+- assertNotVisible:
+    id: workout-bar

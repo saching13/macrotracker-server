@@ -8,12 +8,12 @@ import {
 } from '@macrotracker/native-ui';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Alert, Platform, Text } from 'react-native';
+import { Alert, Platform, Text, type View as ViewType } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 jest.mock('expo-router', () => jest.requireActual<object>('../../jest/expo-router-screens'));
 jest.mock('expo-router/native-tabs', () => {
-  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { View } = jest.requireActual<{ View: typeof ViewType }>('react-native');
   const pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   const Trigger = Object.assign(() => null, { Label: () => null, Icon: () => null });
   return {

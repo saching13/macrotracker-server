@@ -142,7 +142,7 @@ export function newWorkoutRow(w: NewWorkout): WorkoutRow {
   };
 }
 
-/** An empty workout (Quick start). */
+/** An empty workout ("Start Empty Workout"). */
 export function quickStart(w: NewWorkout): { session: Session; writes: Writes } {
   const workout = newWorkoutRow(w);
   return { session: { workout, exercises: [], sets: [] }, writes: [upsertWorkout(workout)] };

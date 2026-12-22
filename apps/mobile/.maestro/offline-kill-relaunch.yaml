@@ -19,17 +19,12 @@ onFlowComplete:
 - runFlow: common/log-sets.yaml
 - stopApp
 - launchApp
-- tapOn:
-    id: tab-workout
 - extendedWaitUntil:
-    visible: IN PROGRESS
+    visible:
+      id: set-complete
+      index: 1
+      checked: true
     timeout: 15000
-- assertVisible: .*2 of 2 sets done
-- tapOn: Resume
-- assertVisible:
-    id: set-complete
-    index: 1
-    checked: true
 - runFlow: common/finish.yaml
 - setAirplaneMode: disabled
 - tapOn: Settings

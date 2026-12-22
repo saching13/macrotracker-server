@@ -7,16 +7,17 @@ name: schedule-move
 - tapOn:
     id: tab-workout
 - extendedWaitUntil:
-    visible: TODAY.S SESSION
+    visible: Start Workout
     timeout: 15000
-- tapOn: Move
+- tapOn: Session options
+- tapOn: Move to
 - tapOn: Tomorrow
 - extendedWaitUntil:
-    visible: REST DAY
+    visible: Rest Day
     timeout: 10000
 - assertVisible: Moved from today
-- tapOn: Move next session
-- tapOn: Put back where planned \(today\)
+- tapOn: Session options
+- tapOn: Put Back to Today
 - extendedWaitUntil:
-    visible: TODAY.S SESSION
+    visible: Start Workout
     timeout: 10000

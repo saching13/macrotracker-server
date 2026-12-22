@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Loading, StackPage } from '../../stack-page';
 import { useTheme } from '../../theme';
 import { Body, Button } from '../../ui';
-import { SET_TYPE_NAME } from '../../workout/fields';
+import { SET_TYPE_TITLE } from '../../workout/fields';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
 import { pickable } from '../../workout/types';
@@ -172,7 +172,7 @@ function Editor({
   const setActions: SheetAction[] = menuSet
     ? [
         ...SET_TYPES.map((t) => ({
-          label: `${t === menuSet.type ? '✓ ' : ''}${SET_TYPE_NAME[t]}`,
+          label: `${t === menuSet.type ? '✓ ' : ''}${SET_TYPE_TITLE[t]}`,
           onPress: () => change((d) => ed.updateSet(d, menuSet.id, { type: t })),
         })),
         { label: 'Delete set', tone: 'danger', onPress: () => change((d) => ed.removeSet(d, menuSet.id)) },

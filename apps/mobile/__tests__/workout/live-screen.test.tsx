@@ -177,6 +177,13 @@ it('an exercise’s menu adds warm-ups, reorders and removes', async () => {
   await waitFor(() => expect(titles()).not.toContain(row));
 });
 
+it('a set’s menu changes its type, and a screen reader hears it', async () => {
+  await p.live.startRoutine(p.live.getSnapshot().routines[0]!.id);
+  await show(<LiveScreen />);
+  await fireEvent.press(screen.getAllByRole('menuitem', { name: 'Drop Set' })[0]!);
+  expect(await screen.findByLabelText('Complete drop set')).toBeTruthy();
+});
+
 it('keeps RIR after minimizing', async () => {
   await p.live.startRoutine(p.live.getSnapshot().routines[0]!.id);
   const view = await show(<LiveScreen />);

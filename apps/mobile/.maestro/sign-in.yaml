@@ -23,13 +23,13 @@ tags:
     id: sign-in-submit
 # iOS may offer to save the password in a system sheet that covers the app.
 - extendedWaitUntil:
-    visible: 'Quick start|Save Password.*'
+    visible: 'Start Empty Workout|Save Password.*'
     timeout: 30000
 - tapOn:
     text: Not Now
     optional: true
 - extendedWaitUntil:
-    visible: Quick start
+    visible: Start Empty Workout
     timeout: 30000
 # The routine arrives with the first sync.
 - extendedWaitUntil:

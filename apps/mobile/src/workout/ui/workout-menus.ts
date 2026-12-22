@@ -1,6 +1,6 @@
 import type { MenuItem } from '@macrotracker/native-ui';
 import { SET_TYPES } from '@macrotracker/shared';
-import { SET_TYPE_NAME } from '../fields';
+import { SET_TYPE_TITLE } from '../fields';
 import type { SetPatch } from '../session';
 import type { WorkoutExerciseRow, WorkoutSetRow } from '../types';
 
@@ -16,7 +16,7 @@ export function setItems(
   return [
     ...SET_TYPES.map((t) => ({
       key: t,
-      title: SET_TYPE_NAME[t],
+      title: SET_TYPE_TITLE[t],
       checked: t === set.type,
       onPress: () => on.change({ type: t }),
     })),

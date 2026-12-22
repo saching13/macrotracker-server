@@ -1,0 +1,33 @@
+# Makes a folder, moves the routine into it and back out, and deletes the
+# folder: the routine stays.
+appId: com.macrotracker.fitness
+name: routine-folder
+---
+- launchApp
+- tapOn:
+    id: tab-workout
+- tapOn: Add
+- tapOn: New Folder
+- extendedWaitUntil:
+    visible: Cancel
+    timeout: 5000
+- inputText: Maestro Folder
+# Return accepts it. On iOS, the first tap after Maestro's inputText in a
+# system dialog only ends the typing.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: Maestro Folder, 0 routines
+    timeout: 8000
+- longPressOn: 'Maestro Push, .*'
+- tapOn: Move to Folder
+- tapOn: Maestro Folder
+- extendedWaitUntil:
+    visible: Maestro Folder, 1 routine
+    timeout: 8000
+- tapOn: Maestro Folder folder options
+- tapOn: Delete Folder
+- tapOn: Delete
+- extendedWaitUntil:
+    notVisible: Maestro Folder, .*
+    timeout: 8000
+- assertVisible: Start Maestro Push
