@@ -17,6 +17,7 @@ import { RECORD_LABEL } from '../derive';
 import { FIELDS } from '../fields';
 import type { SetPatch } from '../session';
 import type { WorkoutExerciseRow, WorkoutSetRow } from '../types';
+import { usePendingEdit } from './number-cell';
 import { type Effort, SetRow } from './set-row';
 
 export interface ExerciseCardProps {
@@ -62,6 +63,10 @@ export function ExerciseCard(p: ExerciseCardProps) {
   useEffect(() => {
     if (!editingNote) setNote(p.pinnedNote ?? '');
   }, [p.pinnedNote, editingNote]);
+  const commitNote = () => {
+    if (note.trim() !== (p.pinnedNote ?? '')) p.onPinnedNote?.(note.trim() || null);
+  };
+  usePendingEdit(commitNote);
   const weighted = FIELDS[p.type].includes('weight');
   const exerciseId = p.exercise.exercise_id;
   const loader = useMemo(
@@ -115,7 +120,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
           onChangeText={setNote}
           onBlur={() => {
             setEditingNote(false);
-            if (note.trim() !== (p.pinnedNote ?? '')) p.onPinnedNote?.(note.trim() || null);
+            commitNote();
           }}
           style={[
             typography.footnote,

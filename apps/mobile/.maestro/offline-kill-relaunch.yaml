@@ -14,13 +14,13 @@ onFlowComplete:
 - launchApp
 - setAirplaneMode: enabled
 - tapOn:
-    id: tab-index
+    id: tab-workout
 - tapOn: Start Maestro Push
 - runFlow: common/log-sets.yaml
 - stopApp
 - launchApp
 - tapOn:
-    id: tab-index
+    id: tab-workout
 - extendedWaitUntil:
     visible: IN PROGRESS
     timeout: 15000
@@ -32,8 +32,9 @@ onFlowComplete:
     checked: true
 - runFlow: common/finish.yaml
 - setAirplaneMode: disabled
+- tapOn: Settings
 - tapOn:
-    id: tab-profile
+    id: settings-account
 - extendedWaitUntil:
-    visible: Up to date
+    visible: 'Status: Up to date'
     timeout: 90000

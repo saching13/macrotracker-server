@@ -852,6 +852,8 @@ export class LiveWorkout {
       this.set({ error: e instanceof Error ? e.message : String(e) });
       return null;
     }
+    // Set before the session goes, so the screen never has neither to show (it would close).
+    this.set({ finished: summary });
     await this.load();
     // The history now holds this workout, so the plan is what the next session would get.
     const done: FinishSummary = s.workout.routine_id

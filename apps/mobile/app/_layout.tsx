@@ -1,4 +1,4 @@
-import { typography } from '@macrotracker/design-tokens';
+import { NavigationTheme, useStackOptions } from '@macrotracker/native-ui';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -12,33 +12,14 @@ import { PhotosProvider } from '../src/photos/provider';
 import { LiveWorkoutProvider } from '../src/workout/provider';
 import { Orb } from '../src/ui';
 
-/** Screens pushed over the tabs, with the stack's nav bar (and its back button). */
-const PUSHED = [
-  'workouts/[id]/index',
-  'workouts/[id]/edit',
-  'calendar',
-  'routines/index',
-  'routines/[id]',
-  'exercises/index',
-  'exercises/[id]',
-  'statistics',
-  'report',
-  'schedule',
-  'settings',
-  'licenses',
-  'gyms/index',
-  'gyms/[id]',
-  'measures/index',
-  'measures/edit',
-  'photos/add',
-  'photos/[id]',
-  'photos/compare',
-] as const;
+/** A link to a screen over the tabs opens with the tabs under it. */
+export const unstable_settings = { anchor: '(tabs)' };
 
 function Root() {
   const { ready, signedIn } = useSession();
   const fontsReady = useAppFonts();
   const { colors } = useTheme();
+  const stack = useStackOptions();
   if (!ready || !fontsReady) {
     return (
       <View
@@ -54,25 +35,14 @@ function Root() {
     );
   }
   return (
-    <Stack
-      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.groupedBackground } }}
-    >
+    <Stack screenOptions={{ ...stack, headerShown: false }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
-        {PUSHED.map((name) => (
-          <Stack.Screen
-            key={name}
-            name={name}
-            options={{
-              headerShown: true,
-              headerBackTitle: 'Back',
-              headerShadowVisible: false,
-              headerStyle: { backgroundColor: colors.groupedBackground },
-              headerTintColor: colors.label,
-              headerTitleStyle: { fontFamily: typography.headline.fontFamily },
-            }}
-          />
-        ))}
+        <Stack.Screen name="(settings)" options={{ presentation: 'modal' }} />
+        <Stack.Screen
+          name="workout"
+          options={{ headerShown: true, title: '', presentation: 'fullScreenModal' }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
@@ -90,7 +60,9 @@ export default function RootLayout() {
             <PhotosProvider>
               <MediaProvider>
                 <StatusBar style="auto" />
-                <Root />
+                <NavigationTheme>
+                  <Root />
+                </NavigationTheme>
               </MediaProvider>
             </PhotosProvider>
           </LiveWorkoutProvider>

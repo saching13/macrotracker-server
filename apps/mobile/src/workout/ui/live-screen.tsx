@@ -1,10 +1,11 @@
 import { layout, radius, space, typography } from '@macrotracker/design-tokens';
+import { usePageBottomInset } from '@macrotracker/native-ui';
 import { SET_TYPES } from '@macrotracker/shared';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useRouter } from 'expo-router';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCloseLive } from '../../navigation/close-live';
 import { useTheme } from '../../theme';
 import { Body, Button, Card, Orb } from '../../ui';
 import { isStale } from '../derive';
@@ -17,6 +18,7 @@ import { ExerciseCard } from './exercise-card';
 import { ExercisePicker } from './exercise-picker';
 import { RestBar } from './rest-bar';
 import { ActionSheet, type SheetAction, Sheet } from './sheet';
+import { type PendingEdits, ScreenEdits, flushEdits, usePendingEdit } from './number-cell';
 import { NextTargets, PrList, Stats } from './summary';
 import { useNow } from './use-now';
 
@@ -43,14 +45,14 @@ export function LiveScreen() {
 
 function Page({ children, title }: { children: ReactNode; title: string }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottom = usePageBottomInset();
   return (
     <ScrollView
       style={{ backgroundColor: colors.groupedBackground }}
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
-        paddingTop: insets.top + space.l,
         paddingHorizontal: space.l,
-        paddingBottom: insets.bottom + layout.tabHeight + space.xl * 2,
+        paddingBottom: bottom + space.xl * 2,
       }}
     >
       <Text
@@ -65,9 +67,13 @@ function Page({ children, title }: { children: ReactNode; title: string }) {
 }
 
 function NoSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
-  const router = useRouter();
   const { colors } = useTheme();
+  const close = useCloseLive();
   const f = snap.finished;
+  // Discarded, or done with the summary: there's nothing left to show.
+  useEffect(() => {
+    if (!f) close();
+  }, [f, close]);
   if (f) {
     return (
       <Page title="Workout saved">
@@ -85,21 +91,34 @@ function NoSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
       </Page>
     );
   }
+  return null;
+}
+
+/** The workout's name, edited in place. An empty name puts the old one back. */
+function TitleField({ value, onRename }: { value: string; onRename: (title: string) => void }) {
+  const { colors, scheme } = useTheme();
+  const [title, setTitle] = useState(value);
+  useEffect(() => setTitle(value), [value]);
+  const commit = () => {
+    const next = title.trim();
+    if (next && next !== value) onRename(next);
+    else setTitle(value);
+  };
+  usePendingEdit(commit);
   return (
-    <Page title="Workout">
-      <Card>
-        <View style={{ padding: space.l, gap: space.m }}>
-          <Body>No workout in progress.</Body>
-          <Button title="Quick start" onPress={() => void live.quickStart()} />
-          <Button title="Start a routine" tone="tonal" onPress={() => router.navigate('/')} />
-        </View>
-      </Card>
-    </Page>
+    <TextInput
+      accessibilityLabel="Workout title"
+      value={title}
+      onChangeText={setTitle}
+      onBlur={commit}
+      keyboardAppearance={scheme}
+      style={[typography.largeTitle, { color: colors.label, marginBottom: space.s }]}
+    />
   );
 }
 
 function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const now = useNow(true);
   const session = snap.session!;
@@ -109,8 +128,20 @@ function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
   const [setMenu, setSetMenu] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [title, setTitle] = useState(session.workout.title);
-  useEffect(() => setTitle(session.workout.title), [session.workout.title]);
+  const edits = useRef<PendingEdits>(new Set()).current;
+  // Closing the screen (Minimize, Android's Back) saves what's being typed: no
+  // blur is promised then. A layout cleanup runs before the fields leave
+  // `edits`. A finished or discarded workout has nothing left to save to.
+  useLayoutEffect(
+    () => () => {
+      if (live.getSnapshot().session) flushEdits(edits);
+    },
+    [live, edits],
+  );
+  const openFinish = () => {
+    flushEdits(edits);
+    setFinishing(true);
+  };
 
   // The undo offer lasts a few seconds.
   useEffect(() => {
@@ -172,164 +203,163 @@ function Session({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
 
   const stale = isStale(session, now);
   const swapping = picker?.mode === 'swap' ? picker.exerciseId : null;
-  const floatBottom = insets.bottom + layout.tabHeight + space.s;
+  const floatBottom = insets.bottom + space.s;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.groupedBackground }}>
-      <StayAwake />
-      <ScrollView
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          paddingTop: insets.top + space.l,
-          paddingHorizontal: space.l,
-          paddingBottom: floatBottom + (snap.rest ? 120 : 0) + space.xl * 2,
-        }}
-      >
-        <TextInput
-          accessibilityLabel="Workout title"
-          value={title}
-          onChangeText={setTitle}
-          onBlur={() => {
-            if (title.trim() && title.trim() !== session.workout.title)
-              void live.rename({ title: title.trim() });
-            else setTitle(session.workout.title);
+    <ScreenEdits.Provider value={edits}>
+      <View style={{ flex: 1, backgroundColor: colors.groupedBackground }}>
+        <StayAwake />
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            paddingHorizontal: space.l,
+            paddingBottom: floatBottom + (snap.rest ? 120 : 0) + space.xl * 2,
           }}
-          keyboardAppearance={scheme}
-          style={[typography.largeTitle, { color: colors.label, marginBottom: space.s }]}
-        />
-        {totals ? (
-          <Stats durationS={totals.duration_s} volumeKg={totals.volume_kg} sets={totals.sets} unit={unit} />
-        ) : null}
+        >
+          <TitleField value={session.workout.title} onRename={(title) => void live.rename({ title })} />
+          {totals ? (
+            <Stats durationS={totals.duration_s} volumeKg={totals.volume_kg} sets={totals.sets} unit={unit} />
+          ) : null}
 
-        {stale ? (
-          <View style={[styles.banner, { backgroundColor: colors.secondaryGroupedBackground }]}>
-            <Body>This workout has been open for over 4 hours. Finish it, or discard it?</Body>
-            <View style={styles.buttons}>
-              <Button title="Finish" onPress={() => setFinishing(true)} />
-              <Button title="Discard" tone="danger" onPress={() => setConfirmDiscard(true)} />
+          {stale ? (
+            <View style={[styles.banner, { backgroundColor: colors.secondaryGroupedBackground }]}>
+              <Body>This workout has been open for over 4 hours. Finish it, or discard it?</Body>
+              <View style={styles.buttons}>
+                <Button title="Finish" onPress={openFinish} />
+                <Button title="Discard" tone="danger" onPress={() => setConfirmDiscard(true)} />
+              </View>
             </View>
-          </View>
-        ) : null}
+          ) : null}
 
-        {snap.error ? (
-          <Pressable
-            onPress={() => live.clearError()}
-            style={[styles.banner, { backgroundColor: colors.fill }]}
-          >
-            <Text style={[typography.footnote, { color: colors.danger }]}>Not saved: {snap.error}</Text>
-          </Pressable>
-        ) : null}
-
-        <View style={{ marginTop: space.l }}>
-          {exercises.map((e) => {
-            const info = live.infoFor(e.id);
-            const lib = snap.library.get(e.exercise_id);
-            const planned = e.substituted_for
-              ? (snap.library.get(e.substituted_for)?.title ?? 'the planned exercise')
-              : null;
-            return (
-              <ExerciseCard
-                key={e.id}
-                exercise={e}
-                title={e.exercise_title}
-                type={info.type}
-                sets={setsOf(session, e.id)}
-                unit={unit}
-                distanceUnit={snap.prefs.distance}
-                previous={snap.previous}
-                prsBySet={snap.prs.bySet}
-                sessionPrs={snap.prs.byExercise.get(e.id) ?? []}
-                pinnedNote={lib?.pinned_note ?? null}
-                superset={e.superset_group !== null ? (supersetName.get(e.superset_group) ?? null) : null}
-                substitutedFor={planned}
-                stopwatch={
-                  snap.stopwatch &&
-                  session.sets.some((s) => s.id === snap.stopwatch!.setId && s.workout_exercise_id === e.id)
-                    ? {
-                        setId: snap.stopwatch.setId,
-                        elapsedS: Math.max(0, (now - snap.stopwatch.startedAt) / 1000),
-                      }
-                    : null
-                }
-                onSetChange={(id, patch) => void live.updateSet(id, patch)}
-                onToggleSet={(id) => void live.toggleSet(id)}
-                onSetActions={setSetMenu}
-                onStopwatch={(id) =>
-                  void (snap.stopwatch?.setId === id ? live.stopStopwatch() : live.startStopwatch(id))
-                }
-                onAddSet={() => void live.addSet(e.id)}
-                onWarmups={() => void live.addWarmups(e.id)}
-                gym={snap.prefs.gym}
-                equipment={info.equipment}
-                onMenu={() => setCardMenu(e.id)}
-                onPinnedNote={(note) => void live.setPinnedNote(e.exercise_id, note)}
-              />
-            );
-          })}
-        </View>
-
-        <View style={{ gap: space.m, marginTop: space.s }}>
-          <Button title="Add exercise" tone="tonal" onPress={() => setPicker({ mode: 'add' })} />
-          <Button title="Finish workout" testID="finish-workout" onPress={() => setFinishing(true)} />
-          <Button title="Discard workout" tone="danger" onPress={() => setConfirmDiscard(true)} />
-        </View>
-      </ScrollView>
-
-      <View style={[styles.float, { bottom: floatBottom }]} pointerEvents="box-none">
-        {snap.undo ? (
-          <View style={[styles.toast, { backgroundColor: colors.label }]}>
-            <Text style={[typography.body, { color: colors.secondaryGroupedBackground, flex: 1 }]}>
-              {snap.undo.label}
-            </Text>
-            <Pressable accessibilityRole="button" onPress={() => void live.undo()} hitSlop={8}>
-              <Text style={[typography.body, { color: colors.kcal, fontWeight: '700' }]}>Undo</Text>
+          {snap.error ? (
+            <Pressable
+              onPress={() => live.clearError()}
+              style={[styles.banner, { backgroundColor: colors.fill }]}
+            >
+              <Text style={[typography.footnote, { color: colors.danger }]}>Not saved: {snap.error}</Text>
             </Pressable>
-          </View>
-        ) : null}
-        {snap.rest ? (
-          <RestBar
-            timer={snap.rest}
-            now={now}
-            onAdjust={(sign) => void live.adjustRest(sign)}
-            onSkip={() => void live.skipRest()}
-          />
-        ) : null}
-      </View>
+          ) : null}
 
-      <ActionSheet
-        visible={menuEx !== null}
-        onClose={() => setCardMenu(null)}
-        title={menuEx?.exercise_title ?? ''}
-        actions={cardActions}
-      />
-      <ActionSheet
-        visible={menuSet !== null}
-        onClose={() => setSetMenu(null)}
-        title="Set"
-        actions={setActions}
-      />
-      <ActionSheet
-        visible={confirmDiscard}
-        onClose={() => setConfirmDiscard(false)}
-        title="Discard this workout?"
-        actions={[{ label: 'Discard workout', tone: 'danger', onPress: () => void live.discard() }]}
-      />
-      <ExercisePicker
-        visible={picker !== null}
-        title={picker?.mode === 'swap' ? 'Swap exercise' : 'Add exercise'}
-        library={pickable(snap.library, snap.prefs)}
-        suggestions={swapping ? live.backupsFor(swapping) : []}
-        catalogMissing={snap.catalogVersion === null}
-        onClose={() => setPicker(null)}
-        onCreate={(e) => live.createCustomExercise(e)}
-        onPick={(ex) => {
-          setPicker(null);
-          void (swapping ? live.swapExercise(swapping, ex.id) : live.addExercise(ex.id));
-        }}
-      />
-      <FinishSheet live={live} snap={snap} visible={finishing} onClose={() => setFinishing(false)} />
-    </View>
+          <View style={{ marginTop: space.l }}>
+            {exercises.map((e) => {
+              const info = live.infoFor(e.id);
+              const lib = snap.library.get(e.exercise_id);
+              const planned = e.substituted_for
+                ? (snap.library.get(e.substituted_for)?.title ?? 'the planned exercise')
+                : null;
+              return (
+                <ExerciseCard
+                  key={e.id}
+                  exercise={e}
+                  title={e.exercise_title}
+                  type={info.type}
+                  sets={setsOf(session, e.id)}
+                  unit={unit}
+                  distanceUnit={snap.prefs.distance}
+                  previous={snap.previous}
+                  prsBySet={snap.prs.bySet}
+                  sessionPrs={snap.prs.byExercise.get(e.id) ?? []}
+                  pinnedNote={lib?.pinned_note ?? null}
+                  superset={e.superset_group !== null ? (supersetName.get(e.superset_group) ?? null) : null}
+                  substitutedFor={planned}
+                  stopwatch={
+                    snap.stopwatch &&
+                    session.sets.some((s) => s.id === snap.stopwatch!.setId && s.workout_exercise_id === e.id)
+                      ? {
+                          setId: snap.stopwatch.setId,
+                          elapsedS: Math.max(0, (now - snap.stopwatch.startedAt) / 1000),
+                        }
+                      : null
+                  }
+                  onSetChange={(id, patch) => void live.updateSet(id, patch)}
+                  onToggleSet={(id) => void live.toggleSet(id)}
+                  onSetActions={setSetMenu}
+                  onStopwatch={(id) =>
+                    void (snap.stopwatch?.setId === id ? live.stopStopwatch() : live.startStopwatch(id))
+                  }
+                  onAddSet={() => void live.addSet(e.id)}
+                  onWarmups={() => void live.addWarmups(e.id)}
+                  gym={snap.prefs.gym}
+                  equipment={info.equipment}
+                  onMenu={() => setCardMenu(e.id)}
+                  onPinnedNote={(note) => void live.setPinnedNote(e.exercise_id, note)}
+                />
+              );
+            })}
+          </View>
+
+          <View style={{ gap: space.m, marginTop: space.s }}>
+            <Button title="Add exercise" tone="tonal" onPress={() => setPicker({ mode: 'add' })} />
+            <Button title="Finish workout" testID="finish-workout" onPress={openFinish} />
+            <Button title="Discard workout" tone="danger" onPress={() => setConfirmDiscard(true)} />
+          </View>
+        </ScrollView>
+
+        <View style={[styles.float, { bottom: floatBottom }]} pointerEvents="box-none">
+          {snap.undo ? (
+            <View style={[styles.toast, { backgroundColor: colors.label }]}>
+              <Text style={[typography.body, { color: colors.secondaryGroupedBackground, flex: 1 }]}>
+                {snap.undo.label}
+              </Text>
+              <Pressable accessibilityRole="button" onPress={() => void live.undo()} hitSlop={8}>
+                <Text style={[typography.body, { color: colors.kcal, fontWeight: '700' }]}>Undo</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {snap.rest ? (
+            <RestBar
+              timer={snap.rest}
+              now={now}
+              onAdjust={(sign) => void live.adjustRest(sign)}
+              onSkip={() => void live.skipRest()}
+            />
+          ) : null}
+        </View>
+
+        <ActionSheet
+          visible={menuEx !== null}
+          onClose={() => setCardMenu(null)}
+          title={menuEx?.exercise_title ?? ''}
+          actions={cardActions}
+        />
+        <ActionSheet
+          visible={menuSet !== null}
+          onClose={() => setSetMenu(null)}
+          title="Set"
+          actions={setActions}
+        />
+        <ActionSheet
+          visible={confirmDiscard}
+          onClose={() => setConfirmDiscard(false)}
+          title="Discard this workout?"
+          actions={[
+            {
+              label: 'Discard workout',
+              tone: 'danger',
+              onPress: () => void live.discard(),
+              // Discarding closes this screen, which must not happen under a closing sheet.
+              afterClose: true,
+            },
+          ]}
+        />
+        <ExercisePicker
+          visible={picker !== null}
+          title={picker?.mode === 'swap' ? 'Swap exercise' : 'Add exercise'}
+          library={pickable(snap.library, snap.prefs)}
+          suggestions={swapping ? live.backupsFor(swapping) : []}
+          catalogMissing={snap.catalogVersion === null}
+          onClose={() => setPicker(null)}
+          onCreate={(e) => live.createCustomExercise(e)}
+          onPick={(ex) => {
+            setPicker(null);
+            void (swapping ? live.swapExercise(swapping, ex.id) : live.addExercise(ex.id));
+          }}
+        />
+        <FinishSheet live={live} snap={snap} visible={finishing} onClose={() => setFinishing(false)} />
+      </View>
+    </ScreenEdits.Provider>
   );
 }
 

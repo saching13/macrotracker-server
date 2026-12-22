@@ -6,12 +6,12 @@ tags:
 ---
 - launchApp
 - tapOn:
-    id: tab-index
+    id: tab-workout
 - tapOn:
     text: Start Maestro Push
     index: 0
 - runFlow: common/log-sets.yaml
 - runFlow: common/finish.yaml
 - tapOn:
-    id: tab-index
+    id: tab-workout
 - assertVisible: DONE FOR TODAY

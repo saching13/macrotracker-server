@@ -1,11 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { layout, sectionHeaderLetterSpacing, space, typography } from '@macrotracker/design-tokens';
+import { sectionHeaderLetterSpacing, space, typography } from '@macrotracker/design-tokens';
+import { usePageBottomInset } from '@macrotracker/native-ui';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme';
-import { Body, Card, Orb } from '../../ui';
+import { Body, Card, Orb, Screen } from '../../ui';
 import { useLiveWorkout } from '../../workout/provider';
 import { groupByWeek } from '../feed';
 import { useHistory } from './use-history';
@@ -14,14 +13,14 @@ import { WorkoutCard } from './workout-card';
 /**
  * The workout feed: finished workouts by week, newest first, all from the
  * phone's database (so it works offline and shows edits at once). A card
- * opens the workout; the calendar button opens the month view.
+ * opens the workout; the calendar button in the navigation bar opens the month view.
  */
 export function HistoryScreen() {
   const { snap } = useLiveWorkout();
   const data = useHistory(snap);
   const router = useRouter();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottom = usePageBottomInset();
   const sections = useMemo(
     () =>
       data
@@ -35,31 +34,13 @@ export function HistoryScreen() {
   );
   const unit = snap?.prefs.unit ?? 'kg';
 
-  const header = (
-    <View style={[styles.titleRow, { paddingTop: insets.top + space.l }]}>
-      <Text accessibilityRole="header" style={[typography.largeTitle, { color: colors.label, flex: 1 }]}>
-        History
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Calendar"
-        onPress={() => router.push('/calendar')}
-        hitSlop={8}
-        style={styles.icon}
-      >
-        <Ionicons name="calendar-outline" size={26} color={colors.label} />
-      </Pressable>
-    </View>
-  );
-
   if (!snap?.loaded || !data) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.groupedBackground, paddingHorizontal: space.l }}>
-        {header}
+      <Screen>
         <View style={{ alignItems: 'center', marginTop: space.xl }}>
           <Orb />
         </View>
-      </View>
+      </Screen>
     );
   }
 
@@ -68,13 +49,13 @@ export function HistoryScreen() {
       style={{ backgroundColor: colors.groupedBackground }}
       contentContainerStyle={{
         paddingHorizontal: space.l,
-        paddingBottom: insets.bottom + layout.tabHeight + space.xl * 2,
+        paddingBottom: bottom + space.xl * 2,
       }}
+      contentInsetAdjustmentBehavior="automatic"
       sections={sections}
       keyExtractor={(c) => c.id}
       stickySectionHeadersEnabled={false}
       initialNumToRender={8}
-      ListHeaderComponent={header}
       ListEmptyComponent={
         <Card>
           <View style={{ padding: space.l, gap: space.s }}>
@@ -109,12 +90,5 @@ export function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: space.s },
-  icon: {
-    minWidth: layout.minTouch,
-    minHeight: layout.minTouch,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   section: { marginTop: space.l, marginHorizontal: space.l, marginBottom: space.s },
 });

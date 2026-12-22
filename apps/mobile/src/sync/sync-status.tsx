@@ -1,9 +1,7 @@
-import { space } from '@macrotracker/design-tokens';
+import { ListRow, Section, confirm } from '@macrotracker/native-ui';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
-import { Body, Button, Card, Row } from '../ui';
 import type { SyncSnapshot } from './engine';
-import { useSyncStatus } from './provider';
+import type { useSyncStatus } from './provider';
 
 /** Plain words for the engine's state. */
 export function describeSync(s: SyncSnapshot, now = Date.now()): { status: string; detail: string | null } {
@@ -50,94 +48,66 @@ function useNow(active: boolean): number {
   return now;
 }
 
-/**
- * The Profile tab's sync card: state, last sync, pending changes and "Sync
- * now"; and, when another account's unsynced changes block sync, a way to
- * forget them (two taps: the second confirms).
- */
-export function SyncStatusCard() {
-  return <SyncStatusView s={useSyncStatus()} />;
-}
-
 export type SyncStatusProps = ReturnType<typeof useSyncStatus>;
 
-/** The card itself, for a given state (tests render it directly). */
-export function SyncStatusView({ s }: { s: SyncStatusProps }) {
+/**
+ * Account's sync rows: state, last sync, pending changes and Sync Now; and,
+ * when another account's unsynced changes block sync, a way to forget them.
+ */
+export function SyncSections({ s }: { s: SyncStatusProps }) {
   const now = useNow(s.retryAt !== null);
-  const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const mismatch = s.phase === 'blocked' && s.error?.code === 'account_mismatch';
-  useEffect(() => {
-    if (!mismatch) setConfirmReset(false);
-  }, [mismatch]);
   if (s.dbError) {
     return (
-      <Card>
-        <Row label="Sync" detail="Unavailable" />
-        <View style={{ paddingHorizontal: space.l, paddingBottom: space.m }}>
-          <Body secondary>The local database couldn’t be opened: {s.dbError}</Body>
-        </View>
-      </Card>
+      <Section title="Sync" footer={`The local database couldn’t be opened: ${s.dbError}`}>
+        <ListRow title="Status" value="Unavailable" />
+      </Section>
     );
   }
   const { status, detail } = describeSync(s, now);
+  const mismatch = s.phase === 'blocked' && s.error?.code === 'account_mismatch';
+  const reset = async () => {
+    const ok = await confirm({
+      title: 'Reset This Phone’s Sync Data?',
+      message: `This deletes the fitness data on this phone, including ${s.pending} unsynced ${
+        s.pending === 1 ? 'change' : 'changes'
+      } (and any photos not yet uploaded) from the other account, then syncs this account.`,
+      action: 'Delete and Reset',
+      destructive: true,
+    });
+    if (!ok) return;
+    setResetting(true);
+    try {
+      await s.resetLocal();
+    } catch (e) {
+      console.warn('sync reset:', e instanceof Error ? e.message : e);
+    } finally {
+      setResetting(false);
+    }
+  };
   return (
     <>
-      <Card>
-        <Row label="Status" detail={status} />
-        <Row label="Last synced" detail={lastSynced(s.lastSyncedAt)} />
-        <Row label="Waiting to send" detail={String(s.pending)} />
-        {s.rejected > 0 ? <Row label="Refused by the server" detail={String(s.rejected)} /> : null}
-        {detail ? (
-          <View style={{ paddingHorizontal: space.l, paddingBottom: space.m }}>
-            <Body secondary>{detail}</Body>
-          </View>
-        ) : null}
-      </Card>
-      <View style={{ marginTop: space.m }}>
-        <Button
-          title="Sync now"
-          tone="tonal"
+      <Section title="Sync" footer={detail ?? undefined}>
+        <ListRow title="Status" value={status} testID="settings-sync" />
+        <ListRow title="Last Synced" value={lastSynced(s.lastSyncedAt)} />
+        <ListRow title="Waiting to Send" value={String(s.pending)} />
+        {s.rejected > 0 ? <ListRow title="Refused by the Server" value={String(s.rejected)} /> : null}
+        <ListRow
+          title="Sync Now"
+          tone="tint"
           disabled={!s.available || s.phase === 'syncing'}
           onPress={s.syncNow}
         />
-      </View>
+      </Section>
       {mismatch ? (
-        <View style={{ marginTop: space.m }}>
-          {confirmReset ? (
-            <View style={{ paddingHorizontal: space.l, paddingBottom: space.s }}>
-              <Body secondary>
-                This deletes the fitness data on this phone, including {s.pending} unsynced{' '}
-                {s.pending === 1 ? 'change' : 'changes'} (and any photos not yet uploaded) from the other
-                account, then syncs this account.
-              </Body>
-            </View>
-          ) : null}
-          <Button
-            title={confirmReset ? 'Delete and reset' : 'Reset this phone’s sync data'}
-            tone="danger"
+        <Section>
+          <ListRow
+            title="Reset This Phone’s Sync Data"
+            tone="destructive"
             disabled={resetting}
-            onPress={() => {
-              if (!confirmReset) {
-                setConfirmReset(true);
-                return;
-              }
-              setResetting(true);
-              void s
-                .resetLocal()
-                .catch((e: unknown) => console.warn('sync reset:', e instanceof Error ? e.message : e))
-                .finally(() => {
-                  setResetting(false);
-                  setConfirmReset(false);
-                });
-            }}
+            onPress={() => void reset()}
           />
-          {confirmReset ? (
-            <View style={{ marginTop: space.s }}>
-              <Button title="Cancel" tone="tonal" onPress={() => setConfirmReset(false)} />
-            </View>
-          ) : null}
-        </View>
+        </Section>
       ) : null}
     </>
   );

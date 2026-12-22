@@ -18,6 +18,8 @@ executionOrder:
     - sign-in
     - schedule-move
     - start-routine
+    - minimize-discard
     - edit-past-workout
     - measures-entry
     - settings-units
+    - settings-sheet

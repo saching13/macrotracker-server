@@ -1,8 +1,8 @@
 import { space } from '@macrotracker/design-tokens';
+import { usePageBottomInset } from '@macrotracker/native-ui';
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from './theme';
 import { Orb } from './ui';
 
@@ -23,7 +23,7 @@ export function StackPage({
   scroll?: boolean;
 }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottom = usePageBottomInset();
   const options = { title, ...(headerRight ? { headerRight } : {}) };
   return (
     <>
@@ -31,12 +31,13 @@ export function StackPage({
       {scroll ? (
         <ScrollView
           style={{ backgroundColor: colors.groupedBackground }}
+          contentInsetAdjustmentBehavior="automatic"
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingTop: space.l,
             paddingHorizontal: space.l,
-            paddingBottom: insets.bottom + space.xl * 2,
+            paddingBottom: bottom + space.xl * 2,
           }}
         >
           {children}

@@ -52,7 +52,12 @@ export const LIBRARY_LICENSES: LicenseEntry[] = [
     license: 'MIT License',
     detail:
       '650 Industries, Inc. (Expo): the native modules for SQLite, secure storage, notifications, haptics and more.',
-    packages: ['expo', 'expo-*', '@expo/log-box', '@expo/metro-runtime'],
+    packages: ['expo', 'expo-*', '@expo/log-box', '@expo/metro-runtime', '@expo/ui'],
+  },
+  {
+    title: 'Material Symbols',
+    license: 'Apache License 2.0',
+    detail: 'Google: the icons on Android, inside expo-symbols.',
   },
   {
     title: 'Ionicons (@expo/vector-icons)',
