@@ -1,0 +1,170 @@
+import {
+  AppTabs,
+  ContextMenu,
+  HeaderActions,
+  SwipeRow,
+  usePageBottomInset,
+  useTextPrompt,
+} from '@macrotracker/native-ui';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { Alert, Platform, Text } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+jest.mock('expo-router', () => jest.requireActual<object>('../../jest/expo-router-screens'));
+jest.mock('expo-router/native-tabs', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  const Trigger = Object.assign(() => null, { Label: () => null, Icon: () => null });
+  return {
+    NativeTabs: Object.assign(pass, {
+      Trigger,
+      BottomAccessory: ({ children }: { children?: ReactNode }) => (
+        <View testID="system-accessory">{children}</View>
+      ),
+    }),
+  };
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 34 },
+};
+
+it('a toolbar button can open a menu', async () => {
+  const [routine, folder] = [jest.fn(), jest.fn()];
+  await render(
+    <HeaderActions
+      actions={[
+        {
+          icon: 'add',
+          label: 'Add',
+          menu: [
+            { key: 'r', title: 'New Routine', onPress: routine },
+            { key: 'f', title: 'New Folder', disabled: true, onPress: folder },
+          ],
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByLabelText('Add')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('menuitem', { name: 'New Routine' }));
+  await fireEvent.press(screen.getByRole('menuitem', { name: 'New Folder' }));
+  expect(routine).toHaveBeenCalledTimes(1);
+  expect(folder).not.toHaveBeenCalled();
+});
+
+it('ContextMenu opens on a tap and offers its items to a hold and to screen readers', async () => {
+  const [open, edit] = [jest.fn(), jest.fn()];
+  await render(
+    <ContextMenu
+      accessibilityLabel="Push A"
+      onPress={open}
+      items={[
+        { key: 'edit', title: 'Edit', onPress: edit },
+        { key: 'up', title: 'Move Up', disabled: true, onPress: () => undefined },
+      ]}
+    >
+      <Text>Push A</Text>
+    </ContextMenu>,
+  );
+  const row = screen.getByRole('button', { name: 'Push A' });
+  await fireEvent.press(row);
+  expect(open).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('menuitem', { name: 'Edit' }));
+  expect(row.props.accessibilityActions).toEqual([{ name: 'edit', label: 'Edit' }]);
+  await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'edit' } });
+  expect(edit).toHaveBeenCalledTimes(2);
+});
+
+describe('useTextPrompt', () => {
+  let ask: ReturnType<typeof useTextPrompt>['prompt'];
+  function Host() {
+    const { prompt, element } = useTextPrompt();
+    ask = prompt;
+    return element;
+  }
+
+  it('asks with the system’s dialog on iOS, and trims', async () => {
+    const dialog = jest.spyOn(Alert, 'prompt').mockImplementation(() => undefined);
+    await render(<Host />);
+    const pressed = (i: number, text?: string) => {
+      const buttons = dialog.mock.calls.at(-1)![2] as { onPress: (t?: string) => void }[];
+      buttons[i]!.onPress(text);
+    };
+    const saved = ask({ title: 'New Folder', action: 'Save', initial: 'Arms' });
+    expect(dialog.mock.calls[0]![4]).toBe('Arms');
+    pressed(1, '  Legs ');
+    await expect(saved).resolves.toBe('Legs');
+    const blank = ask({ title: 'New Folder', action: 'Save' });
+    pressed(1, '   ');
+    await expect(blank).resolves.toBeNull();
+    const canceled = ask({ title: 'New Folder', action: 'Save' });
+    pressed(0);
+    await expect(canceled).resolves.toBeNull();
+  });
+
+  it('asks with its own dialog on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await render(<Host />);
+    let answer: Promise<string | null>;
+    await act(async () => {
+      answer = ask({ title: 'Rename Folder', action: 'Save', initial: 'Arms' });
+    });
+    const field = screen.getByLabelText('Rename Folder');
+    expect(field.props.value).toBe('Arms');
+    await fireEvent.changeText(field, ' Legs ');
+    await fireEvent.press(screen.getByText('Save'));
+    await expect(answer!).resolves.toBe('Legs');
+    expect(screen.queryByLabelText('Rename Folder')).toBeNull();
+  });
+});
+
+it('SwipeRow keeps its row and offers the action beside it', async () => {
+  const remove = jest.fn();
+  await render(
+    <SwipeRow action="Delete" accessibilityLabel="Delete set 1" onAction={remove}>
+      <Text>100 kg</Text>
+    </SwipeRow>,
+  );
+  expect(screen.getByText('100 kg')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete set 1' }));
+  expect(remove).toHaveBeenCalledTimes(1);
+});
+
+describe('the bar above the tabs', () => {
+  let inset = -1;
+  const Page = () => {
+    inset = usePageBottomInset();
+    return null;
+  };
+  const show = (accessory?: ReactNode) =>
+    render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <AppTabs tabs={[]} accessory={accessory} />
+        <Page />
+      </SafeAreaProvider>,
+    );
+
+  it('is the system’s on iOS 26', async () => {
+    jest.spyOn(Platform, 'Version', 'get').mockReturnValue('26.0');
+    await show(<Text>Push A</Text>);
+    expect(screen.getByTestId('system-accessory')).toBeTruthy();
+    expect(screen.queryByTestId('plain-accessory')).toBeNull();
+  });
+
+  it.each([
+    ['ios', '18.4'],
+    ['android', 36],
+  ] as const)('is a plain one on %s %s', async (os, version) => {
+    jest.replaceProperty(Platform, 'OS', os);
+    jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version);
+    await show(<Text>Push A</Text>);
+    expect(screen.getByTestId('plain-accessory')).toBeTruthy();
+    expect(screen.queryByTestId('system-accessory')).toBeNull();
+    await show();
+    expect(inset).toBe(os === 'ios' ? 0 : 34);
+  });
+});

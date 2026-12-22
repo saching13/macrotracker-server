@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Icon } from './icon.tsx';
-import { usePageBottomInset } from './navigation.tsx';
+import { usePageBottomInset } from './inset.tsx';
 import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
 

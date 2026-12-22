@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 /** For a screen tested without a navigator: its header buttons, rendered in place. */
 export const Stack = {
@@ -18,6 +18,21 @@ export const Stack = {
         onPress={p.onPress}
       >
         <Text>{p.children}</Text>
+      </Pressable>
+    ),
+    /** Always open, like the stand-in for the other system menus. */
+    Menu: (p: { children?: ReactNode; accessibilityLabel?: string }) => (
+      <View accessibilityLabel={p.accessibilityLabel}>{p.children}</View>
+    ),
+    MenuAction: (p: { children?: ReactNode; disabled?: boolean; isOn?: boolean; onPress?: () => void }) => (
+      <Pressable
+        accessibilityRole="menuitem"
+        accessibilityLabel={String(p.children)}
+        accessibilityState={{ disabled: p.disabled ?? false, checked: p.isOn }}
+        disabled={p.disabled}
+        onPress={p.onPress}
+      >
+        <Text />
       </Pressable>
     ),
   }),
