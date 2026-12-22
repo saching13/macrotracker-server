@@ -84,8 +84,11 @@ fifth tab.
   - Typing shows foods on the phone first, then Open Food Facts, with today's rules for order, synonyms, typos and
     countries. A failed online search says why and offers Try Again.
   - Recipes has your own and, from a row, the server's shared library.
-- **Amount:** the number, unit choices, calories, and the food's share of that day's targets. Its number pad has
-  fractions and keeps the field in view. Nutrition Facts shows the full label. Log Food finishes; Add Another goes back to the list.
+- **Amount:** one scrolling page: the number, unit choices, calories, the food's share of that day's targets, then every
+  nutrient for that amount: the full label, minerals and vitamins, with the US daily value beside each. Nutrients the
+  source doesn't list aren't shown. Tapping the number opens the keypad over the page, with fractions and Done; the
+  page still scrolls behind it. Log Food and Add Another stay at the bottom in both states. Log Food finishes; Add
+  Another goes back to the list.
 - **Barcode:** the camera with Enter Number. A product that isn't found offers New Food with the number filled in, and
   the new food is then offered for logging. A product without a complete label says what's missing.
 - **Food and recipe editors:** sheets with Cancel and Save. One form replaces the current three steps for a food.
@@ -126,8 +129,13 @@ fifth tab.
   made by the current app's own code.
 - A new package, `packages/mobile-core`, takes what isn't about fitness from `apps/mobile`: sign-in, the sync engine, the
   database helpers. Fitness moves onto it first, with its tests unchanged. The new app is `apps/mobile-macro`.
-- Rows are stored on the phone in the sync's own form (0/1 and JSON text), and changes go through sync, so the server needs no new addresses for goals, programs or measurements. The sync version stays 11, so the current app keeps syncing. The one new column, `archived` on foods and recipes, is optional; the current app ignores it and still lists what was deleted here.
+- Rows are stored on the phone in the sync's own form (0/1 and JSON text), and changes go through sync, so the server needs no new addresses for goals, programs or measurements. The sync version stays 11, so the current app keeps syncing. The new columns, `archived` on foods and recipes and `nutrients` on foods, are optional; the current app ignores them and still lists what was deleted here.
 - The USDA foods ship inside the app with the ids they have today, so entries match in both apps.
+- **Minerals and vitamins** are new: the current app keeps only the label's six (fiber, saturated and trans fat,
+  cholesterol, sodium, sugars). The USDA file is rebuilt from the same source with them, under the same ids. Open Food
+  Facts gives them for products that list them. They're kept in a second optional column on foods, `nutrients`, which
+  is optional like `archived`. A recipe adds up its ingredients. They're shown per food only: the
+  diary doesn't total them.
 - Foods from Open Food Facts are looked up from the phone, as now. It sends only the barcode or the search words, the
   country and the app's name.
 - **Photos:** taken photos go to the owner's server and appear in Fitness too, as one set. Fitness's photo
