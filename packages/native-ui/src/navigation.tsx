@@ -5,6 +5,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName, sfSymbol } from './icon.tsx';
+import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
 
 type SFSymbol = Extract<SymbolViewProps['name'], string>;
@@ -67,13 +68,17 @@ export function usePageBottomInset(): number {
 }
 
 export interface HeaderAction {
-  icon: IconName;
-  /** What a screen reader says: the button shows only its icon. */
+  /** Left out, the button shows its label. */
+  icon?: IconName;
+  /** What a screen reader says, and the text of a button with no icon. */
   label: string;
+  /** The screen's main action, such as Save. */
+  prominent?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }
 
-/** Icon buttons in the current screen's navigation bar. */
+/** Buttons in the current screen's navigation bar. */
 export function HeaderActions({
   placement = 'right',
   actions,
@@ -87,10 +92,14 @@ export function HeaderActions({
         {actions.map((a) => (
           <Stack.Toolbar.Button
             key={a.label}
-            icon={sfSymbol(a.icon)}
+            icon={a.icon ? sfSymbol(a.icon) : undefined}
             accessibilityLabel={a.label}
+            variant={a.prominent ? 'done' : 'plain'}
+            disabled={a.disabled}
             onPress={a.onPress}
-          />
+          >
+            {a.icon ? undefined : a.label}
+          </Stack.Toolbar.Button>
         ))}
       </Stack.Toolbar>
     );
@@ -102,10 +111,18 @@ export function HeaderActions({
           key={a.label}
           accessibilityRole="button"
           accessibilityLabel={a.label}
+          accessibilityState={{ disabled: a.disabled ?? false }}
+          disabled={a.disabled}
           onPress={a.onPress}
-          style={styles.action}
+          style={[styles.action, a.disabled ? styles.disabled : null]}
         >
-          <Icon name={a.icon} size={24} />
+          {a.icon ? (
+            <Icon name={a.icon} size={24} />
+          ) : (
+            <AppText variant="headline" color="tintText">
+              {a.label}
+            </AppText>
+          )}
         </Pressable>
       ))}
     </View>
@@ -117,4 +134,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row' },
   // Material's smallest touch target.
   action: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  disabled: { opacity: 0.4 },
 });

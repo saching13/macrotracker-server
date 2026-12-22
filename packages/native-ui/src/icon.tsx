@@ -23,6 +23,7 @@ const SYMBOLS = {
   trash: { ios: 'trash', android: 'delete' },
   trophy: { ios: 'trophy', android: 'trophy' },
   timer: { ios: 'timer', android: 'timer' },
+  remove: { ios: 'minus.circle.fill', android: 'remove_circle' },
   folder: { ios: 'folder', android: 'folder' },
 } as const satisfies Record<string, Symbols>;
 

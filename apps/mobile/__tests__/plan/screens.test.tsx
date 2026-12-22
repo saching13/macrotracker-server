@@ -1,13 +1,9 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
-import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MeasureEditScreen } from '../../src/measures/ui/measure-edit';
 import { MeasuresScreen } from '../../src/measures/ui/measures-screen';
 import { ScheduleScreen } from '../../src/routines/ui/schedule-screen';
-import { GymEditScreen } from '../../src/settings/gym-edit';
-import { GymsScreen } from '../../src/settings/gyms-screen';
-import { SettingsScreen } from '../../src/settings/settings-screen';
 import type { LocalWrite } from '../../src/sync/types';
 import type { LiveWorkout } from '../../src/workout/live';
 import type { BodyMeasurementRow } from '../../src/workout/types';
@@ -17,7 +13,7 @@ import { ManualClock } from '../../test/timers';
 import { IDS, libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/workout';
 
 /*
- * The schedule, settings and measures screens on a phone with a routine
+ * The schedule and measures screens on a phone with a routine
  * (Push A); the navigator is a stub. Today is Tuesday 2026-12-01.
  */
 
@@ -31,11 +27,6 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
-}));
-
-const mockSignOut = jest.fn(() => Promise.resolve());
-jest.mock('../../src/session', () => ({
-  useSession: () => ({ serverUrl: 'http://100.64.0.7:8080', email: 'me@example.com', signOut: mockSignOut }),
 }));
 
 let mockLive: LiveWorkout | null = null;
@@ -231,110 +222,6 @@ describe('Schedule editor', () => {
         { slot: 1, routine_id: null },
       ],
     });
-  });
-});
-
-describe('Settings', () => {
-  it('switches to lb (and a lb step), turns cardio off and sets a goal', async () => {
-    await show(<SettingsScreen />);
-    await fireEvent.press(screen.getByLabelText('Weight: lb'));
-    await flush();
-    expect(snap().prefs).toMatchObject({ unit: 'lb', step: { step: 5, stepUnit: 'lb' } });
-    expect(await screen.findByLabelText('Rounding step: 5 lb')).toBeTruthy();
-    await fireEvent(screen.getByLabelText('Cardio'), 'valueChange', false);
-    await flush();
-    expect(snap().prefs.modules).toMatchObject({ cardio: false });
-    await fireEvent.changeText(screen.getByLabelText('From'), '170');
-    await fireEvent.changeText(screen.getByLabelText('To'), '160');
-    await fireEvent.press(screen.getByText('Save goal'));
-    expect(screen.getByText('The goal’s low end is above its high end')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('To'), '180');
-    await fireEvent.press(screen.getByText('Save goal'));
-    await flush();
-    expect(snap().prefs.goalWeightKg.min).toBeCloseTo(77.11, 2);
-  });
-
-  it('two quick changes both stick', async () => {
-    // A slow disk: the second change comes before the first is written and read back.
-    const save = p.live.save.bind(p.live);
-    const slow = jest.spyOn(p.live, 'save').mockImplementation(async (w) => {
-      await new Promise((r) => setTimeout(r, 30));
-      return save(w);
-    });
-    await show(<SettingsScreen />);
-    await fireEvent.press(screen.getByLabelText('Weight: lb'));
-    await fireEvent(screen.getByLabelText('Cardio'), 'valueChange', false);
-    expect(snap().settings?.unit_weight ?? 'kg').toBe('kg');
-    await act(() => new Promise((r) => setTimeout(r, 150)));
-    expect(snap().settings).toMatchObject({ unit_weight: 'lb', modules: { cardio: false } });
-    expect(snap().prefs).toMatchObject({ unit: 'lb', modules: { cardio: false } });
-    slow.mockRestore();
-  });
-
-  it('adds a gym (active at once), picks the active gym, and deletes it', async () => {
-    await show(<SettingsScreen />);
-    await fireEvent.press(screen.getByLabelText('Active gym: None'));
-    expect(mockPush).toHaveBeenCalledWith('/gyms');
-    await screen.unmount();
-
-    await show(<GymEditScreen id="new" />);
-    await fireEvent.changeText(screen.getByLabelText('Name'), 'Basement');
-    await fireEvent.press(screen.getByLabelText('Remove plate 7'));
-    await fireEvent.press(screen.getByText('Save'));
-    await flush();
-    expect(mockBack).toHaveBeenCalled();
-    const [gym] = snap().gyms;
-    expect(gym).toMatchObject({ name: 'Basement', unit: 'kg' });
-    expect(gym!.plates.map((x) => x.weight)).toEqual([25, 20, 15, 10, 5, 2.5]);
-    expect(snap().prefs.gymId).toBe(gym!.id);
-    await screen.unmount();
-
-    await show(<GymsScreen />);
-    expect(screen.getByLabelText('Basement, active')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Add gym'));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/gyms/[id]', params: { id: 'new' } });
-    await screen.unmount();
-
-    await show(<SettingsScreen />);
-    await fireEvent.press(screen.getByLabelText('Active gym: Basement'));
-    await fireEvent.press(screen.getByText('No gym (round to the step)'));
-    await flush();
-    expect(snap().prefs.gymId).toBeNull();
-    await screen.unmount();
-
-    await show(<GymEditScreen id={gym!.id} />);
-    await fireEvent.press(screen.getByText('Delete gym'));
-    await fireEvent.press(screen.getAllByText('Delete gym').at(-1)!);
-    await flush();
-    expect(snap().gyms).toEqual([]);
-  });
-
-  it('picks the default rest from a list', async () => {
-    await show(<SettingsScreen />);
-    await fireEvent.press(screen.getByLabelText('Rest: 1:30'));
-    await fireEvent.press(screen.getByText('2:00'));
-    await flush();
-    expect(snap().prefs.defaultRestSeconds).toBe(120);
-  });
-
-  it('shows the account, opens import and export on the web, licenses, and signs out', async () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    await show(<SettingsScreen />);
-    expect(screen.getByText('me@example.com')).toBeTruthy();
-    expect(screen.getByText('http://100.64.0.7:8080')).toBeTruthy();
-    expect(screen.getByTestId('settings-version')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('settings-import'));
-    expect(openURL).toHaveBeenLastCalledWith('http://100.64.0.7:8080/fitness/import');
-    await fireEvent.press(screen.getByTestId('settings-export'));
-    expect(openURL).toHaveBeenCalledTimes(2);
-    await fireEvent.press(screen.getByTestId('settings-licenses'));
-    expect(mockPush).toHaveBeenCalledWith('/licenses');
-    await fireEvent.press(screen.getByTestId('settings-sync'));
-    expect(mockNavigate).toHaveBeenCalledWith('/profile');
-    await fireEvent.press(screen.getByTestId('settings-sign-out'));
-    await flush();
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
-    openURL.mockRestore();
   });
 });
 

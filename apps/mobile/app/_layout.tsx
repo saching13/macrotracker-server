@@ -15,9 +15,6 @@ import { Orb } from '../src/ui';
 /** A link to a screen over the tabs opens with the tabs under it. */
 export const unstable_settings = { anchor: '(tabs)' };
 
-/** Screens pushed over the tabs. */
-const PUSHED = ['settings', 'profile', 'licenses', 'gyms/index', 'gyms/[id]'] as const;
-
 function Root() {
   const { ready, signedIn } = useSession();
   const fontsReady = useAppFonts();
@@ -41,9 +38,7 @@ function Root() {
     <Stack screenOptions={{ ...stack, headerShown: false }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
-        {PUSHED.map((name) => (
-          <Stack.Screen key={name} name={name} options={{ headerShown: true }} />
-        ))}
+        <Stack.Screen name="(settings)" options={{ presentation: 'modal' }} />
         <Stack.Screen
           name="workout"
           options={{ headerShown: true, title: '', presentation: 'fullScreenModal' }}

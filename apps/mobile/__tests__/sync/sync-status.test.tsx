@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import type { SyncSnapshot } from '../../src/sync/engine';
-import { SyncStatusView, describeSync, type SyncStatusProps } from '../../src/sync/sync-status';
+import { SyncSections, describeSync, type SyncStatusProps } from '../../src/sync/sync-status';
 
 const base: SyncSnapshot = {
   phase: 'idle',
@@ -51,17 +52,30 @@ const props = (over: Partial<SyncStatusProps> = {}): SyncStatusProps => ({
   ...over,
 });
 
-describe('SyncStatusView', () => {
-  afterEach(() => jest.useRealTimers());
+describe('SyncSections', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
 
   it('counts the retry down while one is scheduled', async () => {
     jest.useFakeTimers({ now: 1_000_000 });
-    await render(<SyncStatusView s={props({ phase: 'offline', retryAt: 1_000_000 + 5_000 })} />);
+    await render(<SyncSections s={props({ phase: 'offline', retryAt: 1_000_000 + 5_000 })} />);
     expect(screen.getByText('Retrying in 5 s')).toBeTruthy();
     await act(async () => {
       jest.advanceTimersByTime(2_000);
     });
     expect(screen.getByText('Retrying in 3 s')).toBeTruthy();
+  });
+
+  it('syncs now, unless it already is', async () => {
+    const s = props({ rejected: 1 });
+    await render(<SyncSections s={s} />);
+    expect(screen.getByLabelText('Refused by the Server: 1')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sync Now' }));
+    expect(s.syncNow).toHaveBeenCalledTimes(1);
+    await screen.rerender(<SyncSections s={{ ...s, phase: 'syncing' }} />);
+    expect(screen.getByRole('button', { name: 'Sync Now' })).toBeDisabled();
   });
 
   it('offers a confirmed reset when another account’s changes block sync', async () => {
@@ -70,23 +84,26 @@ describe('SyncStatusView', () => {
       pending: 2,
       error: { code: 'account_mismatch', message: 'unsynced changes from another account' },
     });
-    await render(<SyncStatusView s={s} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Reset this phone’s sync data' }));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, b) => b?.[0]?.onPress?.());
+    await render(<SyncSections s={s} />);
+    const reset = screen.getByRole('button', { name: 'Reset This Phone’s Sync Data' });
+    await fireEvent.press(reset);
+    expect(alert.mock.calls[0]![1]).toMatch(/including 2 unsynced changes/);
     expect(s.resetLocal).not.toHaveBeenCalled();
-    expect(screen.getByText(/including 2 unsynced changes/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByText(/including 2 unsynced changes/)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Reset this phone’s sync data' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete and reset' }));
+    alert.mockImplementation((_t, _m, b) => b?.[1]?.onPress?.());
+    await fireEvent.press(reset);
     expect(s.resetLocal).toHaveBeenCalledTimes(1);
   });
 
   it('shows no reset otherwise', async () => {
     await render(
-      <SyncStatusView
-        s={props({ phase: 'blocked', error: { code: 'app_update_required', message: 'x' } })}
-      />,
+      <SyncSections s={props({ phase: 'blocked', error: { code: 'app_update_required', message: 'x' } })} />,
     );
-    expect(screen.queryByRole('button', { name: 'Reset this phone’s sync data' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset This Phone’s Sync Data' })).toBeNull();
+  });
+
+  it('says why when the local database couldn’t open', async () => {
+    await render(<SyncSections s={props({ dbError: 'no such module', available: false })} />);
+    expect(screen.getByText(/couldn’t be opened: no such module/)).toBeTruthy();
   });
 });
