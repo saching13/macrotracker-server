@@ -1,0 +1,237 @@
+/* The Workout page and the schedule: what the shared parts (ui.css) don't have. */
+
+/* Only its icon on a phone. */
+.new-button .text {
+  display: none;
+}
+
+.new-button.app-button {
+  min-width: 44px;
+  padding: 0 11px;
+}
+
+/* ── The next session ── */
+
+.session-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--secondary-grouped-background);
+}
+
+.session-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.session-head > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.session-head :is(h2, p) {
+  margin: 0;
+}
+
+.session-head h2 {
+  font-size: 1.375rem;
+  line-height: 1.25;
+}
+
+.session-head p {
+  font-size: 0.9375rem;
+  color: var(--secondary-label);
+}
+
+.session-head .icon-button,
+.folder-line .icon-button,
+.routine-row .icon-button,
+.day-row .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+/* ── The last 7 days ── */
+
+.last-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 14px 12px;
+  list-style: none;
+  text-align: center;
+}
+
+.last-days li {
+  position: relative;
+}
+
+.last-days .letter {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+  color: var(--secondary-label);
+}
+
+.last-days .day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(2rem, 100%);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--fill);
+}
+
+.last-days .trained {
+  background: var(--tint-fill);
+  color: var(--on-tint);
+}
+
+.last-days .today {
+  outline: 2px solid var(--label);
+}
+
+.last-days svg {
+  width: 50%;
+  height: 50%;
+}
+
+/* ── Routines in folders ── */
+
+.folders {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.folder-line {
+  display: flex;
+  align-items: center;
+}
+
+.folder-line h3 {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
+/* No menu: its count still lines up with the others. */
+.folder-line h3:last-child {
+  margin-right: 44px;
+}
+
+.folder-line h3 button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0 4px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--secondary-label);
+  text-align: left;
+  cursor: pointer;
+}
+
+.folder-line h3 button:hover {
+  color: var(--label);
+}
+
+.folder-line h3 svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.folder-line .name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The buttons go under the name when it has too little room. */
+.list-row.routine-row {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-right: 8px;
+}
+
+.routine-row .row-text {
+  flex: 1 1 7rem;
+  justify-content: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.routine-row .row-text:hover > :first-child {
+  color: var(--tint-text);
+}
+
+.routine-row .app-button {
+  padding: 0 16px;
+}
+
+.routine-row .menu-box {
+  margin-left: auto;
+}
+
+.list-row .current {
+  display: inline-flex;
+  color: var(--tint-text);
+}
+
+.list-row .current svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ── The schedule ── */
+
+.day-row {
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+}
+
+.day-row > .list-row {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .new-button .text {
+    display: inline;
+  }
+
+  .new-button.app-button {
+    padding: 0 18px;
+  }
+
+  .session-head p {
+    font-size: 0.8125rem;
+  }
+}
+
+/* Contrast themes drop our colors. */
+@media (forced-colors: active) {
+  .last-days .day {
+    border: 1px solid CanvasText;
+  }
+
+  .last-days .trained {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

@@ -3,45 +3,76 @@ import {
   INCREMENT_UNITS,
   PROGRESSION_RULES,
   RPE_VALUES,
-  SET_TYPES,
   type SetType,
 } from '@macrotracker/shared/fitness';
-import {
-  displayDistanceToMeters,
-  displayToKg,
-  distanceLabel,
-  massLabel,
-  metersToDisplayDistance,
-} from '@macrotracker/shared/units';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { type FormEvent, useState } from 'react';
+import { useParams, useSearch } from '@tanstack/react-router';
+import { useState } from 'react';
 import { api, newId, type Schemas, unwrap } from '../../api/client';
-import { Icon, OrbLoader, Sheet } from '../../components/ui';
+import { Icon } from '../../components/ui';
+import {
+  Editor,
+  ErrorText,
+  FieldRow,
+  ListRow,
+  Loading,
+  Page,
+  PickerRow,
+  Section,
+  Sheet,
+  useConfirm,
+  useLeave,
+} from '../../ui';
 import {
   dropLoneSupersets,
   type FitExercise,
   type FitSettings,
   fmtClock,
-  inputText,
-  inputValue,
-  label,
   moduleOn,
+  moveItem,
+  parseClock,
   parseDecimal,
-  SET_TYPE_LABELS,
+  parseWhole,
   setFields,
+  setNames,
   type StoredInput,
   storedInput,
+  supersetNumbers,
   toggleSupersetAt,
+  unreadable,
   useExerciseLookup,
   useInvalidateFitness,
   useUnits,
-  weightInput,
 } from './common';
 import { ExercisePicker } from './ExercisePicker';
-import { parseClock } from './WorkoutEditor';
+import {
+  badMeasures,
+  CellInput,
+  CellSelect,
+  distanceM,
+  durationS,
+  ExerciseHead,
+  exerciseItems,
+  focusUnreadable,
+  SetCell,
+  SetMenu,
+  SetTable,
+  UNREADABLE,
+  useFocusNext,
+  ValueCells,
+  valueHeaders,
+  weightKg,
+} from './SetTable';
 
 type Progression = NonNullable<Schemas['FitRoutineExercise']['progression']>;
+
+const RULE_NAMES: Record<Progression['rule'], string> = {
+  linear: 'Linear',
+  greyskull: 'GreySkull',
+  double: 'Double',
+  triple: 'Triple',
+  time: 'Time',
+};
 
 /*
  * Values are typed in the user's units and saved in metric; values the user
@@ -64,15 +95,24 @@ interface DraftSet {
   rpe: string;
   rir_target: number | null;
 }
+/** The numbers as typed. */
+interface DraftProgression {
+  rule: Progression['rule'];
+  unit: Progression['increment_unit'];
+  increment: string;
+  stalls: string;
+  deload: string;
+}
 interface DraftExercise {
   key: string;
   id?: string;
   exercise_id: string;
   alternates: string[];
   superset_group: number | null;
-  rest: string;
+  /** seconds */
+  rest: StoredInput;
   notes: string;
-  progression: Progression | null;
+  progression: DraftProgression | null;
   sets: DraftSet[];
 }
 interface Draft {
@@ -94,15 +134,23 @@ const newSet = (): DraftSet => ({
   rir_target: null,
 });
 
-const int = (s: string) => {
-  const n = Number(s.trim());
-  return s.trim() === '' || !Number.isInteger(n) ? null : n;
+const progressionDraft = (p: Progression): DraftProgression => ({
+  rule: p.rule,
+  unit: p.increment_unit,
+  increment: String(p.increment),
+  stalls: String(p.stall_limit),
+  deload: String(p.deload_percent),
+});
+const between = (text: string, parse: (t: string) => number | null, min: number, max: number) => {
+  const n = parse(text);
+  return n !== null && n >= min && n <= max;
 };
-const dec = parseDecimal;
-
-/** A short distance (`short_distance_weight`) is in meters; others in the user's km or mi. */
-const isShort = (t: ExerciseType | null) => t === 'short_distance_weight';
-const round3 = (x: number) => String(Math.round(x * 1000) / 1000);
+/** Which of a progression's numbers can't be used. */
+const badProgression = (p: DraftProgression) => ({
+  increment: !between(p.increment, parseDecimal, 0.001, 1000),
+  stalls: !between(p.stalls, parseWhole, 1, 20),
+  deload: !between(p.deload, parseDecimal, 0, 50),
+});
 
 function toDraft(r: Schemas['FitRoutine']): Draft {
   return {
@@ -118,9 +166,9 @@ function toDraft(r: Schemas['FitRoutine']): Draft {
         exercise_id: e.exercise_id,
         alternates: e.alternates,
         superset_group: e.superset_group,
-        rest: e.rest_seconds == null ? '' : String(e.rest_seconds),
+        rest: storedInput(e.rest_seconds),
         notes: e.notes ?? '',
-        progression: e.progression,
+        progression: e.progression && progressionDraft(e.progression),
         sets: e.sets
           .slice()
           .sort((a, b) => a.position - b.position)
@@ -141,7 +189,8 @@ function toDraft(r: Schemas['FitRoutine']): Draft {
 }
 
 export function NewRoutinePage() {
-  return <RoutineEditor initial={{ title: '', folder_id: null, notes: '', exercises: [] }} />;
+  const { folder } = useSearch({ from: '/fitness/routines/new' });
+  return <RoutineEditor initial={{ title: '', folder_id: folder ?? null, notes: '', exercises: [] }} />;
 }
 
 export function EditRoutinePage() {
@@ -150,12 +199,18 @@ export function EditRoutinePage() {
     queryKey: ['fitness', 'routine', id],
     queryFn: () => unwrap(api.GET('/fitness/v1/routines/{id}', { params: { path: { id } } })),
   });
-  if (routine.isPending) return <OrbLoader message="Loading the routine…" />;
-  if (routine.isError) return <p className="error">{routine.error.message}</p>;
-  return <RoutineEditor id={id} initial={toDraft(routine.data)} position={routine.data.position} />;
+  // A failed refresh must not take the draft away.
+  if (!routine.data) {
+    return (
+      <Page title="Edit Routine" back={{ to: '/fitness', label: 'Workout' }}>
+        {routine.isError ? <ErrorText error={routine.error} /> : <Loading />}
+      </Page>
+    );
+  }
+  return <RoutineEditor key={id} id={id} initial={toDraft(routine.data)} position={routine.data.position} />;
 }
 
-function defaultProgression(units: FitSettings, type: ExerciseType | undefined): Progression {
+function defaultProgression(units: FitSettings, type: ExerciseType | null): Progression {
   return {
     rule: type === 'duration' ? 'time' : 'double',
     increment: type === 'duration' ? 10 : units.unit_weight === 'lb' ? 5 : 2.5,
@@ -167,12 +222,15 @@ function defaultProgression(units: FitSettings, type: ExerciseType | undefined):
 
 function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft; position?: number }) {
   const units = useUnits();
-  const navigate = useNavigate();
+  const confirm = useConfirm();
+  const leave = useLeave('/fitness');
   const invalidate = useInvalidateFitness();
-  const [draft, setDraft] = useState(initial);
+  const focusNext = useFocusNext();
+  const [base] = useState(initial);
+  const [draft, setDraft] = useState(base);
+  const [tried, setTried] = useState(false);
   const [routineId] = useState(() => id ?? newId());
-  const [picking, setPicking] = useState<{ alternateFor?: string } | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [picking, setPicking] = useState<{ backupFor?: string; replace?: string } | null>(null);
   const lookup = useExerciseLookup(draft.exercises.flatMap((e) => [e.exercise_id, ...e.alternates]));
   const library = lookup.exercises;
   const typeOf = (e: DraftExercise): ExerciseType | null => library.get(e.exercise_id)?.type ?? null;
@@ -184,11 +242,29 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
     queryKey: ['fitness', 'routine-folders'],
     queryFn: () => unwrap(api.GET('/fitness/v1/routine-folders')),
   });
+  const folderList = folders.data?.folders ?? [];
 
   const setExercise = (key: string, f: (e: DraftExercise) => DraftExercise) =>
     setDraft((d) => ({ ...d, exercises: d.exercises.map((e) => (e.key === key ? f(e) : e)) }));
   const setSet = (ex: string, key: string, patch: Partial<DraftSet>) =>
     setExercise(ex, (e) => ({ ...e, sets: e.sets.map((s) => (s.key === key ? { ...s, ...patch } : s)) }));
+
+  const badRange = (s: DraftSet) => {
+    const [from, to] = [parseWhole(s.reps_min), parseWhole(s.reps_max)];
+    return from !== null && to !== null && from > to;
+  };
+  const takesReps = (e: DraftExercise) => setFields(typeOf(e) ?? 'weight_reps').reps;
+  const firstBad = draft.exercises.find(
+    (e) =>
+      unreadable(e.rest.text, parseClock) ||
+      (e.progression && Object.values(badProgression(e.progression)).some(Boolean)) ||
+      e.sets.some(
+        (s) =>
+          badMeasures(s, typeOf(e)) ||
+          (takesReps(e) &&
+            (badRange(s) || unreadable(s.reps_min, parseWhole) || unreadable(s.reps_max, parseWhole))),
+      ),
+  )?.key;
 
   const save = useMutation({
     mutationFn: () => {
@@ -201,39 +277,31 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
           const type = typeOf(e);
           // An unknown type (its exercise couldn't be read): every value goes back as it is.
           const f = type ? setFields(type) : null;
+          const p = e.progression;
+          const rest = durationS(e.rest);
           return {
             ...(e.id ? { id: e.id } : {}),
             exercise_id: e.exercise_id,
             alternates: e.alternates,
             superset_group: e.superset_group,
-            rest_seconds: int(e.rest),
+            rest_seconds: rest === null ? null : Math.round(rest),
             notes: e.notes.trim() || null,
-            progression: e.progression,
+            progression: p && {
+              rule: p.rule,
+              increment: parseDecimal(p.increment)!,
+              increment_unit: p.unit,
+              stall_limit: parseWhole(p.stalls)!,
+              deload_percent: parseDecimal(p.deload)!,
+            },
             sets: e.sets.map((s) => ({
               ...(s.id ? { id: s.id } : {}),
               type: s.type,
-              reps_min: !f || f.reps ? int(s.reps_min) : null,
-              reps_max: !f || f.reps ? int(s.reps_max) : null,
-              weight_kg:
-                !f || f.weight
-                  ? inputValue(s.weight, (t) => {
-                      const w = dec(t);
-                      return w == null ? null : displayToKg(w, units.unit_weight);
-                    })
-                  : null,
-              duration_s: !f || f.duration ? inputValue(s.duration, parseClock) : null,
-              distance_m:
-                !f || f.distance
-                  ? inputValue(s.distance, (t) => {
-                      const d = dec(t);
-                      return d == null
-                        ? null
-                        : isShort(type)
-                          ? d
-                          : displayDistanceToMeters(d, units.unit_distance);
-                    })
-                  : null,
-              rpe_target: dec(s.rpe),
+              reps_min: !f || f.reps ? parseWhole(s.reps_min) : null,
+              reps_max: !f || f.reps ? parseWhole(s.reps_max) : null,
+              weight_kg: !f || f.weight ? weightKg(s.weight, units) : null,
+              duration_s: !f || f.duration ? durationS(s.duration) : null,
+              distance_m: !f || f.distance ? distanceM(s.distance, type, units) : null,
+              rpe_target: parseDecimal(s.rpe),
               rir_target: s.rir_target,
             })),
           };
@@ -243,27 +311,49 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
         ? unwrap(api.PUT('/fitness/v1/routines/{id}', { params: { path: { id } }, body }))
         : unwrap(api.POST('/fitness/v1/routines', { body: { ...body, id: routineId } }));
     },
-    onSuccess: async () => {
-      await invalidate();
-      await navigate({ to: '/fitness/routines' });
-    },
+    onSuccess: invalidate,
   });
   const remove = useMutation({
     mutationFn: () => unwrap(api.DELETE('/fitness/v1/routines/{id}', { params: { path: { id: id! } } })),
-    onSuccess: async () => {
-      await invalidate();
-      await navigate({ to: '/fitness/routines' });
-    },
+    onSuccess: invalidate,
   });
+  const onSave = () => {
+    if (firstBad) {
+      setTried(true);
+      focusUnreadable();
+      return;
+    }
+    remove.reset();
+    save.mutate(undefined, { onSuccess: leave });
+  };
+  const onDelete = async () => {
+    const yes = await confirm({
+      title: `Delete “${base.title}”?`,
+      message: 'Workouts done from it are kept.',
+      action: 'Delete Routine',
+      destructive: true,
+    });
+    if (!yes) return;
+    save.reset();
+    remove.mutate(undefined, { onSuccess: leave });
+  };
 
   const pick = (x: FitExercise) => {
-    if (picking?.alternateFor) {
-      setExercise(picking.alternateFor, (e) =>
+    const { backupFor, replace } = picking ?? {};
+    if (backupFor) {
+      setExercise(backupFor, (e) =>
         e.alternates.includes(x.id) || e.exercise_id === x.id
           ? e
           : { ...e, alternates: [...e.alternates, x.id] },
       );
+    } else if (replace) {
+      setExercise(replace, (e) => ({
+        ...e,
+        exercise_id: x.id,
+        alternates: e.alternates.filter((a) => a !== x.id),
+      }));
     } else {
+      const sets = [newSet(), newSet(), newSet()];
       setDraft((d) => ({
         ...d,
         exercises: [
@@ -273,307 +363,244 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
             exercise_id: x.id,
             alternates: [],
             superset_group: null,
-            rest: units.default_rest_seconds != null ? String(units.default_rest_seconds) : '',
+            rest: storedInput(units.default_rest_seconds),
             notes: '',
             progression: null,
-            sets: [newSet(), newSet(), newSet()],
+            sets,
           },
         ],
       }));
+      focusNext(`[data-set="${sets[0]!.key}"] [data-cell]`);
     }
     setPicking(null);
   };
 
-  const showProgression = moduleOn(units, 'progression');
+  const addSet = (e: DraftExercise, at = e.sets.length - 1) => {
+    const from = e.sets[at];
+    const set = from ? { ...from, key: newId(), id: undefined } : newSet();
+    setExercise(e.key, (x) => ({ ...x, sets: [...x.sets.slice(0, at + 1), set, ...x.sets.slice(at + 1)] }));
+    focusNext(`[data-set="${set.key}"] [data-cell]`);
+  };
 
+  const supersets = supersetNumbers(draft.exercises);
   return (
     <>
-      <form
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          if (draft.title.trim() && !typesPending) save.mutate();
-        }}
+      <Editor
+        title={id ? 'Edit Routine' : 'New Routine'}
+        dirty={JSON.stringify(draft) !== JSON.stringify(base)}
+        canSave={!!draft.title.trim() && !typesPending && !remove.isPending}
+        busy={save.isPending}
+        onSave={onSave}
+        cancelTo="/fitness"
+        error={save.error ?? remove.error}
       >
-        <p>
-          <Link className="button plain" to="/fitness/routines">
-            ‹ Routines
-          </Link>
-        </p>
-        <h1>{id ? 'Edit routine' : 'New routine'}</h1>
-        <div className="card form-card">
-          <label className="field">
-            <span>Routine name</span>
-            <input
-              className="input"
-              required
-              value={draft.title}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span>Folder</span>
-            <select
-              className="input"
-              value={draft.folder_id ?? ''}
-              onChange={(e) => setDraft({ ...draft, folder_id: e.target.value || null })}
-            >
-              <option value="">No folder</option>
-              {folders.data?.folders.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Notes</span>
-            <textarea
-              className="input"
-              rows={2}
-              value={draft.notes}
-              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-            />
-          </label>
-        </div>
-
-        {draft.exercises.map((e, i) => {
-          const x = library.get(e.exercise_id);
-          const type = typeOf(e);
-          const title = titleOf(e.exercise_id);
-          const f = setFields(type ?? 'weight_reps');
-          const linked =
-            i > 0 && e.superset_group != null && e.superset_group === draft.exercises[i - 1]!.superset_group;
-          return (
-            <section key={e.key} data-testid="routine-exercise">
-              <div className="exercise-head">
-                <h2 className="section-header grow">
-                  {e.superset_group != null && <span className="badge">Superset {e.superset_group + 1}</span>}{' '}
-                  {title}
-                </h2>
-                {i > 0 && (
-                  <button
-                    className="button plain small-button"
-                    type="button"
-                    aria-pressed={linked}
-                    onClick={() => setDraft((d) => ({ ...d, exercises: toggleSupersetAt(d.exercises, i) }))}
-                  >
-                    {linked ? 'Unlink' : 'Superset'}
-                  </button>
-                )}
-                <button
-                  className="icon-button"
-                  type="button"
-                  aria-label={`Remove ${title}`}
-                  onClick={() =>
-                    setDraft((d) => ({
-                      ...d,
-                      exercises: dropLoneSupersets(d.exercises.filter((y) => y.key !== e.key)),
-                    }))
-                  }
-                >
-                  <Icon name="close" />
-                </button>
-              </div>
-              <div className="card">
-                <div className="set-grid" role="table" aria-label={`${title} sets`}>
-                  <div className="set-grid-row head secondary small" role="row">
-                    <span role="columnheader">Set</span>
-                    {f.reps && <span role="columnheader">Reps</span>}
-                    {f.weight && <span role="columnheader">{massLabel(units.unit_weight)}</span>}
-                    {f.distance && (
-                      <span role="columnheader">
-                        {isShort(type) ? 'm' : distanceLabel(units.unit_distance)}
-                      </span>
-                    )}
-                    {f.duration && <span role="columnheader">Time</span>}
-                    <span role="columnheader">RPE</span>
-                    <span role="columnheader" />
-                  </div>
-                  {e.sets.map((s, n) => (
-                    <div className="set-grid-row" role="row" key={s.key}>
-                      <select
-                        className="input compact"
-                        aria-label={`Set ${n + 1} type`}
-                        value={s.type}
-                        onChange={(v) => setSet(e.key, s.key, { type: v.target.value as SetType })}
-                      >
-                        {SET_TYPES.map((t) => (
-                          <option key={t} value={t}>
-                            {t === 'normal' ? String(n + 1) : SET_TYPE_LABELS[t]}
-                          </option>
-                        ))}
-                      </select>
-                      {f.reps && (
-                        <span className="rep-range">
-                          <input
-                            className="input compact"
-                            inputMode="numeric"
-                            aria-label={`Set ${n + 1} reps from`}
-                            value={s.reps_min}
-                            onChange={(v) => setSet(e.key, s.key, { reps_min: v.target.value })}
-                          />
-                          –
-                          <input
-                            className="input compact"
-                            inputMode="numeric"
-                            aria-label={`Set ${n + 1} reps to`}
-                            value={s.reps_max}
-                            onChange={(v) => setSet(e.key, s.key, { reps_max: v.target.value })}
-                          />
-                        </span>
-                      )}
-                      {f.weight && (
-                        <input
-                          className="input compact"
-                          inputMode="decimal"
-                          aria-label={`Set ${n + 1} weight`}
-                          value={inputText(s.weight, (kg) => weightInput(kg, units.unit_weight))}
-                          onChange={(v) =>
-                            setSet(e.key, s.key, { weight: { ...s.weight, text: v.target.value } })
-                          }
-                        />
-                      )}
-                      {f.distance && (
-                        <input
-                          className="input compact"
-                          inputMode="decimal"
-                          aria-label={`Set ${n + 1} distance`}
-                          value={inputText(s.distance, (m) =>
-                            round3(isShort(type) ? m : metersToDisplayDistance(m, units.unit_distance)),
-                          )}
-                          onChange={(v) =>
-                            setSet(e.key, s.key, { distance: { ...s.distance, text: v.target.value } })
-                          }
-                        />
-                      )}
-                      {f.duration && (
-                        <input
-                          className="input compact"
-                          placeholder="m:ss"
-                          aria-label={`Set ${n + 1} time`}
-                          value={inputText(s.duration, fmtClock)}
-                          onChange={(v) =>
-                            setSet(e.key, s.key, { duration: { ...s.duration, text: v.target.value } })
-                          }
-                        />
-                      )}
-                      <select
-                        className="input compact"
-                        aria-label={`Set ${n + 1} target RPE`}
-                        value={s.rpe}
-                        onChange={(v) => setSet(e.key, s.key, { rpe: v.target.value })}
-                      >
-                        <option value="">–</option>
-                        {RPE_VALUES.map((r) => (
-                          <option key={r} value={String(r)}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        className="icon-button"
-                        type="button"
-                        aria-label={`Delete set ${n + 1}`}
-                        onClick={() =>
-                          setExercise(e.key, (y) => ({ ...y, sets: y.sets.filter((z) => z.key !== s.key) }))
-                        }
-                      >
-                        <Icon name="close" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <button
-                  className="row"
-                  type="button"
-                  onClick={() =>
-                    setExercise(e.key, (y) => {
-                      const last = y.sets.at(-1);
-                      return {
-                        ...y,
-                        sets: [...y.sets, last ? { ...last, key: newId(), id: undefined } : newSet()],
-                      };
-                    })
-                  }
-                >
-                  <span className="grow">+ Add set</span>
-                </button>
-                <label className="row">
-                  <span className="grow">Rest (seconds)</span>
-                  <input
-                    className="input compact"
-                    inputMode="numeric"
-                    aria-label={`${title} rest seconds`}
-                    value={e.rest}
-                    onChange={(v) => setExercise(e.key, (y) => ({ ...y, rest: v.target.value }))}
+        <div className="editor-columns">
+          <div>
+            <Section>
+              <FieldRow
+                label="Routine Name"
+                value={draft.title}
+                maxLength={200}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+              />
+              <PickerRow
+                title="Folder"
+                // A folder that's gone reads as none, and is saved as it was unless changed.
+                value={folderList.some((f) => f.id === draft.folder_id) ? draft.folder_id! : ''}
+                options={[
+                  { value: '', label: 'None' },
+                  ...folderList.map((f) => ({ value: f.id, label: f.title })),
+                ]}
+                onChange={(f) => setDraft({ ...draft, folder_id: f || null })}
+              />
+              <textarea
+                className="text-area"
+                aria-label="Notes"
+                placeholder="Notes"
+                value={draft.notes}
+                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+              />
+            </Section>
+          </div>
+          <div>
+            {draft.exercises.map((e, i) => {
+              const type = typeOf(e);
+              const title = titleOf(e.exercise_id);
+              const names = setNames(e.sets);
+              return (
+                <section key={e.key} data-testid="routine-exercise" data-exercise={e.key}>
+                  <ExerciseHead
+                    title={title}
+                    superset={e.superset_group === null ? null : supersets.get(e.superset_group)!}
+                    items={exerciseItems(draft.exercises, i, {
+                      swap: () => setPicking({ replace: e.key }),
+                      swapLabel: 'Replace',
+                      move: (by) => {
+                        setDraft((d) => ({
+                          ...d,
+                          exercises: moveItem(
+                            d.exercises,
+                            d.exercises.findIndex((x) => x.key === e.key),
+                            by,
+                          ),
+                        }));
+                        focusNext(`[data-exercise="${e.key}"] .exercise-title button`);
+                      },
+                      superset: () =>
+                        setDraft((d) => ({
+                          ...d,
+                          exercises: toggleSupersetAt(
+                            d.exercises,
+                            d.exercises.findIndex((x) => x.key === e.key),
+                          ),
+                        })),
+                      remove: () => {
+                        setDraft((d) => ({
+                          ...d,
+                          exercises: dropLoneSupersets(d.exercises.filter((x) => x.key !== e.key)),
+                        }));
+                        focusNext('[data-testid="routine-exercise"] .exercise-title button', 'main h1');
+                      },
+                    })}
                   />
-                </label>
-                <div className="row wrap">
-                  <span className="grow">
-                    Backups{' '}
-                    <span className="secondary small">
-                      {e.alternates.length ? e.alternates.map(titleOf).join(', ') : 'none'}
-                    </span>
-                  </span>
-                  {e.alternates.length > 0 && (
-                    <button
-                      className="button plain small-button"
-                      type="button"
-                      onClick={() => setExercise(e.key, (y) => ({ ...y, alternates: [] }))}
+                  <div className="list">
+                    <SetTable
+                      label={`${title} Sets`}
+                      headers={[...valueHeaders(type, units), 'RPE']}
+                      onAdd={() => addSet(e)}
                     >
-                      Clear
-                    </button>
-                  )}
-                  <button
-                    className="button plain small-button"
-                    type="button"
-                    onClick={() => setPicking({ alternateFor: e.key })}
-                  >
-                    Add backup
-                  </button>
-                </div>
-                {showProgression && (
-                  <ProgressionRow
-                    value={e.progression}
-                    onChange={(p) => setExercise(e.key, (y) => ({ ...y, progression: p }))}
-                    fallback={() => defaultProgression(units, x?.type)}
-                    name={title}
-                  />
-                )}
-              </div>
-            </section>
-          );
-        })}
-
-        <p>
-          <button className="button tonal wide" type="button" onClick={() => setPicking({})}>
-            <Icon name="add" /> Add exercise
-          </button>
-        </p>
-        {save.isError && <p className="error">{save.error.message}</p>}
-        <p className="actions">
-          <button
-            className="button"
-            type="submit"
-            disabled={!draft.title.trim() || save.isPending || typesPending}
-          >
-            {save.isPending ? 'Saving…' : 'Save routine'}
-          </button>
-          {id &&
-            (confirmDelete ? (
-              <button className="button danger" type="button" onClick={() => remove.mutate()}>
-                Delete for good
-              </button>
-            ) : (
-              <button className="button danger" type="button" onClick={() => setConfirmDelete(true)}>
-                Delete routine
-              </button>
-            ))}
-        </p>
-      </form>
+                      {e.sets.map((s, n) => {
+                        const { name, tag } = names[n]!;
+                        return (
+                          <tr key={s.key} data-set={s.key}>
+                            <SetCell>
+                              <SetMenu
+                                name={name}
+                                tag={tag}
+                                type={s.type}
+                                onType={(t) => setSet(e.key, s.key, { type: t })}
+                                onCopy={() => addSet(e, n)}
+                                onDelete={() => {
+                                  setExercise(e.key, (x) => ({
+                                    ...x,
+                                    sets: x.sets.filter((y) => y.key !== s.key),
+                                  }));
+                                  focusNext(`[data-exercise="${e.key}"] [data-add-set] button`);
+                                }}
+                              />
+                            </SetCell>
+                            <ValueCells
+                              name={name}
+                              type={type}
+                              units={units}
+                              set={s}
+                              onChange={(patch) => setSet(e.key, s.key, patch)}
+                              reps={
+                                <span className="rep-range">
+                                  <CellInput
+                                    label={`${name} reps from`}
+                                    inputMode="numeric"
+                                    value={s.reps_min}
+                                    bad={badRange(s) || unreadable(s.reps_min, parseWhole)}
+                                    onChange={(reps_min) => setSet(e.key, s.key, { reps_min })}
+                                  />
+                                  –
+                                  <CellInput
+                                    label={`${name} reps to`}
+                                    inputMode="numeric"
+                                    value={s.reps_max}
+                                    bad={badRange(s) || unreadable(s.reps_max, parseWhole)}
+                                    onChange={(reps_max) => setSet(e.key, s.key, { reps_max })}
+                                  />
+                                </span>
+                              }
+                            />
+                            <SetCell header="RPE">
+                              <CellSelect
+                                label={`${name} target RPE`}
+                                value={s.rpe}
+                                options={RPE_VALUES}
+                                onChange={(rpe) => setSet(e.key, s.key, { rpe })}
+                              />
+                            </SetCell>
+                          </tr>
+                        );
+                      })}
+                    </SetTable>
+                    <FieldRow
+                      label="Rest"
+                      suffix="min:s"
+                      placeholder="None"
+                      value={e.rest.text ?? (e.rest.stored == null ? '' : fmtClock(e.rest.stored))}
+                      aria-invalid={unreadable(e.rest.text, parseClock) || undefined}
+                      onChange={(v) => {
+                        const text = v.target.value;
+                        setExercise(e.key, (y) => ({ ...y, rest: { ...y.rest, text } }));
+                      }}
+                    />
+                    {e.alternates.map((b) => (
+                      <ListRow
+                        key={b}
+                        title={titleOf(b)}
+                        detail="Backup"
+                        trailing={
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={`Remove backup ${titleOf(b)}`}
+                            onClick={() => {
+                              setExercise(e.key, (y) => ({
+                                ...y,
+                                alternates: y.alternates.filter((a) => a !== b),
+                              }));
+                              focusNext(`[data-exercise="${e.key}"] .exercise-title button`);
+                            }}
+                          >
+                            <Icon name="close" />
+                          </button>
+                        }
+                      />
+                    ))}
+                    {e.alternates.length < 20 && (
+                      <ListRow title="Add Backup" action onPress={() => setPicking({ backupFor: e.key })} />
+                    )}
+                    {moduleOn(units, 'progression') && (
+                      <ProgressionRows
+                        value={e.progression}
+                        onChange={(progression) => setExercise(e.key, (y) => ({ ...y, progression }))}
+                        fallback={() => progressionDraft(defaultProgression(units, type))}
+                      />
+                    )}
+                    <textarea
+                      className="text-area note-area"
+                      rows={1}
+                      aria-label={`${title} note`}
+                      placeholder="Note"
+                      value={e.notes}
+                      onChange={(x) => {
+                        const notes = x.target.value;
+                        setExercise(e.key, (y) => ({ ...y, notes }));
+                      }}
+                    />
+                  </div>
+                  {tried && firstBad === e.key && <ErrorText error={UNREADABLE} />}
+                </section>
+              );
+            })}
+            <Section>
+              <ListRow title="Add Exercise" action onPress={() => setPicking({})} />
+            </Section>
+            {id && (
+              <Section>
+                <ListRow title="Delete Routine" destructive onPress={() => void onDelete()} />
+              </Section>
+            )}
+          </div>
+        </div>
+      </Editor>
       {picking && (
         <Sheet
-          title={picking.alternateFor ? 'Add a backup exercise' : 'Add exercise'}
+          title={picking.backupFor ? 'Add a Backup' : picking.replace ? 'Replace Exercise' : 'Add Exercise'}
           onClose={() => setPicking(null)}
         >
           <ExercisePicker onPick={pick} />
@@ -583,93 +610,60 @@ function RoutineEditor({ id, initial, position }: { id?: string; initial: Draft;
   );
 }
 
-function ProgressionRow({
+function ProgressionRows({
   value,
   onChange,
   fallback,
-  name,
 }: {
-  value: Progression | null;
-  onChange: (p: Progression | null) => void;
-  fallback: () => Progression;
-  name: string;
+  value: DraftProgression | null;
+  onChange: (p: DraftProgression | null) => void;
+  fallback: () => DraftProgression;
 }) {
+  const bad = value && badProgression(value);
   return (
-    <div className="row wrap">
-      <span className="grow">Progression</span>
-      <select
-        className="input compact"
-        aria-label={`${name} progression rule`}
+    <>
+      <PickerRow
+        title="Progression"
         value={value?.rule ?? ''}
-        onChange={(e) =>
-          onChange(
-            e.target.value ? { ...(value ?? fallback()), rule: e.target.value as Progression['rule'] } : null,
-          )
-        }
-      >
-        <option value="">None</option>
-        {PROGRESSION_RULES.map((r) => (
-          <option key={r} value={r}>
-            {label(r)}
-          </option>
-        ))}
-      </select>
-      {value && (
+        options={[
+          { value: '', label: 'Off' },
+          ...PROGRESSION_RULES.map((r) => ({ value: r, label: RULE_NAMES[r] })),
+        ]}
+        onChange={(rule) => onChange(rule === '' ? null : { ...(value ?? fallback()), rule })}
+      />
+      {value && bad && (
         <>
-          <span className="inline-field">
-            +
-            <input
-              className="input compact"
-              inputMode="decimal"
-              aria-label={`${name} increment`}
-              value={value.increment}
-              onChange={(e) => {
-                const n = dec(e.target.value);
-                if (n != null && n > 0) onChange({ ...value, increment: n });
-              }}
-            />
-            <select
-              className="input compact"
-              aria-label={`${name} increment unit`}
-              value={value.increment_unit}
-              onChange={(e) =>
-                onChange({ ...value, increment_unit: e.target.value as Progression['increment_unit'] })
-              }
-            >
-              {INCREMENT_UNITS.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
-          </span>
-          <span className="inline-field secondary small">
-            deload −
-            <input
-              className="input compact"
-              inputMode="numeric"
-              aria-label={`${name} deload percent`}
-              value={value.deload_percent}
-              onChange={(e) => {
-                const n = dec(e.target.value);
-                if (n != null && n >= 0 && n <= 50) onChange({ ...value, deload_percent: n });
-              }}
-            />
-            % after
-            <input
-              className="input compact"
-              inputMode="numeric"
-              aria-label={`${name} stalls before a deload`}
-              value={value.stall_limit}
-              onChange={(e) => {
-                const n = int(e.target.value);
-                if (n != null && n >= 1 && n <= 20) onChange({ ...value, stall_limit: n });
-              }}
-            />
-            stalls
-          </span>
+          <FieldRow
+            label="Increase By"
+            inputMode="decimal"
+            value={value.increment}
+            aria-invalid={bad.increment || undefined}
+            onChange={(e) => onChange({ ...value, increment: e.target.value })}
+          />
+          <PickerRow
+            title="Unit"
+            value={value.unit}
+            options={INCREMENT_UNITS.map((u) => ({ value: u, label: u }))}
+            onChange={(unit) => onChange({ ...value, unit })}
+          />
+          <FieldRow
+            label="Deload After"
+            suffix={value.stalls.trim() === '1' ? 'miss' : 'misses'}
+            inputMode="numeric"
+            value={value.stalls}
+            aria-invalid={bad.stalls || undefined}
+            onChange={(e) => onChange({ ...value, stalls: e.target.value })}
+          />
+          <FieldRow
+            label="Deload By"
+            suffix="%"
+            inputMode="decimal"
+            value={value.deload}
+            aria-invalid={bad.deload || undefined}
+            onChange={(e) => onChange({ ...value, deload: e.target.value })}
+          />
         </>
       )}
-    </div>
+    </>
   );
 }

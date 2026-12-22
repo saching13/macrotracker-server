@@ -15,6 +15,7 @@ export const AREAS = {
   macro: {
     name: 'MacroTracker',
     settings: '/macro/settings',
+    settingsAlso: [],
     places: [
       { to: '/macro', label: 'Dashboard', icon: 'dashboard', also: [] },
       { to: '/macro/diary', label: 'Diary', icon: 'diary', also: [] },
@@ -25,6 +26,7 @@ export const AREAS = {
   fitness: {
     name: 'MacroTracker Fitness',
     settings: '/fitness/settings',
+    settingsAlso: ['/fitness/gyms', '/fitness/import'],
     places: [
       { to: '/fitness', label: 'Workout', icon: 'fitness', also: ['/fitness/routines', '/fitness/schedule'] },
       { to: '/fitness/workouts', label: 'History', icon: 'history', also: ['/fitness/calendar'] },
@@ -75,7 +77,9 @@ function SignedIn() {
   const current = area.places.find(
     (p) => (p.to === `/${key}` ? path === p.to : under(path, p.to)) || p.also.some((a) => under(path, a)),
   );
-  const title = current?.label ?? (under(path, area.settings) ? 'Settings' : area.name);
+  const title =
+    current?.label ??
+    ([area.settings, ...area.settingsAlso].some((s) => under(path, s)) ? 'Settings' : area.name);
   useEffect(() => {
     document.title = `${title} · ${area.name}`;
   }, [title, area.name]);

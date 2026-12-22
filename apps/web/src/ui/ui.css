@@ -268,6 +268,10 @@ button.list-row:hover {
   cursor: pointer;
 }
 
+a.app-button {
+  text-decoration: none;
+}
+
 .app-button.filled {
   background: var(--tint-fill);
   color: var(--on-tint);
@@ -382,6 +386,10 @@ button.list-row:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.page-actions:has(> .menu-box) {
+  margin-left: auto;
 }
 
 .page-actions .icon-button {

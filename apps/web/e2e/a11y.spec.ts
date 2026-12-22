@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { newAccount, password, signInAs } from './account';
+import { fitnessAccount } from './fitness-account';
 
 /**
  * The rebuilt pages: nothing serious from axe in light and dark, and at 200%
@@ -63,6 +64,67 @@ async function eachSheet(page: Page, look: (what: string) => Promise<void>) {
   await expect(sheet.getByText('Ingredients')).toBeVisible();
   await look('shared recipe');
   await close();
+}
+
+/** The rebuilt fitness pages, for an account with something on each. */
+const fitnessPages = (a: Awaited<ReturnType<typeof fitnessAccount>>) => [
+  '/fitness',
+  '/fitness/schedule',
+  '/fitness/workouts',
+  `/fitness/workouts/${a.workout}`,
+  `/fitness/workouts/${a.workout}/edit`,
+  '/fitness/workouts/new',
+  '/fitness/calendar',
+  '/fitness/routines/new',
+  `/fitness/routines/${a.routines[0]}`,
+  '/fitness/gyms',
+  '/fitness/gyms/new',
+  `/fitness/gyms/${a.gym}`,
+];
+
+/** Their menus and sheets. */
+async function eachFitnessSheet(
+  page: Page,
+  a: Awaited<ReturnType<typeof fitnessAccount>>,
+  look: (what: string) => Promise<void>,
+) {
+  const sheet = page.getByRole('dialog');
+  const menu = async (name: string | RegExp, what: string) => {
+    await page.getByRole('button', { name }).first().click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await look(what);
+  };
+  await open(page, '/fitness');
+  await menu('Session options', 'session menu');
+  await page.getByRole('menuitem', { name: /^Move/ }).click();
+  await expect(sheet).toBeVisible();
+  await look('move session');
+  await page.keyboard.press('Escape');
+  await menu('Upper / Lower folder options', 'folder menu');
+  await page.keyboard.press('Escape');
+  await menu('Lower and Conditioning options', 'routine menu');
+  await page.getByRole('menuitem', { name: 'Move to Folder' }).click();
+  await look('move to folder');
+
+  await open(page, `/fitness/workouts/${a.workout}`);
+  await menu('Workout options', 'workout menu');
+  await page.getByRole('menuitem', { name: 'Delete Workout' }).click();
+  await look('delete workout');
+
+  await open(page, `/fitness/workouts/${a.workout}/edit`);
+  await menu('Set 1 options', 'set menu');
+  await page.keyboard.press('Escape');
+  await menu(/^Barbell Bench Press.* options$/, 'exercise menu');
+  await page.getByRole('menuitem', { name: 'Swap' }).click();
+  await expect(sheet.getByTestId('exercise-option').first()).toBeVisible();
+  await look('exercise picker');
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Set 1 weight').first().fill('x');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await look('a value in red');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await look('discard changes');
+  await page.getByRole('button', { name: 'Discard' }).click();
 }
 
 /** An account with something on every page, in the units with the longest numbers. */
@@ -147,12 +209,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`fitness is accessible in ${colorScheme}`, async ({ page, request }) => {
+    test.slow();
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    const a = await fitnessAccount(request);
+    await signInAs(page, a.email);
+    for (const path of fitnessPages(a)) {
+      await open(page, path);
+      await check(page, path);
+    }
+    await eachFitnessSheet(page, a, (what) => check(page, what));
+  });
+}
+
 /** Nothing scrolls sideways, and no label or number is cut or runs into the next. */
 async function fits(page: Page, what: string) {
   const over = await page.evaluate(() => {
     const cut = [
       ...document.querySelectorAll<HTMLElement>(
-        '.sections a span, .app-button, h1, .macros .value, .week-row span:not(.visually-hidden)',
+        '.sections a span, .app-button, h1, input.cell, .set-number, .macros .value, .week-row span:not(.visually-hidden)',
       ),
     ]
       .filter(
@@ -209,6 +285,35 @@ test('nutrition with 200% text', async ({ page, request }) => {
     }
   }
   await eachSheet(page, (what) => fits(page, what));
+});
+
+test('fitness with 200% text', async ({ page, request }) => {
+  test.slow();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await doubleText(page);
+  const a = await fitnessAccount(request);
+  await signInAs(page, a.email);
+  for (const path of fitnessPages(a)) {
+    for (const width of [1440, 1200, 900, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      await open(page, path);
+      await fits(page, `${path} at ${width}`);
+    }
+  }
+  await eachFitnessSheet(page, a, (what) => fits(page, what));
+});
+
+test('fitness fits at every width', async ({ page, request }) => {
+  test.slow();
+  const a = await fitnessAccount(request);
+  await signInAs(page, a.email);
+  for (const path of fitnessPages(a)) {
+    await open(page, path);
+    for (const width of [320, 390, 768, 900, 1100, 1200, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await fits(page, `${path} at ${width}`);
+    }
+  }
 });
 
 test('nutrition numbers fit at every width', async ({ page, request }) => {

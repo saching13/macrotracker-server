@@ -1,3 +1,6 @@
+// First, so a page's own styles win over the shared ones.
+import './styles.css';
+import './ui/ui.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createRootRoute,
@@ -33,9 +36,7 @@ import { SettingsPage } from './pages/Settings';
 import { SettingsSectionPage } from './pages/settings/SectionPage';
 import { WeightPage } from './pages/Weight';
 import { Shell } from './shell';
-import './styles.css';
 import { ListRow, Page, Section } from './ui';
-import './ui/ui.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -151,6 +152,8 @@ const fitnessRoutes = [
   createRoute({ getParentRoute: () => fitness, path: '/gyms/$id', component: GymEditPage }),
 ];
 const router = createRouter({
+  // Back returns to the same place in a list.
+  scrollRestoration: true,
   routeTree: root.addChildren([
     ...moved,
     macro.addChildren(macroRoutes),

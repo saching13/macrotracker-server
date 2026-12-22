@@ -1,0 +1,57 @@
+/* The gym editor. Sizes in rem follow the browser's text size. */
+
+.gym-editor .segments {
+  flex: 0 1 8rem;
+  max-width: 50%;
+}
+
+.gym-editor .list-row .icon-button {
+  flex: none;
+  margin: -8px -12px -8px 0;
+}
+
+.gym-editor .icon-button {
+  width: 44px;
+  height: 44px;
+  color: var(--secondary-label);
+}
+
+.gym-editor .list-row.field input[aria-invalid] {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}
+
+/* What gets the focus after adding or removing a row stays clear of the bars. */
+.gym-editor :is(input, select, button) {
+  scroll-margin: calc(var(--bar-height) + 8px) 0 calc(var(--tab-height) + 32px);
+}
+
+.gym-table .remove-cell {
+  width: 44px;
+}
+
+.gym-editor .list {
+  container-type: inline-size;
+}
+
+/* Not enough room beside the label at this text size: the field goes below it. */
+@container (max-width: 15rem) {
+  .gym-editor .list .list-row.field {
+    flex-wrap: wrap;
+  }
+
+  .gym-editor .list .list-row.field label {
+    flex: 1 1 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .gym-editor .list .list-row.field input {
+    flex: 1 1 0;
+    margin: 0 -8px;
+    text-align: left;
+  }
+
+  .gym-table .remove-cell {
+    margin-left: auto;
+  }
+}

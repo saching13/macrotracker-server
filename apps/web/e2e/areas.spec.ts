@@ -29,7 +29,7 @@ test('each area lists only its own places', async ({ page }) => {
   expect(await sections(page)).toEqual(['Dashboard', 'Diary', 'Recipes', 'Weight']);
   await page.waitForLoadState('networkidle');
   await page.goto('/fitness');
-  await expect(page.getByTestId('profile-header')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
   expect(await sections(page)).toEqual(['Workout', 'History', 'Exercises', 'Progress']);
 });
 
@@ -42,6 +42,9 @@ test('old addresses open the page that replaced them', async ({ page }) => {
     ['/recipes#shared', '/macro/recipes#shared'],
     ['/weight', '/macro/weight'],
     ['/settings', '/macro/settings'],
+    ['/fitness/routines', '/fitness'],
+    ['/fitness/progress#calendar', '/fitness/calendar'],
+    ['/fitness/schedule', '/fitness/schedule'],
   ] as const) {
     await page.waitForLoadState('networkidle');
     await page.goto(from);

@@ -3,41 +3,62 @@ import {
   RIR_MAX,
   RPE_VALUES,
   scheduleSlotText,
-  SET_TYPES,
   type SetType,
 } from '@macrotracker/shared/fitness';
-import {
-  displayDistanceToMeters,
-  displayToKg,
-  distanceLabel,
-  massLabel,
-  metersToDisplayDistance,
-} from '@macrotracker/shared/units';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { type FormEvent, Fragment, useState } from 'react';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Fragment, useState } from 'react';
 import { api, newId, type Schemas, unwrap } from '../../api/client';
-import { Icon, OrbLoader, Sheet } from '../../components/ui';
 import { today } from '../../format';
+import {
+  AppButton,
+  Editor,
+  ErrorText,
+  FieldRow,
+  ListRow,
+  Loading,
+  Page,
+  Section,
+  Sheet,
+  useLeave,
+} from '../../ui';
 import {
   dropLoneSupersets,
   type FitExercise,
-  fmtClock,
-  inputText,
-  inputValue,
+  moveItem,
   parseDecimal,
-  SET_TYPE_LABELS,
+  parseWhole,
   setFields,
+  setNames,
   type StoredInput,
   storedInput,
+  supersetNumbers,
   toggleSupersetAt,
+  unreadable,
   useExerciseLookup,
   useInvalidateFitness,
   useUnits,
-  weightInput,
 } from './common';
 import { ExercisePicker } from './ExercisePicker';
 import { setPlates, useGymFor } from './Gyms';
+import {
+  badMeasures,
+  CellInput,
+  CellSelect,
+  distanceM,
+  durationS,
+  ExerciseHead,
+  exerciseItems,
+  focusUnreadable,
+  SetCell,
+  SetMenu,
+  SetTable,
+  UNREADABLE,
+  useFocusNext,
+  ValueCells,
+  valueHeaders,
+  weightKg,
+} from './SetTable';
 
 /*
  * Add a past workout, or edit one: a set grid per exercise. Live sessions
@@ -121,20 +142,6 @@ const emptySet = (type: SetType = 'normal'): DraftSet => ({
   kept: NOTHING_KEPT,
 });
 
-const num = parseDecimal;
-const int = (s: string) => {
-  const n = parseDecimal(s);
-  return n != null && Number.isInteger(n) ? n : null;
-};
-
-/** "90", "1:30" or "1:02:03" → seconds. */
-export function parseClock(s: string): number | null {
-  const t = s.trim();
-  if (!t) return null;
-  if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return num(t);
-  return t.split(':').reduce((a, p) => a * 60 + Number(p), 0);
-}
-
 const pad = (n: number) => String(n).padStart(2, '0');
 /** "18:05" in the browser's time zone. */
 const localTime = (iso: string) => {
@@ -153,12 +160,7 @@ export function localInstant(date: string, time: string): Date {
   return new Date(y!, m! - 1, d!, h ?? 12, min ?? 0);
 }
 
-/** A short distance (`short_distance_weight`) is in meters; others in the user's km or mi. */
-const isShort = (t: ExerciseType | null) => t === 'short_distance_weight';
-
 const RIR_VALUES = Array.from({ length: RIR_MAX + 1 }, (_, i) => i);
-
-const round3 = (x: number) => String(Math.round(x * 1000) / 1000);
 
 function draftFromWorkout(w: Schemas['FitWorkout']): Draft {
   const start = localTime(w.started_at);
@@ -240,19 +242,18 @@ export function NewWorkoutPage() {
   });
   const lookup = useExerciseLookup(routine.data?.exercises.map((e) => e.exercise_id) ?? []);
   const [shown, setShown] = useState(false);
-  if (search.routine && routine.isPending) return <OrbLoader message="Loading the routine…" />;
-  if (routine.isError) return <p className="error">{routine.error.message}</p>;
   // A failed lookup (a deleted exercise) is settled too: the grid shows it by id. Once the
   // editor is up it stays up (it holds the draft).
-  const ready = !routine.data || routine.data.exercises.every((e) => lookup.settled(e.exercise_id));
+  const ready =
+    !search.routine || (routine.data?.exercises.every((e) => lookup.settled(e.exercise_id)) ?? false);
   if (ready && !shown) setShown(true);
-  if (!ready && !shown) return <OrbLoader message="Loading the routine…" />;
+  if (!ready && !shown) return <Waiting title="Log Workout" error={routine.error} />;
   const initial: Draft = routine.data
     ? draftFromRoutine(routine.data, lookup.exercises, date)
     : { title: 'Workout', date, start: '18:00', minutes: '60', notes: '', routine_id: null, exercises: [] };
   return (
     <WorkoutEditor
-      heading="Add past workout"
+      heading="Log Workout"
       initial={initial}
       scheduleSlot={routine.data && search.slot !== undefined ? scheduleSlotText(search.slot) : undefined}
     />
@@ -265,16 +266,26 @@ export function EditWorkoutPage() {
     queryKey: ['fitness', 'workout', id],
     queryFn: () => unwrap(api.GET('/fitness/v1/workouts/{id}', { params: { path: { id } } })),
   });
-  if (workout.isPending) return <OrbLoader message="Loading the workout…" />;
-  if (workout.isError) return <p className="error">{workout.error.message}</p>;
+  // A failed refresh must not take the draft away.
+  if (!workout.data) return <Waiting title="Edit Workout" error={workout.error} />;
   return (
     <WorkoutEditor
-      heading="Edit workout"
+      key={id}
+      heading="Edit Workout"
       id={id}
       initial={draftFromWorkout(workout.data)}
       scheduleSlot={workout.data.schedule_slot}
       gymId={workout.data.gym_id ?? null}
     />
+  );
+}
+
+/** An editor's page until what it edits is there, or why it isn't. */
+function Waiting({ title, error }: { title: string; error: Error | null }) {
+  return (
+    <Page title={title} back={{ to: '/fitness', label: 'Workout' }}>
+      {error ? <ErrorText error={error} /> : <Loading />}
+    </Page>
   );
 }
 
@@ -295,8 +306,12 @@ function WorkoutEditor({
   const units = useUnits();
   const gym = useGymFor(gymId, { isNew: !id });
   const navigate = useNavigate();
+  const leave = useLeave('/fitness/workouts/$id', { id: id ?? '' });
   const invalidate = useInvalidateFitness();
-  const [draft, setDraft] = useState<Draft>(initial);
+  const focusNext = useFocusNext();
+  const [base] = useState(initial);
+  const [draft, setDraft] = useState(base);
+  const [tried, setTried] = useState(false);
   const [picking, setPicking] = useState<{ swap?: string } | null>(null);
   const [removed, setRemoved] = useState<{
     exercise: DraftExercise;
@@ -322,9 +337,17 @@ function WorkoutEditor({
   const setSet = (ex: string, key: string, patch: Partial<DraftSet>) =>
     setExercise(ex, (e) => ({ ...e, sets: e.sets.map((s) => (s.key === key ? { ...s, ...patch } : s)) }));
 
+  const badMinutes = unreadable(draft.minutes, parseDecimal);
+  const badDate = draft.date > today() && draft.date !== draft.origin?.date;
+  const badReps = (e: DraftExercise, s: DraftSet) =>
+    setFields(typeOf(e) ?? 'weight_reps').reps && unreadable(s.reps, parseWhole);
+  const firstBad = draft.exercises.find((e) =>
+    e.sets.some((s) => badReps(e, s) || badMeasures(s, typeOf(e))),
+  )?.key;
+
   const timing = () => {
     const o = draft.origin;
-    const minutes = num(draft.minutes);
+    const minutes = parseDecimal(draft.minutes);
     // An existing start stays exactly as stored unless the date or time changed.
     const moved = !o || draft.date !== o.date || draft.start !== o.start;
     const started = moved ? localInstant(draft.date, draft.start).toISOString() : o.started_at;
@@ -367,28 +390,12 @@ function WorkoutEditor({
             sets: e.sets.map((s) => ({
               ...(s.id ? { id: s.id } : {}),
               type: s.type,
-              weight_kg:
-                !f || f.weight
-                  ? inputValue(s.weight, (t) => {
-                      const w = num(t);
-                      return w == null ? null : displayToKg(w, units.unit_weight);
-                    })
-                  : null,
-              reps: !f || f.reps ? int(s.reps) : null,
-              duration_s: !f || f.duration ? inputValue(s.duration, parseClock) : null,
-              distance_m:
-                !f || f.distance
-                  ? inputValue(s.distance, (t) => {
-                      const d = num(t);
-                      return d == null
-                        ? null
-                        : isShort(type)
-                          ? d
-                          : displayDistanceToMeters(d, units.unit_distance);
-                    })
-                  : null,
-              rpe: num(s.rpe),
-              rir: int(s.rir),
+              weight_kg: !f || f.weight ? weightKg(s.weight, units) : null,
+              reps: !f || f.reps ? parseWhole(s.reps) : null,
+              duration_s: !f || f.duration ? durationS(s.duration) : null,
+              distance_m: !f || f.distance ? distanceM(s.distance, type, units) : null,
+              rpe: parseDecimal(s.rpe),
+              rir: parseWhole(s.rir),
               ...s.kept,
             })),
           };
@@ -396,22 +403,41 @@ function WorkoutEditor({
       };
       return unwrap(api.POST('/fitness/v1/workouts', { body }));
     },
-    onSuccess: async (w) => {
-      await invalidate();
-      await navigate({ to: '/fitness/workouts/$id', params: { id: w.id } });
-    },
+    onSuccess: invalidate,
   });
+  const onSave = () => {
+    if (badMinutes || badDate || firstBad) {
+      setTried(true);
+      focusUnreadable();
+      return;
+    }
+    save.mutate(undefined, {
+      onSuccess: (w) =>
+        id
+          ? leave()
+          : void navigate({
+              to: '/fitness/workouts/$id',
+              params: { id: w.id },
+              replace: true,
+              ignoreBlocker: true,
+            }),
+    });
+  };
 
   const pick = (x: FitExercise) => {
     if (picking?.swap) {
-      setExercise(picking.swap, (e) => ({
-        ...e,
-        exercise_id: x.id,
-        title: x.title,
-        type: x.type,
-        substituted_for: e.substituted_for ?? (e.exercise_id === x.id ? null : e.exercise_id),
-      }));
+      setExercise(picking.swap, (e) => {
+        const planned = e.substituted_for ?? e.exercise_id;
+        return {
+          ...e,
+          exercise_id: x.id,
+          title: x.title,
+          type: x.type,
+          substituted_for: x.id === planned ? null : planned,
+        };
+      });
     } else {
+      const set = emptySet();
       setDraft((d) => ({
         ...d,
         exercises: [
@@ -424,352 +450,259 @@ function WorkoutEditor({
             superset_group: null,
             substituted_for: null,
             notes: '',
-            sets: [emptySet()],
+            sets: [set],
           },
         ],
       }));
+      focusNext(`[data-set="${set.key}"] [data-cell]`);
     }
     setPicking(null);
   };
 
-  const toggleSuperset = (index: number) =>
-    setDraft((d) => ({ ...d, exercises: toggleSupersetAt(d.exercises, index) }));
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!typesPending) save.mutate();
+  const head = (key: string) => `[data-exercise="${key}"] .exercise-title button`;
+  const remove = (e: DraftExercise, index: number) => {
+    setRemoved({
+      exercise: e,
+      index,
+      partners:
+        e.superset_group == null
+          ? []
+          : draft.exercises
+              .filter((x) => x.key !== e.key && x.superset_group === e.superset_group)
+              .map((x) => x.key),
+    });
+    setDraft((d) => ({ ...d, exercises: dropLoneSupersets(d.exercises.filter((x) => x.key !== e.key)) }));
+    focusNext('.undo-bar button');
+  };
+  const undo = () => {
+    if (!removed) return;
+    setDraft((d) => {
+      const xs = [...d.exercises];
+      xs.splice(Math.min(removed.index, xs.length), 0, removed.exercise);
+      const g = removed.exercise.superset_group;
+      return {
+        ...d,
+        exercises: dropLoneSupersets(
+          xs.map((x) =>
+            removed.partners.includes(x.key) && x.superset_group == null ? { ...x, superset_group: g } : x,
+          ),
+        ),
+      };
+    });
+    setRemoved(null);
+    focusNext(head(removed.exercise.key));
+  };
+  /** Adds a copy of a set after `at` (the last one for Add Set), without its id, targets or completion. */
+  const addSet = (e: DraftExercise, at = e.sets.length - 1) => {
+    const from = e.sets[at];
+    const set = from ? { ...from, key: newId(), id: undefined, kept: NOTHING_KEPT } : emptySet();
+    setExercise(e.key, (x) => ({ ...x, sets: [...x.sets.slice(0, at + 1), set, ...x.sets.slice(at + 1)] }));
+    focusNext(`[data-set="${set.key}"] [data-cell]`);
   };
 
+  const supersets = supersetNumbers(draft.exercises);
   return (
     <>
-      <form onSubmit={submit}>
-        <p>
-          <Link
-            className="button plain"
-            to={id ? '/fitness/workouts/$id' : '/fitness/workouts'}
-            params={{ id: id ?? '' }}
-          >
-            ‹ Cancel
-          </Link>
-        </p>
-        <h1>{heading}</h1>
-        <div className="card form-card">
-          <label className="field">
-            <span>Title</span>
-            <input
-              className="input"
-              value={draft.title}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-            />
-          </label>
-          <div className="field-row">
-            <label className="field">
-              <span>Date</span>
-              <input
-                className="input"
+      <Editor
+        title={heading}
+        dirty={JSON.stringify(draft) !== JSON.stringify(base)}
+        canSave={!!draft.date && !typesPending}
+        busy={save.isPending}
+        onSave={onSave}
+        cancelTo={id ? '/fitness/workouts/$id' : '/fitness'}
+        cancelParams={{ id: id ?? '' }}
+        error={save.error}
+      >
+        <div className="editor-columns">
+          <div>
+            <Section>
+              <FieldRow
+                label="Title"
+                value={draft.title}
+                maxLength={200}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+              />
+              <FieldRow
+                label="Date"
                 type="date"
-                required
                 value={draft.date}
                 max={today()}
+                aria-invalid={badDate || undefined}
                 onChange={(e) => setDraft({ ...draft, date: e.target.value })}
               />
-            </label>
-            <label className="field">
-              <span>Start</span>
-              <input
-                className="input"
+              <FieldRow
+                label="Start"
                 type="time"
                 value={draft.start}
                 onChange={(e) => setDraft({ ...draft, start: e.target.value })}
               />
-            </label>
-            <label className="field">
-              <span>Minutes</span>
-              <input
-                className="input"
-                inputMode="numeric"
+              <FieldRow
+                label="Minutes"
+                suffix="min"
+                inputMode="decimal"
                 value={draft.minutes}
+                aria-invalid={badMinutes || undefined}
                 onChange={(e) => setDraft({ ...draft, minutes: e.target.value })}
               />
-            </label>
+              <textarea
+                className="text-area"
+                aria-label="Notes"
+                placeholder="Notes"
+                value={draft.notes}
+                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+              />
+            </Section>
+            {tried && (badMinutes || badDate) && (
+              <ErrorText error={badDate ? 'A workout can’t be on a later day than today.' : UNREADABLE} />
+            )}
           </div>
-          <label className="field">
-            <span>Notes</span>
-            <textarea
-              className="input"
-              rows={2}
-              value={draft.notes}
-              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-            />
-          </label>
-        </div>
-
-        {draft.exercises.map((e, i) => {
-          const type = typeOf(e);
-          const title = titleOf(e);
-          const f = setFields(type ?? 'weight_reps');
-          const linked =
-            i > 0 && e.superset_group != null && e.superset_group === draft.exercises[i - 1]!.superset_group;
-          return (
-            <section key={e.key} data-testid="editor-exercise">
-              <div className="exercise-head">
-                <h2 className="section-header grow">
-                  {e.superset_group != null && <span className="badge">Superset {e.superset_group + 1}</span>}{' '}
-                  {title}
-                </h2>
-                <button
-                  className="button plain small-button"
-                  type="button"
-                  onClick={() => setPicking({ swap: e.key })}
-                >
-                  Swap
-                </button>
-                {i > 0 && (
-                  <button
-                    className="button plain small-button"
-                    type="button"
-                    aria-pressed={linked}
-                    onClick={() => toggleSuperset(i)}
-                  >
-                    {linked ? 'Unlink' : 'Superset'}
-                  </button>
-                )}
-                <button
-                  className="icon-button"
-                  type="button"
-                  aria-label={`Remove ${title}`}
-                  onClick={() => {
-                    setRemoved({
-                      exercise: e,
-                      index: i,
-                      partners:
-                        e.superset_group == null
-                          ? []
-                          : draft.exercises
-                              .filter((x) => x.key !== e.key && x.superset_group === e.superset_group)
-                              .map((x) => x.key),
-                    });
-                    setDraft((d) => ({
-                      ...d,
-                      exercises: dropLoneSupersets(d.exercises.filter((x) => x.key !== e.key)),
-                    }));
-                  }}
-                >
-                  <Icon name="close" />
-                </button>
-              </div>
-              <div className="card">
-                <div className="set-grid" role="table" aria-label={`${title} sets`}>
-                  <div className="set-grid-row head secondary small" role="row">
-                    <span role="columnheader">Set</span>
-                    {f.weight && <span role="columnheader">{massLabel(units.unit_weight)}</span>}
-                    {f.reps && <span role="columnheader">Reps</span>}
-                    {f.distance && (
-                      <span role="columnheader">
-                        {isShort(type) ? 'm' : distanceLabel(units.unit_distance)}
-                      </span>
-                    )}
-                    {f.duration && <span role="columnheader">Time</span>}
-                    <span role="columnheader">RPE</span>
-                    <span role="columnheader">RIR</span>
-                    <span role="columnheader" />
-                  </div>
-                  {e.sets.map((s, n) => (
-                    <Fragment key={s.key}>
-                      <div className="set-grid-row" role="row">
-                        <select
-                          className="input compact"
-                          aria-label={`Set ${n + 1} type`}
-                          value={s.type}
-                          onChange={(x) => setSet(e.key, s.key, { type: x.target.value as SetType })}
-                        >
-                          {SET_TYPES.map((t) => (
-                            <option key={t} value={t}>
-                              {t === 'normal' ? String(n + 1) : SET_TYPE_LABELS[t]}
-                            </option>
-                          ))}
-                        </select>
-                        {f.weight && (
-                          <input
-                            className="input compact"
-                            inputMode="decimal"
-                            aria-label={`Set ${n + 1} weight (${massLabel(units.unit_weight)})`}
-                            value={inputText(s.weight, (kg) => weightInput(kg, units.unit_weight))}
-                            onChange={(x) =>
-                              setSet(e.key, s.key, { weight: { ...s.weight, text: x.target.value } })
-                            }
-                          />
-                        )}
-                        {f.reps && (
-                          <input
-                            className="input compact"
-                            inputMode="numeric"
-                            aria-label={`Set ${n + 1} reps`}
-                            value={s.reps}
-                            onChange={(x) => setSet(e.key, s.key, { reps: x.target.value })}
-                          />
-                        )}
-                        {f.distance && (
-                          <input
-                            className="input compact"
-                            inputMode="decimal"
-                            aria-label={`Set ${n + 1} distance`}
-                            value={inputText(s.distance, (m) =>
-                              round3(isShort(type) ? m : metersToDisplayDistance(m, units.unit_distance)),
-                            )}
-                            onChange={(x) =>
-                              setSet(e.key, s.key, { distance: { ...s.distance, text: x.target.value } })
-                            }
-                          />
-                        )}
-                        {f.duration && (
-                          <input
-                            className="input compact"
-                            placeholder="m:ss"
-                            aria-label={`Set ${n + 1} time`}
-                            value={inputText(s.duration, fmtClock)}
-                            onChange={(x) =>
-                              setSet(e.key, s.key, { duration: { ...s.duration, text: x.target.value } })
-                            }
-                          />
-                        )}
-                        <select
-                          className="input compact"
-                          aria-label={`Set ${n + 1} RPE`}
-                          value={s.rpe}
-                          onChange={(x) => setSet(e.key, s.key, { rpe: x.target.value })}
-                        >
-                          <option value="">–</option>
-                          {RPE_VALUES.map((r) => (
-                            <option key={r} value={String(r)}>
-                              {r}
-                            </option>
-                          ))}
-                        </select>
-                        <select
-                          className="input compact"
-                          aria-label={`Set ${n + 1} RIR`}
-                          value={s.rir}
-                          onChange={(x) => setSet(e.key, s.key, { rir: x.target.value })}
-                        >
-                          <option value="">–</option>
-                          {RIR_VALUES.map((r) => (
-                            <option key={r} value={String(r)}>
-                              {r}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          className="icon-button"
-                          type="button"
-                          aria-label={`Delete set ${n + 1}`}
-                          onClick={() =>
-                            setExercise(e.key, (x) => ({ ...x, sets: x.sets.filter((y) => y.key !== s.key) }))
-                          }
-                        >
-                          <Icon name="close" />
-                        </button>
-                      </div>
-                      {f.weight &&
-                        (() => {
-                          // How to load it at the gym: the weight typed, else the set's target.
-                          const typed = inputValue(s.weight, (t) => {
-                            const w = num(t);
-                            return w == null ? null : displayToKg(w, units.unit_weight);
-                          });
-                          const line = setPlates(
+          <div>
+            {draft.exercises.map((e, i) => {
+              const type = typeOf(e);
+              const title = titleOf(e);
+              const names = setNames(e.sets);
+              const headers = [...valueHeaders(type, units), 'RPE', 'RIR'];
+              return (
+                <section key={e.key} data-testid="editor-exercise" data-exercise={e.key}>
+                  <ExerciseHead
+                    title={title}
+                    superset={e.superset_group === null ? null : supersets.get(e.superset_group)!}
+                    items={exerciseItems(draft.exercises, i, {
+                      swap: () => setPicking({ swap: e.key }),
+                      move: (by) => {
+                        setDraft((d) => ({
+                          ...d,
+                          exercises: moveItem(
+                            d.exercises,
+                            d.exercises.findIndex((x) => x.key === e.key),
+                            by,
+                          ),
+                        }));
+                        focusNext(head(e.key));
+                      },
+                      superset: () =>
+                        setDraft((d) => ({
+                          ...d,
+                          exercises: toggleSupersetAt(
+                            d.exercises,
+                            d.exercises.findIndex((x) => x.key === e.key),
+                          ),
+                        })),
+                      remove: () => remove(e, i),
+                    })}
+                  />
+                  <div className="list">
+                    <SetTable label={`${title} Sets`} headers={headers} onAdd={() => addSet(e)}>
+                      {e.sets.map((s, n) => {
+                        const { name, tag } = names[n]!;
+                        const plates =
+                          setFields(type ?? 'weight_reps').weight &&
+                          setPlates(
                             gym,
                             lookup.exercises.get(e.exercise_id),
-                            typed ?? s.kept.target_weight_kg,
+                            // How to load it at the gym: the weight typed, else the set's target.
+                            weightKg(s.weight, units) ?? s.kept.target_weight_kg,
                           );
-                          return (
-                            line && (
-                              <div className="set-plates secondary small" data-testid="set-plates">
-                                {line}
-                              </div>
-                            )
-                          );
-                        })()}
-                    </Fragment>
-                  ))}
-                </div>
-                <button
-                  className="row"
-                  type="button"
-                  onClick={() =>
-                    setExercise(e.key, (x) => {
-                      const last = x.sets.at(-1);
-                      return {
-                        ...x,
-                        // A copy of the last set, without its id, targets or completion.
-                        sets: [
-                          ...x.sets,
-                          last ? { ...last, key: newId(), id: undefined, kept: NOTHING_KEPT } : emptySet(),
-                        ],
-                      };
-                    })
-                  }
-                >
-                  <span className="grow">+ Add set</span>
-                </button>
+                        return (
+                          <Fragment key={s.key}>
+                            <tr data-set={s.key}>
+                              <SetCell>
+                                <SetMenu
+                                  name={name}
+                                  tag={tag}
+                                  type={s.type}
+                                  onType={(t) => setSet(e.key, s.key, { type: t })}
+                                  onCopy={() => addSet(e, n)}
+                                  onDelete={() => {
+                                    setExercise(e.key, (x) => ({
+                                      ...x,
+                                      sets: x.sets.filter((y) => y.key !== s.key),
+                                    }));
+                                    focusNext(`[data-exercise="${e.key}"] [data-add-set] button`);
+                                  }}
+                                />
+                              </SetCell>
+                              <ValueCells
+                                name={name}
+                                type={type}
+                                units={units}
+                                set={s}
+                                onChange={(patch) => setSet(e.key, s.key, patch)}
+                                reps={
+                                  <CellInput
+                                    label={`${name} reps`}
+                                    inputMode="numeric"
+                                    value={s.reps}
+                                    bad={badReps(e, s)}
+                                    onChange={(reps) => setSet(e.key, s.key, { reps })}
+                                  />
+                                }
+                              />
+                              <SetCell header="RPE">
+                                <CellSelect
+                                  label={`${name} RPE`}
+                                  value={s.rpe}
+                                  options={RPE_VALUES}
+                                  onChange={(rpe) => setSet(e.key, s.key, { rpe })}
+                                />
+                              </SetCell>
+                              <SetCell header="RIR">
+                                <CellSelect
+                                  label={`${name} RIR`}
+                                  value={s.rir}
+                                  options={RIR_VALUES}
+                                  onChange={(rir) => setSet(e.key, s.key, { rir })}
+                                />
+                              </SetCell>
+                            </tr>
+                            {plates && (
+                              <tr className="set-extra">
+                                <td colSpan={headers.length + 1} data-testid="set-plates">
+                                  {plates}
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </SetTable>
+                    <textarea
+                      className="text-area note-area"
+                      rows={1}
+                      aria-label={`${title} note`}
+                      placeholder="Note"
+                      value={e.notes}
+                      onChange={(x) => {
+                        const notes = x.target.value;
+                        setExercise(e.key, (y) => ({ ...y, notes }));
+                      }}
+                    />
+                  </div>
+                  {tried && firstBad === e.key && !badMinutes && !badDate && <ErrorText error={UNREADABLE} />}
+                </section>
+              );
+            })}
+            <Section>
+              <ListRow title="Add Exercise" action onPress={() => setPicking({})} />
+            </Section>
+            {unresolved.length > 0 && (
+              <p className="note" role="status">
+                Couldn’t load {unresolved.map(titleOf).join(', ')}. Their sets are saved as they are.
+              </p>
+            )}
+            {removed && (
+              <div className="undo-bar" role="status">
+                <span>Removed {titleOf(removed.exercise)}</span>
+                <AppButton kind="plain" onClick={undo}>
+                  Undo
+                </AppButton>
               </div>
-            </section>
-          );
-        })}
-
-        {removed && (
-          <div className="card toast" role="status">
-            <div className="row">
-              <span className="grow">Removed {titleOf(removed.exercise)}</span>
-              <button
-                className="button plain"
-                type="button"
-                onClick={() => {
-                  setDraft((d) => {
-                    const xs = [...d.exercises];
-                    xs.splice(Math.min(removed.index, xs.length), 0, removed.exercise);
-                    const g = removed.exercise.superset_group;
-                    return {
-                      ...d,
-                      exercises: xs.map((x) =>
-                        removed.partners.includes(x.key) && x.superset_group == null
-                          ? { ...x, superset_group: g }
-                          : x,
-                      ),
-                    };
-                  });
-                  setRemoved(null);
-                }}
-              >
-                Undo
-              </button>
-            </div>
+            )}
           </div>
-        )}
-
-        <p>
-          <button className="button tonal wide" type="button" onClick={() => setPicking({})}>
-            <Icon name="add" /> Add exercise
-          </button>
-        </p>
-        {unresolved.length > 0 && (
-          <p className="error" role="status">
-            Couldn’t load {unresolved.map(titleOf).join(', ')}. Their sets are saved as they are.
-          </p>
-        )}
-        {save.isError && <p className="error">{save.error.message}</p>}
-        <p>
-          <button
-            className="button wide"
-            type="submit"
-            disabled={save.isPending || !draft.date || typesPending}
-          >
-            {save.isPending ? 'Saving…' : 'Save workout'}
-          </button>
-        </p>
-      </form>
+        </div>
+      </Editor>
       {picking && (
-        <Sheet title={picking.swap ? 'Swap exercise' : 'Add exercise'} onClose={() => setPicking(null)}>
+        <Sheet title={picking.swap ? 'Swap Exercise' : 'Add Exercise'} onClose={() => setPicking(null)}>
           <ExercisePicker onPick={pick} />
         </Sheet>
       )}

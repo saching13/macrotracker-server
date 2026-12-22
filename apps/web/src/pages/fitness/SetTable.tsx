@@ -1,8 +1,27 @@
-import { SET_TYPES, type SetType } from '@macrotracker/shared/fitness';
-import { type ComponentProps, type KeyboardEvent, type ReactNode, useRef } from 'react';
+import { type ExerciseType, SET_TYPES, type SetType } from '@macrotracker/shared/fitness';
+import {
+  displayDistanceToMeters,
+  displayToKg,
+  distanceLabel,
+  massLabel,
+  metersToDisplayDistance,
+} from '@macrotracker/shared/units';
+import { type ComponentProps, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/ui';
 import { AppButton, Menu, type MenuItem } from '../../ui';
-import { SET_TYPE_LABELS } from './common';
+import {
+  type FitSettings,
+  fmtClock,
+  inputText,
+  inputValue,
+  parseClock,
+  parseDecimal,
+  SET_TYPE_LABELS,
+  setFields,
+  type StoredInput,
+  unreadable,
+  weightInput,
+} from './common';
 import './editors.css';
 
 /*
@@ -190,12 +209,19 @@ export function ExerciseHead({
 export function exerciseItems<T extends { key: string; superset_group: number | null }>(
   list: readonly T[],
   i: number,
-  on: { swap?: () => void; move: (by: -1 | 1) => void; superset: () => void; remove: () => void },
+  on: {
+    swap?: () => void;
+    /** A routine's plan is replaced; a workout's exercise is swapped. */
+    swapLabel?: string;
+    move: (by: -1 | 1) => void;
+    superset: () => void;
+    remove: () => void;
+  },
 ): MenuItem[] {
   const last = i === list.length - 1;
   const grouped = list[i]!.superset_group !== null;
   return [
-    ...(on.swap ? [{ label: 'Swap', onPress: on.swap }] : []),
+    ...(on.swap ? [{ label: on.swapLabel ?? 'Swap', onPress: on.swap }] : []),
     { label: 'Move Up', section: 1, disabled: i === 0, onPress: () => on.move(-1) },
     { label: 'Move Down', section: 1, disabled: last, onPress: () => on.move(1) },
     {
@@ -207,3 +233,134 @@ export function exerciseItems<T extends { key: string; superset_group: number | 
     { label: 'Remove', section: 2, destructive: true, onPress: on.remove },
   ];
 }
+
+// ── Values ──
+
+/** A set's measures, as stored until they're edited: kg, seconds and meters. */
+export interface Measures {
+  weight: StoredInput;
+  duration: StoredInput;
+  distance: StoredInput;
+}
+
+/** A short distance is in meters; others in the user's km or mi. */
+const isShort = (t: ExerciseType | null) => t === 'short_distance_weight';
+const round3 = (x: number) => String(Math.round(x * 1000) / 1000);
+
+export const weightKg = (v: StoredInput, units: FitSettings) =>
+  inputValue(v, (t) => {
+    const w = parseDecimal(t);
+    return w == null ? null : displayToKg(w, units.unit_weight);
+  });
+export const distanceM = (v: StoredInput, type: ExerciseType | null, units: FitSettings) =>
+  inputValue(v, (t) => {
+    const d = parseDecimal(t);
+    return d == null ? null : isShort(type) ? d : displayDistanceToMeters(d, units.unit_distance);
+  });
+export const durationS = (v: StoredInput) => inputValue(v, parseClock);
+
+/** Whether a measure the exercise takes was typed but can't be read. */
+export function badMeasures(s: Measures, type: ExerciseType | null): boolean {
+  const f = setFields(type ?? 'weight_reps');
+  return (
+    (f.weight && unreadable(s.weight.text, parseDecimal)) ||
+    (f.distance && unreadable(s.distance.text, parseDecimal)) ||
+    (f.duration && unreadable(s.duration.text, parseClock))
+  );
+}
+
+/** The columns an exercise's sets have, in the phone's order. */
+export function valueHeaders(type: ExerciseType | null, units: FitSettings): string[] {
+  const f = setFields(type ?? 'weight_reps');
+  return [
+    ...(f.weight ? [massLabel(units.unit_weight)] : []),
+    ...(f.reps ? ['Reps'] : []),
+    ...(f.distance ? [isShort(type) ? 'm' : distanceLabel(units.unit_distance)] : []),
+    ...(f.duration ? ['Time'] : []),
+  ];
+}
+
+export function ValueCells({
+  name,
+  type,
+  units,
+  set,
+  reps,
+  onChange,
+}: {
+  name: string;
+  type: ExerciseType | null;
+  units: FitSettings;
+  set: Measures;
+  /** The reps column's own field or fields. */
+  reps: ReactNode;
+  onChange: (patch: Partial<Measures>) => void;
+}) {
+  const f = setFields(type ?? 'weight_reps');
+  const mass = massLabel(units.unit_weight);
+  const distance = isShort(type) ? 'm' : distanceLabel(units.unit_distance);
+  return (
+    <>
+      {f.weight && (
+        <SetCell header={mass}>
+          <CellInput
+            label={`${name} weight (${mass})`}
+            inputMode="decimal"
+            value={inputText(set.weight, (kg) => weightInput(kg, units.unit_weight))}
+            bad={unreadable(set.weight.text, parseDecimal)}
+            onChange={(text) => onChange({ weight: { ...set.weight, text } })}
+          />
+        </SetCell>
+      )}
+      {f.reps && <SetCell header="Reps">{reps}</SetCell>}
+      {f.distance && (
+        <SetCell header={distance}>
+          <CellInput
+            label={`${name} distance (${distance})`}
+            inputMode="decimal"
+            value={inputText(set.distance, (m) =>
+              round3(isShort(type) ? m : metersToDisplayDistance(m, units.unit_distance)),
+            )}
+            bad={unreadable(set.distance.text, parseDecimal)}
+            onChange={(text) => onChange({ distance: { ...set.distance, text } })}
+          />
+        </SetCell>
+      )}
+      {f.duration && (
+        <SetCell header="Time">
+          <CellInput
+            label={`${name} time`}
+            placeholder="m:ss"
+            value={inputText(set.duration, fmtClock)}
+            bad={unreadable(set.duration.text, parseClock)}
+            onChange={(text) => onChange({ duration: { ...set.duration, text } })}
+          />
+        </SetCell>
+      )}
+    </>
+  );
+}
+
+// ── Focus ──
+
+/**
+ * Focuses something the next render brings: a new set's first number, or what
+ * stays when the focused control is gone. The first selector that matches wins.
+ */
+export function useFocusNext(): (...selectors: string[]) => void {
+  const [next, setNext] = useState<string[] | null>(null);
+  useEffect(() => {
+    for (const s of next ?? []) {
+      const e = document.querySelector<HTMLElement>(s);
+      if (!e) continue;
+      e.focus();
+      if (e instanceof HTMLInputElement) e.select();
+      break;
+    }
+  }, [next]);
+  return (...selectors) => setNext(selectors);
+}
+
+export const UNREADABLE = 'A value marked in red can’t be used. Correct it or clear it.';
+export const focusUnreadable = () =>
+  document.querySelector<HTMLElement>('main [aria-invalid="true"]')?.focus();
