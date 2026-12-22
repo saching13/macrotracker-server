@@ -16,17 +16,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { LocalWrite } from '../../sync/types';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { byPosition } from '../../workout/session';
-import type { RoutineFolderRow, RoutineRow } from '../../workout/types';
-import { deleteRoutineWrites, loadRoutine } from '../editor';
-import {
-  type RoutineGroup,
-  deleteFolder,
-  groupRoutines,
-  moveFolder,
-  moveRoutine,
-  renameFolder,
-} from '../list';
+import type { RoutineFolderRow } from '../../workout/types';
+import { type RoutineGroup, deleteFolder, groupRoutines, moveFolder, renameFolder } from '../list';
 import { NO_FOLDER, groupKey, useOpenFolders } from '../open-folders';
+import { useRoutineMenu } from './routine-menu';
 
 type AskName = (o: { title: string; initial?: string }) => Promise<string | null>;
 
@@ -44,13 +37,15 @@ export function RoutineFolders({
 }: {
   live: LiveWorkout;
   snap: LiveSnapshot;
-  save: (writes: LocalWrite[]) => void;
+  /** Whether the writes were saved; it shows the error itself and never rejects. */
+  save: (writes: LocalWrite[]) => Promise<boolean>;
   askName: AskName;
   onStart: (routineId: string) => void;
 }) {
   const router = useRouter();
   const { folders, routines, routineExercises, exercises, past } = snap;
   const groups = useMemo(() => groupRoutines(folders, routines), [folders, routines]);
+  const routineItems = useRoutineMenu({ live, save });
   const open = useOpenFolders(live.kv, groups, past.workouts);
   const previews = useMemo(() => {
     const by = new Map<string, string[]>();
@@ -63,43 +58,9 @@ export function RoutineFolders({
   if (!open) return null;
 
   const edit = (id: string, folder?: string) =>
-    router.push({ pathname: '/routines/[id]', params: folder ? { id, folder } : { id } });
-
-  const routineItems = (r: RoutineRow, siblings: readonly RoutineRow[]): MenuItem[] => [
-    { key: 'edit', title: 'Edit', icon: 'edit', onPress: () => edit(r.id) },
-    {
-      key: 'folder',
-      title: 'Move to Folder',
-      icon: 'folder',
-      onPress: () => router.push({ pathname: '/move-routine', params: { id: r.id } }),
-    },
-    {
-      key: 'up',
-      title: 'Move Up',
-      icon: 'up',
-      disabled: siblings[0]?.id === r.id,
-      onPress: () => save(moveRoutine(folders, routines, r.id, -1)),
-    },
-    {
-      key: 'down',
-      title: 'Move Down',
-      icon: 'down',
-      disabled: siblings.at(-1)?.id === r.id,
-      onPress: () => save(moveRoutine(folders, routines, r.id, 1)),
-    },
-    {
-      key: 'delete',
-      title: 'Delete Routine',
-      icon: 'trash',
-      destructive: true,
-      section: 1,
-      onPress: async () => {
-        if (!(await confirm({ title: `Delete “${r.title}”?`, action: 'Delete', destructive: true }))) return;
-        const draft = loadRoutine(live.getSnapshot(), r.id);
-        if (draft) save(deleteRoutineWrites(draft));
-      },
-    },
-  ];
+    router.push({ pathname: '/routines/[id]/edit', params: folder ? { id, folder } : { id } });
+  /** Moves a folder among the folders as they are now. */
+  const shift = (id: string, by: -1 | 1) => void save(moveFolder(live.getSnapshot().folders, id, by));
 
   const folderItems = (f: RoutineFolderRow): MenuItem[] => {
     const ordered = byPosition(folders);
@@ -111,7 +72,7 @@ export function RoutineFolders({
         icon: 'edit',
         onPress: async () => {
           const name = await askName({ title: 'Rename Folder', initial: f.title });
-          if (name) save(renameFolder(live.getSnapshot().folders, f.id, name));
+          if (name) void save(renameFolder(live.getSnapshot().folders, f.id, name));
         },
       },
       {
@@ -119,14 +80,14 @@ export function RoutineFolders({
         title: 'Move Up',
         icon: 'up',
         disabled: ordered[0]?.id === f.id,
-        onPress: () => save(moveFolder(folders, f.id, -1)),
+        onPress: () => shift(f.id, -1),
       },
       {
         key: 'down',
         title: 'Move Down',
         icon: 'down',
         disabled: ordered.at(-1)?.id === f.id,
-        onPress: () => save(moveFolder(folders, f.id, 1)),
+        onPress: () => shift(f.id, 1),
       },
       {
         key: 'delete',
@@ -143,7 +104,7 @@ export function RoutineFolders({
           });
           if (!yes) return;
           const now = live.getSnapshot();
-          save(deleteFolder(now.folders, now.routines, f.id));
+          void save(deleteFolder(now.folders, now.routines, f.id));
         },
       },
     ];
@@ -159,9 +120,9 @@ export function RoutineFolders({
             key={r.id}
             title={r.title}
             preview={previews.get(r.id)?.join(', ') ?? 'No exercises'}
-            items={routineItems(r, g.routines)}
+            items={routineItems(r.id)}
             startDisabled={snap.session !== null}
-            onOpen={() => edit(r.id)}
+            onOpen={() => router.push({ pathname: '/routines/[id]', params: { id: r.id } })}
             onStart={() => onStart(r.id)}
           />
         ))

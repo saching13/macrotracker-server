@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
-import { RoutineEditor } from '../../../../src/routines/ui/routine-editor';
+import { RoutineScreen } from '../../../../src/routines/ui/routine-screen';
 
-export default function RoutineEditorRoute() {
-  const { id, folder } = useLocalSearchParams<{ id: string; folder?: string }>();
-  return <RoutineEditor id={id} folderId={folder ?? null} />;
+export default function RoutineRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <RoutineScreen id={id} />;
 }

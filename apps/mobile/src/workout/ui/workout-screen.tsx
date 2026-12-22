@@ -38,15 +38,22 @@ export function WorkoutScreen() {
   // The date rolls over at midnight while the screen is open.
   const today = localDateOf(useNow(true, 60_000));
 
-  const save = (writes: LocalWrite[]) => {
+  /** Whether the writes were saved; else the page says why. */
+  const save = async (writes: LocalWrite[]) => {
     setError(null);
-    live?.save(writes).catch((e: unknown) => setError(message(e)));
+    try {
+      await live?.save(writes);
+      return true;
+    } catch (e) {
+      setError(message(e));
+      return false;
+    }
   };
   const askName = (o: { title: string; initial?: string }) =>
     prompt({ ...o, placeholder: 'Name', action: 'Save' });
   const addFolder = async () => {
     const name = await askName({ title: 'New Folder' });
-    if (name && live) save(newFolder(live.getSnapshot().folders, randomUUID(), name));
+    if (name && live) void save(newFolder(live.getSnapshot().folders, randomUUID(), name));
   };
   const header = (
     <SettingsButton
@@ -61,7 +68,8 @@ export function WorkoutScreen() {
                     key: 'routine',
                     title: 'New Routine',
                     icon: 'add',
-                    onPress: () => router.push({ pathname: '/routines/[id]', params: { id: randomUUID() } }),
+                    onPress: () =>
+                      router.push({ pathname: '/routines/[id]/edit', params: { id: randomUUID() } }),
                   },
                   {
                     key: 'folder',
@@ -112,7 +120,7 @@ export function WorkoutScreen() {
               today={today}
               save={(writes) => {
                 try {
-                  save(writes());
+                  void save(writes());
                 } catch (e) {
                   setError(message(e));
                 }

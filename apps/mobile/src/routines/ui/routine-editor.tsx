@@ -1,37 +1,57 @@
-import { layout, radius, space, typography } from '@macrotracker/design-tokens';
+import { apple } from '@macrotracker/design-tokens';
+import {
+  AppButton,
+  AppText,
+  ErrorText,
+  FieldRow,
+  HeaderActions,
+  Loading,
+  type MenuItem,
+  PickerRow,
+  Section,
+  useAppTheme,
+  usePageBottomInset,
+} from '@macrotracker/native-ui';
 import { SET_TYPES } from '@macrotracker/shared';
 import { randomUUID } from 'expo-crypto';
-import { usePreventRemove, useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Loading, StackPage } from '../../stack-page';
-import { useTheme } from '../../theme';
-import { Body, Button } from '../../ui';
+import { Keyboard, ScrollView, StyleSheet, TextInput, View, type ViewProps } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useUnsavedChanges } from '../../navigation/unsaved';
 import { SET_TYPE_TITLE } from '../../workout/fields';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
-import { pickable } from '../../workout/types';
+import { byPosition } from '../../workout/session';
+import { type RoutineExerciseRow, type RoutineSetRow, pickable } from '../../workout/types';
 import { ExercisePicker } from '../../workout/ui/exercise-picker';
 import { type PendingEdits, ScreenEdits, flushEdits } from '../../workout/ui/number-cell';
-import { ActionSheet, type SheetAction } from '../../workout/ui/sheet';
 import * as ed from '../editor';
 import { nextRoutinePosition } from '../list';
+import { NO_FOLDER } from '../open-folders';
 import { RoutineExerciseCard } from './routine-exercise';
 
 type Picker = { mode: 'add' } | { mode: 'replace' | 'backup'; id: string } | null;
 
-/** Edits a routine (or makes one, when `id` is new). */
+/** Edits a routine (or makes one, when `id` is new), as a sheet with Cancel and Save. */
 export function RoutineEditor({ id, folderId }: { id: string; folderId: string | null }) {
   const { live, snap } = useLiveWorkout();
-  if (!live || !snap?.loaded) return <Loading title="Routine" />;
-  const stored = ed.loadRoutine(snap, id);
+  const router = useRouter();
+  if (!live || !snap?.loaded) {
+    return (
+      <>
+        <HeaderActions placement="left" actions={[{ label: 'Cancel', onPress: () => router.back() }]} />
+        <Loading />
+      </>
+    );
+  }
   const folder = folderId && snap.folders.some((f) => f.id === folderId) ? folderId : null;
   return (
     <Editor
       key={id}
       live={live}
       snap={snap}
-      stored={stored}
+      stored={ed.loadRoutine(snap, id)}
       fresh={ed.newRoutine(id, {
         folderId: folder,
         position: nextRoutinePosition(snap.folders, snap.routines, folder),
@@ -39,6 +59,10 @@ export function RoutineEditor({ id, folderId }: { id: string; folderId: string |
     />
   );
 }
+
+/** Whether a new routine has anything to lose. */
+const started = (d: ed.RoutineDraft) =>
+  d.exercises.length > 0 || !!d.routine.title.trim() || !!d.routine.notes?.trim();
 
 function Editor({
   live,
@@ -51,10 +75,12 @@ function Editor({
   stored: ed.RoutineDraft | null;
   fresh: ed.RoutineDraft;
 }) {
-  const { colors, scheme } = useTheme();
+  const { colors, scheme } = useAppTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const pageInset = usePageBottomInset();
   // The routine as it was when editing began (null: a new one): Save writes the difference.
-  const [base, setBase] = useState(stored);
+  const [base] = useState(stored);
   const [draft, setDraft] = useState(stored ?? fresh);
   // The draft as of the last change, ahead of the render: Save reads it after
   // committing what's still being typed (`edits`).
@@ -64,320 +90,283 @@ function Editor({
     setDraft(latest.current);
   };
   const edits = useRef<PendingEdits>(new Set()).current;
+  // A field was typed in and hasn't been left: its value may not be in the draft yet.
+  const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [picker, setPicker] = useState<Picker>(null);
-  const [cardMenu, setCardMenu] = useState<string | null>(null);
-  const [setMenu, setSetMenu] = useState<string | null>(null);
-  const [folderMenu, setFolderMenu] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [leaving, setLeaving] = useState<(() => void) | null>(null);
-  const [discarded, setDiscarded] = useState<(() => void) | null>(null);
 
-  const dirty =
-    base === null
-      ? draft.exercises.length > 0 || !!draft.routine.title.trim()
-      : ed.routineEdited(base, draft);
-  usePreventRemove(dirty && !done && !discarded, ({ repeat }) => setLeaving(() => repeat));
+  const gone = base !== null && stored === null;
+  const leave = useUnsavedChanges(typing || (base ? ed.routineEdited(base, draft) : started(draft)));
+  // After the render that knows what was typed, so the guard does too.
   useEffect(() => {
-    if (done && router.canGoBack()) router.back();
-  }, [done, router]);
-  useEffect(() => {
-    discarded?.();
-  }, [discarded]);
+    if (!closing) return;
+    setClosing(false);
+    router.back();
+  }, [closing, router]);
+  /** Puts what's still being typed (the keyboard is open) in the draft. */
+  const flush = () => {
+    flushEdits(edits);
+    setTyping(false);
+  };
+  const cancel = () => {
+    flush();
+    setClosing(true);
+  };
 
   const titleOf = (exerciseId: string) => snap.library.get(exerciseId)?.title ?? 'Exercise';
   const exercises = ed.exercisesIn(draft);
   const names = ed.supersetNames(exercises);
 
-  const run = async (fn: () => Promise<void>) => {
-    setError(null);
+  const save = async () => {
+    flush();
+    // The message shows at the bottom of the screen, where the keyboard would cover it.
+    Keyboard.dismiss();
+    const next = latest.current;
+    const problem = ed.checkRoutine(next, titleOf);
+    setError(problem);
+    // Deleted on another phone: saving the difference would bring back a part of it.
+    if (problem || (base && !ed.loadRoutine(live.getSnapshot(), base.routine.id))) return;
     setSaving(true);
     try {
-      await fn();
-      setDone(true);
+      await live.save(ed.saveRoutineWrites(base, next));
+      leave(() => router.back());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
       setSaving(false);
     }
   };
-  const save = () => {
-    // Values and notes still being typed (the keyboard is open) are part of the save.
-    flushEdits(edits);
-    const next = latest.current;
-    const problem = ed.checkRoutine(next, titleOf);
-    if (problem) return setError(problem);
-    void run(async () => {
-      await live.save(ed.saveRoutineWrites(base, next));
-      setBase(next);
-    });
+  const moveTo = (folderId: string | null) => {
+    const { folders, routines } = live.getSnapshot();
+    change((d) => ed.moveRoutineDraft(d, folderId, { folders, routines, stored: base?.routine ?? null }));
   };
-  /** Deletes the routine's rows as stored now (a set synced in since it opened included). */
-  const remove = () =>
-    run(async () => {
-      const now = ed.loadRoutine(live.getSnapshot(), draft.routine.id) ?? base;
-      if (now) await live.save(ed.deleteRoutineWrites(now));
-    });
-  const moveTo = (folderId: string | null) =>
-    change((d) =>
-      ed.moveRoutineDraft(d, folderId, {
-        folders: snap.folders,
-        routines: snap.routines,
-        stored: base?.routine ?? null,
-      }),
-    );
 
-  const menuEx = exercises.find((e) => e.id === cardMenu) ?? null;
-  const menuIndex = menuEx ? exercises.indexOf(menuEx) : -1;
-  const cardActions: SheetAction[] = menuEx
-    ? [
-        {
-          label: 'Move up',
-          disabled: menuIndex === 0,
-          onPress: () => change((d) => ed.moveExercise(d, menuEx.id, -1)),
-        },
-        {
-          label: 'Move down',
-          disabled: menuIndex === exercises.length - 1,
-          onPress: () => change((d) => ed.moveExercise(d, menuEx.id, 1)),
-        },
-        menuEx.superset_group !== null
-          ? { label: 'Remove from superset', onPress: () => change((d) => ed.toggleSuperset(d, menuEx.id)) }
-          : {
-              label: 'Superset with next',
-              disabled: menuIndex === exercises.length - 1,
-              onPress: () => change((d) => ed.toggleSuperset(d, menuEx.id)),
-            },
-        {
-          label: 'Add a backup exercise',
-          disabled: menuEx.alternates.length >= ed.MAX_ALTERNATES,
-          afterClose: true,
-          onPress: () => setPicker({ mode: 'backup', id: menuEx.id }),
-        },
-        {
-          label: 'Replace exercise',
-          afterClose: true,
-          onPress: () => setPicker({ mode: 'replace', id: menuEx.id }),
-        },
-        {
-          label: 'Remove exercise',
-          tone: 'danger',
-          onPress: () => change((d) => ed.removeExercise(d, menuEx.id)),
-        },
-      ]
-    : [];
-  const menuSet = draft.sets.find((s) => s.id === setMenu) ?? null;
-  const setActions: SheetAction[] = menuSet
-    ? [
-        ...SET_TYPES.map((t) => ({
-          label: `${t === menuSet.type ? '✓ ' : ''}${SET_TYPE_TITLE[t]}`,
-          onPress: () => change((d) => ed.updateSet(d, menuSet.id, { type: t })),
-        })),
-        { label: 'Delete set', tone: 'danger', onPress: () => change((d) => ed.removeSet(d, menuSet.id)) },
-      ]
-    : [];
-  const folderActions: SheetAction[] = [
-    ...snap.folders.map((f) => ({
-      key: f.id,
-      label: `${draft.routine.folder_id === f.id ? '✓ ' : ''}${f.title}`,
-      onPress: () => moveTo(f.id),
-    })),
-    {
-      key: 'no-folder',
-      label: `${draft.routine.folder_id === null ? '✓ ' : ''}No folder`,
-      onPress: () => moveTo(null),
-    },
-  ];
-  const folderTitle = snap.folders.find((f) => f.id === draft.routine.folder_id)?.title ?? 'No folder';
-  const pickerFor =
-    picker && picker.mode !== 'add' ? draft.exercises.find((e) => e.id === picker.id) : undefined;
+  const exerciseMenu = (e: RoutineExerciseRow): MenuItem[] => {
+    const last = exercises.at(-1)?.id === e.id;
+    const grouped = e.superset_group !== null;
+    return [
+      {
+        key: 'backup',
+        title: 'Add Backup Exercise',
+        icon: 'add',
+        disabled: e.alternates.length >= ed.MAX_ALTERNATES,
+        onPress: () => setPicker({ mode: 'backup', id: e.id }),
+      },
+      {
+        key: 'replace',
+        title: 'Replace',
+        icon: 'swap',
+        onPress: () => setPicker({ mode: 'replace', id: e.id }),
+      },
+      {
+        key: 'up',
+        title: 'Move Up',
+        icon: 'up',
+        section: 1,
+        disabled: exercises[0]?.id === e.id,
+        onPress: () => change((d) => ed.moveExercise(d, e.id, -1)),
+      },
+      {
+        key: 'down',
+        title: 'Move Down',
+        icon: 'down',
+        section: 1,
+        disabled: last,
+        onPress: () => change((d) => ed.moveExercise(d, e.id, 1)),
+      },
+      {
+        key: 'superset',
+        title: grouped ? 'Remove from Superset' : 'Superset with Next',
+        icon: 'link',
+        section: 1,
+        disabled: !grouped && last,
+        onPress: () => change((d) => ed.toggleSuperset(d, e.id)),
+      },
+      {
+        key: 'remove',
+        title: 'Remove',
+        icon: 'trash',
+        destructive: true,
+        section: 2,
+        onPress: () => change((d) => ed.removeExercise(d, e.id)),
+      },
+    ];
+  };
+  const removeSet = (id: string) => change((d) => ed.removeSet(d, id));
+  const setMenu = (set: RoutineSetRow | undefined): MenuItem[] =>
+    set
+      ? [
+          ...SET_TYPES.map((t) => ({
+            key: t,
+            title: SET_TYPE_TITLE[t],
+            checked: t === set.type,
+            onPress: () => change((d) => ed.updateSet(d, set.id, { type: t })),
+          })),
+          {
+            key: 'delete',
+            title: 'Delete Set',
+            icon: 'trash',
+            destructive: true,
+            section: 1,
+            onPress: () => removeSet(set.id),
+          },
+        ]
+      : [];
+
+  // The stored folder may have been deleted on another phone.
+  const folder = snap.folders.find((f) => f.id === draft.routine.folder_id)?.id ?? NO_FOLDER;
+  const problem = gone ? 'This routine was deleted.' : error;
+  // A field's events reach the views around it; View's own types leave `onChange` out.
+  const watchTyping = { onChange: () => setTyping(true), onBlur: () => setTyping(false) } as ViewProps;
 
   return (
     <ScreenEdits.Provider value={edits}>
-      <StackPage
-        title={base ? 'Edit routine' : 'New routine'}
-        headerRight={() => (
-          <Pressable accessibilityRole="button" onPress={save} disabled={saving} hitSlop={8}>
-            <Text
-              style={[typography.body, { color: colors.kcal, fontWeight: '700', opacity: saving ? 0.4 : 1 }]}
-            >
-              Save
-            </Text>
-          </Pressable>
-        )}
-      >
-        <TextInput
-          accessibilityLabel="Routine name"
-          value={draft.routine.title}
-          placeholder="Routine name"
-          maxLength={200}
-          placeholderTextColor={colors.tertiaryLabel}
-          keyboardAppearance={scheme}
-          onChangeText={(title) => change((d) => ed.patchRoutine(d, { title }))}
-          style={[typography.title, { color: colors.label, marginBottom: space.s }]}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Folder: ${folderTitle}`}
-          onPress={() => setFolderMenu(true)}
-          style={[styles.input, styles.folder, { backgroundColor: colors.tertiaryFill }]}
+      <Stack.Screen options={{ title: base ? 'Edit Routine' : 'New Routine' }} />
+      <HeaderActions placement="left" actions={[{ label: 'Cancel', disabled: saving, onPress: cancel }]} />
+      <HeaderActions
+        actions={[{ label: 'Save', prominent: true, disabled: saving || gone, onPress: () => void save() }]}
+      />
+      <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: pageInset + (problem ? 96 : 32) }}
         >
-          <Text style={[typography.body, { color: colors.secondaryLabel }]}>Folder</Text>
-          <Text style={[typography.body, { color: colors.label }]}>{folderTitle}</Text>
-        </Pressable>
-        <TextInput
-          accessibilityLabel="Routine notes"
-          value={draft.routine.notes ?? ''}
-          placeholder="Notes"
-          maxLength={4000}
-          multiline
-          placeholderTextColor={colors.tertiaryLabel}
-          keyboardAppearance={scheme}
-          onChangeText={(notes) => change((d) => ed.patchRoutine(d, { notes: notes || null }))}
-          style={[
-            typography.body,
-            styles.input,
-            {
-              minHeight: 72,
-              marginTop: space.s,
-              textAlignVertical: 'top',
-              color: colors.label,
-              backgroundColor: colors.tertiaryFill,
-            },
-          ]}
-        />
-        {error ? (
-          <Text
-            accessibilityRole="alert"
-            style={[typography.footnote, { color: colors.danger, marginTop: space.m }]}
-          >
-            {error}
-          </Text>
-        ) : null}
-
-        <View style={{ marginTop: space.l }}>
-          {exercises.map((e) => {
-            const lib = snap.library.get(e.exercise_id);
-            return (
-              <RoutineExerciseCard
-                key={e.id}
-                exercise={e}
-                title={titleOf(e.exercise_id)}
-                type={lib?.type ?? 'weight_reps'}
-                sets={ed.setsIn(draft, e.id)}
-                unit={snap.prefs.unit}
-                distanceUnit={snap.prefs.distance}
-                superset={e.superset_group !== null ? (names.get(e.superset_group) ?? null) : null}
-                backups={e.alternates.map((a) => ({ id: a, title: titleOf(a) }))}
-                defaultRestSeconds={snap.prefs.defaultRestSeconds}
-                onMenu={() => setCardMenu(e.id)}
-                onSetChange={(setId, patch) => change((d) => ed.updateSet(d, setId, patch))}
-                onSetActions={setSetMenu}
-                onAddSet={
-                  ed.canAddSet(draft, e.id) ? () => change((d) => ed.addSet(d, e.id, randomUUID)) : null
-                }
-                onChange={(patch) => change((d) => ed.patchExercise(d, e.id, patch))}
-                onRemoveBackup={(a) => change((d) => ed.removeAlternate(d, e.id, a))}
+          <View {...watchTyping} testID="routine-form" style={styles.content}>
+            <Section>
+              <FieldRow
+                title="Name"
+                value={draft.routine.title}
+                placeholder="Routine Name"
+                maxLength={200}
+                keyboardAppearance={scheme}
+                onChangeText={(title) => change((d) => ed.patchRoutine(d, { title }))}
               />
-            );
-          })}
-        </View>
-        {exercises.length === 0 ? <Body secondary>Add the exercises this routine plans.</Body> : null}
-        <View style={{ gap: space.m, marginTop: space.m }}>
-          <Button
-            title="Add exercise"
-            tone="tonal"
-            disabled={!ed.canAddExercise(draft)}
-            onPress={() => setPicker({ mode: 'add' })}
-          />
-          {!ed.canAddExercise(draft) ? (
-            <Body secondary>A routine holds at most {ed.MAX_EXERCISES} exercises.</Body>
-          ) : null}
-          <Button title={saving ? 'Saving…' : 'Save routine'} disabled={saving} onPress={save} />
-          {base ? (
-            <Button title="Delete routine" tone="danger" onPress={() => setConfirmDelete(true)} />
-          ) : null}
-        </View>
+              <PickerRow
+                title="Folder"
+                value={folder}
+                choices={[
+                  ...byPosition(snap.folders).map((f) => ({ value: f.id, label: f.title })),
+                  { value: NO_FOLDER, label: 'No Folder' },
+                ]}
+                onChange={(to) => moveTo(to === NO_FOLDER ? null : to)}
+              />
+              <TextInput
+                accessibilityLabel="Notes"
+                value={draft.routine.notes ?? ''}
+                placeholder="Notes"
+                maxLength={4000}
+                multiline
+                placeholderTextColor={colors.tertiaryLabel}
+                keyboardAppearance={scheme}
+                onChangeText={(notes) => change((d) => ed.patchRoutine(d, { notes: notes || null }))}
+                style={[apple.text.body, styles.notes, { color: colors.label }]}
+              />
+            </Section>
 
-        <ActionSheet
-          visible={menuEx !== null}
-          onClose={() => setCardMenu(null)}
-          title={menuEx ? titleOf(menuEx.exercise_id) : ''}
-          actions={cardActions}
-        />
-        <ActionSheet
-          visible={menuSet !== null}
-          onClose={() => setSetMenu(null)}
-          title="Set"
-          actions={setActions}
-        />
-        <ActionSheet
-          visible={folderMenu}
-          onClose={() => setFolderMenu(false)}
-          title="Folder"
-          actions={folderActions}
-        />
-        <ActionSheet
-          visible={confirmDelete}
-          onClose={() => setConfirmDelete(false)}
-          title="Delete this routine? Workouts done from it are kept."
-          actions={[
-            {
-              label: 'Delete routine',
-              tone: 'danger',
-              onPress: () => void remove(),
-            },
-          ]}
-        />
-        <ActionSheet
-          visible={leaving !== null}
-          onClose={() => setLeaving(null)}
-          title="Discard your changes?"
-          actions={[
-            {
-              label: 'Discard changes',
-              tone: 'danger',
-              onPress: () => {
-                setDiscarded(() => leaving);
-                setLeaving(null);
+            {exercises.map((e) => {
+              const sets = ed.setsIn(draft, e.id);
+              return (
+                <RoutineExerciseCard
+                  key={e.id}
+                  exercise={e}
+                  title={titleOf(e.exercise_id)}
+                  type={snap.library.get(e.exercise_id)?.type ?? 'weight_reps'}
+                  sets={sets}
+                  unit={snap.prefs.unit}
+                  distanceUnit={snap.prefs.distance}
+                  superset={e.superset_group !== null ? (names.get(e.superset_group) ?? null) : null}
+                  backups={e.alternates.map((a) => ({ id: a, title: titleOf(a) }))}
+                  defaultRestSeconds={snap.prefs.defaultRestSeconds}
+                  menu={exerciseMenu(e)}
+                  setMenu={(id) => setMenu(sets.find((s) => s.id === id))}
+                  onSetChange={(id, patch) => change((d) => ed.updateSet(d, id, patch))}
+                  onDeleteSet={removeSet}
+                  onAddSet={
+                    ed.canAddSet(draft, e.id) ? () => change((d) => ed.addSet(d, e.id, randomUUID)) : null
+                  }
+                  onChange={(patch) => change((d) => ed.patchExercise(d, e.id, patch))}
+                  onRemoveBackup={(a) => change((d) => ed.removeAlternate(d, e.id, a))}
+                />
+              );
+            })}
+            {exercises.length === 0 ? (
+              <AppText variant="footnote" color="secondaryLabel" style={styles.hint}>
+                Add the exercises this routine plans.
+              </AppText>
+            ) : null}
+            <AppButton
+              title="Add Exercise"
+              kind="tinted"
+              disabled={!ed.canAddExercise(draft)}
+              onPress={() => setPicker({ mode: 'add' })}
+            />
+            {ed.canAddExercise(draft) ? null : (
+              <AppText variant="footnote" color="secondaryLabel" style={styles.hint}>
+                {`A routine holds at most ${ed.MAX_EXERCISES} exercises.`}
+              </AppText>
+            )}
+          </View>
+        </ScrollView>
+        {problem ? (
+          // Over the page, so it's seen from anywhere in a long routine.
+          <View
+            pointerEvents="none"
+            style={[
+              styles.problem,
+              {
+                bottom: insets.bottom + 8,
+                backgroundColor: colors.secondaryGroupedBackground,
+                borderColor: colors.separator,
               },
-            },
-          ]}
-        />
-        <ExercisePicker
-          visible={picker !== null}
-          title={
-            picker?.mode === 'replace'
-              ? 'Replace exercise'
-              : picker?.mode === 'backup'
-                ? 'Backup exercise'
-                : 'Add exercise'
-          }
-          library={pickable(snap.library, snap.prefs)}
-          catalogMissing={snap.catalogVersion === null}
-          onClose={() => setPicker(null)}
-          onCreate={(e) => live.createCustomExercise(e)}
-          onPick={(ex) => {
-            setPicker(null);
-            if (!picker || picker.mode === 'add') change((d) => ed.addExercise(d, ex, randomUUID));
-            else if (pickerFor && picker.mode === 'replace')
-              change((d) => ed.replaceExercise(d, pickerFor.id, ex.id));
-            else if (pickerFor) change((d) => ed.addAlternate(d, pickerFor.id, ex.id));
-          }}
-        />
-      </StackPage>
+            ]}
+          >
+            <ErrorText>{problem}</ErrorText>
+          </View>
+        ) : null}
+      </View>
+
+      <ExercisePicker
+        visible={picker !== null}
+        title={
+          picker?.mode === 'replace'
+            ? 'Replace Exercise'
+            : picker?.mode === 'backup'
+              ? 'Backup Exercise'
+              : 'Add Exercise'
+        }
+        library={pickable(snap.library, snap.prefs)}
+        catalogMissing={snap.catalogVersion === null}
+        onClose={() => setPicker(null)}
+        onCreate={(e) => live.createCustomExercise(e)}
+        onPick={(ex) => {
+          setPicker(null);
+          if (!picker || picker.mode === 'add') change((d) => ed.addExercise(d, ex, randomUUID));
+          else if (picker.mode === 'replace') change((d) => ed.replaceExercise(d, picker.id, ex.id));
+          else change((d) => ed.addAlternate(d, picker.id, ex.id));
+        }}
+      />
     </ScreenEdits.Provider>
   );
 }
 
 const styles = StyleSheet.create({
-  input: {
-    minHeight: layout.minTouch,
-    paddingHorizontal: space.l,
-    paddingVertical: space.s,
-    borderRadius: radius.control,
+  screen: { flex: 1 },
+  content: { padding: 16, gap: 16 },
+  notes: { minHeight: 88, paddingHorizontal: 16, paddingVertical: 12, textAlignVertical: 'top' },
+  hint: { paddingHorizontal: 16 },
+  problem: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    elevation: 6,
   },
-  folder: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
