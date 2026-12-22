@@ -1,17 +1,20 @@
 import { space, typography } from '@macrotracker/design-tokens';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
+import { dayLabel } from '../../routines/planned';
 import { FilterChips } from '../../stats/ui/charts';
 import { useTheme } from '../../theme';
 import { Body, Button, Card } from '../../ui';
 import type { ProgressPhotoRow } from '../../workout/types';
 import { type PickResult, pickPhoto } from '../device';
-import { PHOTO_POSES, type PhotoPose, photoDays } from '../photos';
+import { PHOTO_POSES, type PhotoDay, type PhotoPose, photoDays, photoNames } from '../photos';
 import { usePhotos, useUploads } from '../provider';
-import { PhotoGrid } from './photo-grid';
+import { PhotoThumb } from './photo-image';
 
 /**
+ * Not used once Measures drops its Photos tab: `PhotosScreen` replaces it.
+ *
  * The Photos part of Measures: take or pick a photo, the upload status, and
  * the grid by date (filtered by pose). A photo opens full screen, with the
  * before/after comparison from there.
@@ -83,7 +86,8 @@ export function PhotosSection({
           {days.length === 0 ? (
             <Body secondary>No photos of that pose yet.</Body>
           ) : (
-            <PhotoGrid
+            <Grid
+              rows={rows}
               days={days}
               today={today}
               onOpen={(id) => router.push({ pathname: '/photos/[id]', params: { id } })}
@@ -91,6 +95,45 @@ export function PhotosSection({
           )}
         </>
       )}
+    </View>
+  );
+}
+
+function Grid({
+  rows,
+  days,
+  today,
+  onOpen,
+}: {
+  rows: readonly ProgressPhotoRow[];
+  days: readonly PhotoDay[];
+  today: string;
+  onOpen: (id: string) => void;
+}) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const names = photoNames(rows, today);
+  const size = Math.max(64, Math.floor((width - space.l * 2 - space.s * 2) / 3));
+  return (
+    <View style={{ gap: space.l }}>
+      {days.map((d) => (
+        <View key={d.date} style={{ gap: space.s }}>
+          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
+            {dayLabel(d.date, today)}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+            {d.photos.map((p) => (
+              <PhotoThumb
+                key={p.id}
+                row={p}
+                name={names.get(p.id)!}
+                size={size}
+                onPress={() => onOpen(p.id)}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }

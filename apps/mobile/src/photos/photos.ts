@@ -1,8 +1,9 @@
 import { PHOTO_POSES, type PhotoPose, fitnessRowSchemas, isStatDate } from '@macrotracker/shared';
-
-const schema = fitnessRowSchemas.fit_progress_photos;
+import { shortDate } from '../history/feed';
 import type { LocalWrite } from '../sync/types';
 import type { ProgressPhotoRow } from '../workout/types';
+
+const schema = fitnessRowSchemas.fit_progress_photos;
 
 /*
  * Progress photos on the phone: the pure parts (grid, before/after pairs,
@@ -67,6 +68,51 @@ export function photoDays(rows: readonly ProgressPhotoRow[], pose: PhotoPose | n
 }
 
 /**
+ * What a screen reader calls each photo: "Front photo, Dec 1", with the year
+ * when it isn't this one, and "Front photo 1 of 2" when a day has more of a pose.
+ */
+export function photoNames(rows: readonly ProgressPhotoRow[], today: string): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const { date, photos } of photoDays(rows)) {
+    for (const r of photos) {
+      const alike = photos.filter((x) => x.pose === r.pose);
+      const pose = r.pose === 'other' ? 'Photo' : `${POSE_LABEL[r.pose]} photo`;
+      const number = alike.length > 1 ? ` ${alike.indexOf(r) + 1} of ${alike.length}` : '';
+      names.set(r.id, `${pose}${number}, ${shortDate(date, today)}`);
+    }
+  }
+  return names;
+}
+
+/** The oldest and newest photo of each pose that has at least two, in pose order. */
+export function posePairs(
+  rows: readonly ProgressPhotoRow[],
+): { pose: PhotoPose; before: ProgressPhotoRow; after: ProgressPhotoRow }[] {
+  const sorted = [...rows].sort(byNewest);
+  return PHOTO_POSES.flatMap((pose) => {
+    const same = sorted.filter((r) => r.pose === pose);
+    return same.length < 2 ? [] : [{ pose, before: same.at(-1)!, after: same[0]! }];
+  });
+}
+
+/**
+ * The ids to compare: the two asked for while at least one of them is there
+ * (the screen says the other was deleted), one photo's default pair when only
+ * that one was asked for, else the first pose's oldest and newest. Null when
+ * no pose has two photos.
+ */
+export function startPair(
+  rows: readonly ProgressPhotoRow[],
+  before?: string,
+  after?: string,
+): { before: string; after: string } | null {
+  const there = [before, after].filter((id) => rows.some((r) => r.id === id));
+  if (before && after && before !== after && there.length > 0) return { before, after };
+  const pair = (there[0] ? defaultPair(rows, there[0]) : null) ?? posePairs(rows)[0];
+  return pair ? { before: pair.before.id, after: pair.after.id } : null;
+}
+
+/**
  * The default before/after pair for a photo: the oldest photo of the same
  * pose as "before" and this one as "after" (or, when it is the oldest, the
  * newest as "after"). Null when it's the only photo of its pose.
@@ -90,12 +136,12 @@ export function compareChoices(rows: readonly ProgressPhotoRow[], pose: PhotoPos
   return [...sorted.filter((r) => r.pose === pose), ...sorted.filter((r) => r.pose !== pose)];
 }
 
-/** Older first: whichever of two photos was taken first is "before". */
+/** Older first: whichever of two photos was taken first is "before". Two of one day stay as given. */
 export function ordered(
   a: ProgressPhotoRow,
   b: ProgressPhotoRow,
 ): { before: ProgressPhotoRow; after: ProgressPhotoRow } {
-  return byNewest(a, b) > 0 ? { before: a, after: b } : { before: b, after: a };
+  return a.date <= b.date ? { before: a, after: b } : { before: b, after: a };
 }
 
 // ── the before/after slider ──
