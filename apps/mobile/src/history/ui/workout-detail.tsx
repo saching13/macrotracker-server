@@ -23,7 +23,7 @@ export function WorkoutDetail({ id }: { id: string }) {
   const { live, snap } = useLiveWorkout();
   const data = useHistory(snap);
   const router = useRouter();
-  const { remove, error: deleteError } = useDeleteWorkout();
+  const remove = useDeleteWorkout();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Still shown while it's being deleted, and as the screen slides away.
@@ -99,7 +99,6 @@ export function WorkoutDetail({ id }: { id: string }) {
   };
 
   const off = busy || deleting !== null;
-  const problem = error ?? deleteError;
   return (
     <>
       {title}
@@ -134,7 +133,7 @@ export function WorkoutDetail({ id }: { id: string }) {
         ]}
       />
       <Page>
-        {problem ? <ErrorText>{problem}</ErrorText> : null}
+        {error ? <ErrorText>{error}</ErrorText> : null}
         <Section>
           <View style={styles.name}>
             <AppText variant="title2" accessibilityRole="header">

@@ -67,6 +67,8 @@ export function SwipeRow({
         onScrollBeginDrag={() => {
           if (closeOpen !== close) closeOpenSwipe();
         }}
+        // Let go fully open, it has nothing left to slow down, so no momentum event comes.
+        onScrollEndDrag={(e) => settled((e.nativeEvent.targetContentOffset ?? e.nativeEvent.contentOffset).x)}
         onMomentumScrollEnd={(e) => settled(e.nativeEvent.contentOffset.x)}
         horizontal
         bounces={false}

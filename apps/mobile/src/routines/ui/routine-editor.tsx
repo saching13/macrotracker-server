@@ -109,7 +109,7 @@ function Editor({
     setClosing(true);
   };
 
-  const titleOf = (exerciseId: string) => snap.library.get(exerciseId)?.title ?? 'Exercise';
+  const titleOf = (exerciseId: string) => snap.exercises.get(exerciseId)?.title ?? 'Exercise';
   const exercises = ed.exercisesIn(draft);
   const names = ed.supersetNames(exercises);
 
@@ -267,7 +267,7 @@ function Editor({
                   key={e.id}
                   exercise={e}
                   title={titleOf(e.exercise_id)}
-                  type={snap.library.get(e.exercise_id)?.type ?? 'weight_reps'}
+                  type={snap.exercises.get(e.exercise_id)?.type ?? 'weight_reps'}
                   sets={sets}
                   unit={snap.prefs.unit}
                   distanceUnit={snap.prefs.distance}

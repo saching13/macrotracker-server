@@ -166,6 +166,13 @@ describe('only one row stays swiped open', () => {
     expect(closeOpenSwipe()).toBe(false);
   });
 
+  it('counts a row let go once it’s fully open, which has nothing left to slow down', async () => {
+    await fireEvent(screen.getByTestId('swipe-a'), 'scrollEndDrag', {
+      nativeEvent: { contentOffset: { x: 88 }, targetContentOffset: { x: 88 } },
+    });
+    expect(closeOpenSwipe()).toBe(true);
+  });
+
   it('closes the open one when another opens, or the page scrolls', async () => {
     await swipe('a', 88);
     await swipe('b', 88);

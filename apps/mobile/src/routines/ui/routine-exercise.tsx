@@ -10,6 +10,7 @@ import {
   Section,
   SwipeRow,
   useAppTheme,
+  useLargeText,
 } from '@macrotracker/native-ui';
 import {
   type DistanceUnit,
@@ -394,16 +395,19 @@ function Heading({ width, textScale, children }: { width: number; textScale: num
 
 /** A row with a number field at its end, and the number's unit. */
 function NumberRow({ title, unit, children }: { title: string; unit?: string; children: ReactNode }) {
-  return (
-    <RowContent
-      title={title}
-      accessory={
-        <View style={styles.number}>
-          {children}
-          {unit ? <AppText color="secondaryLabel">{unit}</AppText> : null}
-        </View>
-      }
-    />
+  const field = (
+    <View style={styles.number}>
+      {children}
+      {unit ? <AppText color="secondaryLabel">{unit}</AppText> : null}
+    </View>
+  );
+  return useLargeText() ? (
+    <View>
+      <RowContent title={title} />
+      <View style={styles.under}>{field}</View>
+    </View>
+  ) : (
+    <RowContent title={title} accessory={field} />
   );
 }
 
@@ -425,5 +429,6 @@ const styles = StyleSheet.create({
   // The line height would push the typed text off center on iOS.
   note: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 11, lineHeight: undefined },
   backup: { flexDirection: 'row', alignItems: 'center', paddingRight: 6 },
+  under: { alignItems: 'flex-start', paddingHorizontal: 16, paddingBottom: 10 },
   number: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

@@ -75,7 +75,7 @@ function sharedTarget(p: Pick<ExerciseCardProps, 'sets' | 'type' | 'unit' | 'dis
 /** A section per exercise: its target and rest, note, set table and Add Set. */
 export function ExerciseCard(p: ExerciseCardProps) {
   const { colors, scheme } = useAppTheme();
-  const { width, textScale, previousBeside } = useSetColumns({
+  const { width, textScale, previousBeside, endPadding } = useSetColumns({
     type: p.type,
     check: !!p.onToggleSet,
     stopwatch: !!p.onStopwatch,
@@ -177,7 +177,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
             </View>
           ) : null}
 
-          <View style={styles.columns}>
+          <View style={[styles.columns, { paddingRight: endPadding }]}>
             <Heading width={width('set')} textScale={textScale}>
               Set
             </Heading>
@@ -277,7 +277,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingLeft: 10,
-    paddingRight: 6,
     marginTop: 10,
   },
   heading: { textAlign: 'center' },

@@ -114,15 +114,14 @@ describe('History', () => {
     const write = jest.spyOn(p.store, 'write');
     await answer('Delete');
     expect(write).not.toHaveBeenCalled();
-    expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('says why above the list when deleting fails', async () => {
+  it('says why when deleting fails', async () => {
     await show(<HistoryScreen />);
     jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('The disk is full'));
     await fireEvent.press(screen.getByRole('button', { name: 'Delete Push A' }));
     await answer('Delete');
-    expect((await screen.findByRole('alert')).props.children).toBe('The disk is full');
+    await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith('Couldn’t Delete', 'The disk is full'));
     expect(screen.getByText('Push A')).toBeTruthy();
   });
 
@@ -175,10 +174,9 @@ describe('the calendar', () => {
     jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('The disk is full'));
     await fireEvent.press(screen.getByRole('button', { name: 'Delete Legs' }));
     await answer('Delete');
-    expect((await screen.findByRole('alert')).props.children).toBe('The disk is full');
+    await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith('Couldn’t Delete', 'The disk is full'));
     await fireEvent.press(screen.getByRole('button', { name: 'Delete Legs' }));
     await answer('Delete');
     expect(await screen.findByText('No workout this day.')).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

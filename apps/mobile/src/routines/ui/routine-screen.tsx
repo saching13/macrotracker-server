@@ -34,14 +34,16 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** A routine to read and start; its bar edits it, moves it and deletes it. */
 export function RoutineScreen({ id }: { id: string }) {
   const { live, snap } = useLiveWorkout();
-  const draft = snap?.loaded ? ed.loadRoutine(snap, id) : null;
+  // Kept while this screen's own Delete runs, until the screen has gone.
+  const [held, setHeld] = useState<ed.RoutineDraft | null>(null);
+  const draft = (snap?.loaded ? ed.loadRoutine(snap, id) : null) ?? held;
   return (
     <>
       <Stack.Screen options={{ title: 'Routine' }} />
       {!live || !snap?.loaded ? (
         <Loading />
       ) : draft ? (
-        <Routine live={live} snap={snap} draft={draft} />
+        <Routine live={live} snap={snap} draft={draft} hold={setHeld} />
       ) : (
         <Page>
           <ErrorText>This routine isn’t on this phone. It was deleted, or hasn’t synced yet.</ErrorText>
@@ -51,17 +53,31 @@ export function RoutineScreen({ id }: { id: string }) {
   );
 }
 
-function Routine({ live, snap, draft }: { live: LiveWorkout; snap: LiveSnapshot; draft: ed.RoutineDraft }) {
+function Routine({
+  live,
+  snap,
+  draft,
+  hold,
+}: {
+  live: LiveWorkout;
+  snap: LiveSnapshot;
+  draft: ed.RoutineDraft;
+  /** What to show if the routine goes while this screen writes. */
+  hold: (draft: ed.RoutineDraft | null) => void;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const { routine } = draft;
   const save = async (writes: LocalWrite[]) => {
     setError(null);
+    hold(draft);
     try {
       await live.save(writes);
+      if (ed.loadRoutine(live.getSnapshot(), routine.id)) hold(null);
       return true;
     } catch (e) {
+      hold(null);
       setError(message(e));
       return false;
     }
@@ -81,7 +97,7 @@ function Routine({ live, snap, draft }: { live: LiveWorkout; snap: LiveSnapshot;
     setStarting(false);
   };
 
-  const titleOf = (exerciseId: string) => snap.library.get(exerciseId)?.title ?? 'Exercise';
+  const titleOf = (exerciseId: string) => snap.exercises.get(exerciseId)?.title ?? 'Exercise';
   const folder = snap.folders.find((f) => f.id === routine.folder_id);
   const exercises = ed.exercisesIn(draft);
   const supersets = ed.supersetNames(exercises);
@@ -121,7 +137,7 @@ function Routine({ live, snap, draft }: { live: LiveWorkout; snap: LiveSnapshot;
               title={titleOf(e.exercise_id)}
               lines={setLines(
                 ed.setsIn(draft, e.id),
-                snap.library.get(e.exercise_id)?.type ?? 'weight_reps',
+                snap.exercises.get(e.exercise_id)?.type ?? 'weight_reps',
                 snap.prefs.unit,
                 snap.prefs.distance,
               )}

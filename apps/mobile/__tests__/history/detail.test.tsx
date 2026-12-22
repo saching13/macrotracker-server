@@ -194,7 +194,7 @@ describe('a past workout', () => {
     jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('The disk is full'));
     await fireEvent.press(menu('Delete Workout'));
     await answer('Delete');
-    expect((await screen.findByRole('alert')).props.children).toBe('The disk is full');
+    await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith('Couldn’t Delete', 'The disk is full'));
     expect(mockBack).not.toHaveBeenCalled();
   });
 
