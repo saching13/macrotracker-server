@@ -13,3 +13,5 @@ export * from './feedback.tsx';
 export { View as __reactNative } from 'react-native';
 export * from './prompt.tsx';
 export * from './swipe.tsx';
+export * from './charts.tsx';
+export * from './search.tsx';

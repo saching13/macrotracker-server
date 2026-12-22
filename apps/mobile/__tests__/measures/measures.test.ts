@@ -5,6 +5,7 @@ import {
   chartView,
   deleteDateWrites,
   formatValue,
+  latestValues,
   measurementWrites,
   measurementsByDate,
   parseValues,
@@ -95,7 +96,10 @@ describe('one per date', () => {
       'YYYY-MM-DD',
     );
     expect(() => measurementWrites({ ...base, date: '2026-11-01', values: { bf_percent: 140 } })).toThrow(
-      'Body fat: out of range',
+      'Body Fat: out of range',
+    );
+    expect(() => measurementWrites({ ...base, date: '2026-02-30', values: { neck_cm: 40 } })).toThrow(
+      'That date doesn’t exist',
     );
   });
 
@@ -121,7 +125,7 @@ describe('units', () => {
     expect(formatValue('percent', 18.5, cm)).toBe('18.5%');
     expect(() => parseValues({ neck_cm: 'thick' }, cm)).toThrow('Neck: enter a number');
     expect(summaryLine(m('a', '2026-11-01', { bf_percent: 18, waist_cm: 81.28 }), inch)).toBe(
-      'Body fat 18% · Waist 32 in',
+      'Body Fat 18% · Waist 32 in',
     );
   });
 });
@@ -184,6 +188,33 @@ describe('the chart', () => {
     expect(c.goal!.max).toBeNull();
     // The axis covers the band too.
     expect(c.domain!.min).toBeLessThan(165.35);
+  });
+});
+
+describe('latest values', () => {
+  const rows = [
+    m('a', '2026-06-01', { waist_cm: 84, neck_cm: 40 }),
+    m('b', '2026-11-20', { waist_cm: 81.28 }),
+    m('ahead', '2027-01-01', { waist_cm: 70 }),
+  ];
+  const at = (weight: Parameters<typeof latestValues>[0]['weight']) =>
+    latestValues({ today: '2026-12-01', measurements: rows, weight, units: inch });
+
+  it('every measurement, weight first, with its newest value up to today', () => {
+    const all = at(null);
+    expect(all).toHaveLength(17);
+    expect(all[0]).toEqual({ key: 'weight', label: 'Weight', text: null });
+    expect(all.find((v) => v.key === 'waist_cm')!.text).toBe('32 in');
+    expect(all.find((v) => v.key === 'neck_cm')!.text).toBe('15.75 in');
+    expect(all.find((v) => v.key === 'left_bicep_cm')).toEqual({
+      key: 'left_bicep_cm',
+      label: 'Left Bicep',
+      text: null,
+    });
+  });
+
+  it('body weight from its source', () => {
+    expect(at({ entries: [{ date: '2026-11-28', kg: 79 }] })[0]!.text).toBe('174.16 lb');
   });
 });
 

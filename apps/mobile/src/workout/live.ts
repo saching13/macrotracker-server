@@ -19,14 +19,7 @@ import {
 } from './derive';
 import type { KeyValue } from './kv';
 import { KV } from './kv';
-import {
-  type CatalogCache,
-  buildLibrary,
-  cachedCatalog,
-  customExerciseRow,
-  pinnedNoteWrite,
-  type NewCustomExercise,
-} from './library';
+import { type CatalogCache, buildLibrary, cachedCatalog, pinnedNoteWrite } from './library';
 import {
   PLACEHOLDER_TITLE,
   type PlannedExercise,
@@ -448,7 +441,7 @@ export class LiveWorkout {
   private async retitle(): Promise<void> {
     const s = this.snap.session;
     if (!s) return;
-    const writes = ops.retitle(s, (id) => this.snap.library.get(id)?.title, PLACEHOLDER_TITLE);
+    const writes = ops.retitle(s, (id) => this.snap.exercises.get(id)?.title, PLACEHOLDER_TITLE);
     if (writes.length === 0) return;
     this.set({ session: ops.applyWrites(s, writes) });
     try {
@@ -485,7 +478,7 @@ export class LiveWorkout {
 
   private exerciseOf(workoutExerciseId: string): LibraryExercise | undefined {
     const ex = this.snap.session?.exercises.find((e) => e.id === workoutExerciseId);
-    return ex ? this.snap.library.get(ex.exercise_id) : undefined;
+    return ex ? this.snap.exercises.get(ex.exercise_id) : undefined;
   }
 
   /** The library entry for a workout exercise, or a stand-in when it's missing (weight and reps). */
@@ -540,7 +533,7 @@ export class LiveWorkout {
         routine,
         routineExercises: this.snap.routineExercises,
         routineSets: this.snap.routineSets,
-        library: this.snap.library,
+        library: this.snap.exercises,
         history: this.snap.history,
         prefs: this.snap.prefs,
         startedAt: now,
@@ -561,7 +554,7 @@ export class LiveWorkout {
       routine,
       routineExercises: this.snap.routineExercises,
       routineSets: this.snap.routineSets,
-      library: this.snap.library,
+      library: this.snap.exercises,
       history: this.snap.history,
       prefs: this.snap.prefs,
       ...(this.deps.targets ? { targets: this.deps.targets } : {}),
@@ -591,15 +584,8 @@ export class LiveWorkout {
     await this.commit(ops.addExercise(this.requireSession(), ex, this.ctxOps()));
   }
 
-  async createCustomExercise(e: NewCustomExercise): Promise<LibraryExercise | null> {
-    if (!e.title.trim()) return null;
-    const row = customExerciseRow(this.deps.uuid(), e);
-    await this.writeLibrary([{ table: 'fit_exercises', op: 'upsert', row: { ...row } }], [row]);
-    return this.snap.library.get(row.id) ?? null;
-  }
-
   async setPinnedNote(libraryId: string, note: string | null): Promise<void> {
-    const ex = this.snap.library.get(libraryId);
+    const ex = this.snap.exercises.get(libraryId);
     if (!ex) return;
     const w = pinnedNoteWrite(ex, note);
     await this.writeLibrary(
@@ -831,7 +817,7 @@ export class LiveWorkout {
     const s = this.snap.session;
     if (!s) return null;
     const t = liveTotals(s, this.ctx, at);
-    const prs = livePrsList(s, this.ctx, this.prior, this.snap.library);
+    const prs = livePrsList(s, this.ctx, this.prior, this.snap.exercises);
     return {
       workoutId: s.workout.id,
       title: s.workout.title,

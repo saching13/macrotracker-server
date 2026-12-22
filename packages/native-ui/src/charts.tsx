@@ -1,16 +1,11 @@
-import { layout, radius, space, typography } from '@macrotracker/design-tokens';
 import { useState } from 'react';
-import { type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
-import { useTheme } from '../../theme';
-import { enumLabel } from '../view';
+import { useLargeText } from './list.tsx';
+import { AppText } from './text.tsx';
+import { useAppTheme } from './theme.tsx';
 
-/*
- * Small charts drawn with react-native-svg. victory-native (the plan's pick)
- * needs a newer @shopify/react-native-skia than Expo SDK 58 ships, so these
- * are our own: a bar chart, a line chart and horizontal bars, which is all the
- * statistics screens draw.
- */
+/* Small charts drawn with react-native-svg: bars, a line, and horizontal bars. */
 
 /** The width a chart gets from its container (or `width` when given, as tests do). */
 function useWidth(given?: number): [number, (e: LayoutChangeEvent) => void] {
@@ -45,10 +40,10 @@ export function BarChart({
   /** What the chart shows, for screen readers ("Duration per week"). */
   label: string;
 }) {
-  const { colors } = useTheme();
+  const { hex } = useAppTheme();
   const [width, onLayout] = useWidth(given);
   const [picked, setPicked] = useState<string | null>(null);
-  const fill = color ?? colors.kcal;
+  const fill = color ?? hex.tint;
   const selected = bars.find((b) => b.key === picked) ?? bars.at(-1) ?? null;
   const max = Math.max(0, ...bars.map((b) => b.value));
   const n = Math.max(1, bars.length);
@@ -58,14 +53,15 @@ export function BarChart({
     bars.length > 2 ? [0, Math.floor((bars.length - 1) / 2), bars.length - 1] : bars.map((_, i) => i);
   return (
     <View onLayout={onLayout}>
-      <Text
-        style={[typography.footnote, { color: colors.secondaryLabel }]}
+      <AppText
+        variant="footnote"
+        color="secondaryLabel"
         testID="bar-selected"
         accessibilityLabel={`${label}. ${selected ? `${selected.label}: ${selected.text}` : 'No data'}`}
       >
         {selected ? `${selected.label} · ${selected.text}` : ' '}
-      </Text>
-      <View style={{ height, marginTop: space.s }}>
+      </AppText>
+      <View style={{ height, marginTop: 8 }}>
         {width > 0 ? (
           <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
             <Svg width={width} height={height}>
@@ -74,7 +70,7 @@ export function BarChart({
                 x2={width}
                 y1={height - 0.5}
                 y2={height - 0.5}
-                stroke={colors.separator}
+                stroke={hex.separator}
                 strokeWidth={1}
               />
               {bars.map((b, i) => {
@@ -114,9 +110,9 @@ export function BarChart({
       </View>
       <View style={styles.ticks} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {ticks.map((i) => (
-          <Text key={bars[i]!.key} style={[typography.caption, { color: colors.secondaryLabel }]}>
+          <AppText key={bars[i]!.key} variant="caption" color="secondaryLabel" maxFontSizeMultiplier={1.6}>
             {bars[i]!.label}
-          </Text>
+          </AppText>
         ))}
       </View>
     </View>
@@ -140,9 +136,9 @@ export function LineChart({
   color?: string;
   width?: number;
 }) {
-  const { colors } = useTheme();
+  const { hex } = useAppTheme();
   const [width, onLayout] = useWidth(given);
-  const stroke = color ?? colors.kcal;
+  const stroke = color ?? hex.tint;
   const values = points.map((p) => p.value);
   const lo = Math.min(...values);
   const hi = Math.max(...values);
@@ -186,24 +182,23 @@ export function HBar({
   text: string;
   color?: string;
 }) {
-  const { colors } = useTheme();
-  const fill = color ?? colors.kcal;
+  const { colors, hex } = useAppTheme();
+  const stacked = useLargeText();
+  const fill = color ?? hex.tint;
   const pct = (f: number) => `${Math.round(Math.max(0, Math.min(1, f)) * 100)}%` as const;
   return (
     <View style={styles.hbar} accessible accessibilityLabel={`${label}: ${text}`}>
-      <View style={styles.hbarHead}>
-        <Text style={[typography.body, { color: colors.label, flex: 1 }]} numberOfLines={1}>
-          {label}
-        </Text>
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }]}>
+      <View style={stacked ? null : styles.hbarHead}>
+        <AppText style={stacked ? null : styles.hbarLabel}>{label}</AppText>
+        <AppText variant="footnote" color="secondaryLabel" style={styles.numbers}>
           {text}
-        </Text>
+        </AppText>
       </View>
-      <View style={[styles.track, { backgroundColor: colors.tertiaryFill }]}>
+      <View style={[styles.track, { backgroundColor: colors.fill }]}>
         <View testID="hbar-fill" style={[styles.fill, { width: pct(fraction), backgroundColor: fill }]} />
       </View>
       {previous !== undefined ? (
-        <View style={[styles.track, styles.thin, { backgroundColor: colors.tertiaryFill }]}>
+        <View style={[styles.track, styles.thin, { backgroundColor: colors.fill }]}>
           <View style={[styles.fill, { width: pct(previous), backgroundColor: colors.secondaryLabel }]} />
         </View>
       ) : null}
@@ -211,106 +206,15 @@ export function HBar({
   );
 }
 
-/** A segmented control (Duration / Volume / Reps). */
-export function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-  name,
-  labels,
-}: {
-  options: readonly T[];
-  value: T;
-  onChange: (v: T) => void;
-  name: string;
-  labels?: Partial<Record<T, string>>;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.segmented, { backgroundColor: colors.tertiaryFill }]} accessibilityRole="radiogroup">
-      {options.map((o) => {
-        const on = o === value;
-        const text = labels?.[o] ?? enumLabel(o);
-        return (
-          <Pressable
-            key={o}
-            accessibilityRole="radio"
-            accessibilityLabel={`${name}: ${text}`}
-            accessibilityState={{ selected: on }}
-            onPress={() => onChange(o)}
-            style={[styles.segment, on && { backgroundColor: colors.secondaryGroupedBackground }]}
-          >
-            <Text style={[typography.footnote, { color: colors.label, fontWeight: on ? '600' : '400' }]}>
-              {text}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/** A row of chips to filter by (with "All"). */
-export function FilterChips<T extends string>({
-  values,
-  value,
-  onChange,
-  name,
-}: {
-  values: readonly T[];
-  value: T | null;
-  onChange: (v: T | null) => void;
-  name: string;
-}) {
-  const { colors } = useTheme();
-  const chip = (v: T | null) => {
-    const on = v === value;
-    const text = v === null ? `All ${name.toLowerCase()}` : enumLabel(v);
-    return (
-      <Pressable
-        key={v ?? '_all'}
-        accessibilityRole="radio"
-        accessibilityLabel={`${name}: ${text}`}
-        accessibilityState={{ selected: on }}
-        onPress={() => onChange(v)}
-        style={[styles.chip, { backgroundColor: on ? colors.label : colors.fill }]}
-      >
-        <Text style={[typography.footnote, { color: on ? colors.secondaryGroupedBackground : colors.label }]}>
-          {text}
-        </Text>
-      </Pressable>
-    );
-  };
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-      {chip(null)}
-      {values.map(chip)}
-    </ScrollView>
-  );
-}
-
 const styles = StyleSheet.create({
-  ticks: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.xs },
+  ticks: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   hits: { flex: 1, flexDirection: 'row' },
   hit: { flex: 1 },
-  hbar: { paddingVertical: space.s, gap: space.xs },
-  hbarHead: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  track: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },
+  hbar: { paddingVertical: 8, gap: 4 },
+  hbarHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  hbarLabel: { flex: 1 },
+  numbers: { fontVariant: ['tabular-nums'] },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   thin: { height: 4 },
-  fill: { height: '100%', borderRadius: radius.pill },
-  segmented: { flexDirection: 'row', borderRadius: radius.control, padding: 2 },
-  segment: {
-    flex: 1,
-    minHeight: layout.minTouch - 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.control - 2,
-  },
-  chips: { gap: space.s, paddingVertical: space.xs },
-  chip: {
-    minHeight: layout.minTouch - 12,
-    paddingHorizontal: space.m,
-    borderRadius: radius.pill,
-    justifyContent: 'center',
-  },
+  fill: { height: '100%', borderRadius: 4 },
 });

@@ -111,9 +111,30 @@ export interface HeaderAction {
   prominent?: boolean;
   disabled?: boolean;
   onPress?: () => void;
+  /** The button is doing something now, such as a filter that's on: its icon is blue. */
+  active?: boolean;
   /** Opens this menu instead. */
   menu?: readonly MenuItem[];
 }
+
+/** A menu's items for the iOS toolbar. Called, not rendered: the toolbar takes only its own parts as children. */
+const toolbarItem = (i: MenuItem): ReactNode =>
+  i.submenu ? (
+    <Stack.Toolbar.Menu key={i.key} icon={i.icon ? sfSymbol(i.icon) : undefined} title={i.title}>
+      {i.submenu.map(toolbarItem)}
+    </Stack.Toolbar.Menu>
+  ) : (
+    <Stack.Toolbar.MenuAction
+      key={i.key}
+      icon={i.icon ? sfSymbol(i.icon) : undefined}
+      isOn={i.checked}
+      destructive={i.destructive}
+      disabled={i.disabled}
+      onPress={i.onPress}
+    >
+      {i.title}
+    </Stack.Toolbar.MenuAction>
+  );
 
 /** Buttons in the current screen's navigation bar. */
 export function HeaderActions({
@@ -134,19 +155,9 @@ export function HeaderActions({
               icon={a.icon ? sfSymbol(a.icon) : undefined}
               title={a.icon ? undefined : a.label}
               accessibilityLabel={a.label}
+              tintColor={a.active ? hex.tint : undefined}
             >
-              {a.menu.map((i) => (
-                <Stack.Toolbar.MenuAction
-                  key={i.key}
-                  icon={i.icon ? sfSymbol(i.icon) : undefined}
-                  isOn={i.checked}
-                  destructive={i.destructive}
-                  disabled={i.disabled}
-                  onPress={i.onPress}
-                >
-                  {i.title}
-                </Stack.Toolbar.MenuAction>
-              ))}
+              {a.menu.map(toolbarItem)}
             </Stack.Toolbar.Menu>
           ) : (
             <Stack.Toolbar.Button
@@ -171,7 +182,7 @@ export function HeaderActions({
         a.menu ? (
           <Menu key={a.label} items={a.menu} accessibilityLabel={a.label}>
             <View style={styles.action}>
-              <Icon name={a.icon ?? 'more'} size={24} />
+              <Icon name={a.icon ?? 'more'} size={24} color={a.active ? hex.tint : undefined} />
             </View>
           </Menu>
         ) : (

@@ -20,20 +20,18 @@ import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePickExercise } from '../../exercises/pick';
 import { useUnsavedChanges } from '../../navigation/unsaved';
 import { SET_TYPE_TITLE } from '../../workout/fields';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
 import { byPosition } from '../../workout/session';
-import { type RoutineExerciseRow, type RoutineSetRow, pickable } from '../../workout/types';
-import { ExercisePicker } from '../../workout/ui/exercise-picker';
+import type { RoutineExerciseRow, RoutineSetRow } from '../../workout/types';
 import { ScreenEdits, useEditorFields } from '../../workout/ui/number-cell';
 import * as ed from '../editor';
 import { nextRoutinePosition } from '../list';
 import { NO_FOLDER } from '../open-folders';
 import { RoutineExerciseCard } from './routine-exercise';
-
-type Picker = { mode: 'add' } | { mode: 'replace' | 'backup'; id: string } | null;
 
 /** Edits a routine (or makes one, when `id` is new), as a sheet with Cancel and Save. */
 export function RoutineEditor({ id, folderId }: { id: string; folderId: string | null }) {
@@ -96,7 +94,7 @@ function Editor({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [picker, setPicker] = useState<Picker>(null);
+  const pickExercise = usePickExercise();
 
   const gone = base !== null && stored === null;
   const leave = useUnsavedChanges(typing || (base ? ed.routineEdited(base, draft) : started(draft)));
@@ -111,6 +109,7 @@ function Editor({
     setClosing(true);
   };
 
+  // Archived ones too: a routine keeps the exercises it has.
   const titleOf = (exerciseId: string) => snap.exercises.get(exerciseId)?.title ?? 'Exercise';
   const exercises = ed.exercisesIn(draft);
   const names = ed.supersetNames(exercises);
@@ -138,6 +137,34 @@ function Editor({
     change((d) => ed.moveRoutineDraft(d, folderId, { folders, routines, stored: base?.routine ?? null }));
   };
 
+  const addExercise = () => {
+    flush();
+    pickExercise({
+      title: 'Add Exercise',
+      onPick: (picked) => {
+        const ex = live.getSnapshot().library.get(picked);
+        if (ex) change((d) => ed.addExercise(d, ex, randomUUID));
+      },
+    });
+  };
+  const replace = (e: RoutineExerciseRow) => {
+    flush();
+    pickExercise({
+      title: 'Replace Exercise',
+      suggestions: e.alternates,
+      exclude: new Set([e.exercise_id]),
+      onPick: (picked) => change((d) => ed.replaceExercise(d, e.id, picked)),
+    });
+  };
+  const addBackup = (e: RoutineExerciseRow) => {
+    flush();
+    pickExercise({
+      title: 'Backup Exercise',
+      exclude: new Set([e.exercise_id, ...e.alternates]),
+      onPick: (picked) => change((d) => ed.addAlternate(d, e.id, picked)),
+    });
+  };
+
   const exerciseMenu = (e: RoutineExerciseRow): MenuItem[] => {
     const last = exercises.at(-1)?.id === e.id;
     const grouped = e.superset_group !== null;
@@ -147,13 +174,13 @@ function Editor({
         title: 'Add Backup Exercise',
         icon: 'add',
         disabled: e.alternates.length >= ed.MAX_ALTERNATES,
-        onPress: () => setPicker({ mode: 'backup', id: e.id }),
+        onPress: () => addBackup(e),
       },
       {
         key: 'replace',
         title: 'Replace',
         icon: 'swap',
-        onPress: () => setPicker({ mode: 'replace', id: e.id }),
+        onPress: () => replace(e),
       },
       {
         key: 'up',
@@ -297,7 +324,7 @@ function Editor({
               title="Add Exercise"
               kind="tinted"
               disabled={!ed.canAddExercise(draft)}
-              onPress={() => setPicker({ mode: 'add' })}
+              onPress={addExercise}
             />
             {ed.canAddExercise(draft) ? null : (
               <AppText variant="footnote" color="secondaryLabel" style={styles.hint}>
@@ -323,27 +350,6 @@ function Editor({
           </View>
         ) : null}
       </View>
-
-      <ExercisePicker
-        visible={picker !== null}
-        title={
-          picker?.mode === 'replace'
-            ? 'Replace Exercise'
-            : picker?.mode === 'backup'
-              ? 'Backup Exercise'
-              : 'Add Exercise'
-        }
-        library={pickable(snap.library, snap.prefs)}
-        catalogMissing={snap.catalogVersion === null}
-        onClose={() => setPicker(null)}
-        onCreate={(e) => live.createCustomExercise(e)}
-        onPick={(ex) => {
-          setPicker(null);
-          if (!picker || picker.mode === 'add') change((d) => ed.addExercise(d, ex, randomUUID));
-          else if (picker.mode === 'replace') change((d) => ed.replaceExercise(d, picker.id, ex.id));
-          else change((d) => ed.addAlternate(d, picker.id, ex.id));
-        }}
-      />
     </ScreenEdits.Provider>
   );
 }

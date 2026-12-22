@@ -138,8 +138,8 @@ export const warmupPresetOf = (scheme: WarmupStep[] | null): WarmupPreset | null
 
 export const MODULE_LABEL: Record<FitnessModule, { title: string; detail: string }> = {
   cardio: { title: 'Cardio', detail: 'Distance exercises in the exercise picker' },
-  body: { title: 'Body', detail: 'Measures on the Progress tab' },
-  photos: { title: 'Progress Photos', detail: 'Photos by pose on the Measures page' },
+  body: { title: 'Body', detail: 'Measurements on the Progress tab' },
+  photos: { title: 'Progress Photos', detail: 'Photos by pose on the Progress tab' },
   progression: { title: 'Progression', detail: 'Targets that go up from your last session' },
 };
 

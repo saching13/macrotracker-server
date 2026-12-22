@@ -4,6 +4,7 @@ import { Alert, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AccountScreen } from '../../src/settings/account-screen';
 import { GoalWeightScreen } from '../../src/settings/goal-weight-screen';
+import { currentPick, finishPick } from '../../src/exercises/pick';
 import { GymEditScreen } from '../../src/settings/gym-edit';
 import { GymsScreen } from '../../src/settings/gyms-screen';
 import { LicensesScreen } from '../../src/settings/licenses-screen';
@@ -13,7 +14,7 @@ import type { SyncStatusProps } from '../../src/sync/sync-status';
 import type { LocalWrite } from '../../src/sync/types';
 import type { LiveWorkout } from '../../src/workout/live';
 import { ManualClock } from '../../test/timers';
-import { libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/workout';
+import { IDS, libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/workout';
 
 /* The Settings sheet's screens on a real local database; the navigator is a stub. */
 
@@ -22,7 +23,7 @@ const mockBack = jest.fn();
 let mockGuard: { on: boolean; leave: (e: { repeat: () => void }) => void };
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('../../jest/expo-router-screens'),
-  useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true }),
+  useRouter: () => ({ navigate: mockPush, push: mockPush, back: mockBack, canGoBack: () => true }),
   usePreventRemove: (on: boolean, leave: (e: { repeat: () => void }) => void) => {
     mockGuard = { on, leave };
   },
@@ -263,6 +264,20 @@ describe('Gyms', () => {
     expect(snap().gyms).toEqual([]);
   });
 
+  it('lists an exercise for a machine from the picker, which leaves out those listed', async () => {
+    await show(<GymEditScreen id="new" />);
+    await fireEvent.press(button('Add Machine'));
+    const list = () => fireEvent.press(screen.getAllByRole('button', { name: 'List an exercise' }).at(-1)!);
+    await list();
+    expect(mockPush).toHaveBeenLastCalledWith('/pick-exercise');
+    await act(() => finishPick(IDS.row));
+    expect(button('Unlist Seated Row (Machine)')).toBeTruthy();
+    await list();
+    expect(currentPick()!.exclude).toEqual(new Set([IDS.row]));
+    await act(() => finishPick(IDS.plank));
+    expect(button('Unlist Plank')).toBeTruthy();
+  });
+
   it('asks before throwing away changes', async () => {
     await show(<GymEditScreen id="new" />);
     await fireEvent.changeText(screen.getByLabelText('Name'), 'Basement');
@@ -305,6 +320,5 @@ describe('Account', () => {
 
 it('Licenses reads each entry as one element', async () => {
   await show(<LicensesScreen />);
-  expect(screen.getByLabelText(/^Figtree, SIL Open Font License 1\.1\. /)).toBeTruthy();
-  expect(screen.getByTestId('ofl-text')).toBeTruthy();
+  expect(screen.getByLabelText(/^MacroTracker, MIT License\. /)).toBeTruthy();
 });

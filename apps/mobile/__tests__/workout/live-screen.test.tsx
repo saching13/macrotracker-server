@@ -7,7 +7,7 @@ import type { LiveWorkout } from '../../src/workout/live';
 import { exercisesOf, setsOf } from '../../src/workout/session';
 import { LiveScreen } from '../../src/workout/ui/live-screen';
 import { ManualClock } from '../../test/timers';
-import { libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/workout';
+import { IDS, libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/workout';
 
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
@@ -194,4 +194,14 @@ it('keeps RIR after minimizing', async () => {
   await act(async () => view.unmount());
   await show(<LiveScreen />);
   expect(screen.getAllByLabelText('Log RPE instead')).toHaveLength(1);
+});
+
+it('an exercise archived during the workout keeps its columns', async () => {
+  await p.live.quickStart();
+  await p.live.addExercise(IDS.plank);
+  const plank = (await p.rows('fit_exercises')).find((r) => r.id === IDS.plank)!;
+  await p.live.save([{ table: 'fit_exercises', op: 'upsert', row: { ...plank, archived: true } }]);
+  await show(<LiveScreen />);
+  expect(screen.getByText('Plank')).toBeTruthy();
+  expect(screen.getByLabelText('Set 1 time')).toBeTruthy();
 });

@@ -12,6 +12,12 @@ export function usePageBottomInset(): number {
   return useContext(PlainAccessoryRoom) + (Platform.OS === 'ios' ? 0 : bottom);
 }
 
+/** Top padding for a page with no header: iOS insets the page itself, Android leaves it to the app. */
+export function useNoHeaderTopInset(): number {
+  const { top } = useSafeAreaInsets();
+  return Platform.OS === 'ios' ? 0 : top;
+}
+
 /**
  * For a scroll view's `automaticallyAdjustKeyboardInsets`: only the screen in
  * front makes room for the keyboard. React Native moves every scroll view that

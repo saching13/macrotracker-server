@@ -70,6 +70,9 @@ phone over USB or `ADB_CONNECT`; `make mobile-emulator` for a headless emulator 
   layout on a simulator. A screen every tab can open goes in `app/(tabs)/(workout,history,exercises,progress)/`.
   A workout's exercise and set menus come from `src/workout/ui/workout-menus.ts`, for the live workout and a past one
   alike. Whatever leaves the live screen while it stays in progress must flush what's being typed (`ScreenEdits`).
+  Editors are root modals with Cancel and Save (`useUnsavedChanges`, `useEditorFields`). A scroll view that moves for the
+  keyboard uses `useKeyboardRoom`, or one under a sheet moves too. Look up an exercise already in a routine or workout in
+  `snap.exercises` (archived ones too); `snap.library` is only for choosing one.
 - **MCP tools (`routes/mcp.ts`, `routes/fitness-mcp.ts`) are thin wrappers over `DataService`** (fitness:
   `FitnessDataService` / `FitnessStatsService`), never their own queries or writes. A tool is registered only when the
   caller's scopes (`mcp:*` for the diary, `fitness:*` for fitness) and the `MCP_*_ENABLED` flags allow it; anything that

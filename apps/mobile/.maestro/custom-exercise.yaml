@@ -1,0 +1,33 @@
+# Exercises: makes an exercise of your own, finds it by searching, archives it
+# and restores it.
+appId: com.macrotracker.fitness
+name: custom-exercise
+---
+- evalScript: ${output.exercise = 'Maestro Lift ' + Date.now()}
+- launchApp
+- tapOn:
+    id: tab-exercises
+- tapOn: New Exercise
+- tapOn: Name
+- inputText: ${output.exercise}
+- tapOn: Save
+- extendedWaitUntil:
+    notVisible: Save
+    timeout: 8000
+# Android's closed search is an icon; the field shows once it's open.
+- tapOn: Search.*
+- inputText: ${output.exercise}
+- extendedWaitUntil:
+    visible: '${output.exercise}.*Chest.*'
+    timeout: 8000
+- tapOn: '${output.exercise}.*Chest.*'
+- tapOn: More
+- tapOn: Archive
+- tapOn: Archive
+- extendedWaitUntil:
+    visible: Restore Exercise
+    timeout: 8000
+- tapOn: Restore Exercise
+- extendedWaitUntil:
+    notVisible: Restore Exercise
+    timeout: 8000

@@ -35,7 +35,6 @@ jest.mock('../../src/session', () => {
     }),
   };
 });
-jest.mock('../../src/fonts', () => ({ useAppFonts: () => true }));
 jest.mock('../../src/sync/provider', () => ({
   SyncProvider: ({ children }: { children: ReactNode }) => children,
   useSyncStatus: () => ({
@@ -77,6 +76,13 @@ it.each([
   '/statistics',
   '/report',
   '/measures',
+  '/measures/entries',
+  '/measures/edit',
+  '/muscles',
+  '/photos',
+  '/photos/add',
+  '/pick-exercise',
+  '/exercises/new/edit',
   '/workouts/w1',
   '/exercises/e1',
   '/routines/r1',

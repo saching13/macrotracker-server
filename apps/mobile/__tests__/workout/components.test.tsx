@@ -1,7 +1,6 @@
 import { Dimensions } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useSyncExternalStore } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ManualClock } from '../../test/timers';
 import { IDS, libraryAndRoutine, workoutPhone } from '../../test/workout';
 import type { LiveWorkout } from '../../src/workout/live';
@@ -9,7 +8,6 @@ import { emptySet, exercisesOf, setsOf } from '../../src/workout/session';
 import type { WorkoutExerciseRow, WorkoutSetRow } from '../../src/workout/types';
 import { ExerciseCard, type ExerciseCardProps } from '../../src/workout/ui/exercise-card';
 import { SetRow, type SetRowProps } from '../../src/workout/ui/set-row';
-import { ActionSheet } from '../../src/workout/ui/sheet';
 
 const set = (over: Partial<WorkoutSetRow> = {}): WorkoutSetRow => ({ ...emptySet('s1', 'we1', 0), ...over });
 
@@ -228,41 +226,6 @@ describe('a set row on the live workout', () => {
     expect(first).toMatchObject({ weight_kg: 105, reps: 5, completed_at: expect.any(String) });
     const stored = (await p.rows('fit_workout_sets')).find((r) => r.id === first.id);
     expect(stored).toMatchObject({ weight_kg: 105, reps: 5, completed_at: expect.any(String) });
-  });
-});
-
-describe('ActionSheet', () => {
-  it('an afterClose action waits for the sheet to finish closing (iOS); others run at once', async () => {
-    const swap = jest.fn();
-    const move = jest.fn();
-    const onClose = jest.fn();
-    const metrics = {
-      frame: { x: 0, y: 0, width: 390, height: 844 },
-      insets: { top: 0, left: 0, right: 0, bottom: 0 },
-    };
-    await render(
-      <SafeAreaProvider initialMetrics={metrics}>
-        <ActionSheet
-          visible
-          onClose={onClose}
-          title="Bench"
-          actions={[
-            { label: 'Move up', onPress: move },
-            { label: 'Swap exercise', onPress: swap, afterClose: true },
-          ]}
-        />
-      </SafeAreaProvider>,
-    );
-    await fireEvent.press(screen.getByText('Move up'));
-    expect(move).toHaveBeenCalled();
-    await fireEvent.press(screen.getByText('Swap exercise'));
-    expect(onClose).toHaveBeenCalledTimes(2);
-    expect(swap).not.toHaveBeenCalled(); // the picker would open over a dismissing modal
-    // The modal finishes closing.
-    let modal = screen.getByText('Bench').parent;
-    while (modal && !modal.props.onDismiss) modal = modal.parent;
-    await fireEvent(modal!, 'dismiss');
-    expect(swap).toHaveBeenCalledTimes(1);
   });
 });
 

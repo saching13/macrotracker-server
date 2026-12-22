@@ -22,15 +22,14 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePickExercise } from '../../exercises/pick';
 import { useCloseLive } from '../../navigation/close-live';
 import { isStale } from '../derive';
 import { FIELDS, clock } from '../fields';
 import type { LiveSnapshot, LiveWorkout } from '../live';
 import { useLiveWorkout } from '../provider';
 import { exercisesOf, setsOf } from '../session';
-import { pickable } from '../types';
 import { ExerciseCard } from './exercise-card';
-import { ExercisePicker } from './exercise-picker';
 import { type PendingEdits, ScreenEdits, flushEdits } from './number-cell';
 import { RestBar } from './rest-bar';
 import type { Effort } from './set-row';
@@ -43,8 +42,6 @@ function StayAwake() {
   useKeepAwake('live-workout');
   return null;
 }
-
-type Picker = { mode: 'add' } | { mode: 'swap'; exerciseId: string } | null;
 
 /** RPE or RIR by workout exercise, kept while the app runs: minimizing unmounts the screen. */
 const efforts = new Map<string, Effort>();
@@ -128,7 +125,7 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
   const session = snap.session!;
   const { workout } = session;
   const unit = snap.prefs.unit;
-  const [picker, setPicker] = useState<Picker>(null);
+  const pickExercise = usePickExercise();
   const [, redraw] = useState(0);
   const edits = useRef<PendingEdits>(new Set()).current;
   // Closing the screen (Minimize, Android's Back) saves what's being typed: no
@@ -143,6 +140,24 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
   const finish = () => {
     flushEdits(edits);
     router.push('/finish');
+  };
+  /** Picks an exercise to add, or to swap the workout's exercise `swapping` for. */
+  const pick = (swapping?: string) => {
+    flushEdits(edits);
+    pickExercise({
+      title: swapping ? 'Swap Exercise' : 'Add Exercise',
+      ...(swapping
+        ? {
+            suggestions: live.backupsFor(swapping).map((e) => e.id),
+            exclude: new Set(session.exercises.filter((e) => e.id === swapping).map((e) => e.exercise_id)),
+          }
+        : {}),
+      onPick: (id) => {
+        // It may have ended on another phone meanwhile.
+        if (live.getSnapshot().session?.workout.id !== workout.id) return;
+        void (swapping ? live.swapExercise(swapping, id) : live.addExercise(id));
+      },
+    });
   };
   const discard = async () => {
     const yes = await confirm({
@@ -208,7 +223,6 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
     },
   ];
 
-  const swapping = picker?.mode === 'swap' ? picker.exerciseId : null;
   const floatBottom = insets.bottom + 8;
 
   return (
@@ -245,10 +259,11 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
           ) : null}
 
           {exercises.map((e) => {
-            const info = live.infoFor(e.id);
+            // Archived ones too: the exercise keeps its columns and note.
+            const info = snap.exercises.get(e.exercise_id) ?? live.infoFor(e.id);
             const sets = setsOf(session, e.id);
             const planned = e.substituted_for
-              ? (snap.library.get(e.substituted_for)?.title ?? 'the planned exercise')
+              ? (snap.exercises.get(e.substituted_for)?.title ?? 'the planned exercise')
               : null;
             return (
               <ExerciseCard
@@ -262,7 +277,7 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
                 previous={snap.previous}
                 prsBySet={snap.prs.bySet}
                 sessionPrs={snap.prs.byExercise.get(e.id) ?? []}
-                pinnedNote={snap.library.get(e.exercise_id)?.pinned_note ?? null}
+                pinnedNote={snap.exercises.get(e.exercise_id)?.pinned_note ?? null}
                 superset={e.superset_group !== null ? (supersetName.get(e.superset_group) ?? null) : null}
                 substitutedFor={planned}
                 stopwatch={
@@ -301,7 +316,7 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
                     ? { warmups: () => void live.addWarmups(e.id) }
                     : {}),
                   swap: {
-                    run: () => setPicker({ mode: 'swap', exerciseId: e.id }),
+                    run: () => pick(e.id),
                     disabled: sets.some((s) => s.completed_at !== null),
                   },
                   move: (by) => void live.moveExercise(e.id, by),
@@ -312,7 +327,7 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
               />
             );
           })}
-          <AppButton title="Add Exercise" kind="tinted" onPress={() => setPicker({ mode: 'add' })} />
+          <AppButton title="Add Exercise" kind="tinted" onPress={() => pick()} />
         </ScrollView>
 
         <View style={[styles.float, { bottom: floatBottom }]} pointerEvents="box-none">
@@ -360,20 +375,6 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
             />
           ) : null}
         </View>
-
-        <ExercisePicker
-          visible={picker !== null}
-          title={picker?.mode === 'swap' ? 'Swap Exercise' : 'Add Exercise'}
-          library={pickable(snap.library, snap.prefs)}
-          suggestions={swapping ? live.backupsFor(swapping) : []}
-          catalogMissing={snap.catalogVersion === null}
-          onClose={() => setPicker(null)}
-          onCreate={(e) => live.createCustomExercise(e)}
-          onPick={(ex) => {
-            setPicker(null);
-            void (swapping ? live.swapExercise(swapping, ex.id) : live.addExercise(ex.id));
-          }}
-        />
       </View>
     </ScreenEdits.Provider>
   );

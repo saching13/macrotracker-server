@@ -18,11 +18,10 @@ import { randomUUID } from 'expo-crypto';
 import { Stack, useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { usePickExercise } from '../exercises/pick';
 import { useUnsavedChanges } from '../navigation/unsaved';
 import type { LiveSnapshot, LiveWorkout } from '../workout/live';
 import { useLiveWorkout } from '../workout/provider';
-import { pickable } from '../workout/types';
-import { ExercisePicker } from '../workout/ui/exercise-picker';
 import {
   type GymDraft,
   addBar,
@@ -54,8 +53,6 @@ export function GymEditScreen({ id }: { id: string }) {
   );
 }
 
-type Picking = { key: 'bars' | 'machines'; index: number } | null;
-
 const UNITS = [
   { value: 'kg', label: 'kg' },
   { value: 'lb', label: 'lb' },
@@ -74,7 +71,7 @@ function Editor({ live, snap, id }: { live: LiveWorkout; snap: LiveSnapshot; id:
   const [active, setActive] = useState(base.active);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [picking, setPicking] = useState<Picking>(null);
+  const pickExercise = usePickExercise();
 
   const leave = useUnsavedChanges(
     active !== base.active || JSON.stringify(draft) !== JSON.stringify(base.draft),
@@ -148,7 +145,14 @@ function Editor({ live, snap, id }: { live: LiveWorkout; snap: LiveSnapshot; id:
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="List an exercise"
-        onPress={() => setPicking({ key, index })}
+        onPress={() =>
+          pickExercise({
+            title: 'List an Exercise',
+            // Picking one that's listed would take it off.
+            exclude: new Set(ids),
+            onPick: (id) => setDraft((d) => toggleExercise(d, key, index, id)),
+          })
+        }
         style={styles.chip}
       >
         <AppText variant="subheadline" color="tintText">
@@ -300,19 +304,6 @@ function Editor({ live, snap, id }: { live: LiveWorkout; snap: LiveSnapshot; id:
           />
         </Section>
       ) : null}
-
-      <ExercisePicker
-        visible={picking !== null}
-        library={pickable(snap.library, snap.prefs)}
-        catalogMissing={snap.catalogVersion === null}
-        onClose={() => setPicking(null)}
-        onCreate={(e) => live.createCustomExercise(e)}
-        onPick={(ex) => {
-          const at = picking;
-          setPicking(null);
-          if (at) setDraft((d) => toggleExercise(d, at.key, at.index, ex.id));
-        }}
-      />
     </Page>
   );
 }

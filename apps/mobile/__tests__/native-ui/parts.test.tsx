@@ -10,7 +10,7 @@ import {
 } from '@macrotracker/native-ui';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Alert, Platform, Text, type View as ViewType } from 'react-native';
+import { Alert, Platform, StyleSheet, Text, type View as ViewType } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 jest.mock('expo-router', () => jest.requireActual<object>('../../jest/expo-router-screens'));
@@ -238,4 +238,27 @@ it('a page makes room for its own keyboard, not one in a sheet over it', async (
   await render(page);
   setFocused(true);
   expect(adjusts()).toBe(false);
+});
+
+it('a page without a header starts below the status bar on Android; iOS insets it itself', async () => {
+  const page = (noHeader: boolean) => (
+    <SafeAreaProvider initialMetrics={{ ...metrics, insets: { ...metrics.insets, top: 40 } }}>
+      <Page noHeader={noHeader}>
+        <Text>Row</Text>
+      </Page>
+    </SafeAreaProvider>
+  );
+  const top = () => {
+    let node = screen.getByText('Row').parent;
+    while (node && !node.props.contentContainerStyle) node = node.parent;
+    return StyleSheet.flatten(node!.props.contentContainerStyle).paddingTop as number | undefined;
+  };
+  await render(page(true));
+  expect(top() ?? 16).toBe(16);
+  await screen.unmount();
+  jest.replaceProperty(Platform, 'OS', 'android');
+  await render(page(true));
+  expect(top()).toBe(56);
+  await screen.rerender(page(false));
+  expect(top() ?? 16).toBe(16);
 });

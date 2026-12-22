@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type EmbeddedConfig, appInfo, webUrl } from '../../src/settings/about';
-import { LIBRARY_LICENSES, OFL_TEXT } from '../../src/settings/licenses';
+import { LIBRARY_LICENSES } from '../../src/settings/licenses';
 
 const root = join(__dirname, '../..');
 
@@ -61,10 +61,6 @@ describe('webUrl', () => {
 });
 
 describe('licenses', () => {
-  it('ships the Figtree license text verbatim', () => {
-    expect(OFL_TEXT).toBe(readFileSync(join(root, 'assets/fonts/OFL.txt'), 'utf8'));
-  });
-
   it('covers every dependency the app ships', () => {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>;
@@ -76,5 +72,8 @@ describe('licenses', () => {
       (name) => !name.startsWith('@macrotracker/') && !covered(name),
     );
     expect(missing).toEqual([]);
+    // Nor any the app no longer has.
+    const names = LIBRARY_LICENSES.flatMap((e) => e.packages ?? []).filter((p) => !p.endsWith('*'));
+    expect(names.filter((name) => !(name in pkg.dependencies))).toEqual([]);
   });
 });

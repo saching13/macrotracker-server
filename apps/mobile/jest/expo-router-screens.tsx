@@ -1,5 +1,5 @@
 import { type EffectCallback, type ReactNode, useEffect } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 /** For a screen tested without a navigator: its header buttons, rendered in place. */
 export const Stack = {
@@ -9,6 +9,16 @@ export const Stack = {
     ) : options?.title ? (
       <Text>{options.title}</Text>
     ) : null,
+  SearchBar: (p: {
+    placeholder?: string;
+    onChangeText?: (e: { nativeEvent: { text: string } }) => void;
+    onCancelButtonPress?: () => void;
+  }) => (
+    <TextInput
+      accessibilityLabel={p.placeholder}
+      onChangeText={(text) => p.onChangeText?.({ nativeEvent: { text } })}
+    />
+  ),
   Toolbar: Object.assign(({ children }: { children?: ReactNode }) => <>{children}</>, {
     Button: (p: {
       children?: ReactNode;

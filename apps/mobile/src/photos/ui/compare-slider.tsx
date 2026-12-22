@@ -1,7 +1,6 @@
-import { radius, space, typography } from '@macrotracker/design-tokens';
+import { AppText, useAppTheme, useLargeText } from '@macrotracker/native-ui';
 import { useMemo, useRef, useState } from 'react';
-import { Image, PanResponder, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { Image, PanResponder, StyleSheet, View } from 'react-native';
 import { frameSize, nudge, splitAt } from '../photos';
 
 export interface SlideImage {
@@ -30,7 +29,8 @@ export function CompareSlider({
   maxHeight: number;
   initial?: number;
 }) {
-  const { colors } = useTheme();
+  const { colors } = useAppTheme();
+  const largeText = useLargeText();
   const [split, setSplit] = useState(initial);
   const frame = frameSize(before, width, maxHeight);
   const grantX = useRef(0);
@@ -74,6 +74,7 @@ export function CompareSlider({
         source={{ uri: after.uri }}
         style={[StyleSheet.absoluteFill, { width: frame.width, height: frame.height }]}
         resizeMode="contain"
+        accessibilityIgnoresInvertColors
         pointerEvents="none"
       />
       <View
@@ -86,6 +87,7 @@ export function CompareSlider({
           source={{ uri: before.uri }}
           style={{ width: frame.width, height: frame.height }}
           resizeMode="contain"
+          accessibilityIgnoresInvertColors
         />
       </View>
       <View
@@ -93,28 +95,34 @@ export function CompareSlider({
         style={[styles.divider, { left: Math.max(0, at - 1), height: frame.height, backgroundColor: '#fff' }]}
       />
       <View pointerEvents="none" style={[styles.tag, styles.tagLeft]}>
-        <Text style={[typography.caption, styles.tagText]}>Before · {before.label}</Text>
+        <AppText variant="caption" style={styles.tagText}>
+          Before · {before.label}
+        </AppText>
       </View>
-      <View pointerEvents="none" style={[styles.tag, styles.tagRight]}>
-        <Text style={[typography.caption, styles.tagText]}>After · {after.label}</Text>
+      {/* At large text sizes the two don't fit on one line. */}
+      <View pointerEvents="none" style={[styles.tag, styles.tagRight, largeText ? styles.tagBottom : null]}>
+        <AppText variant="caption" style={styles.tagText}>
+          After · {after.label}
+        </AppText>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  frame: { borderRadius: radius.card, overflow: 'hidden', alignSelf: 'center' },
+  frame: { borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden', alignSelf: 'center' },
   clip: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
   divider: { position: 'absolute', top: 0, width: 2 },
   tag: {
     position: 'absolute',
-    top: space.s,
-    paddingHorizontal: space.s,
+    top: 8,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: radius.pill,
+    borderRadius: 12,
     backgroundColor: 'rgba(0,0,0,0.55)',
   },
-  tagLeft: { left: space.s },
-  tagRight: { right: space.s },
+  tagLeft: { left: 8 },
+  tagRight: { right: 8 },
+  tagBottom: { top: undefined, bottom: 8 },
   tagText: { color: '#fff' },
 });

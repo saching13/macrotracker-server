@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Icon } from './icon.tsx';
-import { useKeyboardRoom, usePageBottomInset } from './inset.tsx';
+import { useKeyboardRoom, useNoHeaderTopInset, usePageBottomInset } from './inset.tsx';
 import { closeOpenSwipe } from './swipe.tsx';
 import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
@@ -30,18 +30,25 @@ export function Page({
   children,
   refreshing = false,
   onRefresh,
+  noHeader = false,
 }: {
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** The screen shows no navigation bar, so the page itself clears the status bar. */
+  noHeader?: boolean;
 }) {
   const { colors } = useAppTheme();
   const bottom = usePageBottomInset();
   const keyboardRoom = useKeyboardRoom();
+  const top = useNoHeaderTopInset();
   return (
     <ScrollView
       style={{ backgroundColor: colors.groupedBackground }}
-      contentContainerStyle={[styles.page, { paddingBottom: bottom + margin * 2 }]}
+      contentContainerStyle={[
+        styles.page,
+        { paddingBottom: bottom + margin * 2, paddingTop: margin + (noHeader ? top : 0) },
+      ]}
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets={keyboardRoom}
       onScrollBeginDrag={closeOpenSwipe}

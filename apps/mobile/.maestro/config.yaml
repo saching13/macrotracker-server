@@ -24,6 +24,7 @@ executionOrder:
     - routine-edit
     - edit-past-workout
     - history-delete
+    - custom-exercise
     - measures-entry
     - settings-units
     - settings-sheet

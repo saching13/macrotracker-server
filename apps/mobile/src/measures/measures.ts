@@ -21,12 +21,12 @@ import type { BodyMeasurementRow, LengthUnit } from '../workout/types';
  * Values are stored metric (kg, cm) and shown in the user's units.
  *
  * Body weight lives in MacroTracker's `weights` table (the macro domain),
- * which this app doesn't sync yet: the Weight tab reads a `WeightSource`,
+ * which this app doesn't sync yet: the chart reads it from a `WeightSource`,
  * none for now, and shows where weight is logged instead.
  */
 
 export type MeasureKey = 'bf_percent' | 'lean_mass_kg' | Circumference;
-/** A chart tab: a measurement column, or body weight from its source. */
+/** What the chart can show: a measurement column, or body weight from its source. */
 export type MetricKey = 'weight' | MeasureKey;
 
 export interface MetricInfo {
@@ -39,28 +39,28 @@ const LABELS: Record<Circumference, string> = {
   neck_cm: 'Neck',
   shoulder_cm: 'Shoulders',
   chest_cm: 'Chest',
-  left_bicep_cm: 'Left bicep',
-  right_bicep_cm: 'Right bicep',
-  left_forearm_cm: 'Left forearm',
-  right_forearm_cm: 'Right forearm',
+  left_bicep_cm: 'Left Bicep',
+  right_bicep_cm: 'Right Bicep',
+  left_forearm_cm: 'Left Forearm',
+  right_forearm_cm: 'Right Forearm',
   abdomen_cm: 'Abdomen',
   waist_cm: 'Waist',
   hips_cm: 'Hips',
-  left_thigh_cm: 'Left thigh',
-  right_thigh_cm: 'Right thigh',
-  left_calf_cm: 'Left calf',
-  right_calf_cm: 'Right calf',
+  left_thigh_cm: 'Left Thigh',
+  right_thigh_cm: 'Right Thigh',
+  left_calf_cm: 'Left Calf',
+  right_calf_cm: 'Right Calf',
 };
 
-/** The measurement columns, in the order the form and tabs show them. */
+/** The measurement columns, in the order the form and the list show them. */
 export const MEASURES: readonly (MetricInfo & { key: MeasureKey })[] = [
-  { key: 'bf_percent', label: 'Body fat', kind: 'percent' },
-  { key: 'lean_mass_kg', label: 'Lean mass', kind: 'mass' },
+  { key: 'bf_percent', label: 'Body Fat', kind: 'percent' },
+  { key: 'lean_mass_kg', label: 'Lean Mass', kind: 'mass' },
   ...CIRCUMFERENCES.map((key) => ({ key, label: LABELS[key], kind: 'length' as const })),
 ];
 
 export const WEIGHT_METRIC: MetricInfo = { key: 'weight', label: 'Weight', kind: 'mass' };
-/** The chart's tabs: weight first, then every measurement. */
+/** What the chart can show: weight first, then every measurement. */
 export const METRICS: readonly MetricInfo[] = [WEIGHT_METRIC, ...MEASURES];
 export const metricInfo = (key: MetricKey): MetricInfo => METRICS.find((m) => m.key === key)!;
 
@@ -188,6 +188,7 @@ export function measurementWrites(input: {
   });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
+    if (issue?.path[0] === 'date') throw new Error('That date doesn’t exist');
     const field = MEASURES.find((m) => m.key === issue?.path[0]);
     throw new Error(field ? `${field.label}: out of range` : (issue?.message ?? 'Not a valid measurement'));
   }
@@ -248,6 +249,39 @@ export interface MeasureChart {
 }
 
 /**
+ * A metric's stored values up to `today`, oldest first (a row dated ahead,
+ * typed by mistake, isn't the latest).
+ */
+function series(
+  metric: MetricKey,
+  measurements: readonly BodyMeasurementRow[],
+  weight: WeightSource | null,
+  today: string,
+): { date: string; stored: number }[] {
+  const all =
+    metric === 'weight'
+      ? (weight?.entries ?? []).map((e) => ({ date: e.date, stored: e.kg }))
+      : measurements.flatMap((r) => {
+          const stored = r[metric];
+          return stored === null ? [] : [{ date: r.date, stored }];
+        });
+  return all.filter((p) => p.date <= today).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+/** Every metric with its newest value up to today, in the user's units; null for one with none. */
+export function latestValues(input: {
+  today: string;
+  measurements: readonly BodyMeasurementRow[];
+  weight: WeightSource | null;
+  units: MeasureUnits;
+}): { key: MetricKey; label: string; text: string | null }[] {
+  return METRICS.map(({ key, label, kind }) => {
+    const newest = series(key, input.measurements, input.weight, input.today).at(-1);
+    return { key, label, text: newest ? formatValue(kind, newest.stored, input.units) : null };
+  });
+}
+
+/**
  * The chart for one metric over a range ending today: its points, the
  * latest value, and the goal band (body weight's goal range).
  */
@@ -262,19 +296,10 @@ export function chartView(input: {
 }): MeasureChart {
   const metric = metricInfo(input.metric);
   const u = input.units;
-  let all: { date: string; stored: number }[];
-  if (metric.key === 'weight') {
-    if (!input.weight) {
-      return { metric, points: [], latest: null, goal: null, domain: null, empty: 'no_source' };
-    }
-    all = input.weight.entries.map((e) => ({ date: e.date, stored: e.kg }));
-  } else {
-    const key = metric.key;
-    all = input.measurements.flatMap((r) => (r[key] === null ? [] : [{ date: r.date, stored: r[key] }]));
+  if (metric.key === 'weight' && !input.weight) {
+    return { metric, points: [], latest: null, goal: null, domain: null, empty: 'no_source' };
   }
-  // Up to today, as the chart (a row dated ahead, typed by mistake, isn't the latest).
-  all = all.filter((p) => p.date <= input.today);
-  all.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const all = series(metric.key, input.measurements, input.weight, input.today);
   const newest = all.at(-1);
   const latest = newest ? { date: newest.date, text: formatValue(metric.kind, newest.stored, u) } : null;
   const from = input.range === 'all' ? null : addDays(input.today, -RANGE_DAYS[input.range]);
@@ -300,7 +325,7 @@ export function chartView(input: {
   return { metric, points, latest, goal, domain, empty: all.length === 0 ? 'no_values' : null };
 }
 
-/** A history line: the date's values that are set, in the user's units ("Waist 81.2 cm · Body fat 18%"). */
+/** A history line: the date's values that are set, in the user's units ("Body Fat 18% · Waist 81.2 cm"). */
 export function summaryLine(row: BodyMeasurementRow, u: MeasureUnits): string {
   return MEASURES.flatMap((m) => {
     const v = row[m.key];
