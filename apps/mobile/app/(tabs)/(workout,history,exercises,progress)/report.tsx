@@ -7,5 +7,6 @@ export default function ReportRoute() {
   const { period, date } = useLocalSearchParams<{ period?: string; date?: string }>();
   const p = period === 'year' ? 'year' : 'month';
   const valid = reportDateParam(p, typeof date === 'string' ? date : undefined, localDateOf(Date.now()));
-  return <ReportScreen key={p} period={p} date={valid} />;
+  // Another link opened over this one starts again from its own period and date.
+  return <ReportScreen key={`${p} ${valid ?? ''}`} period={p} date={valid} />;
 }

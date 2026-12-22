@@ -1,221 +1,280 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { layout, space, typography } from '@macrotracker/design-tokens';
-import type { ReportPeriod } from '@macrotracker/shared';
-import { useRouter } from 'expo-router';
+import {
+  AppText,
+  BarChart,
+  Icon,
+  ListRow,
+  Loading,
+  Page,
+  Section,
+  Segmented,
+  useAppTheme,
+  useLargeText,
+} from '@macrotracker/native-ui';
+import { type ReportPeriod, workoutTotals } from '@macrotracker/shared';
+import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { shortDate } from '../../history/feed';
-import { Loading, StackPage } from '../../stack-page';
-import { useTheme } from '../../theme';
-import { Body, Card, SectionHeader } from '../../ui';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { calendarMonth, monthOf } from '../../history/calendar';
+import { dayLabel, shortDate } from '../../history/feed';
+import { MonthGrid } from '../../history/ui/month-grid';
+import { RECORD_LABEL } from '../../workout/derive';
 import { localDateOf } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
-import { report } from '../compute';
+import { firstWorkoutDate, report } from '../compute';
 import { useStatsData } from '../use-stats';
 import {
-  dayMonth,
   defaultReportDate,
   distributionRows,
   durationText,
-  percentText,
   periodLabel,
   recordValueText,
+  reportDay,
   stepReport,
   volumeText,
 } from '../view';
-import { RECORD_LABEL } from '../../workout/derive';
-import { BarChart, HBar } from './charts';
 import { useOpenWorkout } from './open-workout';
-import { Divider, Figure, LinkRow } from './parts';
+import { ShareBars } from './parts';
 
-/** The monthly report or the year in review, for any month or year back to the first workout. */
-export function ReportScreen({ period, date: initial }: { period: ReportPeriod; date?: string }) {
+const PERIODS = [
+  { value: 'month', label: 'Month' },
+  { value: 'year', label: 'Year' },
+] as const;
+
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/**
+ * The report of a month or a year, back to the first workout. It opens on
+ * the period and date given, or on the last full month (or year).
+ */
+export function ReportScreen({
+  period: initialPeriod,
+  date: initialDate,
+}: {
+  period: ReportPeriod;
+  date?: string;
+}) {
   const { snap } = useLiveWorkout();
   const data = useStatsData(snap);
   const router = useRouter();
   const openWorkout = useOpenWorkout();
-  const { colors } = useTheme();
+  const large = useLargeText();
   const today = localDateOf(Date.now());
-  const [date, setDate] = useState(initial ?? defaultReportDate(period, today));
+  const [period, setPeriod] = useState(initialPeriod);
+  const [date, setDate] = useState(() =>
+    reportDay(initialPeriod, initialDate ?? defaultReportDate(initialPeriod, today), today),
+  );
+  /** A day with no workout, or with several to choose from. */
+  const [day, setDay] = useState<string | null>(null);
   const unit = snap?.prefs.unit ?? 'kg';
   const distance = snap?.prefs.distance ?? 'km';
 
-  const first = useMemo(
-    () =>
-      data?.workouts.reduce<string | null>(
-        (lo, w) => (lo === null || w.local_date < lo ? w.local_date : lo),
-        null,
-      ) ?? null,
-    [data],
-  );
+  const first = useMemo(() => (data ? firstWorkoutDate(data) : null), [data]);
   const r = useMemo(() => (data ? report(data, period, date) : null), [data, period, date]);
+  const cal = useMemo(() => {
+    if (!data || period !== 'month') return null;
+    // The report counts the live workout, and the calendar only finished ones.
+    const workouts = data.workouts.map((w) => (w.ended_at ? w : { ...w, ended_at: w.started_at }));
+    return calendarMonth(workouts, data.ctx, monthOf(date), data.ctx.weekStart, today);
+  }, [data, period, date, today]);
 
-  const title = period === 'month' ? 'Monthly report' : 'Year in review';
-  if (!snap?.loaded || !data || !r) return <Loading title={title} />;
-  const prev = stepReport(period, date, -1, today, first);
-  const next = stepReport(period, date, 1, today, first);
+  const title = <Stack.Screen options={{ title: 'Reports' }} />;
+  if (!data || !r) {
+    return (
+      <>
+        {title}
+        <Loading />
+      </>
+    );
+  }
+
+  // The date stays, so a month switched to its year and back is the same month.
+  const switchTo = (p: ReportPeriod) => {
+    setPeriod(p);
+    setDay(null);
+  };
+  const stepTo = (d: string) => {
+    setDate(reportDay(period, d, today));
+    setDay(null);
+  };
   const label = periodLabel(period, r.from);
   const before = periodLabel(period, r.previous.from);
-  const rows = distributionRows(
+  const past = r.previous.totals;
+  const shares = distributionRows(
     { from: r.from, to: r.to, muscles: r.muscles.current },
     { ...r.previous, muscles: r.muscles.previous },
   );
-  const maxShare = Math.max(0, ...rows.flatMap((x) => [x.current, x.previous]));
-  const typeOf = (id: string) => data.ctx.info(id).type;
-  const step = (to: string | null, dir: 'Previous' | 'Next') => (
+  const compare = r.muscles.previous.length > 0;
+  const on = (d: string) => data.workouts.filter((w) => w.local_date === d);
+  const pickDay = (d: string) => {
+    const [only, ...more] = on(d);
+    if (only && more.length === 0) {
+      setDay(null);
+      openWorkout(only.id);
+    } else setDay(d === day ? null : d);
+  };
+  const step = (delta: -1 | 1) => {
+    const to = stepReport(period, date, delta, today, first);
+    return (
+      <Arrow
+        label={`${delta === 1 ? 'Next' : 'Previous'} ${period}`}
+        back={delta === -1}
+        onPress={to === null ? null : () => stepTo(to)}
+      />
+    );
+  };
+
+  const name = (
+    <AppText variant="headline" accessibilityRole="header" style={large ? styles.above : styles.label}>
+      {label}
+    </AppText>
+  );
+  return (
+    <>
+      {title}
+      <Page>
+        <Segmented name="Period" options={PERIODS} value={period} onChange={switchTo} />
+        <View testID="stepper" style={[styles.stepper, large ? styles.stacked : null]}>
+          {large ? name : null}
+          {step(-1)}
+          {large ? null : name}
+          {step(1)}
+        </View>
+
+        <Section>
+          <ListRow
+            title="Workouts"
+            value={String(r.totals.workouts)}
+            subtitle={`${before}: ${past.workouts}`}
+          />
+          <ListRow
+            title="Duration"
+            value={durationText(r.totals.duration_s)}
+            subtitle={`${before}: ${durationText(past.duration_s)}`}
+          />
+          <ListRow
+            title="Volume"
+            value={volumeText(r.totals.volume_kg, unit)}
+            subtitle={`${before}: ${volumeText(past.volume_kg, unit)}`}
+          />
+          <ListRow title="Sets" value={String(r.totals.sets)} subtitle={`${before}: ${past.sets}`} />
+          {r.longest_streak_weeks > 0 ? (
+            <ListRow title="Longest Streak" value={count(r.longest_streak_weeks, 'week')} />
+          ) : null}
+        </Section>
+
+        {cal ? (
+          <Section title="Workout Days">
+            <View style={styles.calendar}>
+              <MonthGrid cal={cal} weekStart={data.ctx.weekStart} selected={day} onSelect={pickDay} />
+            </View>
+          </Section>
+        ) : (
+          <Section title="Workouts per Month">
+            {r.busiest_month ? (
+              <View style={styles.months}>
+                <BarChart
+                  label="Workouts per month"
+                  bars={r.months.map((m) => ({
+                    key: m.start,
+                    label: periodLabel('month', m.start).slice(0, 3),
+                    value: m.workouts,
+                    text: count(m.workouts, 'workout'),
+                  }))}
+                />
+                <AppText variant="subheadline" color="secondaryLabel">
+                  {`Busiest: ${periodLabel('month', r.busiest_month)}`}
+                </AppText>
+              </View>
+            ) : (
+              <ListRow title={`No workouts in ${label}.`} />
+            )}
+          </Section>
+        )}
+        {day ? (
+          <Section title={dayLabel(day, today)}>
+            {on(day).length === 0 ? <ListRow title="No workout this day." /> : null}
+            {on(day).map((w) => {
+              const t = workoutTotals(w, data.ctx);
+              return (
+                <ListRow
+                  key={w.id}
+                  title={w.title}
+                  subtitle={`${w.ended_at ? durationText(t.duration_s) : 'In progress'} · ${volumeText(t.volume_kg, unit)}`}
+                  onPress={() => openWorkout(w.id)}
+                />
+              );
+            })}
+          </Section>
+        ) : null}
+
+        <Section title="Personal Records">
+          {r.prs.length === 0 ? <ListRow title={`No records this ${period}.`} /> : null}
+          {r.prs.map((p) => (
+            <ListRow
+              key={`${p.workout_id}-${p.exercise_id}-${p.kind}`}
+              title={p.title}
+              subtitle={`${RECORD_LABEL[p.kind]} ${recordValueText(p.kind, p.value, data.ctx.info(p.exercise_id).type, unit, distance)} · ${shortDate(p.local_date, today)}`}
+              onPress={() => openWorkout(p.workout_id)}
+            />
+          ))}
+        </Section>
+
+        <Section
+          title="Muscles"
+          footer={compare ? `Share of sets. The thin bar is ${before}.` : 'Share of sets.'}
+        >
+          {shares.length === 0 ? (
+            <ListRow title={`No working sets this ${period}.`} />
+          ) : (
+            <ShareBars rows={shares} compare={compare} />
+          )}
+        </Section>
+
+        <Section title="Top Exercises">
+          {r.top_exercises.length === 0 ? <ListRow title={`No exercises this ${period}.`} /> : null}
+          {r.top_exercises.map((m) => (
+            <ListRow
+              key={m.exercise_id}
+              title={m.title}
+              subtitle={`${count(m.sessions, 'session')} · ${count(m.sets, 'set')} · ${volumeText(m.volume_kg, unit)}`}
+              onPress={() => router.push({ pathname: '/exercises/[id]', params: { id: m.exercise_id } })}
+            />
+          ))}
+        </Section>
+      </Page>
+    </>
+  );
+}
+
+/** Steps to the month or year beside this one; with none there it's disabled. */
+function Arrow({ label, back, onPress }: { label: string; back: boolean; onPress: (() => void) | null }) {
+  const { colors } = useAppTheme();
+  return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${dir} ${period}`}
-      accessibilityState={{ disabled: to === null }}
-      disabled={to === null}
-      onPress={() => to && setDate(to)}
-      style={[styles.step, { opacity: to === null ? 0.3 : 1 }]}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: onPress === null }}
+      disabled={onPress === null}
+      onPress={onPress ?? undefined}
+      style={({ pressed }) => [
+        styles.arrow,
+        back ? styles.back : null,
+        { opacity: onPress === null ? 0.3 : pressed ? 0.5 : 1 },
+      ]}
     >
-      <Ionicons
-        name={dir === 'Previous' ? 'chevron-back' : 'chevron-forward'}
-        size={24}
-        color={colors.label}
-      />
+      <Icon name="chevron" size={18} color={colors.tint} />
     </Pressable>
-  );
-
-  return (
-    <StackPage title={title}>
-      <View style={styles.stepper}>
-        {step(prev, 'Previous')}
-        <Text
-          accessibilityRole="header"
-          style={[typography.title, { color: colors.label, flex: 1, textAlign: 'center' }]}
-        >
-          {label}
-        </Text>
-        {step(next, 'Next')}
-      </View>
-
-      <Card>
-        <View style={styles.pad}>
-          <View style={styles.figures}>
-            <Figure label="Workouts" value={String(r.totals.workouts)} />
-            <Figure label="Duration" value={durationText(r.totals.duration_s)} />
-          </View>
-          <View style={styles.figures}>
-            <Figure label="Volume" value={volumeText(r.totals.volume_kg, unit)} />
-            <Figure label="Sets" value={String(r.totals.sets)} />
-          </View>
-          <Body secondary>
-            {before}:{' '}
-            {r.previous.totals.workouts === 1 ? '1 workout' : `${r.previous.totals.workouts} workouts`},{' '}
-            {volumeText(r.previous.totals.volume_kg, unit)}
-          </Body>
-          {r.longest_streak_weeks > 0 ? (
-            <Body secondary>
-              Longest streak: {r.longest_streak_weeks === 1 ? '1 week' : `${r.longest_streak_weeks} weeks`}
-            </Body>
-          ) : null}
-        </View>
-      </Card>
-
-      {period === 'year' ? (
-        <>
-          <SectionHeader>Workouts per month</SectionHeader>
-          <Card>
-            <View style={styles.pad}>
-              <BarChart
-                label="Workouts per month"
-                bars={r.months.map((m) => ({
-                  key: m.start,
-                  label: periodLabel('month', m.start).slice(0, 3),
-                  value: m.workouts,
-                  text: m.workouts === 1 ? '1 workout' : `${m.workouts} workouts`,
-                }))}
-              />
-              {r.busiest_month ? (
-                <Body secondary>Busiest: {periodLabel('month', r.busiest_month)}</Body>
-              ) : null}
-            </View>
-          </Card>
-        </>
-      ) : null}
-
-      <SectionHeader>Workout days</SectionHeader>
-      <Card>
-        <View style={styles.pad}>
-          <Body>
-            {r.workout_days.length === 0 ? 'No workouts.' : r.workout_days.map((d) => dayMonth(d)).join(', ')}
-          </Body>
-        </View>
-      </Card>
-
-      <SectionHeader>{`Muscles vs ${before}`}</SectionHeader>
-      <Card>
-        <View style={styles.pad}>
-          {rows.length === 0 ? (
-            <Body secondary>No working sets.</Body>
-          ) : (
-            rows.map((x) => (
-              <HBar
-                key={x.muscle}
-                label={x.label}
-                fraction={maxShare > 0 ? x.current / maxShare : 0}
-                previous={maxShare > 0 ? x.previous / maxShare : 0}
-                text={`${percentText(x.current)} (was ${percentText(x.previous)})`}
-              />
-            ))
-          )}
-        </View>
-      </Card>
-
-      <SectionHeader>Personal records</SectionHeader>
-      <Card>
-        {r.prs.length === 0 ? (
-          <View style={styles.pad}>
-            <Body secondary>No records this {period}.</Body>
-          </View>
-        ) : (
-          r.prs.map((p, i) => (
-            <View key={`${p.workout_id}-${p.exercise_id}-${p.kind}`}>
-              {i > 0 ? <Divider /> : null}
-              <LinkRow
-                title={p.title}
-                detail={`${RECORD_LABEL[p.kind]} ${recordValueText(p.kind, p.value, typeOf(p.exercise_id), unit, distance)} · ${shortDate(p.local_date, today)}`}
-                onPress={() => openWorkout(p.workout_id)}
-              />
-            </View>
-          ))
-        )}
-      </Card>
-
-      <SectionHeader>Top exercises</SectionHeader>
-      <Card>
-        {r.top_exercises.length === 0 ? (
-          <View style={styles.pad}>
-            <Body secondary>None.</Body>
-          </View>
-        ) : (
-          r.top_exercises.map((m, i) => (
-            <View key={m.exercise_id}>
-              {i > 0 ? <Divider /> : null}
-              <LinkRow
-                title={m.title}
-                detail={`${m.sessions === 1 ? '1 session' : `${m.sessions} sessions`} · ${m.sets} sets · ${volumeText(m.volume_kg, unit)}`}
-                onPress={() => router.push({ pathname: '/exercises/[id]', params: { id: m.exercise_id } })}
-              />
-            </View>
-          ))
-        )}
-      </Card>
-    </StackPage>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: space.l, gap: space.s },
-  figures: { flexDirection: 'row', gap: space.l },
-  stepper: { flexDirection: 'row', alignItems: 'center', marginBottom: space.m },
-  step: {
-    minWidth: layout.minTouch,
-    minHeight: layout.minTouch,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  stepper: { flexDirection: 'row', alignItems: 'center' },
+  label: { flex: 1, textAlign: 'center' },
+  // The largest text needs the whole width for a month's name.
+  stacked: { flexWrap: 'wrap', justifyContent: 'space-between' },
+  above: { width: '100%', textAlign: 'center' },
+  arrow: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  back: { transform: [{ rotate: '180deg' }] },
+  calendar: { padding: 8 },
+  months: { padding: 16, gap: 12 },
 });

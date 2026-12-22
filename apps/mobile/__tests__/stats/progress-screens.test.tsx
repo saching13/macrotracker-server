@@ -1,8 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
+import { Dimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import ReportRoute from '../../app/(tabs)/(workout,history,exercises,progress)/report';
 import { MusclesScreen } from '../../src/stats/ui/muscles-screen';
 import { ProgressScreen } from '../../src/stats/ui/progress-screen';
+import { ReportScreen } from '../../src/stats/ui/report-screen';
+import { StatisticsScreen } from '../../src/stats/ui/statistics-screen';
 import type { LocalWrite } from '../../src/sync/types';
 import type { LiveWorkout } from '../../src/workout/live';
 import { fixtureWrites } from '../../test/stats';
@@ -15,10 +19,12 @@ import { type WorkoutPhone, workoutPhone } from '../../test/workout';
  */
 
 const mockPush = jest.fn();
+let mockParams: { period?: string; date?: string } = {};
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('../../jest/expo-router-screens'),
   useRouter: () => ({ push: mockPush }),
   useIsFocused: () => true,
+  useLocalSearchParams: () => mockParams,
 }));
 
 let mockLive: LiveWorkout | null = null;
@@ -173,4 +179,189 @@ describe('Muscles', () => {
     expect(screen.getByText('Every muscle is fresh.')).toBeTruthy();
     expect(texts()).not.toMatch(/NaN|Infinity/);
   });
+});
+
+describe('Statistics', () => {
+  const setRows = () => screen.getAllByLabelText(/^[A-Z][a-z ]+: [\d.]+ sets?$/);
+
+  it('shows the six muscles with the most sets, then all of them', async () => {
+    await show(<StatisticsScreen />);
+    await fireEvent.press(tab('Year'));
+    expect(setRows()).toHaveLength(6);
+    await fireEvent.press(button('Show All'));
+    expect(setRows().length).toBeGreaterThan(6);
+    await fireEvent.press(button('Show Less'));
+    expect(setRows()).toHaveLength(6);
+  });
+
+  it('compares shares with the period before, and has no body graph', async () => {
+    await show(<StatisticsScreen />);
+    expect(screen.getByLabelText(/^Quadriceps: \d+% \(was \d+%\)$/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Front: /)).toBeNull();
+    // Nothing comes before all of it.
+    await fireEvent.press(tab('All'));
+    expect(screen.getByLabelText(/^Quadriceps: \d+%$/)).toBeTruthy();
+    expect(screen.queryByText(/thin bar/)).toBeNull();
+  });
+
+  it('opens a main exercise', async () => {
+    await show(<StatisticsScreen />);
+    await fireEvent.press(tab('Year'));
+    await fireEvent.press(button(/^Bench Press \(Barbell\), \d+ sessions/));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/exercises/[id]', params: { id: 'bench' } });
+  });
+
+  it('says so with nothing logged', async () => {
+    await emptyPhone();
+    await show(<StatisticsScreen />);
+    for (const range of ['30 Days', '3 Months', 'Year', 'All']) {
+      await fireEvent.press(tab(range));
+      expect(screen.getAllByText('No working sets in this range.')).toHaveLength(2);
+      expect(screen.getByText('No exercises in this range.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Show All' })).toBeNull();
+    }
+    expect(texts()).not.toMatch(/NaN|Infinity/);
+  });
+});
+
+describe('Reports', () => {
+  it('steps between months, back to the first workout and not past now', async () => {
+    await show(<ReportScreen period="month" date="2026-11-01" />);
+    expect(screen.getByText('November 2026')).toBeTruthy();
+    await fireEvent.press(button('Previous month'));
+    expect(screen.getByText('October 2026')).toBeTruthy();
+    expect(button('Previous month')).toBeDisabled();
+    await fireEvent.press(button('Next month'));
+    await fireEvent.press(button('Next month'));
+    expect(screen.getByText('December 2026')).toBeTruthy();
+    expect(button('Next month')).toBeDisabled();
+  });
+
+  it('opens on last month', async () => {
+    await show(<ReportScreen period="month" />);
+    expect(screen.getByText('November 2026')).toBeTruthy();
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Month');
+  });
+
+  it('switches to the year of the month shown, and back to that month', async () => {
+    await show(<ReportScreen period="month" date="2026-10-01" />);
+    await fireEvent.press(tab('Year'));
+    expect(screen.getByText('2026')).toBeTruthy();
+    expect(button('Next year')).toBeDisabled();
+    await fireEvent.press(tab('Month'));
+    expect(screen.getByText('October 2026')).toBeTruthy();
+  });
+
+  it('switches from a year stepped to, to the last month of it there is', async () => {
+    await show(<ReportScreen period="year" />);
+    expect(screen.getByText('2025')).toBeTruthy();
+    expect(screen.getByText('No workouts in 2025.')).toBeTruthy();
+    await fireEvent.press(button('Next year'));
+    await fireEvent.press(tab('Month'));
+    expect(screen.getByText('December 2026')).toBeTruthy();
+  });
+
+  it('shows the totals against the period before', async () => {
+    await show(<ReportScreen period="month" date="2026-11-01" />);
+    expect(screen.getByLabelText(/^Workouts: \d+, October 2026: \d+$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Duration: .*, October 2026: /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Volume: [\d,]+ kg, October 2026: [\d,]+ kg$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Sets: \d+, October 2026: \d+$/)).toBeTruthy();
+  });
+
+  it('a day on the calendar opens its workout', async () => {
+    await show(<ReportScreen period="month" date="2026-11-01" />);
+    await fireEvent.press(screen.getByTestId('day-2026-11-01'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/workouts/[id]', params: { id: 'w06' } });
+    mockPush.mockClear();
+    await fireEvent.press(screen.getByTestId('day-2026-11-30'));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByText('No workout this day.')).toBeTruthy();
+    await fireEvent.press(button('Previous month'));
+    expect(screen.queryByText('No workout this day.')).toBeNull();
+  });
+
+  it('a day with two workouts lists them', async () => {
+    const first = p.live.getSnapshot().past.workouts.find((w) => w.id === 'w06')!;
+    await p.seed([{ table: 'fit_workouts', op: 'upsert', row: { ...first, id: 'again', title: 'Evening' } }]);
+    await p.live.load();
+    await show(<ReportScreen period="month" date="2026-11-01" />);
+    await fireEvent.press(screen.getByTestId('day-2026-11-01'));
+    expect(mockPush).not.toHaveBeenCalled();
+    await fireEvent.press(button(/^Evening, /));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/workouts/[id]', params: { id: 'again' } });
+  });
+
+  it('the live workout is on the calendar, and its day and its records open the workout screen', async () => {
+    // The golden history's w08 (Nov 20) is still going: it's the phone's live session.
+    const session = p.live.getSnapshot().session!;
+    expect(session.workout.id).toBe('w08');
+    await p.live.updateSet('s37', { weight_kg: 200, reps: 5 });
+    await p.live.toggleSet('s37');
+    await show(<ReportScreen period="month" date="2026-11-01" />);
+    expect(screen.getByLabelText('2026-11-20: 1 workout')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('day-2026-11-20'));
+    expect(mockPush).toHaveBeenLastCalledWith('/workout');
+    mockPush.mockClear();
+    await fireEvent.press(button(/^Bench Press \(Barbell\), Heaviest weight 200 kg · Nov 20$/));
+    expect(mockPush).toHaveBeenLastCalledWith('/workout');
+    // A finished workout's record still opens its detail.
+    const finished = screen.getAllByLabelText(/, (Heaviest weight|Best 1RM|Most reps) .* · Nov [12]$/);
+    await fireEvent.press(finished[0]!);
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/workouts/[id]',
+      params: { id: expect.stringMatching(/^w0[67]$/) },
+    });
+  });
+
+  it('a year has its workouts per month instead of the calendar', async () => {
+    await show(<ReportScreen period="year" date="2026-01-01" />);
+    expect(screen.getByText('2026')).toBeTruthy();
+    expect(screen.getByText('Workouts per Month')).toBeTruthy();
+    expect(screen.getByText(/^Busiest: \w+ 2026$/)).toBeTruthy();
+    expect(screen.queryByTestId('day-2026-11-01')).toBeNull();
+  });
+
+  it('says so with nothing logged', async () => {
+    await emptyPhone();
+    await show(<ReportScreen period="month" />);
+    expect(screen.getByLabelText('Workouts: 0, October 2026: 0')).toBeTruthy();
+    expect(screen.getByText('No records this month.')).toBeTruthy();
+    expect(screen.getByText('No working sets this month.')).toBeTruthy();
+    expect(screen.getByText('No exercises this month.')).toBeTruthy();
+    await fireEvent.press(tab('Year'));
+    expect(screen.getByText('No workouts in 2026.')).toBeTruthy();
+    expect(screen.queryByTestId('bar-selected')).toBeNull();
+    expect(texts()).not.toMatch(/NaN|Infinity/);
+  });
+});
+
+it('a link shows its own period and date, and a second one replaces it', async () => {
+  mockParams = { period: 'year', date: '2026-05-05' };
+  const view = await show(<ReportRoute />);
+  expect(screen.getByText('2026')).toBeTruthy();
+  mockParams = { period: 'month', date: '2026-10-01' };
+  await view.rerender(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ReportRoute />
+    </SafeAreaProvider>,
+  );
+  expect(screen.getByText('October 2026')).toBeTruthy();
+  mockParams = { date: 'nonsense' };
+  await view.rerender(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ReportRoute />
+    </SafeAreaProvider>,
+  );
+  expect(screen.getByText('December 2026')).toBeTruthy();
+});
+
+it('the largest text puts the arrows under the month', async () => {
+  const view = await show(<ReportScreen period="month" />);
+  expect(screen.getByTestId('stepper')).toHaveStyle({ flexDirection: 'row' });
+  await view.unmount();
+  Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 3.1 } });
+  await show(<ReportScreen period="month" />);
+  expect(screen.getByTestId('stepper')).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
+  expect(screen.getByRole('header', { name: 'November 2026' })).toHaveStyle({ width: '100%' });
 });

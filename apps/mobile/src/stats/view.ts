@@ -474,19 +474,6 @@ export function distributionRows(current: Distribution, previous: Distribution):
   return rows;
 }
 
-/** The distribution as body shades (the weekly heat map's look, for any range). */
-export function distributionShades(d: Distribution): Shade[] {
-  const max = Math.max(0, ...d.muscles.map((m) => m.share.sets));
-  return d.muscles
-    .filter((m) => m.sets > 0)
-    .map((m) => ({
-      muscle: m.muscle,
-      intensity: max > 0 ? m.share.sets / max : 0,
-      tone: 'load',
-      text: `${Math.round(m.share.sets * 100)}%`,
-    }));
-}
-
 export const percentText = (share: number) => `${Math.round(share * 100)}%`;
 
 // ── Reports ──
