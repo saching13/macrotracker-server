@@ -34,6 +34,19 @@ export function useLeave(to: LinkProps['to'], params?: Record<string, string>) {
   };
 }
 
+/** Asks before the page is left, however it's left, while it has changes that would be lost. */
+export function useUnsaved(dirty: boolean) {
+  const confirm = useConfirm();
+  const ask = useCallback(async () => !(await confirm(DISCARD)), [confirm]);
+  useBlocker({ shouldBlockFn: ask, enableBeforeUnload: true, disabled: !dirty });
+  useEffect(() => {
+    unsaved = dirty;
+    return () => {
+      unsaved = false;
+    };
+  }, [dirty]);
+}
+
 /**
  * A page that edits something: Cancel and Save stay in the top bar, and
  * leaving with unsaved changes asks first, however it's left. Enter in a field
@@ -65,14 +78,7 @@ export function Editor({
   const confirm = useConfirm();
   const { start, end } = use(BarSlots);
   const back = useLeave(cancelTo, cancelParams);
-  const ask = useCallback(async () => !(await confirm(DISCARD)), [confirm]);
-  useBlocker({ shouldBlockFn: ask, enableBeforeUnload: true, disabled: !dirty });
-  useEffect(() => {
-    unsaved = dirty;
-    return () => {
-      unsaved = false;
-    };
-  }, [dirty]);
+  useUnsaved(dirty);
   const cancel = async () => {
     if (!dirty || (await confirm(DISCARD))) back();
   };

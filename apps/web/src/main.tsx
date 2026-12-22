@@ -155,7 +155,14 @@ const fitnessRoutes = [
   createRoute({ getParentRoute: () => fitness, path: '/reports', component: ReportsPage }),
   createRoute({ getParentRoute: () => fitness, path: '/reports/$period/$date', component: ReportPage }),
   createRoute({ getParentRoute: () => fitness, path: '/measures', component: MeasuresPage }),
-  createRoute({ getParentRoute: () => fitness, path: '/import', component: ImportPage }),
+  createRoute({
+    getParentRoute: () => fitness,
+    path: '/import',
+    component: ImportPage,
+    // The import being reviewed, so a reload doesn't lose it.
+    validateSearch: (s: Record<string, unknown>): { job?: string } =>
+      typeof s.job === 'string' ? { job: s.job } : {},
+  }),
   createRoute({ getParentRoute: () => fitness, path: '/settings', component: FitnessSettingsPage }),
   createRoute({ getParentRoute: () => fitness, path: '/settings/$section', component: SettingsSectionPage }),
   createRoute({ getParentRoute: () => fitness, path: '/gyms', component: GymsPage }),

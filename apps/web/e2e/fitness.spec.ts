@@ -172,21 +172,21 @@ test('imports a Hevy CSV through preview and commit', async () => {
   await page.getByLabel('From').selectOption('hevy-csv');
   await page.getByLabel('CSV file').setInputFiles('../../fixtures/fitness/import/hevy.csv');
   await page.getByRole('button', { name: 'Preview import' }).click();
-  await expect(page.getByTestId('import-status')).toContainText('Ready to review');
+  await expect(page.getByTestId('import-status')).toContainText('Ready to Review');
   await expect(page.getByTestId('import-counts')).toContainText('2 workouts');
   // The unreadable row is a warning, not a failure.
   await expect(page.getByText(/Warnings \(\d+\)/)).toBeVisible();
 
   // Map one exercise by hand.
   await page.getByTestId('import-exercise').filter({ hasText: 'Landmine Twist' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Keep as a new custom exercise' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Keep as a New Exercise' }).click();
   await expect(page.getByTestId('import-exercise').filter({ hasText: 'Landmine Twist' })).toContainText(
-    'your mapping',
+    'your match',
   );
 
-  await page.getByRole('button', { name: 'Commit import' }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByTestId('import-status')).toContainText('Imported', { timeout: 20_000 });
-  await expect(page.getByTestId('import-result')).toContainText('Wrote 2 workouts');
+  await expect(page.getByTestId('import-result')).toContainText('Imported 2 workouts');
   await page.getByRole('link', { name: 'See your workouts' }).click();
   await expect(page.getByTestId('workout-card').filter({ hasText: 'Push Day' })).toBeVisible();
 });

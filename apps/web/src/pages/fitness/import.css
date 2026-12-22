@@ -1,0 +1,22 @@
+/* Import and export. */
+
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.import-actions > * {
+  flex: 1 1 10rem;
+}
+
+.list-row.field input[type='file'] {
+  max-width: 100%;
+  padding: 8px;
+  font-size: 0.9375rem;
+}
+
+.list-row .spinner {
+  flex: none;
+  margin: 0;
+}

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { newAccount, password, signInAs } from './account';
+import { daysAgo, newAccount, password, signInAs } from './account';
 import { fitnessAccount } from './fitness-account';
 
 /**
@@ -80,6 +80,15 @@ const fitnessPages = (a: Awaited<ReturnType<typeof fitnessAccount>>) => [
   '/fitness/gyms',
   '/fitness/gyms/new',
   `/fitness/gyms/${a.gym}`,
+  '/fitness/exercises',
+  `/fitness/exercises/${a.bench}`,
+  '/fitness/progress',
+  '/fitness/muscles',
+  '/fitness/statistics',
+  '/fitness/measures',
+  '/fitness/reports',
+  `/fitness/reports/year/${daysAgo(0).slice(0, 4)}-01-01`,
+  '/fitness/import',
 ];
 
 /** Their menus and sheets. */

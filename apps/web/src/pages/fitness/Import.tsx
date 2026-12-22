@@ -1,38 +1,59 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { type FormEvent, useEffect, useState } from 'react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
-import { OrbLoader, Section, Sheet, SmallOrb } from '../../components/ui';
+import {
+  AppButton,
+  ErrorText,
+  FieldRow,
+  ListRow,
+  Loading,
+  Page,
+  PickerRow,
+  Section,
+  Sheet,
+  useUnsaved,
+} from '../../ui';
 import { browserZone, label, useInvalidateFitness } from './common';
 import { ExercisePicker } from './ExercisePicker';
+import './import.css';
 
 type Job = Schemas['FitImportJob'];
 type Source = 'hevy' | 'hevy-csv' | 'strong' | 'fitnotes';
 
-const SOURCES: { key: Source; label: string; help: string }[] = [
+const SOURCES: { value: Source; label: string; help: string }[] = [
   {
-    key: 'hevy',
-    label: 'Hevy (API key)',
+    value: 'hevy',
+    label: 'Hevy (API Key)',
     help: 'Hevy Pro: Settings → Developer → API key. Used once, never stored.',
   },
   {
-    key: 'hevy-csv',
+    value: 'hevy-csv',
     label: 'Hevy CSV',
     help: 'Hevy: Settings → Export & Import Data → Export workouts. Also re-imports our own CSV export.',
   },
-  { key: 'strong', label: 'Strong CSV', help: 'Strong: Settings → Export Strong Data.' },
-  { key: 'fitnotes', label: 'FitNotes CSV', help: 'FitNotes: Settings → Spreadsheet Export.' },
+  { value: 'strong', label: 'Strong CSV', help: 'Strong: Settings → Export Strong Data.' },
+  { value: 'fitnotes', label: 'FitNotes CSV', help: 'FitNotes: Settings → Spreadsheet Export.' },
 ];
 
-/** Moving in from Hevy, Strong or FitNotes: stage → review the exercise matches → commit. And export. */
+const WEIGHT_UNITS = [
+  { value: 'kg', label: 'kg' },
+  { value: 'lb', label: 'lb' },
+] as const;
+
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/** Moving in from Hevy, Strong or FitNotes: preview → check how the exercises match → import. And export. */
 export function ImportPage() {
-  const [jobId, setJobId] = useState<string | null>(null);
+  const { job } = useSearch({ from: '/fitness/import' });
+  const navigate = useNavigate();
+  const show = (id?: string) =>
+    void navigate({ to: '/fitness/import', search: id ? { job: id } : {}, replace: true });
   return (
-    <>
-      <h1>Import & export</h1>
-      {jobId ? <JobView id={jobId} onDone={() => setJobId(null)} /> : <StartImport onStarted={setJobId} />}
+    <Page title="Import and Export" back={{ to: '/fitness/settings', label: 'Settings' }} narrow>
+      {job ? <JobView key={job} id={job} onDone={() => show()} /> : <StartImport onStarted={show} />}
       <Export />
-    </>
+    </Page>
   );
 }
 
@@ -48,6 +69,7 @@ function StartImport({ onStarted }: { onStarted: (id: string) => void }) {
         return unwrap(api.POST('/fitness/v1/import/hevy', { body: { api_key: key.trim(), timezone } }));
       }
       const csv = await file!.text();
+      if (!csv.trim()) throw new Error('That file is empty.');
       const body = { csv, timezone, ...(source === 'strong' ? { weight_unit: weightUnit } : {}) };
       return unwrap(
         source === 'hevy-csv'
@@ -64,79 +86,68 @@ function StartImport({ onStarted }: { onStarted: (id: string) => void }) {
   });
   const ready = source === 'hevy' ? key.trim().length > 0 : file !== null;
   return (
-    <Section
-      header="Import"
-      footer="Nothing is written until you review the preview and commit. Importing the same history again updates it; nothing duplicates."
-    >
-      <form
-        className="form-card"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          if (ready) start.mutate();
-        }}
-      >
-        <label className="field">
-          <span>From</span>
-          <select className="input" value={source} onChange={(e) => setSource(e.target.value as Source)}>
-            {SOURCES.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="secondary small">{SOURCES.find((s) => s.key === source)!.help}</p>
+    <>
+      <Section header="Import" footer={SOURCES.find((s) => s.value === source)!.help}>
+        <PickerRow
+          title="From"
+          value={source}
+          options={SOURCES}
+          onChange={(s) => {
+            start.reset();
+            setSource(s);
+          }}
+        />
         {source === 'hevy' ? (
-          <label className="field">
-            <span>Hevy API key</span>
-            <input
-              className="input"
-              type="password"
-              autoComplete="off"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-            />
-          </label>
+          <FieldRow
+            label="Hevy API Key"
+            type="password"
+            autoComplete="off"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+          />
         ) : (
-          <label className="field">
-            <span>CSV file</span>
-            <input
-              className="input file"
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
+          <FieldRow
+            // A new field for another app: its file isn't this one's.
+            key={source}
+            label="CSV File"
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(e) => {
+              start.reset();
+              setFile(e.target.files?.[0] ?? null);
+            }}
+          />
         )}
         {source === 'strong' && (
-          <label className="field">
-            <span>Weights in the file are in</span>
-            <select
-              className="input"
-              value={weightUnit}
-              onChange={(e) => setWeightUnit(e.target.value as 'kg' | 'lb')}
-            >
-              <option value="kg">kg</option>
-              <option value="lb">lb</option>
-            </select>
-          </label>
+          <PickerRow
+            title="Weights in the File"
+            value={weightUnit}
+            options={WEIGHT_UNITS}
+            onChange={setWeightUnit}
+          />
         )}
-        <label className="field">
-          <span>Logged in time zone</span>
-          <input className="input" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
-        </label>
-        {start.isError && <p className="error">{start.error.message}</p>}
-        <p>
-          <button className="button wide" type="submit" disabled={!ready || start.isPending}>
-            {start.isPending ? 'Reading…' : 'Preview import'}
-          </button>
-        </p>
-      </form>
-    </Section>
+        <FieldRow label="Time Zone" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+      </Section>
+      <ErrorText error={start.error} />
+      <AppButton kind="filled" wide disabled={!ready || start.isPending} onClick={() => start.mutate()}>
+        {start.isPending ? 'Reading…' : 'Preview Import'}
+      </AppButton>
+      <p className="note">
+        Nothing is saved until you’ve seen the preview and import it. Importing the same history again updates
+        it; nothing is doubled.
+      </p>
+    </>
   );
 }
 
 const busy = (s: Job['status']) => s === 'fetching' || s === 'committing';
+const STATUS: Record<Job['status'], string> = {
+  fetching: 'Reading from Hevy…',
+  ready: 'Ready to Review',
+  committing: 'Importing…',
+  committed: 'Imported',
+  failed: 'Failed',
+};
 
 function JobView({ id, onDone }: { id: string; onDone: () => void }) {
   const invalidate = useInvalidateFitness();
@@ -154,182 +165,165 @@ function JobView({ id, onDone }: { id: string; onDone: () => void }) {
       unwrap(
         api.POST('/fitness/v1/import/{job}/commit', {
           params: { path: { job: id } },
-          body: {
-            mappings: [...mappings].map(([key, m]) => ({ key, exercise_id: m.exercise_id })),
-          },
+          body: { mappings: [...mappings].map(([key, m]) => ({ key, exercise_id: m.exercise_id })) },
         }),
       ),
-    onSuccess: async () => {
-      await job.refetch();
-    },
+    onSuccess: () => job.refetch(),
   });
 
-  const committed = job.data?.status === 'committed';
+  const j = job.data;
+  const committed = j?.status === 'committed';
   useEffect(() => {
     if (committed) void invalidate();
   }, [committed]);
+  const reviewing = j?.status === 'ready' || j?.status === 'failed';
+  useUnsaved(mappings.size > 0 && reviewing && !commit.isPending);
 
-  if (job.isPending) return <OrbLoader message="Reading the import…" />;
-  if (job.isError) return <p className="error">{job.error.message}</p>;
-  const j = job.data;
-
+  if (!j) {
+    return job.isError ? (
+      <>
+        <ErrorText error={job.error} />
+        <AppButton wide onClick={onDone}>
+          Start Over
+        </AppButton>
+      </>
+    ) : (
+      <Loading label="Reading the import" />
+    );
+  }
+  const match = (to: { exercise_id: string | null; title: string | null }) => {
+    setMappings(new Map(mappings).set(mapping!.key, to));
+    setMapping(null);
+  };
+  const counts = j.preview?.counts;
   return (
     <>
-      <Section header={`${label(j.source.replace('_', ' '))} import`}>
-        <div className="row" data-testid="import-status">
-          <span className="grow">
-            {j.status === 'fetching'
-              ? 'Reading from Hevy…'
-              : j.status === 'ready'
-                ? 'Ready to review'
-                : j.status === 'committing'
-                  ? 'Writing…'
-                  : j.status === 'committed'
-                    ? 'Imported'
-                    : 'Failed'}
-          </span>
-          {busy(j.status) && <SmallOrb label="Working" />}
-          {j.progress && busy(j.status) && (
-            <span className="secondary small numeric">
-              {j.progress.done}/{j.progress.total} {j.progress.step}
-            </span>
-          )}
-        </div>
-        {j.error && <div className="row error">{j.error.message}</div>}
+      <ErrorText error={job.error} />
+      <Section header={`${label(j.source.replace('_', ' '))} Import`}>
+        <ListRow
+          testId="import-status"
+          title={<span role="status">{STATUS[j.status]}</span>}
+          detail={
+            j.progress && busy(j.status)
+              ? `${j.progress.done} of ${j.progress.total} ${j.progress.step}`
+              : undefined
+          }
+          trailing={busy(j.status) ? <Loading label="Working" /> : undefined}
+        />
+        {counts && !committed && (
+          <ListRow
+            testId="import-counts"
+            title={`${count(counts.workouts, 'workout')} · ${count(counts.sets, 'set')}`}
+            detail={[
+              count(counts.exercises, 'exercise'),
+              count(counts.routines, 'routine'),
+              count(counts.body_measurements, 'measurement'),
+              count(counts.weights, 'weigh-in'),
+            ].join(' · ')}
+          />
+        )}
       </Section>
+      <ErrorText error={j.error?.message ?? commit.error} />
 
-      {j.preview && j.status !== 'committed' && (
+      {j.preview && reviewing && (
+        <div className="import-actions">
+          <AppButton kind="filled" disabled={commit.isPending} onClick={() => commit.mutate()}>
+            {j.status === 'failed' ? 'Try Again' : 'Import'}
+          </AppButton>
+          <AppButton disabled={commit.isPending} onClick={onDone}>
+            Cancel Import
+          </AppButton>
+        </div>
+      )}
+      {j.preview && !committed && (
         <>
-          <Section header="What it holds">
-            <div className="row">
-              <span className="grow" data-testid="import-counts">
-                {j.preview.counts.workouts} workouts · {j.preview.counts.sets} sets ·{' '}
-                {j.preview.counts.exercises} exercises · {j.preview.counts.routines} routines ·{' '}
-                {j.preview.counts.body_measurements} measurements · {j.preview.counts.weights} weigh-ins
-              </span>
-            </div>
-          </Section>
           <Section
-            header={`Exercises: ${j.preview.matched} matched, ${j.preview.unmatched} new`}
-            footer="Unmatched exercises become custom exercises unless you map them. A mapping is remembered as an alias next time."
+            header={`Exercises: ${j.preview.matched} Matched, ${j.preview.unmatched} New`}
+            footer="A new one becomes your own exercise unless you match it to another. Your matches are remembered for next time."
           >
             {j.preview.exercises.map((x) => {
               const m = mappings.get(x.key);
-              const target = m ? m.title : x.exercise_title;
-              return (
-                <button
+              const target = (m ? m.title : x.exercise_title) ?? 'new exercise';
+              const how = m ? ' (your match)' : x.matched_by ? ` (${x.matched_by})` : '';
+              const text = { title: x.title, detail: `${count(x.uses, 'use')} → ${target}${how}` };
+              return reviewing ? (
+                <ListRow
                   key={x.key}
-                  className="row"
-                  type="button"
-                  onClick={() => setMapping(x)}
-                  data-testid="import-exercise"
-                >
-                  <span className="grow">
-                    <div className="name">{x.title}</div>
-                    <div className="secondary small">
-                      {x.uses} uses → {target ?? 'new custom exercise'}
-                      {m ? ' (your mapping)' : x.matched_by ? ` (${x.matched_by})` : ''}
-                    </div>
-                  </span>
-                  <span className="secondary small">Change</span>
-                </button>
+                  testId="import-exercise"
+                  {...text}
+                  value="Change"
+                  onPress={() => setMapping(x)}
+                />
+              ) : (
+                <ListRow key={x.key} {...text} />
               );
             })}
           </Section>
-          {j.preview.warnings.length > 0 && (
-            <Section header={`Warnings (${j.preview.warnings.length})`}>
-              {j.preview.warnings.map((w, i) => (
-                <div className="row secondary small" key={i}>
-                  {w}
-                </div>
-              ))}
-            </Section>
-          )}
-          {(j.status === 'ready' || j.status === 'failed') && (
-            <p className="actions">
-              <button
-                className="button"
-                type="button"
-                disabled={commit.isPending}
-                onClick={() => commit.mutate()}
-              >
-                {j.status === 'failed' ? 'Commit again' : 'Commit import'}
-              </button>
-              <button className="button tonal" type="button" onClick={onDone}>
-                Cancel
-              </button>
-            </p>
-          )}
-          {commit.isError && <p className="error">{commit.error.message}</p>}
+          <Warnings warnings={j.preview.warnings} />
         </>
       )}
 
-      {j.status === 'committed' && j.result && (
-        <Section header="Done">
-          <div className="row" data-testid="import-result">
-            <span className="grow">
-              Wrote {j.result.written.workouts} workouts, {j.result.written.sets} sets,{' '}
-              {j.result.written.exercises} exercises, {j.result.written.routines} routines.
-              {(j.result.kept.body_measurements > 0 || j.result.kept.weights > 0) &&
-                ` Kept your own ${j.result.kept.body_measurements} measurements and ${j.result.kept.weights} weigh-ins.`}
-            </span>
-          </div>
-          {j.result.warnings.map((w, i) => (
-            <div className="row secondary small" key={i}>
-              {w}
-            </div>
-          ))}
-          <Link className="row" to="/fitness/workouts">
-            <span className="grow">See your workouts</span>
-            <span aria-hidden="true">›</span>
-          </Link>
-          <button className="row" type="button" onClick={onDone}>
-            <span className="grow">Import something else</span>
-          </button>
-        </Section>
+      {committed && j.result && (
+        <>
+          <Section>
+            <ListRow
+              testId="import-result"
+              title={`Imported ${count(j.result.written.workouts, 'workout')}, ${count(j.result.written.sets, 'set')}, ${count(j.result.written.exercises, 'exercise')} and ${count(j.result.written.routines, 'routine')}.`}
+              detail={
+                j.result.kept.body_measurements > 0 || j.result.kept.weights > 0
+                  ? `Kept your own ${count(j.result.kept.body_measurements, 'measurement')} and ${count(j.result.kept.weights, 'weigh-in')}.`
+                  : undefined
+              }
+            />
+            <ListRow title="See Your Workouts" to="/fitness/workouts" />
+            <ListRow title="Import Something Else" action onPress={onDone} />
+          </Section>
+          <Warnings warnings={j.result.warnings} />
+        </>
       )}
       {j.status === 'failed' && !j.preview && (
-        <p>
-          <button className="button tonal wide" type="button" onClick={onDone}>
-            Start over
-          </button>
-        </p>
+        <AppButton wide onClick={onDone}>
+          Start Over
+        </AppButton>
       )}
 
       {mapping && (
-        <Sheet title={`Map “${mapping.title}”`} onClose={() => setMapping(null)}>
-          <p>
-            <button
-              className="button tonal wide"
-              type="button"
-              onClick={() => {
-                setMappings(new Map(mappings).set(mapping.key, { exercise_id: null, title: null }));
-                setMapping(null);
-              }}
-            >
-              Keep as a new custom exercise
-            </button>
-          </p>
-          <ExercisePicker
-            onPick={(e) => {
-              setMappings(new Map(mappings).set(mapping.key, { exercise_id: e.id, title: e.title }));
-              setMapping(null);
-            }}
-          />
+        <Sheet title={`Match “${mapping.title}”`} onClose={() => setMapping(null)}>
+          <Section>
+            <ListRow
+              title="Keep as a New Exercise"
+              action
+              onPress={() => match({ exercise_id: null, title: null })}
+            />
+          </Section>
+          <ExercisePicker onPick={(e) => match({ exercise_id: e.id, title: e.title })} />
         </Sheet>
       )}
     </>
   );
 }
 
+function Warnings({ warnings }: { warnings: readonly string[] }) {
+  if (warnings.length === 0) return null;
+  return (
+    <Section header={`Warnings (${warnings.length})`}>
+      {warnings.map((w, i) => (
+        <ListRow key={i} title={w} />
+      ))}
+    </Section>
+  );
+}
+
+const EXPORTS = [
+  { title: 'Everything (JSON)', format: 'json', dataset: 'workouts' },
+  { title: 'Workouts (CSV)', format: 'csv', dataset: 'workouts' },
+  { title: 'Measurements and Weight (CSV)', format: 'csv', dataset: 'body' },
+] as const;
+
 /** Downloads through the API client (the session is a bearer token, so a plain link can't carry it). */
 function Export() {
-  const [error, setError] = useState<string | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-  const download = async (key: string, format: 'json' | 'csv', dataset: 'workouts' | 'body') => {
-    setError(null);
-    setBusyKey(key);
-    try {
+  const download = useMutation({
+    mutationFn: async ({ format, dataset }: (typeof EXPORTS)[number]) => {
       const { data, response } = await api.GET('/fitness/v1/export', {
         params: { query: { format, dataset } },
         parseAs: 'blob',
@@ -346,34 +340,27 @@ function Export() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Export failed');
-    } finally {
-      setBusyKey(null);
-    }
-  };
-  const item = (key: string, name: string, format: 'json' | 'csv', dataset: 'workouts' | 'body') => (
-    <button
-      className="row"
-      type="button"
-      disabled={busyKey !== null}
-      onClick={() => void download(key, format, dataset)}
-    >
-      <span className="grow">{name}</span>
-      {busyKey === key ? <SmallOrb label="Exporting" /> : <span className="secondary small">Download</span>}
-    </button>
-  );
+    },
+  });
   return (
     <>
       <Section
         header="Export"
-        footer="Everything is yours. The workouts CSV uses Hevy's columns and imports back here without duplicates."
+        footer="Everything is yours. The workouts CSV has Hevy’s columns, and imports back here without doubling anything."
       >
-        {item('json', 'Everything (JSON)', 'json', 'workouts')}
-        {item('csv-workouts', 'Workouts (CSV)', 'csv', 'workouts')}
-        {item('csv-body', 'Body measurements and weight (CSV)', 'csv', 'body')}
+        {EXPORTS.map((x) => (
+          <ListRow
+            key={x.title}
+            title={x.title}
+            value={download.isPending && download.variables === x ? 'Downloading…' : undefined}
+            action
+            onPress={() => {
+              if (!download.isPending) download.mutate(x);
+            }}
+          />
+        ))}
       </Section>
-      {error && <p className="error">{error}</p>}
+      <ErrorText error={download.error} />
     </>
   );
 }
