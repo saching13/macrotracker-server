@@ -54,6 +54,8 @@ export type SharedRecipe = z.infer<typeof sharedRecipe>;
 export const libraryQuery = z.object({
   q: z.string().trim().max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  /** Only the ones you shared: all of them, whatever the limit. */
+  mine: z.enum(['true', 'false']).optional(),
 });
 
 export const publishBody = z.object({

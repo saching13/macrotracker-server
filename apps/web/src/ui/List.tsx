@@ -35,7 +35,10 @@ function RowText({ title, detail }: { title: ReactNode; detail?: ReactNode }) {
   );
 }
 
-/** A row: plain, a link (with a chevron) with `to`, or a button with `onPress`. */
+/**
+ * A row: plain, a link (with a chevron) with `to`, or a button with `onPress`.
+ * `action` is for a button that does something, rather than opening what the row names.
+ */
 export function ListRow({
   title,
   detail,
@@ -43,6 +46,7 @@ export function ListRow({
   to,
   params,
   onPress,
+  action,
   destructive,
   trailing,
   testId,
@@ -53,6 +57,7 @@ export function ListRow({
   to?: LinkProps['to'];
   params?: Record<string, string>;
   onPress?: () => void;
+  action?: boolean;
   destructive?: boolean;
   /** A control at the end; not with `to` or `onPress`. */
   trailing?: ReactNode;
@@ -79,7 +84,7 @@ export function ListRow({
     return (
       <button
         type="button"
-        className={`list-row action${destructive ? ' destructive' : ''}`}
+        className={`list-row${action ? ' action' : ''}${destructive ? ' destructive' : ''}`}
         onClick={onPress}
         data-testid={testId}
       >

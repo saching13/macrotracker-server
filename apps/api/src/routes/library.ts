@@ -32,7 +32,13 @@ export const libraryRoutes: FastifyPluginAsyncZod = async (app) => {
         response: { 200: z.object({ recipes: z.array(sharedRecipe) }), ...errors },
       },
     },
-    async (req) => ({ recipes: await library.list(actor(req), req.query.q, req.query.limit) }),
+    async (req) => ({
+      recipes: await library.list(actor(req), {
+        q: req.query.q,
+        limit: req.query.limit,
+        mine: req.query.mine === 'true',
+      }),
+    }),
   );
 
   app.get(

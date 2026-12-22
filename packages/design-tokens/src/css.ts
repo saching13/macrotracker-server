@@ -32,11 +32,24 @@ const appleNames = {
   yellow: 'yellow',
 } as const satisfies Partial<Record<keyof AppleColors, string>>;
 
-/** What only the web draws itself: the sidebar, a switch dark enough for its white knob, and
+/** What only the web draws itself: the sidebar, a segmented control's
+ * chosen part, a switch dark enough for its white knob, and
  * blue and red text that reads on the gray fill (buttons, the current place). */
 const webOnly: Record<ColorScheme, Record<string, string>> = {
-  light: { sidebar: '#ececf0', 'switch-on': '#248a3d', 'tint-on-fill': '#0058b0', 'red-on-fill': '#b30012' },
-  dark: { sidebar: '#161618', 'switch-on': '#248a3d', 'tint-on-fill': '#5cb8ff', 'red-on-fill': '#ff9b95' },
+  light: {
+    'segment-on': '#ffffff',
+    sidebar: '#ececf0',
+    'switch-on': '#248a3d',
+    'tint-on-fill': '#0058b0',
+    'red-on-fill': '#b30012',
+  },
+  dark: {
+    'segment-on': '#636366',
+    sidebar: '#161618',
+    'switch-on': '#248a3d',
+    'tint-on-fill': '#5cb8ff',
+    'red-on-fill': '#ff9b95',
+  },
 };
 
 function colorVars(scheme: ColorScheme, indent: string): string[] {

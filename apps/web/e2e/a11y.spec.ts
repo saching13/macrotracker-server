@@ -1,12 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { newAccount, password, signInAs } from './account';
 
 /**
  * The rebuilt pages: nothing serious from axe in light and dark, and at 200%
  * text on a 320 px screen nothing scrolls sideways or loses its label.
  */
 const email = process.env.E2E_EMAIL ?? 'e2e@example.test';
-const password = process.env.E2E_PASSWORD ?? 'e2e-password-1234';
 
 const PAGES = [
   '/macro/settings',
@@ -15,6 +15,66 @@ const PAGES = [
     (s) => `/macro/settings/${s}`,
   ),
 ];
+
+const NUTRITION = ['/macro', '/macro/diary', '/macro/recipes', '/macro/weight'];
+
+/** Every sheet and menu of the nutrition pages, for an account with data in each. */
+async function eachSheet(page: Page, look: (what: string) => Promise<void>) {
+  const sheet = page.getByRole('dialog');
+  const close = async () => {
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+  };
+  await open(page, '/macro');
+  await page.getByRole('button', { name: 'Check In' }).click();
+  await expect(sheet.getByText('Days Logged')).toBeVisible();
+  await look('check-in');
+  await close();
+
+  await open(page, '/macro/diary');
+  await page.getByTestId('entry').first().click();
+  await expect(sheet.getByLabel('Amount')).toBeVisible();
+  await look('edit entry');
+  await close();
+  await page.getByRole('button', { name: 'Log Food' }).click();
+  await sheet.getByRole('button', { name: 'Quick Add' }).click();
+  await expect(sheet.getByLabel('Protein (g)')).toBeVisible();
+  await look('quick add');
+  await sheet.getByRole('button', { name: 'Recipes' }).click();
+  await expect(sheet.getByTestId('recipe-result').first()).toBeVisible();
+  await look('log a recipe');
+  await sheet.getByRole('button', { name: 'Search' }).click();
+  await sheet.getByPlaceholder('Search foods').fill('banana raw');
+  await expect(sheet.getByTestId('food-result').first()).toBeVisible();
+  await look('log food');
+  await sheet.getByTestId('food-result').first().click();
+  await expect(sheet.getByLabel('Amount')).toBeVisible();
+  await look('amount');
+  await close();
+
+  await open(page, '/macro/recipes');
+  await page
+    .getByRole('button', { name: /^More for / })
+    .first()
+    .click();
+  await look('recipe menu');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('shared-recipe').first().click();
+  await expect(sheet.getByText('Ingredients')).toBeVisible();
+  await look('shared recipe');
+  await close();
+}
+
+/** An account with something on every page, in the units with the longest numbers. */
+async function fullAccount(request: APIRequestContext) {
+  const account = await newAccount(request, { mass: 'lb', energy: 'kj' });
+  const shared = await request.post('/macro/v1/library', {
+    headers: account.headers,
+    data: { recipe_id: account.recipes[0]!.id },
+  });
+  expect(shared.ok()).toBe(true);
+  return account;
+}
 
 async function signIn(page: Page) {
   await page.getByLabel('Email').fill(email);
@@ -31,6 +91,12 @@ async function open(page: Page, path: string) {
 }
 
 async function check(page: Page, what: string) {
+  // Axe skips a short value beside a row's separator line, so measure without the lines.
+  await page.evaluate(() => {
+    const plain = new CSSStyleSheet();
+    plain.replaceSync('.list-row::before { content: none !important; }');
+    document.adoptedStyleSheets = [plain];
+  });
   const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
   const bad = violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
@@ -39,7 +105,7 @@ async function check(page: Page, what: string) {
   // A gradient behind text makes axe skip it: contrast in rows must really be measured.
   const skipped = incomplete
     .filter((v) => v.id === 'color-contrast')
-    .flatMap((v) => v.nodes.map((n) => n.target.join(' ')))
+    .flatMap((v) => v.nodes.map((n) => `${n.target.join(' ')}: ${n.any.map((c) => c.message).join(' ')}`))
     .filter((t) => t.includes('list'));
   expect(skipped, `${what}: not measured`).toEqual([]);
 }
@@ -69,36 +135,87 @@ for (const colorScheme of ['light', 'dark'] as const) {
       .click();
     await check(page, 'question');
   });
+
+  test(`nutrition is accessible in ${colorScheme}`, async ({ page, request }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await signInAs(page, (await fullAccount(request)).email);
+    for (const path of NUTRITION) {
+      await open(page, path);
+      await check(page, path);
+    }
+    await eachSheet(page, (what) => check(page, what));
+  });
 }
 
-test('200% text on a small screen', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.addInitScript(() => {
+/** Nothing scrolls sideways, and no label or number is cut or runs into the next. */
+async function fits(page: Page, what: string) {
+  const over = await page.evaluate(() => {
+    const cut = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.sections a span, .app-button, h1, .macros .value, .week-row span:not(.visually-hidden)',
+      ),
+    ]
+      .filter(
+        (e) =>
+          e.offsetParent &&
+          // Not the ones kept for screen readers only.
+          e.clientWidth > 1 &&
+          e.scrollWidth > e.clientWidth + 1 &&
+          getComputedStyle(e).display !== 'inline',
+      )
+      .map((e) => e.textContent);
+    const outside = [...document.querySelectorAll<HTMLElement>('.sections a span')]
+      .filter((e) => e.offsetParent && e.getBoundingClientRect().width > e.parentElement!.clientWidth)
+      .map((e) => e.textContent);
+    const sheet = document.querySelector('dialog[open]');
+    const sideways = Math.max(
+      document.documentElement.scrollWidth - window.innerWidth,
+      sheet ? sheet.scrollWidth - sheet.clientWidth : 0,
+    );
+    return { sideways, cut, outside };
+  });
+  expect(over, what).toEqual({ sideways: 0, cut: [], outside: [] });
+}
+
+const doubleText = (page: Page) =>
+  page.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
       document.documentElement.style.fontSize = '200%';
     });
   });
-  const fits = async (what: string) => {
-    const over = await page.evaluate(() => {
-      const cut = [...document.querySelectorAll<HTMLElement>('.sections a span, .app-button, h1')]
-        .filter(
-          (e) =>
-            e.offsetParent && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline',
-        )
-        .map((e) => e.textContent);
-      const outside = [...document.querySelectorAll<HTMLElement>('.sections a span')]
-        .filter((e) => e.offsetParent && e.getBoundingClientRect().width > e.parentElement!.clientWidth)
-        .map((e) => e.textContent);
-      return { sideways: document.documentElement.scrollWidth - window.innerWidth, cut, outside };
-    });
-    expect(over, what).toEqual({ sideways: 0, cut: [], outside: [] });
-  };
+
+test('200% text on a small screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await doubleText(page);
   await page.goto('/macro/settings');
   await expect(page.getByLabel('Email')).toBeVisible();
-  await fits('sign in');
+  await fits(page, 'sign in');
   await signIn(page);
   for (const path of PAGES) {
     await open(page, path);
-    await fits(path);
+    await fits(page, path);
+  }
+});
+
+test('nutrition with 200% text', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await doubleText(page);
+  await signInAs(page, (await fullAccount(request)).email);
+  for (const path of NUTRITION) {
+    for (const width of [1440, 900, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      await open(page, path);
+      await fits(page, `${path} at ${width}`);
+    }
+  }
+  await eachSheet(page, (what) => fits(page, what));
+});
+
+test('nutrition numbers fit at every width', async ({ page, request }) => {
+  await signInAs(page, (await fullAccount(request)).email);
+  await open(page, '/macro');
+  for (const width of [320, 375, 390, 700, 768, 900, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await fits(page, `dashboard at ${width}`);
   }
 });

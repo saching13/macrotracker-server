@@ -159,8 +159,8 @@ function HookSection({
           />
         )}
         <SwitchRow title="On" value={h.active} onChange={(on) => toggle.mutate(on)} />
-        <ListRow title="Send Test" onPress={() => !test.isPending && test.mutate()} />
-        <ListRow title={open ? 'Hide Deliveries' : 'Show Deliveries'} onPress={() => setOpen(!open)} />
+        <ListRow title="Send Test" action onPress={() => !test.isPending && test.mutate()} />
+        <ListRow title={open ? 'Hide Deliveries' : 'Show Deliveries'} action onPress={() => setOpen(!open)} />
         {open && deliveries.data?.length === 0 && <ListRow title="No deliveries yet" />}
         {open &&
           deliveries.data?.map((d) => (
@@ -178,6 +178,7 @@ function HookSection({
           ))}
         <ListRow
           title="New Secret…"
+          action
           onPress={async () => {
             const yes = await confirm({
               title: 'Replace the Signing Secret?',

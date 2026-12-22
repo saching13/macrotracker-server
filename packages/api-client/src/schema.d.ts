@@ -3168,6 +3168,7 @@ export interface paths {
                 query?: {
                     q?: string;
                     limit?: number;
+                    mine?: "true" | "false";
                 };
                 header?: never;
                 path?: never;

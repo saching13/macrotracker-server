@@ -84,9 +84,21 @@ test('share a recipe, then another account adds and logs it', async ({ browser }
   test.skip(info.project.name !== 'desktop', 'one run is enough: it changes shared state');
   const cookPage = await (await browser.newContext()).newPage();
   await signIn(cookPage, cook);
-  const row = cookPage.locator('.row').filter({ hasText: recipeName });
-  await row.getByRole('button', { name: 'Share' }).click();
-  await expect(row.getByRole('button', { name: 'Update shared' })).toBeVisible();
+  const mine = cookPage.getByRole('button', { name: `More for ${recipeName}` });
+  const item = (name: string) => cookPage.getByRole('menuitem', { name, exact: true });
+  await mine.click();
+  await item('Share').click();
+  await expect(cookPage.getByTestId('shared-recipe').filter({ hasText: recipeName })).toBeVisible();
+  // Filtering the library doesn't change what's known to be shared.
+  await cookPage.getByLabel('Search the shared library').fill('no such recipe');
+  await expect(cookPage.getByText('No recipes match.')).toBeVisible();
+  await mine.click();
+  await item('Remove from Library').click();
+  await mine.click();
+  await item('Share').click();
+  await mine.click();
+  await expect(item('Update Shared')).toBeVisible();
+  await cookPage.keyboard.press('Escape');
 
   const page = await (await browser.newContext()).newPage();
   await signIn(page, friend);
@@ -96,7 +108,7 @@ test('share a recipe, then another account adds and logs it', async ({ browser }
   await shared.click();
   await expect(page.getByRole('dialog')).toContainText('Red lentils, cooked');
   await page.getByRole('dialog').getByRole('button', { name: 'Add to my recipes' }).click();
-  await expect(page.locator('.row').filter({ hasText: recipeName }).first()).toContainText(
+  await expect(page.locator('.list-row').filter({ hasText: recipeName }).first()).toContainText(
     '232 kcal per serving',
   );
 

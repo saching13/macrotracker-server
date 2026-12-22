@@ -26,15 +26,16 @@ export function Page({
             {back.label}
           </Link>
         )}
-        <h1>{title}</h1>
-        {actions}
+        {/* Takes the focus when what had it is gone, as after a delete. */}
+        <h1 tabIndex={-1}>{title}</h1>
+        {actions && <div className="page-actions">{actions}</div>}
       </div>
       <div className={`page-body${narrow ? ' narrow' : ''}`}>{children}</div>
     </>
   );
 }
 
-/** Two columns on a computer, one on a phone, in reading order. */
-export function Columns({ children }: { children: ReactNode }) {
-  return <div className="columns">{children}</div>;
+/** Two columns on a computer, one on a phone, in reading order. `asideFirst` puts the first on the right. */
+export function Columns({ children, asideFirst }: { children: ReactNode; asideFirst?: boolean }) {
+  return <div className={`columns${asideFirst ? ' aside-first' : ''}`}>{children}</div>;
 }

@@ -28,6 +28,9 @@ export const weekdayLetter = (weekday: number) =>
   // 2024-01-01 was a Monday.
   shortDay.format(new Date(Date.UTC(2024, 0, weekday)));
 
+const longDay = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' });
+export const weekdayName = (weekday: number) => longDay.format(new Date(Date.UTC(2024, 0, weekday)));
+
 export const grams = (g: number) => `${Math.round(g)} g`;
 
 /** "250 g", "2 jar", "1.5 serving". */
