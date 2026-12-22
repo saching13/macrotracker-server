@@ -39,31 +39,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await shot('settings');
     // Fitness (fitness.spec.ts has logged and imported workouts by now).
     await page.getByRole('link', { name: 'Open Fitness' }).click();
-    await expect(page.getByTestId('profile-header')).toBeVisible();
-    await shot('fitness-home');
-    // In-app navigation: the Fitness tab, then a section (detail pages have only a back link).
-    const section = async (name: string) => {
-      await nav.getByRole('link', { name: 'Workout' }).click();
-      await page
-        .getByRole('navigation', { name: 'Fitness' })
-        .getByRole('link', { name, exact: true })
-        .click();
-    };
-    await section('Workouts');
-    await expect(page.getByTestId('workout-card').first()).toBeVisible();
-    await shot('fitness-workouts');
-    await page.getByTestId('workout-card').first().click();
-    await expect(page.getByTestId('set-row').first()).toBeVisible();
-    await shot('fitness-workout');
-    await page.getByRole('link', { name: 'Edit' }).click();
-    await expect(page.getByTestId('editor-exercise').first()).toBeVisible();
-    await shot('fitness-edit-workout');
-    await section('Routines');
-    await expect(page.getByTestId('routine').first()).toBeVisible();
-    await shot('fitness-routines');
-    await page.getByTestId('routine').first().click();
-    await expect(page.getByTestId('routine-exercise').first()).toBeVisible();
-    await shot('fitness-routine');
+    await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
+    await shot('fitness-workout-tab');
+    const section = (name: string) => nav.getByRole('link', { name, exact: true }).click();
     await section('Exercises');
     await expect(page.getByTestId('exercise-row').first()).toBeVisible();
     await shot('fitness-exercises');
@@ -72,9 +50,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('history-session').first()).toBeVisible();
     await shot('fitness-exercise');
     await section('Progress');
-    await expect(page.getByTestId('streak')).toBeVisible();
+    await expect(page.getByTestId('profile-header')).toBeVisible();
     await shot('fitness-progress');
-    await section('Measures');
+    await page.getByRole('link', { name: 'Measures' }).click();
     await shot('fitness-measures');
     await openSettings(page);
     await shot('fitness-settings');

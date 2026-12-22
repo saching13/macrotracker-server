@@ -45,6 +45,7 @@ export function ListRow({
   value,
   to,
   params,
+  search,
   onPress,
   action,
   destructive,
@@ -56,6 +57,7 @@ export function ListRow({
   value?: ReactNode;
   to?: LinkProps['to'];
   params?: Record<string, string>;
+  search?: Record<string, string | number | undefined>;
   onPress?: () => void;
   action?: boolean;
   destructive?: boolean;
@@ -72,7 +74,13 @@ export function ListRow({
   );
   if (to) {
     return (
-      <Link className="list-row" to={to} params={params as LinkProps['params']} data-testid={testId}>
+      <Link
+        className="list-row"
+        to={to}
+        params={params as LinkProps['params']}
+        search={search as LinkProps['search']}
+        data-testid={testId}
+      >
         {body}
         <span className="chevron">
           <Icon name="forward" />

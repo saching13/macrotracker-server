@@ -19,7 +19,6 @@ import {
   fmtDateYear,
   fmtVolume,
   fmtWeight,
-  FitnessNav,
   label,
   RECORD_LABELS,
   recordValue,
@@ -38,7 +37,6 @@ export function ExercisesPage() {
   return (
     <>
       <h1>Exercises</h1>
-      <FitnessNav />
       <ExerciseFilters filter={filter} onChange={setFilter} />
       <div className="row wrap plain-row">
         <div className="segmented" role="group" aria-label="Which exercises">

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { newAccount, password } from './account';
+import { newAccount, password, signInAs } from './account';
+import { fitnessAccount } from './fitness-account';
 
 /** The rebuilt pages at phone, tablet and computer widths, for looking at: `SCREENSHOTS=1 make e2e`. */
 test.skip(!process.env.SCREENSHOTS, 'set SCREENSHOTS=1');
@@ -61,5 +62,43 @@ for (const [name, options] of [
     }
     await page.getByRole('button', { name: 'Account', exact: true }).click();
     await shots('profile-menu');
+  });
+
+  test(`fitness sizes (${name})`, async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'desktop');
+    test.slow();
+    const a = await fitnessAccount(request);
+    await page.emulateMedia(options);
+    await signInAs(page, a.email);
+    const shots = async (what: string) => {
+      for (const width of [390, 768, 1200, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForLoadState('networkidle');
+        await page.screenshot({ path: `test-results/screens/sizes/${what}-${width}-${name}.png` });
+      }
+    };
+    for (const [path, what] of [
+      ['/fitness', 'f-workout'],
+      ['/fitness/schedule', 'f-schedule'],
+      ['/fitness/workouts', 'f-history'],
+      [`/fitness/workouts/${a.workout}`, 'f-detail'],
+      [`/fitness/workouts/${a.workout}/edit`, 'f-edit'],
+      ['/fitness/calendar', 'f-calendar'],
+      [`/fitness/routines/${a.routines[0]}`, 'f-routine'],
+      ['/fitness/gyms', 'f-gyms'],
+      [`/fitness/gyms/${a.gym}`, 'f-gym'],
+      ['/fitness/progress', 'f-progress'],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.locator('main .spinner')).toHaveCount(0);
+      await shots(what);
+    }
+    await page.goto(`/fitness/workouts/${a.workout}/edit`);
+    await page.getByRole('button', { name: 'Set 1 options' }).first().click();
+    await shots('f-set-menu');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Add Exercise' }).click();
+    await shots('f-picker');
   });
 }

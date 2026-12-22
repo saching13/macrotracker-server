@@ -6,8 +6,8 @@ import {
 } from '@macrotracker/shared/fitness';
 import { distanceLabel, kgToDisplay, massLabel, metersToDisplayDistance } from '@macrotracker/shared/units';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useRouterState } from '@tanstack/react-router';
 import { api, ApiError, type Schemas, unwrap } from '../../api/client';
+import { parseNumber } from '../macro/shared';
 
 /*
  * What the fitness pages share: the account's fitness settings (units and
@@ -93,29 +93,31 @@ export function useExerciseMap(ids: string[]): Map<string, FitExercise> {
   return useExerciseLookup(ids).exercises;
 }
 
-/**
- * Link exercise `i` with the one before it, or unlink it. Unlinking splits
- * the superset there: the exercises after it in the same group stay linked
- * to each other under a new group. Groups left with one member are cleared.
- */
+/** Joins exercise `i` and the next one in a superset, or takes it out of its superset (as on the phone). */
 export function toggleSupersetAt<T extends { superset_group: number | null }>(list: T[], i: number): T[] {
+  const cur = list[i];
+  const next = list[i + 1];
+  if (!cur) return list;
+  if (cur.superset_group !== null)
+    return dropLoneSupersets(list.map((x) => (x === cur ? { ...x, superset_group: null } : x)));
+  if (!next) return list;
+  const group = next.superset_group ?? Math.max(-1, ...list.map((x) => x.superset_group ?? -1)) + 1;
+  return list.map((x) => (x === cur || x === next ? { ...x, superset_group: group } : x));
+}
+
+/** Moves item `i` one place up (-1) or down (+1). */
+export function moveItem<T>(list: T[], i: number, by: -1 | 1): T[] {
   const xs = [...list];
-  const cur = xs[i];
-  const prev = xs[i - 1];
-  if (!cur || !prev) return list;
-  const nextGroup = () => Math.max(-1, ...xs.map((x) => x.superset_group ?? -1)) + 1;
-  const g = cur.superset_group;
-  if (g != null && g === prev.superset_group) {
-    xs[i] = { ...cur, superset_group: null };
-    const fresh = nextGroup();
-    for (let j = i + 1; j < xs.length && xs[j]!.superset_group === g; j++)
-      xs[j] = { ...xs[j]!, superset_group: fresh };
-  } else {
-    const group = prev.superset_group ?? nextGroup();
-    xs[i - 1] = { ...prev, superset_group: group };
-    xs[i] = { ...cur, superset_group: group };
-  }
-  return dropLoneSupersets(xs);
+  if (i + by < 0 || i + by >= xs.length) return list;
+  [xs[i], xs[i + by]] = [xs[i + by]!, xs[i]!];
+  return xs;
+}
+
+/** Superset numbers by group, from 1 in the order they appear. */
+export function supersetNumbers(list: readonly { superset_group: number | null }[]): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const { superset_group: g } of list) if (g !== null && !out.has(g)) out.set(g, out.size + 1);
+  return out;
 }
 
 /**
@@ -168,11 +170,47 @@ export function fmtDuration(s: number | null | undefined): string {
   return h > 0 ? `${h}h ${m % 60}m` : `${m}m`;
 }
 
-/** A decimal typed by hand ("1,5" too); null when empty or not a number. */
+/** A decimal typed by hand ("1,5" too; "1,250" is a thousand); null when empty or not a number. */
 export const parseDecimal = (s: string): number | null => {
-  const t = s.trim().replace(',', '.');
-  const n = Number(t);
-  return t === '' || !Number.isFinite(n) ? null : n;
+  const n = parseNumber(s);
+  return Number.isFinite(n) ? n : null;
+};
+
+/** Miles or kilometers typed by hand: "5,125" is a little over five, never thousands. */
+export const parseDistance = (s: string): number | null =>
+  parseDecimal(/^\s*\d+,\d+\s*$/.test(s) ? s.replace(',', '.') : s);
+
+/**
+ * What an editor starts from: read again when it opens (`refetchOnMount: 'always'`), as saving
+ * replaces all of it and another device may have changed it. A read that fails leaves what's known.
+ */
+export const readNow = <T,>(q: { data: T | undefined; isFetchedAfterMount: boolean }): T | undefined =>
+  q.isFetchedAfterMount ? q.data : undefined;
+
+/** What was typed as a plain number of seconds, shown as the time it was read as. */
+export function clockText(text: string): string {
+  const s = parseClock(text);
+  return s !== null && s >= 0 && Number.isInteger(s) ? fmtClock(s) : text;
+}
+
+/** A whole number typed by hand; null when empty or not one. */
+export const parseWhole = (s: string): number | null => {
+  const n = parseDecimal(s);
+  return n != null && Number.isInteger(n) ? n : null;
+};
+
+/** "90", "1:30" or "1:02:03" → seconds; null when empty or not a time. */
+export function parseClock(s: string): number | null {
+  const t = s.trim();
+  if (!/^\d+(:\d{1,2}){1,2}$/.test(t)) return parseDecimal(t);
+  return t.split(':').reduce((a, p) => a * 60 + Number(p), 0);
+}
+
+/** Whether something was typed that can't be read as a value: it must not be saved as empty. */
+export const unreadable = (text: string | null, parse: (text: string) => number | null) => {
+  if (text === null || text.trim() === '') return false;
+  const n = parse(text);
+  return n === null || n < 0;
 };
 
 /**
@@ -257,9 +295,9 @@ export function setText(
 export const SET_TYPE_LABELS: Record<string, string> = {
   normal: 'Normal',
   warmup: 'Warm-up',
-  dropset: 'Drop set',
+  dropset: 'Drop Set',
   failure: 'Failure',
-  rest_pause: 'Rest-pause',
+  rest_pause: 'Rest-Pause',
 };
 /** The set's tag in a list: its number for working sets, a letter otherwise. */
 export const SET_TYPE_TAGS: Record<string, string> = {
@@ -268,6 +306,17 @@ export const SET_TYPE_TAGS: Record<string, string> = {
   failure: 'F',
   rest_pause: 'RP',
 };
+
+/** How a workout's sets are called: working sets by number, the others by their type ("Warm-up 1", tagged W). */
+export function setNames(sets: readonly { type: string }[]): { tag: string; name: string }[] {
+  const seen: Record<string, number> = {};
+  return sets.map(({ type }) => {
+    const n = (seen[type] = (seen[type] ?? 0) + 1);
+    return type === 'normal'
+      ? { tag: String(n), name: `Set ${n}` }
+      : { tag: SET_TYPE_TAGS[type] ?? '?', name: `${SET_TYPE_LABELS[type] ?? 'Set'} ${n}` };
+  });
+}
 
 /** "Upper back", "Full body". */
 export const label = (enumValue: string) => {
@@ -340,36 +389,3 @@ export const fmtTime = (iso: string) =>
 
 /** The browser's IANA zone, for imports. */
 export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-// ── Navigation ──
-
-const SECTIONS = [
-  { to: '/fitness', label: 'Home' },
-  { to: '/fitness/workouts', label: 'Workouts' },
-  { to: '/fitness/routines', label: 'Routines' },
-  { to: '/fitness/exercises', label: 'Exercises' },
-  { to: '/fitness/progress', label: 'Progress' },
-  { to: '/fitness/measures', label: 'Measures', module: 'body' },
-] as const;
-
-/** The fitness sections, under the large title: content, not chrome, so it's a solid control. */
-export function FitnessNav() {
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  const units = useUnits();
-  const current = (to: string) => (to === '/fitness' ? path === '/fitness' : path.startsWith(to));
-  return (
-    <nav className="subnav" aria-label="Fitness">
-      {SECTIONS.filter((s) => !('module' in s) || moduleOn(units, s.module)).map((s) => (
-        <Link
-          key={s.to}
-          to={s.to}
-          // The router marks a link to a parent path current too; Home is current only on itself.
-          activeOptions={{ exact: s.to === '/fitness' }}
-          aria-current={current(s.to) ? 'page' : undefined}
-        >
-          {s.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}

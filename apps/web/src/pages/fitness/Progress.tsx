@@ -1,9 +1,9 @@
 import { addDays, TREND_METRICS, type TrendMetric } from '@macrotracker/shared/fitness';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
-import { BarChart, HeatMap, ShareBar } from '../../components/charts';
+import { BarChart, ShareBar } from '../../components/charts';
 import { OrbLoader, Section } from '../../components/ui';
 import { today } from '../../format';
 import {
@@ -16,12 +16,11 @@ import {
   fmtShortMonth,
   fmtVolume,
   fmtWeight,
-  FitnessNav,
   label,
+  moduleOn,
   RECORD_LABELS,
   recordValue,
   useUnits,
-  useWeekStart,
 } from './common';
 
 type Totals = Schemas['FitTotals'];
@@ -73,23 +72,29 @@ export function ProgressPage() {
     queryKey: ['fitness', 'overview', date],
     queryFn: () => unwrap(api.GET('/fitness/v1/stats/overview', { params: { query: { today: date } } })),
   });
-  // Jump to the calendar when linked to it.
-  useEffect(() => {
-    if (window.location.hash === '#calendar' && overview.isSuccess) {
-      document.getElementById('calendar')?.scrollIntoView();
-    }
-  }, [overview.isSuccess]);
-
   return (
     <>
       <h1>Progress</h1>
-      <FitnessNav />
       {overview.isPending ? (
         <OrbLoader message="Working out your stats…" />
       ) : overview.isError ? (
         <p className="error">{overview.error.message}</p>
       ) : (
         <>
+          <div className="stat-grid" data-testid="profile-header">
+            <div className="card stat">
+              <div className="value numeric">{overview.data.total_workouts}</div>
+              <div className="secondary small">Workouts</div>
+            </div>
+            <div className="card stat">
+              <div className="value numeric">{fmtDuration(overview.data.this_week.duration_s)}</div>
+              <div className="secondary small">This week</div>
+            </div>
+            <div className="card stat">
+              <div className="value numeric">{overview.data.streak_weeks}</div>
+              <div className="secondary small">Week streak</div>
+            </div>
+          </div>
           <h2 className="section-header">Last 7 days</h2>
           <TotalsGrid totals={overview.data.last_7_days.totals} units={units} />
           <h2 className="section-header">Lifetime</h2>
@@ -115,15 +120,180 @@ export function ProgressPage() {
           </div>
         </>
       )}
+      <ProfileChart />
+      <WeekAndRecords />
       <Trend />
       <MuscleSets />
       <Distribution />
       <Recovery />
       <MainExercises />
-      <Calendar />
+      <Section>
+        <Link className="row" to="/fitness/calendar">
+          <span className="grow">Calendar</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+        {moduleOn(units, 'body') && (
+          <Link className="row" to="/fitness/measures">
+            <span className="grow">Measures</span>
+            <span aria-hidden="true">›</span>
+          </Link>
+        )}
+      </Section>
       <TrainingNutrition />
       <Reports />
     </>
+  );
+}
+
+function WeekAndRecords() {
+  const units = useUnits();
+  const date = today();
+  const week = useQuery({
+    queryKey: ['fitness', 'summary', date, 1],
+    queryFn: () => unwrap(api.GET('/fitness/v1/summary', { params: { query: { today: date, weeks: 1 } } })),
+  });
+  const recent = useQuery({
+    queryKey: ['fitness', 'summary', date, 4],
+    queryFn: () => unwrap(api.GET('/fitness/v1/summary', { params: { query: { today: date, weeks: 4 } } })),
+  });
+
+  return (
+    <>
+      <Section header="This week by muscle">
+        {week.data && week.data.muscles.length > 0 ? (
+          week.data.muscles
+            .filter((m) => m.sets > 0)
+            .map((m) => (
+              <div className="row" key={m.muscle}>
+                <span className="muscle-name">{label(m.muscle)}</span>
+                <span className="grow">
+                  <ShareBar value={m.share.sets} color="var(--protein)" />
+                </span>
+                <span className="numeric secondary small">
+                  {Math.round(m.sets * 10) / 10} sets · {fmtVolume(m.volume_kg, units.unit_weight)}
+                </span>
+              </div>
+            ))
+        ) : (
+          <div className="row secondary">Nothing trained yet this week.</div>
+        )}
+      </Section>
+
+      <Section header="Recent records">
+        {recent.data && recent.data.prs.length > 0 ? (
+          recent.data.prs
+            .slice(-8)
+            .reverse()
+            .map((p) => (
+              <Link
+                key={`${p.workout_id}-${p.exercise_id}-${p.kind}`}
+                className="row"
+                to="/fitness/workouts/$id"
+                params={{ id: p.workout_id }}
+                data-testid="recent-pr"
+              >
+                <span className="badge pr">PR</span>
+                <span className="grow">
+                  <div className="name">{p.title}</div>
+                  <div className="secondary small">
+                    {RECORD_LABELS[p.kind]} · {fmtDate(p.local_date)}
+                  </div>
+                </span>
+                <strong className="numeric">{recordValue(p.kind, p.value, units)}</strong>
+              </Link>
+            ))
+        ) : (
+          <div className="row secondary">No records in the last 4 weeks.</div>
+        )}
+      </Section>
+    </>
+  );
+}
+
+const METRICS = [
+  { key: 'duration', label: 'Duration' },
+  { key: 'volume', label: 'Volume' },
+  { key: 'reps', label: 'Reps' },
+] as const;
+const RANGES = [
+  { key: '3m', label: '3 months', days: 7 * 13, bucket: 'week' },
+  { key: '1y', label: 'Year', days: 365, bucket: 'month' },
+  { key: 'all', label: 'All time', days: null, bucket: 'year' },
+] as const;
+
+/** Hevy's profile chart: duration, volume or reps per week, month or year. */
+function ProfileChart() {
+  const units = useUnits();
+  const date = today();
+  const [metric, setMetric] = useState<(typeof METRICS)[number]['key']>('duration');
+  const [range, setRange] = useState<(typeof RANGES)[number]['key']>('3m');
+  const r = RANGES.find((x) => x.key === range)!;
+  const from = r.days ? addDays(date, -r.days + 1) : undefined;
+  const trend = useQuery({
+    queryKey: ['fitness', 'trend', metric, r.bucket, from, date],
+    queryFn: () =>
+      unwrap(
+        api.GET('/fitness/v1/stats/trend', {
+          params: { query: { metric, bucket: r.bucket, to: date, ...(from ? { from } : {}) } },
+        }),
+      ),
+  });
+  const format = (v: number) =>
+    metric === 'duration'
+      ? fmtDuration(v)
+      : metric === 'volume'
+        ? fmtVolume(v, units.unit_weight)
+        : String(v);
+  const name = METRICS.find((m) => m.key === metric)!.label;
+  const points = (trend.data?.points ?? []).map((p) => ({
+    key: p.start,
+    label:
+      r.bucket === 'week'
+        ? fmtDate(p.start).slice(5)
+        : r.bucket === 'month'
+          ? fmtShortMonth(p.start)
+          : p.start.slice(0, 4),
+    value: p.value,
+  }));
+  const total = points.reduce((a, p) => a + p.value, 0);
+  return (
+    <Section header="Training">
+      <div className="row wrap">
+        <div className="segmented" role="group" aria-label="Chart metric">
+          {METRICS.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              aria-pressed={metric === m.key}
+              onClick={() => setMetric(m.key)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <select
+          className="input compact"
+          aria-label="Range"
+          value={range}
+          onChange={(e) => setRange(e.target.value as typeof range)}
+        >
+          {RANGES.map((x) => (
+            <option key={x.key} value={x.key}>
+              {x.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {trend.isPending ? (
+        <OrbLoader />
+      ) : (
+        <BarChart
+          points={points}
+          format={format}
+          summary={`${name} per ${r.bucket}: ${format(total)} in all over ${points.length} ${r.bucket}s.`}
+        />
+      )}
+    </Section>
   );
 }
 
@@ -383,44 +553,6 @@ function MainExercises() {
         <div className="row secondary">No exercises yet.</div>
       )}
     </Section>
-  );
-}
-
-function Calendar() {
-  const date = today();
-  const weekStart = useWeekStart();
-  const from = addDays(date, -364);
-  const cal = useQuery({
-    queryKey: ['fitness', 'calendar', from, date, weekStart],
-    queryFn: () =>
-      unwrap(
-        api.GET('/fitness/v1/calendar', { params: { query: { from, to: date, week_start: weekStart } } }),
-      ),
-  });
-  const values = new Map(cal.data?.days.map((d) => [d.date, d.sets]) ?? []);
-  return (
-    <section id="calendar">
-      <h2 className="section-header">Calendar</h2>
-      <div className="card">
-        {cal.isPending ? (
-          <OrbLoader />
-        ) : (
-          <>
-            <HeatMap
-              from={from}
-              to={date}
-              weekStart={weekStart}
-              values={values}
-              summary={`${cal.data?.days.length ?? 0} training days in the last year; streak ${cal.data?.streak_weeks ?? 0} weeks.`}
-            />
-            <div className="row">
-              <span className="grow">{cal.data?.days.length ?? 0} training days in the last year</span>
-              <strong data-testid="streak">{cal.data?.streak_weeks ?? 0}-week streak</strong>
-            </div>
-          </>
-        )}
-      </div>
-    </section>
   );
 }
 

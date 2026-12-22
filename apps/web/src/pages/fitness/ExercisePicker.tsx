@@ -2,9 +2,10 @@ import { EQUIPMENT, MUSCLE_GROUPS } from '@macrotracker/shared/fitness';
 import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useState } from 'react';
 import { api, unwrap } from '../../api/client';
-import { SmallOrb } from '../../components/ui';
+import { ErrorText, ListRow, Loading, SearchField, Section } from '../../ui';
 import { type FitExercise, label, moduleOn, useUnits } from './common';
 import { ExerciseThumb } from './ExerciseMedia';
+import './editors.css';
 
 export type ExerciseFilter = {
   q: string;
@@ -91,41 +92,69 @@ export function ExerciseFilters({
   );
 }
 
-/** Pick one exercise from the library (inside a sheet). */
+/** Picks one exercise from the library, in a sheet that stays the same height while the list changes. */
 export function ExercisePicker({ onPick }: { onPick: (e: FitExercise) => void }) {
   const [filter, setFilter] = useState<ExerciseFilter>({ q: '', muscle: '', equipment: '' });
   const list = useExercises(filter, 50);
+  const choose = <K extends 'muscle' | 'equipment'>(
+    key: K,
+    name: string,
+    all: string,
+    of: readonly string[],
+  ) => (
+    <select
+      className="filter"
+      aria-label={name}
+      value={filter[key]}
+      onChange={(e) => setFilter({ ...filter, [key]: e.target.value as ExerciseFilter[K] })}
+    >
+      <option value="">{all}</option>
+      {of.map((m) => (
+        <option key={m} value={m}>
+          {label(m)}
+        </option>
+      ))}
+    </select>
+  );
   return (
-    <>
-      <ExerciseFilters filter={filter} onChange={setFilter} />
-      <div className="card picker-list">
-        {list.isPending && (
-          <div className="row">
-            <SmallOrb label="Searching" />
-          </div>
-        )}
-        {list.exercises.map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            className="row"
-            data-testid="exercise-option"
-            onClick={() => onPick(e)}
-          >
-            <ExerciseThumb media={e.media} />
-            <span className="grow">
-              <div className="name">{e.title}</div>
-              <div className="secondary small">
-                {label(e.primary_muscle)} · {label(e.equipment)}
-                {e.is_custom ? ' · custom' : ''}
-              </div>
-            </span>
-          </button>
-        ))}
-        {list.isSuccess && list.exercises.length === 0 && (
-          <div className="row secondary">No exercises found.</div>
-        )}
+    <div className="exercise-picker">
+      <SearchField
+        label="Search exercises"
+        placeholder="Search exercises"
+        value={filter.q}
+        onChange={(q) => setFilter({ ...filter, q })}
+        autoFocus
+      />
+      <div className="filter-row">
+        {choose('muscle', 'Muscle', 'All Muscles', MUSCLE_GROUPS)}
+        {choose('equipment', 'Equipment', 'All Equipment', EQUIPMENT)}
       </div>
-    </>
+      <ErrorText error={list.error} />
+      {list.isPending ? (
+        <Loading label="Searching" />
+      ) : (
+        <Section>
+          {list.exercises.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              className="list-row"
+              data-testid="exercise-option"
+              onClick={() => onPick(e)}
+            >
+              <ExerciseThumb media={e.media} />
+              <span className="row-text">
+                <span>{e.title}</span>
+                <span className="row-detail">
+                  {label(e.primary_muscle)} · {label(e.equipment)}
+                  {e.is_custom ? ' · Custom' : ''}
+                </span>
+              </span>
+            </button>
+          ))}
+          {list.isSuccess && list.exercises.length === 0 && <ListRow title="No exercises found." />}
+        </Section>
+      )}
+    </div>
   );
 }

@@ -54,12 +54,14 @@ async function open(path: string) {
   await page.goto(path);
 }
 
-const fitnessTab = (name: string) =>
-  page.getByRole('navigation', { name: 'Fitness' }).getByRole('link', { name, exact: true }).click();
+const place = (name: string) =>
+  page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name, exact: true }).click();
+const save = () => page.getByRole('button', { name: 'Save', exact: true });
 
-test('/fitness opens the fitness home', async () => {
+test('/fitness opens Workout, and what Home counted is on Progress', async () => {
   await open('/fitness');
-  await expect(page.getByRole('heading', { name: 'Fitness', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
+  await place('Progress');
   await expect(page.getByTestId('profile-header')).toContainText('Workouts');
 });
 
@@ -88,20 +90,20 @@ test('logs a past workout and sees its records in the feed', async ({ request },
   expect(base.ok(), await base.text()).toBe(true);
 
   await open('/fitness/workouts');
-  await page.getByRole('link', { name: 'Add past workout' }).click();
-  await expect(page.getByRole('heading', { name: 'Add past workout' })).toBeVisible();
+  await page.getByRole('link', { name: 'Log a Workout' }).click();
+  await expect(page.getByRole('heading', { name: 'Log Workout' })).toBeVisible();
   const title = `E2E backfill ${name.slice(10)}`;
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Date').fill(daysAgo(2));
-  await page.getByRole('button', { name: 'Add exercise' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Add exercise' });
+  await page.getByRole('button', { name: 'Add Exercise' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add Exercise' });
   await sheet.getByPlaceholder('Search exercises').fill(name);
   await sheet.getByTestId('exercise-option').filter({ hasText: name }).click();
   await page.getByLabel('Set 1 weight (kg)').fill('70');
   await page.getByLabel('Set 1 reps').fill('5');
-  await page.getByRole('button', { name: '+ Add set' }).click();
+  await page.getByRole('button', { name: 'Add Set' }).click();
   await page.getByLabel('Set 2 reps').fill('6');
-  await page.getByRole('button', { name: 'Save workout' }).click();
+  await save().click();
 
   // The detail shows the records it set.
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
@@ -110,16 +112,18 @@ test('logs a past workout and sees its records in the feed', async ({ request },
   await expect(page.getByTestId('set-row').first()).toContainText('70 kg × 5');
 
   // The feed: grouped by week, with the PR count.
-  await page.getByRole('link', { name: '‹ Workouts' }).click();
+  await place('History');
   const card = page.getByTestId('workout-card').filter({ hasText: title });
   await expect(card).toBeVisible();
-  await expect(card).toContainText('PR');
+  await expect(card).toContainText('record');
 
   // Edit it: one more rep on set 2.
   await card.click();
-  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.waitForURL(/\/workouts\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId('set-row').first()).toBeVisible();
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await page.getByLabel('Set 2 reps').fill('7');
-  await page.getByRole('button', { name: 'Save workout' }).click();
+  await save().click();
   await expect(page.getByTestId('set-row').nth(1)).toContainText('× 7');
 
   // The exercise's page has the record and the history.
@@ -130,35 +134,36 @@ test('logs a past workout and sees its records in the feed', async ({ request },
 
 test('creates a routine and puts it on the schedule', async () => {
   const info = test.info();
+  // The address routines had before they moved to Workout.
   await open('/fitness/routines');
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/fitness');
   const name = `E2E Push ${info.project.name}`;
-  await page.getByRole('link', { name: 'New routine' }).click();
-  await page.getByLabel('Routine name').fill(name);
-  await page.getByRole('button', { name: 'Add exercise' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Add exercise' });
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New Routine' }).click();
+  await page.getByLabel('Routine Name').fill(name);
+  await page.getByRole('button', { name: 'Add Exercise' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add Exercise' });
   await sheet.getByPlaceholder('Search exercises').fill('bench press barbell');
   await sheet.getByTestId('exercise-option').first().click();
   await expect(page.getByTestId('routine-exercise')).toHaveCount(1);
   await page.getByLabel('Set 1 reps from').fill('6');
   await page.getByLabel('Set 1 reps to').fill('10');
-  await page.getByRole('button', { name: 'Save routine' }).click();
+  await save().click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Routines' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
   const routine = page.getByTestId('routine').filter({ hasText: name });
-  await expect(routine).toContainText('1 exercises · 3 sets');
+  await expect(routine).toContainText('1 exercise · 3 sets');
 
   // Every weekday on this routine: the next session is it.
+  await open('/fitness/schedule');
   for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) {
     await page.getByLabel(day, { exact: true }).selectOption({ label: name });
   }
-  await page.getByRole('button', { name: 'Save schedule' }).click();
-  await expect(page.getByText(`Next: ${name}`)).toBeVisible();
-  await fitnessTab('Home');
+  await save().click();
   await expect(page.getByTestId('next-session')).toHaveText(name);
 
   // Reopen it: the rep range stuck.
-  await fitnessTab('Routines');
-  await page.getByTestId('routine').filter({ hasText: name }).click();
+  await page.getByRole('link', { name: new RegExp(`^${name}`) }).click();
   await expect(page.getByLabel('Set 1 reps to')).toHaveValue('10');
 });
 
@@ -197,7 +202,6 @@ test('switching to pounds shows lb everywhere', async () => {
   await expect(page.getByTestId('set-row').first()).toContainText('lb');
 
   // Back to kilograms for the other tests.
-  await page.getByRole('link', { name: '‹ Workouts' }).click();
   await openSettings(page);
   await page.getByLabel('Weight', { exact: true }).selectOption('kg');
   await expect(page.getByLabel('Weight Rounding Step')).toHaveValue('2.5');
@@ -336,9 +340,13 @@ test('editing a workout in pounds keeps its targets, times and exact weights', a
     await first.getByLabel('Set 1 reps').fill('6');
     await first.getByLabel('Set 2 RIR').selectOption('1');
     // Unlinking a two-exercise superset leaves no superset behind.
-    await second.getByRole('button', { name: 'Unlink' }).click();
+    await second
+      .getByRole('button', { name: / options$/ })
+      .first()
+      .click();
+    await page.getByRole('menuitem', { name: 'Remove from Superset' }).click();
     await expect(page.getByText('Superset 1')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save workout' }).click();
+    await save().click();
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
     await expect(page.getByTestId('workout-exercise')).toHaveCount(2);
     await expect(page.getByTestId('session-pr')).toHaveCount(1);
@@ -367,7 +375,7 @@ test('editing a workout in pounds keeps its targets, times and exact weights', a
     // Changing the start time does move it, read in the browser's zone.
     await open(`/fitness/workouts/${workoutId}/edit`);
     await page.getByLabel('Start').fill('09:30');
-    await page.getByRole('button', { name: 'Save workout' }).click();
+    await save().click();
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
     const moved = await call<WireWorkout>('GET', `/fitness/v1/workouts/${workoutId}`);
     const expectStart = new Date(`${daysAgo(8)}T09:30:00`).getTime();
@@ -405,10 +413,9 @@ test('editing a routine keeps distances and RIR targets, and waits for exercise 
       await route.continue();
     });
     await open(`/fitness/routines/${routineId}`);
-    const save = page.getByRole('button', { name: 'Save routine' });
-    await expect(save).toBeDisabled();
+    await expect(save()).toBeDisabled();
     release();
-    await expect(save).toBeEnabled();
+    await expect(save()).toBeEnabled();
     await page.unroute(`**/fitness/v1/exercises/${runId}`);
 
     const run = page.getByTestId('routine-exercise').nth(0);
@@ -417,8 +424,8 @@ test('editing a routine keeps distances and RIR targets, and waits for exercise 
       '176.37',
     );
     await run.getByLabel('Set 1 distance').fill('6');
-    await save.click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Routines' })).toBeVisible();
+    await save().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
 
     const r = await call<{ exercises: { sets: WireSet[] }[] }>('GET', `/fitness/v1/routines/${routineId}`);
     expect(r.exercises[0]!.sets[0]).toMatchObject({ distance_m: 6000, duration_s: 1500.5 });
@@ -428,7 +435,7 @@ test('editing a routine keeps distances and RIR targets, and waits for exercise 
   }
 });
 
-test('Log it fills the schedule slot and survives an exercise that fails to load', async () => {
+test('starting the next session fills the schedule slot and survives an exercise that fails to load', async () => {
   const date = daysAgo(0);
   const { next } = await call<{
     next: { routine_id: string; slot: number; date: string; routine_title: string } | null;
@@ -449,11 +456,11 @@ test('Log it fills the schedule slot and survives an exercise that fails to load
   );
   try {
     await open('/fitness');
-    await page.getByRole('link', { name: 'Log it' }).click();
-    await expect(page.getByRole('heading', { name: 'Add past workout' })).toBeVisible();
+    await page.getByRole('link', { name: /^(Start|Log) Workout$/ }).click();
+    await expect(page.getByRole('heading', { name: 'Log Workout' })).toBeVisible();
     await expect(page.getByText(/Couldn’t load/)).toBeVisible();
     if (next!.date > date) await page.getByLabel('Date').fill(date);
-    await page.getByRole('button', { name: 'Save workout' }).click();
+    await save().click();
     await expect(page.getByRole('heading', { name: next!.routine_title })).toBeVisible();
   } finally {
     await page.unroute(pattern);
@@ -546,9 +553,9 @@ test('a gym: plates on a workout done there, and editing it on the gyms page', a
 
     await open('/fitness/gyms');
     await page.getByRole('link', { name: new RegExp(name) }).click();
-    await expect(page.getByRole('heading', { name: 'Edit gym' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Edit Gym' })).toBeVisible();
     await page.getByLabel('Name', { exact: true }).fill(`${name} renamed`);
-    await page.getByRole('button', { name: 'Save' }).click();
+    await save().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Gyms' })).toBeVisible();
     await expect(page.getByText(`${name} renamed`)).toBeVisible();
   } finally {

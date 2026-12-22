@@ -181,6 +181,7 @@ button.list-row:hover {
   color: var(--secondary-label);
   text-align: right;
   text-align-last: right;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 
@@ -266,6 +267,10 @@ button.list-row:hover {
   color: var(--tint-on-fill);
   font-weight: 600;
   cursor: pointer;
+}
+
+a.app-button {
+  text-decoration: none;
 }
 
 .app-button.filled {
@@ -382,6 +387,10 @@ button.list-row:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.page-actions:has(> .menu-box) {
+  margin-left: auto;
 }
 
 .page-actions .icon-button {
