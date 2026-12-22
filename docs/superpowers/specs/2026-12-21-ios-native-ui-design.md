@@ -23,7 +23,7 @@ The whole program, one design and set of PRs per step:
 
 ## Not in this step
 
-- New features, except managing custom exercises and folders that open and close (below), or changes to data, sync, the API, or `packages/shared`.
+- New features, except managing custom exercises, folders that open and close, and photos side by side (below), or changes to data, sync, the API, or `packages/shared`.
 - The web app. It must look exactly as it does now after this step.
 - Android polish. Android keeps working and gets the new layout, with plain fallbacks where a control is iOS-only.
 - iPad, widgets, Live Activities, Apple Watch.
@@ -144,6 +144,11 @@ Four tabs instead of five:
 - **Photos:** a grid grouped by day with the pose on each photo, filtered by All, Front, Side or Back (photos with the
   pose Other show under All). The + button offers Take Photo and Choose Photo. Upload problems show above the grid.
   Measurements and Photos are separate rows on Progress instead of one screen with a switch.
+  - **Compare** opens from a button next to +, or from a photo. Side by Side (new, and the default) shows two photos with
+    their dates and the body fat measured that day, if any (weight too, once MacroTracker's reaches this app). Tap a
+    side, then a thumbnail below to change it. Slider is today's before-and-after divider. It starts with the oldest and
+    newest photo of the same pose, and a menu picks the pose. With fewer than two photos of any one pose, the button is
+    disabled.
 - **Reports:** one screen with Month or Year and arrows to step between them: totals against the period before, workout
   days on a calendar (Year shows workouts per month instead), records, muscles and top exercises.
 - **Settings:** grouped rows. Choices open system pop-up menus in place, not sheets. Switches save at once, as now.
