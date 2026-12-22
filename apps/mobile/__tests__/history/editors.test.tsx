@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { finishPick } from '../../src/exercises/pick';
 import { WorkoutEdit } from '../../src/history/ui/workout-edit';
 import type { LiveWorkout } from '../../src/workout/live';
 import { ManualClock } from '../../test/timers';
@@ -19,7 +20,7 @@ const mockGuard: { on: boolean; blocked: (e: { repeat: () => void }) => void } =
   blocked: () => undefined,
 };
 const mockBack = () => (mockGuard.on ? mockGuard.blocked({ repeat: mockClosed }) : mockClosed());
-const mockRouter = { back: mockBack };
+const mockRouter = { back: mockBack, navigate: () => undefined };
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('../../jest/expo-router-screens'),
   usePreventRemove: (on: boolean, blocked: (e: { repeat: () => void }) => void) =>
@@ -154,6 +155,15 @@ describe('editing a past workout', () => {
     expect(mockClosed).not.toHaveBeenCalled();
     await press('Save');
     await waitFor(() => expect(mockClosed).toHaveBeenCalledTimes(1));
+  });
+
+  it('Add Exercise keeps a value still being typed, and adds the one picked', async () => {
+    await show(<WorkoutEdit id="old-w" />);
+    await type('Set 1 weight (kg)', '105');
+    await press('Add Exercise');
+    await act(() => finishPick(IDS.curl));
+    expect(screen.getByText('Bicep Curl (Dumbbell)')).toBeTruthy();
+    expect(screen.getAllByLabelText('Set 1 weight (kg)')[0]!.props.value).toBe('105');
   });
 
   it('stops at the limit of exercises', async () => {

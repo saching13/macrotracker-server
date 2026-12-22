@@ -18,6 +18,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePickExercise } from '../../exercises/pick';
 import { useUnsavedChanges } from '../../navigation/unsaved';
 import { supersetNames } from '../../routines/editor';
 import { gymSpec } from '../../settings/gyms';
@@ -26,9 +27,8 @@ import { clock } from '../../workout/fields';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
 import * as ops from '../../workout/session';
-import { type Session, pickable } from '../../workout/types';
+import type { Session } from '../../workout/types';
 import { ExerciseCard } from '../../workout/ui/exercise-card';
-import { ExercisePicker } from '../../workout/ui/exercise-picker';
 import { ScreenEdits, useEditorFields } from '../../workout/ui/number-cell';
 import { exerciseItems, setItems } from '../../workout/ui/workout-menus';
 import { volumeLabel } from '../../workout/ui/summary';
@@ -93,7 +93,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
   const [times, setTimes] = useState<WorkoutTimes>(() => timesOf(original.workout, deviceClock));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [picker, setPicker] = useState(false);
+  const pickExercise = usePickExercise();
 
   const baseTimes = useMemo(() => timesOf(base.workout, deviceClock), [base]);
   const dirty =
@@ -131,6 +131,16 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
       const writes = op(d);
       return writes.length ? ops.applyWrites(d, writes) : d;
     });
+  const addExercise = () => {
+    flush();
+    pickExercise({
+      title: 'Add Exercise',
+      onPick: (picked) => {
+        const ex = live.getSnapshot().library.get(picked);
+        if (ex) apply((d) => ops.addExercise(d, ex, opCtx));
+      },
+    });
+  };
   const unit = snap.prefs.unit;
   const exercises = ops.exercisesOf(draft);
   const names = supersetNames(exercises);
@@ -283,7 +293,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
               title="Add Exercise"
               kind="tinted"
               disabled={!canAddExercise(draft)}
-              onPress={() => setPicker(true)}
+              onPress={addExercise}
             />
             {!canAddExercise(draft) ? (
               <AppText variant="footnote" color="secondaryLabel" style={styles.hint}>
@@ -311,19 +321,6 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
             <ErrorText>{error}</ErrorText>
           </Pressable>
         ) : null}
-
-        <ExercisePicker
-          visible={picker}
-          title="Add Exercise"
-          library={pickable(snap.library, snap.prefs)}
-          catalogMissing={snap.catalogVersion === null}
-          onClose={() => setPicker(false)}
-          onCreate={(e) => live.createCustomExercise(e)}
-          onPick={(ex) => {
-            setPicker(false);
-            apply((d) => ops.addExercise(d, ex, opCtx));
-          }}
-        />
       </View>
     </ScreenEdits.Provider>
   );
