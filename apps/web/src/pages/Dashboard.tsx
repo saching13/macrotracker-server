@@ -32,7 +32,7 @@ export function DashboardPage() {
 
       <Section header="Today">
         <MacroGrid totals={s.today_totals} targets={s.today_targets} energy={energy} />
-        <Link className="row" to="/diary">
+        <Link className="row" to="/macro/diary">
           <span className="grow">Open the diary</span>
           <span aria-hidden="true">›</span>
         </Link>

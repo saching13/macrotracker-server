@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { openSettings } from './helpers';
 
 /** plan-11 S8: an MCP connector signs in through the consent page, then shows up in Settings. */
 const email = process.env.E2E_EMAIL ?? 'e2e@example.test';
@@ -52,7 +53,7 @@ test('consent page sends the connector back with a code', async ({ page, request
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Settings' }).click();
+  await openSettings(page);
   const row = page.locator('.row').filter({ hasText: 'Test connector' });
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Disconnect' }).click();

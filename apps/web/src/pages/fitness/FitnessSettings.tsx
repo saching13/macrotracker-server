@@ -152,8 +152,14 @@ export function FitnessSettingsPage() {
           <span className="grow">Import from Hevy, Strong or FitNotes, and export</span>
           <span aria-hidden="true">›</span>
         </Link>
-        <Link className="row" to="/settings">
+        <Link className="row" to="/macro/settings">
           <span className="grow">Access tokens for AI agents (fitness scopes)</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      </Section>
+      <Section>
+        <Link className="row" to="/macro">
+          <span className="grow">Open MacroTracker</span>
           <span aria-hidden="true">›</span>
         </Link>
       </Section>

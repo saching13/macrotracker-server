@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openSettings } from './helpers';
 
 /**
  * A visual tour for reviewing the design (light and dark, phone width):
@@ -34,15 +35,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await nav.getByRole('link', { name: 'Weight' }).click();
     await expect(page.getByText('Last 60 days')).toBeVisible();
     await shot('weight');
-    await nav.getByRole('link', { name: 'Settings' }).click();
+    await openSettings(page);
     await shot('settings');
     // Fitness (fitness.spec.ts has logged and imported workouts by now).
-    await nav.getByRole('link', { name: 'Fitness' }).click();
+    await page.getByRole('link', { name: 'Open Fitness' }).click();
     await expect(page.getByTestId('profile-header')).toBeVisible();
     await shot('fitness-home');
     // In-app navigation: the Fitness tab, then a section (detail pages have only a back link).
     const section = async (name: string) => {
-      await nav.getByRole('link', { name: 'Fitness' }).click();
+      await nav.getByRole('link', { name: 'Workout' }).click();
       await page
         .getByRole('navigation', { name: 'Fitness' })
         .getByRole('link', { name, exact: true })
@@ -75,7 +76,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await shot('fitness-progress');
     await section('Measures');
     await shot('fitness-measures');
-    await section('Settings');
+    await openSettings(page);
     await shot('fitness-settings');
     await page.getByRole('link', { name: /Import from Hevy/ }).click();
     await shot('fitness-import');

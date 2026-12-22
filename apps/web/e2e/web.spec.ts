@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext, type Page, test } from '@playwright/test';
+import { openSettings } from './helpers';
 
 /**
  * plan-11 S5 exit: sign in → log food → the dashboard updates → edit and
@@ -149,7 +150,7 @@ test('a session survives a reload, and signing out ends it', async ({ page }) =>
   await signIn(page);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  await tab(page, 'Settings');
+  await openSettings(page);
   await page.getByRole('button', { name: 'Sign out' }).last().click();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await page.reload();
@@ -165,7 +166,7 @@ test('logs a weigh-in and makes an access token', async ({ page }) => {
   await page.getByRole('button', { name: /Delete the weigh-in on Today/ }).click();
   await expect(page.getByText('70.5 kg')).toHaveCount(0);
 
-  await tab(page, 'Settings');
+  await openSettings(page);
   await page.getByLabel('Token name').fill(`e2e ${test.info().project.name}`);
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('new-token')).toContainText('mt_pat_');
@@ -173,7 +174,7 @@ test('logs a weigh-in and makes an access token', async ({ page }) => {
 
 test('webhooks: secrets stay shown per hook; delete and a new secret ask first', async ({ page }) => {
   await signIn(page);
-  await tab(page, 'Settings');
+  await openSettings(page);
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Webhooks' }) });
   const run = randomUUID().slice(0, 8);
   // Private addresses on the stack's network: allowed by default.

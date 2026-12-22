@@ -350,7 +350,6 @@ const SECTIONS = [
   { to: '/fitness/exercises', label: 'Exercises' },
   { to: '/fitness/progress', label: 'Progress' },
   { to: '/fitness/measures', label: 'Measures', module: 'body' },
-  { to: '/fitness/settings', label: 'Settings' },
 ] as const;
 
 /** The fitness sections, under the large title: content, not chrome, so it's a solid control. */

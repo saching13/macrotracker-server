@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
+import { openSettings } from './helpers';
 
 /**
  * F6: the fitness pages. Log a workout after the fact and see its records in
@@ -56,9 +57,8 @@ async function open(path: string) {
 const fitnessTab = (name: string) =>
   page.getByRole('navigation', { name: 'Fitness' }).getByRole('link', { name, exact: true }).click();
 
-test('the Fitness tab opens the fitness home', async () => {
-  await open('/');
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Fitness' }).click();
+test('/fitness opens the fitness home', async () => {
+  await open('/fitness');
   await expect(page.getByRole('heading', { name: 'Fitness', exact: true })).toBeVisible();
   await expect(page.getByTestId('profile-header')).toContainText('Workouts');
 });
@@ -200,7 +200,7 @@ test('switching to pounds shows lb everywhere', async () => {
 
   // Back to kilograms for the other tests.
   await page.getByRole('link', { name: '‹ Workouts' }).click();
-  await fitnessTab('Settings');
+  await openSettings(page);
   await page.getByRole('group', { name: 'Weight unit' }).getByRole('button', { name: 'kg' }).click();
   await expect(page.getByLabel('Weight rounding step')).toHaveValue('2.5');
 });

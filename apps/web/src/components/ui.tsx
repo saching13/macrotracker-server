@@ -86,6 +86,9 @@ const paths: Record<string, string> = {
   back: 'M15 5l-7 7 7 7',
   forward: 'M9 5l7 7-7 7',
   add: 'M12 5v14M5 12h14',
+  history: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 4v5l3 2',
+  exercises: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  progress: 'M5 20v-7M12 20V5M19 20v-11',
   fitness: 'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',
 };
 

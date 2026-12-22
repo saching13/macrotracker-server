@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { api, type Schemas, unwrap } from '../api/client';
 import { useAuth } from '../auth';
 import { OrbLoader, Section } from '../components/ui';
+import { useFitnessEnabled } from './fitness/common';
 import { Webhooks } from './Webhooks';
 
 const SCOPE_LABELS: Record<string, string> = {
@@ -21,6 +23,7 @@ const when = (iso: string | null) =>
 
 export function SettingsPage() {
   const { signOut, session } = useAuth();
+  const fitness = useFitnessEnabled();
   return (
     <>
       <h1>Settings</h1>
@@ -32,6 +35,14 @@ export function SettingsPage() {
       <Webhooks />
       <Password />
       {session?.user.role === 'admin' && <Admin />}
+      {fitness && (
+        <Section>
+          <Link className="row" to="/fitness">
+            <span className="grow">Open Fitness</span>
+            <span aria-hidden="true">›</span>
+          </Link>
+        </Section>
+      )}
       <p>
         <button className="button tonal wide" type="button" onClick={() => void signOut()}>
           Sign out
