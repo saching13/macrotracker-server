@@ -10,6 +10,7 @@ import {
   PickerRow,
   Section,
   useAppTheme,
+  useKeyboardRoom,
   usePageBottomInset,
   closeOpenSwipe,
 } from '@macrotracker/native-ui';
@@ -78,6 +79,7 @@ function Editor({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const pageInset = usePageBottomInset();
+  const keyboardRoom = useKeyboardRoom();
   // The routine as it was when editing began (null: a new one): Save writes the difference.
   const [base] = useState(stored);
   const [draft, setDraft] = useState(stored ?? fresh);
@@ -249,7 +251,7 @@ function Editor({
       <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
-          automaticallyAdjustKeyboardInsets
+          automaticallyAdjustKeyboardInsets={keyboardRoom}
           onScrollBeginDrag={closeOpenSwipe}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
