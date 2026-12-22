@@ -63,23 +63,26 @@ The owner chose A on 2026-12-22. To keep the two sets matched, colors, text styl
 
 ## Navigation
 
-| Place     | On a phone                                                                             | On a computer (900 px and wider)             |
-| --------- | -------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Dashboard | Tab                                                                                    | Sidebar                                      |
-| Diary     | Tab                                                                                    | Sidebar                                      |
-| Recipes   | Tab                                                                                    | Sidebar                                      |
-| Weight    | Tab                                                                                    | Sidebar                                      |
-| Fitness   | Tab, with Workout, History, Exercises, Progress in a segmented control under the title | Sidebar group "Fitness" with those four rows |
-| Settings  | Person button at the top right of every tab                                            | Last row of the sidebar                      |
+The web is two separate areas, like the two phone apps (the owner's choice, 2026-12-22). `/macro` holds only nutrition and
+`/fitness` only fitness; neither lists the other's pages.
 
-- Five tabs instead of six; the HIG allows five on an iPhone. Without fitness on the server, that tab and group are
-  hidden, as now.
-- Until part 3 is merged, the Fitness pages keep the row of seven links they have today.
+| Area       | Places                                | Name shown           |
+| ---------- | ------------------------------------- | -------------------- |
+| `/macro`   | Dashboard, Diary, Recipes, Weight     | MacroTracker         |
+| `/fitness` | Workout, History, Exercises, Progress | MacroTracker Fitness |
+
+- On a phone, an area's four places are its tab bar, with Settings behind the person button at the top right. On a computer
+  (900 px and wider) they're a sidebar, with Settings as its last row.
+- `/` opens `/macro`. The only link between the areas is a row in Settings: Open Fitness, or Open MacroTracker. Without
+  fitness on the server, that row is hidden and `/fitness` says so, as now.
+- One sign-in covers both. Signing in returns to the address that was asked for.
 - Fitness has the phone app's four places instead of seven: Home and Routines become Workout, Workouts becomes History,
-  Measures moves under Progress, and fitness settings move into Settings.
+  and Measures moves under Progress.
+- Until part 3 is merged, the Fitness area's bar and sidebar lead to the pages it has today.
 - A page opened from another shows a back link with that page's name, and large titles shrink into the top bar on a phone.
 - Every address that works today keeps working. A page that moved redirects, with its query and `#` part
-  kept or translated (`/fitness/progress#calendar` opens the calendar).
+  kept or translated (`/fitness/progress#calendar` opens the calendar). Nutrition's pages move: `/diary` to `/macro/diary`, and `/recipes`,
+  `/weight` and `/settings` the same way. The API stays at `/macro/v1` and `/fitness/v1`.
 - Between 600 and 900 px the phone layout is used with a centered column.
 - In the computer layout, content is at most 1,000 px wide. Pages with a list and a detail (History, Exercises)
   show the two side by side from 1,200 px, up to 1,300 px wide.
@@ -93,18 +96,18 @@ The owner chose A on 2026-12-22. To keep the two sets matched, colors, text styl
 - **Recipes:** your recipes, then the library with search. A library recipe opens its
   ingredients in a sheet. Your own show their totals, as now, with Share, Update Shared and Remove from Library in a menu.
 - **Weight:** the trend chart, a row to log a weigh-in, and the last 60 days.
-- **Fitness › Workout:** the next session with Start and Move, Log a Workout, then the routines in folders that open and
+- **Fitness: Workout:** the next session with Start and Move, Log a Workout, then the routines in folders that open and
   close, as on the phone. The schedule opens from the session's menu. Start opens the workout editor, since the web has no
   live workout. It's named Log Workout when the next session isn't today's.
   - Clicking a routine opens its editor, as now. Routine and folder menus have the phone's items, with Move Up, Move Down
     and Move to Folder.
   - The schedule page keeps its list of moved sessions, with Undo, and moving any date to any other.
-- **Fitness › History:** workouts by week, with the calendar from a button: the month, and the year heat map only the web has. Each opens its workout, with
+- **Fitness: History:** workouts by week, with the calendar from a button: the month, and the year heat map only the web has. Each opens its workout, with
   Edit, and Delete in a menu.
-- **Fitness › Exercises:** search, a filter menu, your own exercises first; an exercise's records, best weight for
+- **Fitness: Exercises:** search, a filter menu, your own exercises first; an exercise's records, best weight for
   each rep count, chart, strength level, pinned note, how-to and history. Your own can be made, edited, archived and
   restored, with an Archived filter.
-- **Fitness › Progress:** the weekly chart and the last 7 days, then rows for Muscles, Statistics, Measurements and
+- **Fitness: Progress:** the weekly chart and the last 7 days, then rows for Muscles, Statistics, Measurements and
   Reports, all-time totals and recent records. What only the web has stays: sets per muscle by week and the recovery list go to Muscles, under
   the phone's front and back figures (their shapes move to `packages/shared`, so both apps draw the same art);
   muscle distribution by its measures, main exercises, Eating on Training Days,
@@ -114,10 +117,12 @@ The owner chose A on 2026-12-22. To keep the two sets matched, colors, text styl
   They're long, and a page can be reloaded and linked to. Leaving one with unsaved changes asks first.
   - The set table has the phone's columns and plain numbers. It keeps the web's separate RPE and RIR
     columns, so a set can hold either. Tab and Enter move to the next cell; Enter never saves the page.
-- **Settings:** grouped rows, in sections: Account (password, signed-in devices, sign out), Units, Workouts (defaults,
-  gyms, modules), Data (import and export), Connections (access tokens, connected apps, webhooks), and People on This
-  Server for an admin. On a computer it's one page; on a
-  phone each section is its own. Food and Body Weight and Workouts are two weight units, as they're stored today.
+- **Settings:** grouped rows, one page per area on a computer, and a page per section on a phone.
+  - Both have the same Account section, since it's one account: password, signed-in devices, access tokens, connected
+    apps, webhooks, people on this server (for an admin) and Sign Out.
+  - `/macro/settings` adds nutrition's units: weight and energy.
+  - `/fitness/settings` adds fitness's units (weight, distance, body size), workout defaults, gyms, modules, import and
+    export. The two weight units stay separate, as they're stored today.
 - **Sign in and sign up:** a grouped form with one filled button and password autofill as now, and the approval, invite
   and password reset pages the server sends, in the same style.
 - **Confirmations:** deleting a workout, routine, folder, gym or custom exercise, revoking a token, disconnecting an app
@@ -139,7 +144,8 @@ nothing uses them. The macro and chart colors stay.
 
 Each is a PR to `integration`, and the app works after every one:
 
-1. The parts, colors, type and icons; the sidebar and tab bar; Settings; sign in and sign up. Other pages keep their
+1. The parts, colors, type and icons; the two areas with their sidebar and tab bar, and the
+   redirects to `/macro`; Settings; sign in and sign up. Other pages keep their
    layout and pick up the new colors and type.
 2. Dashboard, Diary, Recipes and Weight.
 3. Fitness: Workout, History, the workout and routine editors, the schedule and gyms, with the redirects.
