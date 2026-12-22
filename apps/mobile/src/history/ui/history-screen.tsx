@@ -1,26 +1,23 @@
-import { sectionHeaderLetterSpacing, space, typography } from '@macrotracker/design-tokens';
-import { usePageBottomInset } from '@macrotracker/native-ui';
+import { AppText, ErrorText, GroupedList, Loading, Section } from '@macrotracker/native-ui';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { SectionList, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../../theme';
-import { Body, Card, Orb, Screen } from '../../ui';
+import { StyleSheet, View } from 'react-native';
 import { useLiveWorkout } from '../../workout/provider';
+import { useDeleteWorkout } from '../delete';
 import { groupByWeek } from '../feed';
 import { useHistory } from './use-history';
-import { WorkoutCard } from './workout-card';
+import { WorkoutRow } from './workout-row';
 
 /**
- * The workout feed: finished workouts by week, newest first, all from the
- * phone's database (so it works offline and shows edits at once). A card
- * opens the workout; the calendar button in the navigation bar opens the month view.
+ * Finished workouts by week, newest first, all from the phone's database (so
+ * it works offline and shows edits at once). A row opens its workout; the
+ * calendar button in the navigation bar opens the month view.
  */
 export function HistoryScreen() {
   const { snap } = useLiveWorkout();
   const data = useHistory(snap);
   const router = useRouter();
-  const { colors } = useTheme();
-  const bottom = usePageBottomInset();
+  const { remove, error } = useDeleteWorkout();
   const sections = useMemo(
     () =>
       data
@@ -32,57 +29,29 @@ export function HistoryScreen() {
         : [],
     [data],
   );
-  const unit = snap?.prefs.unit ?? 'kg';
-
-  if (!snap?.loaded || !data) {
-    return (
-      <Screen>
-        <View style={{ alignItems: 'center', marginTop: space.xl }}>
-          <Orb />
-        </View>
-      </Screen>
-    );
-  }
-
+  if (!snap?.loaded || !data) return <Loading />;
   return (
-    <SectionList
-      style={{ backgroundColor: colors.groupedBackground }}
-      contentContainerStyle={{
-        paddingHorizontal: space.l,
-        paddingBottom: bottom + space.xl * 2,
-      }}
-      contentInsetAdjustmentBehavior="automatic"
+    <GroupedList
       sections={sections}
-      keyExtractor={(c) => c.id}
-      stickySectionHeadersEnabled={false}
-      initialNumToRender={8}
-      ListEmptyComponent={
-        <Card>
-          <View style={{ padding: space.l, gap: space.s }}>
-            <Body>No workouts yet.</Body>
-            <Body secondary>
+      keyOf={(c) => c.id}
+      header={error ? <ErrorText>{error}</ErrorText> : null}
+      empty={
+        <Section>
+          <View style={styles.empty}>
+            <AppText>No workouts yet.</AppText>
+            <AppText variant="subheadline" color="secondaryLabel">
               Finished workouts show here, newest first. Workouts logged on the web sync here too.
-            </Body>
+            </AppText>
           </View>
-        </Card>
+        </Section>
       }
-      renderSectionHeader={({ section }) => (
-        <Text
-          style={[
-            typography.footnote,
-            styles.section,
-            { color: colors.secondaryLabel, letterSpacing: sectionHeaderLetterSpacing },
-          ]}
-        >
-          {section.title.toUpperCase()}
-        </Text>
-      )}
-      renderItem={({ item }) => (
-        <WorkoutCard
-          card={item}
-          unit={unit}
+      renderRow={(c) => (
+        <WorkoutRow
+          card={c}
+          unit={snap.prefs.unit}
           today={data.today}
-          onPress={() => router.push({ pathname: '/workouts/[id]', params: { id: item.id } })}
+          onPress={() => router.push({ pathname: '/workouts/[id]', params: { id: c.id } })}
+          onDelete={() => remove(c.id)}
         />
       )}
     />
@@ -90,5 +59,5 @@ export function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: space.l, marginHorizontal: space.l, marginBottom: space.s },
+  empty: { padding: 16, gap: 4 },
 });

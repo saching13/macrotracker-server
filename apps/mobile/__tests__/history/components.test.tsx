@@ -4,20 +4,10 @@ import { calendarMonth } from '../../src/history/calendar';
 import type { FeedCard } from '../../src/history/feed';
 import { MonthGrid } from '../../src/history/ui/month-grid';
 import { PastExercise } from '../../src/history/ui/past-exercise';
-import { WorkoutCard } from '../../src/history/ui/workout-card';
-import { defaultProgression } from '../../src/routines/editor';
-import {
-  RoutineExerciseCard,
-  type RoutineExerciseCardProps,
-  RoutineSetRow,
-} from '../../src/routines/ui/routine-exercise';
+import { WorkoutRow } from '../../src/history/ui/workout-row';
 import { groupWorkouts } from '../../src/workout/derive';
 import { emptySet } from '../../src/workout/session';
-import type {
-  RoutineExerciseRow,
-  RoutineSetRow as RoutineSet,
-  WorkoutExerciseRow,
-} from '../../src/workout/types';
+import type { WorkoutExerciseRow } from '../../src/workout/types';
 import { ExerciseCard } from '../../src/workout/ui/exercise-card';
 
 const card: FeedCard = {
@@ -39,20 +29,45 @@ const card: FeedCard = {
   ],
 };
 
-describe('WorkoutCard', () => {
-  it('shows the day, duration, volume in the user’s unit, sets, records and exercises', async () => {
-    const onPress = jest.fn();
-    await render(<WorkoutCard card={card} unit="lb" today="2026-12-03" onPress={onPress} />);
-    expect(screen.getByText('Tue, Dec 1')).toBeTruthy();
-    expect(screen.getByText('1:05:00')).toBeTruthy();
-    expect(screen.getByText('9,965 lb')).toBeTruthy();
-    expect(screen.getByText('12')).toBeTruthy();
-    expect(screen.getByLabelText('2 personal records')).toBeTruthy();
-    expect(screen.getByText('4 × Bench Press')).toBeTruthy();
-    expect(screen.queryByText('3 × Pushdown')).toBeNull();
-    expect(screen.getByText('and 2 more exercises')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Push A, Tue, Dec 1'));
-    expect(onPress).toHaveBeenCalled();
+describe('WorkoutRow', () => {
+  const props = { card, unit: 'lb' as const, today: '2026-12-03', onPress: jest.fn(), onDelete: jest.fn() };
+  const label =
+    'Push A, Tue, Dec 1, 1:05:00, 9,965 lb, 2 personal records, ' +
+    'Bench Press, Incline Press, Fly, Dip, Pushdown, Raise';
+  beforeEach(() => jest.clearAllMocks());
+
+  it('shows the day, duration, volume in the user’s unit, records and exercises', async () => {
+    await render(<WorkoutRow {...props} />);
+    expect(screen.getByText('Tue, Dec 1 · 1:05:00 · 9,965 lb')).toBeTruthy();
+    expect(screen.getByTestId('icon-trophy', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+    const exercises = screen.getByText('Bench Press, Incline Press, Fly, Dip, Pushdown, Raise');
+    expect(exercises.props.numberOfLines).toBe(2);
+    await fireEvent.press(screen.getByText('Push A'));
+    expect(props.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no trophy without records', async () => {
+    await render(<WorkoutRow {...props} card={{ ...card, prs: 0 }} />);
+    expect(screen.queryByTestId('icon-trophy', { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByLabelText(/record/)).toBeNull();
+  });
+
+  it('is one element to a screen reader, which opens it and has a Delete action', async () => {
+    await render(<WorkoutRow {...props} />);
+    const row = screen.getAllByRole('button', { name: label })[0]!;
+    expect(row.props.accessible).toBe(true);
+    expect(row.props.accessibilityActions).toEqual([{ name: 'delete', label: 'Delete' }]);
+    await fireEvent(row, 'accessibilityTap');
+    expect(props.onPress).toHaveBeenCalledTimes(1);
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+    expect(props.onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes from the button a swipe uncovers', async () => {
+    await render(<WorkoutRow {...props} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete Push A' }));
+    expect(props.onDelete).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -177,126 +192,5 @@ describe('ExerciseCard when editing a past workout', () => {
     await fireEvent.changeText(time, '1:15');
     await fireEvent(time, 'blur');
     expect(onSetChange).toHaveBeenCalledWith('s1', { duration_s: 75 });
-  });
-});
-
-const rset = (over: Partial<RoutineSet> = {}): RoutineSet => ({
-  id: 'rs1',
-  routine_exercise_id: 're1',
-  position: 0,
-  type: 'normal',
-  reps_min: 8,
-  reps_max: 12,
-  weight_kg: 60,
-  duration_s: null,
-  distance_m: null,
-  rpe_target: null,
-  rir_target: null,
-  ...over,
-});
-
-describe('RoutineSetRow', () => {
-  it('edits the weight in the user’s unit and the rep range; flags min above max', async () => {
-    const onChange = jest.fn();
-    await render(
-      <RoutineSetRow
-        set={rset()}
-        number={1}
-        exerciseType="weight_reps"
-        unit="lb"
-        distanceUnit="km"
-        onChange={onChange}
-        onActions={() => undefined}
-      />,
-    );
-    expect(screen.getByLabelText('Set 1 weight (lb)').props.value).toBe('132.28');
-    const min = screen.getByLabelText('Set 1 reps from');
-    await fireEvent(min, 'focus');
-    await fireEvent.changeText(min, '6');
-    await fireEvent(min, 'blur');
-    expect(onChange).toHaveBeenCalledWith({ reps_min: 6 });
-    const max = screen.getByLabelText('Set 1 reps to');
-    await fireEvent(max, 'focus');
-    await fireEvent.changeText(max, '');
-    await fireEvent(max, 'blur');
-    expect(onChange).toHaveBeenCalledWith({ reps_max: null });
-    await screen.unmount();
-
-    await render(
-      <RoutineSetRow
-        set={rset({ reps_min: 12, reps_max: 8, type: 'warmup' })}
-        number={0}
-        exerciseType="weight_reps"
-        unit="kg"
-        distanceUnit="km"
-        onChange={onChange}
-        onActions={() => undefined}
-      />,
-    );
-    expect(screen.getByText('W')).toBeTruthy();
-    expect(screen.getByText('min > max')).toBeTruthy();
-  });
-});
-
-describe('RoutineExerciseCard', () => {
-  const re: RoutineExerciseRow = {
-    id: 're1',
-    routine_id: 'r1',
-    exercise_id: 'bench',
-    alternates: ['incline'],
-    position: 0,
-    superset_group: 0,
-    rest_seconds: null,
-    notes: null,
-    progression: null,
-  };
-  const props = (over: Partial<RoutineExerciseCardProps> = {}): RoutineExerciseCardProps => ({
-    exercise: re,
-    title: 'Bench Press',
-    type: 'weight_reps',
-    sets: [rset()],
-    unit: 'kg',
-    distanceUnit: 'km',
-    superset: 'Superset A',
-    backups: [{ id: 'incline', title: 'Incline Press' }],
-    defaultRestSeconds: 90,
-    onMenu: jest.fn(),
-    onSetChange: jest.fn(),
-    onSetActions: jest.fn(),
-    onAddSet: jest.fn(),
-    onChange: jest.fn(),
-    onRemoveBackup: jest.fn(),
-    ...over,
-  });
-
-  it('sets rest, removes a backup, picks a progression rule', async () => {
-    const p = props();
-    await render(<RoutineExerciseCard {...p} />);
-    expect(screen.getByText('Superset A')).toBeTruthy();
-    const rest = screen.getByLabelText('Bench Press rest');
-    expect(rest.props.placeholder).toBe('1:30');
-    await fireEvent(rest, 'focus');
-    await fireEvent.changeText(rest, '2:30');
-    await fireEvent(rest, 'blur');
-    expect(p.onChange).toHaveBeenCalledWith({ rest_seconds: 150 });
-    await fireEvent.press(screen.getByLabelText('Remove backup Incline Press'));
-    expect(p.onRemoveBackup).toHaveBeenCalledWith('incline');
-    await fireEvent.press(screen.getByLabelText('Bench Press progression: Double'));
-    expect(p.onChange).toHaveBeenCalledWith({ progression: defaultProgression('double', 'kg') });
-    await fireEvent.press(screen.getByRole('button', { name: '+ Add set' }));
-    expect(p.onAddSet).toHaveBeenCalled();
-  });
-
-  it('edits a rule’s numbers, or turns it off', async () => {
-    const prog = defaultProgression('linear', 'kg');
-    const p = props({ exercise: { ...re, progression: prog } });
-    await render(<RoutineExerciseCard {...p} />);
-    const inc = screen.getByLabelText('Bench Press increment (kg)');
-    await fireEvent(inc, 'focus');
-    await fireEvent.changeText(inc, '5');
-    await fireEvent(inc, 'blur');
-    expect(p.onChange).toHaveBeenCalledWith({ progression: { ...prog, increment: 5 } });
-    await fireEvent.press(screen.getByLabelText('Bench Press progression: Off'));
-    expect(p.onChange).toHaveBeenCalledWith({ progression: null });
   });
 });
