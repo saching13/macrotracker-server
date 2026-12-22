@@ -1,11 +1,5 @@
-import { SettingsButton } from '../../../src/navigation/settings-button';
-import { TodayScreen } from '../../../src/workout/ui/today-screen';
+import { WorkoutScreen } from '../../../src/workout/ui/workout-screen';
 
 export default function WorkoutRoute() {
-  return (
-    <>
-      <SettingsButton />
-      <TodayScreen />
-    </>
-  );
+  return <WorkoutScreen />;
 }

@@ -43,6 +43,10 @@ function Root() {
           name="workout"
           options={{ headerShown: true, title: '', presentation: 'fullScreenModal' }}
         />
+        <Stack.Screen
+          name="move-routine"
+          options={{ headerShown: true, title: 'Move to Folder', presentation: 'modal' }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />

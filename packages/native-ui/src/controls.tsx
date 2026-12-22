@@ -22,7 +22,17 @@ export interface MenuItem {
   checked?: boolean;
   /** Items with the same number sit together; a divider separates the groups. */
   section?: number;
-  onPress: () => void;
+  onPress?: () => void;
+  /** Opens these instead (not in a toolbar's menu). */
+  submenu?: readonly MenuItem[];
+}
+
+/** Runs the item with this key, in a submenu too. */
+function press(items: readonly MenuItem[], key: string): void {
+  for (const i of items) {
+    if (i.submenu) press(i.submenu, key);
+    else if (i.key === key && !i.disabled) i.onPress?.();
+  }
 }
 
 const toAction = (item: MenuItem): MenuAction => ({
@@ -31,6 +41,7 @@ const toAction = (item: MenuItem): MenuAction => ({
   image: item.icon ? sfSymbol(item.icon) : undefined,
   state: item.checked === undefined ? undefined : item.checked ? 'on' : 'off',
   attributes: { destructive: item.destructive, disabled: item.disabled },
+  ...(item.submenu ? { subactions: item.submenu.map(toAction) } : {}),
 });
 
 const toActions = (items: readonly MenuItem[]): MenuAction[] => {
@@ -85,7 +96,6 @@ export function ContextMenu({
 }) {
   const { colors } = useAppTheme();
   const menu = useRef<MenuComponentRef>(null);
-  const run = (key: string) => items.find((i) => i.key === key && !i.disabled)?.onPress();
   return (
     <FullWidth testID={testID}>
       {(width) => (
@@ -93,16 +103,16 @@ export function ContextMenu({
           ref={menu}
           shouldOpenOnLongPress
           actions={toActions(items)}
-          onPressAction={(e) => run(e.nativeEvent.event)}
+          onPressAction={(e) => press(items, e.nativeEvent.event)}
         >
           <Pressable
             testID={testID}
             accessibilityRole="button"
             accessibilityLabel={accessibilityLabel}
             accessibilityActions={items
-              .filter((i) => !i.disabled)
+              .filter((i) => !i.disabled && !i.submenu)
               .map((i) => ({ name: i.key, label: i.title }))}
-            onAccessibilityAction={(e) => run(e.nativeEvent.actionName)}
+            onAccessibilityAction={(e) => press(items, e.nativeEvent.actionName)}
             onPress={onPress}
             // Handled even where the system opens the menu, so letting go isn't a tap.
             onLongPress={() => {
@@ -138,10 +148,7 @@ export function Menu({
   children: ReactNode;
 }) {
   return (
-    <MenuView
-      actions={toActions(items)}
-      onPressAction={(e) => items.find((i) => i.key === e.nativeEvent.event)?.onPress()}
-    >
+    <MenuView actions={toActions(items)} onPressAction={(e) => press(items, e.nativeEvent.event)}>
       <View
         testID={testID}
         accessible

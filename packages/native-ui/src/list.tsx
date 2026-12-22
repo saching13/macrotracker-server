@@ -140,6 +140,7 @@ export function ListRow({
   accessory,
   tone = 'default',
   disabled = false,
+  selected,
   testID,
 }: {
   title: string;
@@ -150,6 +151,8 @@ export function ListRow({
   accessory?: ReactNode;
   tone?: 'default' | 'tint' | 'destructive';
   disabled?: boolean;
+  /** For a list to pick one from: the chosen row has a check, and none has a chevron. */
+  selected?: boolean;
   testID?: string;
 }) {
   const { colors } = useAppTheme();
@@ -160,7 +163,17 @@ export function ListRow({
       subtitle={subtitle}
       value={value}
       tone={tone}
-      accessory={accessory === undefined && onPress && tone === 'default' ? chevron : accessory}
+      accessory={
+        selected !== undefined ? (
+          selected ? (
+            <Icon name="check" size={18} color={colors.tint} />
+          ) : null
+        ) : accessory === undefined && onPress && tone === 'default' ? (
+          chevron
+        ) : (
+          accessory
+        )
+      }
       testID={testID ? `${testID}-content` : undefined}
     />
   );
@@ -180,7 +193,7 @@ export function ListRow({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={selected === undefined ? { disabled } : { disabled, selected }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [

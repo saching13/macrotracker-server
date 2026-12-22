@@ -264,6 +264,11 @@ export class LiveWorkout {
 
   getSnapshot = () => this.snap;
 
+  /** This phone's own state, never synced. */
+  get kv(): KeyValue {
+    return this.deps.kv;
+  }
+
   /** `rederive`: true after a session change, 'full' after a history or library change. */
   private set(patch: Partial<LiveSnapshot>, rederive: boolean | 'full' = false) {
     this.snap = { ...this.snap, ...patch };

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MeasureEditScreen } from '../../src/measures/ui/measure-edit';
@@ -8,7 +8,7 @@ import type { LocalWrite } from '../../src/sync/types';
 import type { LiveWorkout } from '../../src/workout/live';
 import type { BodyMeasurementRow } from '../../src/workout/types';
 import { NextTargets } from '../../src/workout/ui/summary';
-import { TodayScreen } from '../../src/workout/ui/today-screen';
+import { WorkoutScreen } from '../../src/workout/ui/workout-screen';
 import { ManualClock } from '../../test/timers';
 import { IDS, libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/workout';
 
@@ -21,7 +21,7 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockNavigate = jest.fn();
 jest.mock('expo-router', () => ({
-  Stack: { Screen: () => null },
+  ...jest.requireActual<object>('../../jest/expo-router-screens'),
   useRouter: () => ({ push: mockPush, back: mockBack, navigate: mockNavigate }),
   useIsFocused: () => true,
 }));
@@ -49,6 +49,8 @@ const TUE = '2026-12-01';
 
 let p: WorkoutPhone;
 const snap = () => p.live.getSnapshot();
+/** An item of the card's menu. */
+const day = (name: string) => screen.queryByRole('menuitem', { name });
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeAll(() => {
@@ -78,35 +80,39 @@ const weeklyOnTuesday: LocalWrite = {
   },
 };
 
-describe('Today', () => {
+describe('Today on the Workout tab', () => {
   it('without a schedule offers to plan one', async () => {
-    await show(<TodayScreen />);
-    await fireEvent.press(screen.getByText('Plan a weekly schedule or rotation'));
+    await show(<WorkoutScreen />);
+    await fireEvent.press(screen.getByText('Plan a Schedule'));
     expect(mockPush).toHaveBeenCalledWith('/schedule');
   });
 
   it('shows today’s session and starts it with its slot', async () => {
     await p.seed([weeklyOnTuesday]);
     await p.live.load();
-    await show(<TodayScreen />);
-    expect(screen.getByText('TODAY’S SESSION')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Start Push A'));
+    await show(<WorkoutScreen />);
+    expect(screen.getByText('Today')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Start Workout'));
     await flush();
     expect(snap().session!.workout).toMatchObject({ routine_id: IDS.routine, schedule_slot: '2' });
     expect(mockNavigate).toHaveBeenCalledWith('/workout');
-    expect(await screen.findByText('DONE FOR TODAY')).toBeTruthy();
+    expect(await screen.findByText('Resume')).toBeTruthy();
+    await act(async () => {
+      await p.live.toggleSet(snap().session!.sets[0]!.id);
+      await p.live.finish({ title: 'Push A', notes: null });
+    });
+    expect(await screen.findByText('Done for Today')).toBeTruthy();
     expect(screen.getByText('Next: Push A, Tue, Dec 8')).toBeTruthy();
   });
 
   it('moves today’s session to another day', async () => {
     await p.seed([weeklyOnTuesday]);
     await p.live.load();
-    await show(<TodayScreen />);
-    await fireEvent.press(screen.getByText('Move'));
-    await fireEvent.press(screen.getByText('Thu, Dec 3'));
+    await show(<WorkoutScreen />);
+    await fireEvent.press(day('Thu, Dec 3')!);
     await flush();
     expect(snap().scheduleMoves).toEqual([{ id: expect.any(String), from_date: TUE, to_date: '2026-12-03' }]);
-    expect(await screen.findByText('REST DAY')).toBeTruthy();
+    expect(await screen.findByText('Rest Day')).toBeTruthy();
     expect(screen.getByText('Next: Push A, Thu, Dec 3')).toBeTruthy();
     expect(screen.getByText('Moved from today')).toBeTruthy();
   });
@@ -114,15 +120,15 @@ describe('Today', () => {
   it('Start goes to the workout only once it started, else says why on the card', async () => {
     await p.seed([weeklyOnTuesday]);
     await p.live.load();
-    await show(<TodayScreen />);
+    await show(<WorkoutScreen />);
     const start = jest.spyOn(p.live, 'startRoutine');
     start.mockResolvedValueOnce(false);
-    await fireEvent.press(screen.getByText('Start Push A'));
+    await fireEvent.press(screen.getByText('Start Workout'));
     await flush();
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(screen.getByText('Couldn’t start the workout.')).toBeTruthy();
     start.mockRejectedValueOnce(new Error('The disk is full'));
-    await fireEvent.press(screen.getByText('Start Push A'));
+    await fireEvent.press(screen.getByText('Start Workout'));
     await flush();
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(screen.getByText('The disk is full')).toBeTruthy();
@@ -144,22 +150,20 @@ describe('Today', () => {
     // Monday's session moved to Wednesday; today is Tuesday.
     await p.seed([weeklyOn(1), moveRow('2026-11-30', '2026-12-02')]);
     await p.live.load();
-    await show(<TodayScreen />);
+    await show(<WorkoutScreen />);
     expect(screen.getByText('Next: Push A, tomorrow')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Move next session'));
-    expect(screen.queryByText(/Put back where planned/)).toBeNull();
-    expect(screen.getByText('Thu, Dec 3')).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /Put Back/ })).toBeNull();
+    expect(day('Thu, Dec 3')).toBeTruthy();
   });
 
   it('weekly: a session moved from a day still ahead goes back there', async () => {
     // Thursday's session moved to Saturday.
     await p.seed([weeklyOn(4), moveRow('2026-12-03', '2026-12-05')]);
     await p.live.load();
-    await show(<TodayScreen />);
-    await fireEvent.press(screen.getByText('Move next session'));
+    await show(<WorkoutScreen />);
     // Its planned day is offered once, as putting it back.
-    expect(screen.queryByText('Thu, Dec 3')).toBeNull();
-    await fireEvent.press(screen.getByText('Put back where planned (Thu, Dec 3)'));
+    expect(day('Thu, Dec 3')).toBeNull();
+    await fireEvent.press(day('Put Back to Thu, Dec 3')!);
     await flush();
     expect(snap().scheduleMoves).toEqual([]);
     expect(await screen.findByText('Next: Push A, Thu, Dec 3')).toBeTruthy();
@@ -173,8 +177,8 @@ describe('Today', () => {
       } as LocalWrite,
     ]);
     await p.live.load();
-    await show(<TodayScreen />);
-    expect(screen.getByText('REST DAY')).toBeTruthy();
+    await show(<WorkoutScreen />);
+    expect(screen.getByText('Rest Day')).toBeTruthy();
     expect(screen.getByText('Next: Push A, Thu, Dec 3')).toBeTruthy();
   });
 });

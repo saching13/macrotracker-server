@@ -73,7 +73,6 @@ it.each([
   '/progress',
   '/workout',
   '/calendar',
-  '/routines',
   '/schedule',
   '/statistics',
   '/report',
@@ -81,6 +80,7 @@ it.each([
   '/workouts/w1',
   '/exercises/e1',
   '/routines/new',
+  '/move-routine',
   '/settings',
   '/account',
   '/goal-weight',
@@ -93,7 +93,12 @@ it.each([
   expect(screen.queryByText('Unmatched Route')).toBeNull();
 });
 
-it.each(['/workout', '/settings'])('a link to %s has the tabs under it', async (url) => {
+it('the old routines list is the Workout tab', async () => {
+  await renderRouter('./app', { initialUrl: '/routines' });
+  expect(screen).toHavePathname('/');
+});
+
+it.each(['/workout', '/settings', '/move-routine'])('a link to %s has the tabs under it', async (url) => {
   await renderRouter('./app', { initialUrl: url });
   expect(router.canGoBack()).toBe(true);
   await act(async () => router.back());

@@ -34,4 +34,5 @@ export const KV = {
   rest: 'workout.rest',
   stopwatch: 'workout.stopwatch',
   catalog: 'catalog',
+  openFolders: 'routines.openFolders',
 } as const;
