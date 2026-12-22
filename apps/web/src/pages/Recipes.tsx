@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type Schemas, unwrap } from '../api/client';
-import { Icon } from '../components/ui';
+import { Icon } from '../ui/Icon';
 import { grams, trim } from '../format';
 import {
   AppButton,

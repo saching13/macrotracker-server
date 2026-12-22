@@ -2,7 +2,7 @@ import { addDays, type WeekStart } from '@macrotracker/shared/fitness';
 import { useMutation } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { api, newId, type Schemas, unwrap } from '../../api/client';
-import { Icon } from '../../components/ui';
+import { Icon } from '../../ui/Icon';
 import { today, weekdayName } from '../../format';
 import {
   AppButton,

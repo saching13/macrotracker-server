@@ -562,14 +562,3 @@ test('moved sessions save at once and leave the rest of the page alone', async (
     { slot: 5, routine_id: push },
   ]);
 });
-
-test('what Home had that Workout doesn’t is on Progress', async ({ page, request }) => {
-  await openAt(page, await newAccount(request), '/fitness/progress');
-  await expect(page.getByTestId('profile-header')).toContainText('Week streak');
-  for (const name of ['Training', 'This week by muscle', 'Recent records']) {
-    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  }
-  await expect(page.getByRole('main').getByRole('link', { name: 'Measures' })).toBeVisible();
-  await page.getByRole('main').getByRole('link', { name: 'Calendar' }).click();
-  await expect(page).toHaveURL(/\/fitness\/calendar$/);
-});

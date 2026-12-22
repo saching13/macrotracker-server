@@ -28,7 +28,8 @@ export function BarChart({
   const labeled = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])];
   return (
     <div className="bar-chart" role="img" aria-label={summary}>
-      <div className="bars">
+      {/* The gaps take a fixed part of the width, so many bars still fit. */}
+      <div className="bars" style={{ gap: `${Math.min(2, 25 / points.length)}%` }}>
         {points.map((p) => (
           <div key={p.key} className="bar" title={`${p.label}: ${format(p.value)}`}>
             <div style={{ height: `${max > 0 ? (p.value / max) * 100 : 0}%` }} />

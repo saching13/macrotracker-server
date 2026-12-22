@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useMemo, useState } from 'react';
 import { api, newId, type Schemas, unwrap } from '../../api/client';
-import { Icon } from '../../components/ui';
+import { Icon } from '../../ui/Icon';
 import { today } from '../../format';
 import {
   AppButton,
@@ -21,6 +21,7 @@ import {
   useConfirm,
 } from '../../ui';
 import { fmtDate } from './common';
+import { LastDays } from './LastDays';
 import {
   byPosition,
   type Folder,
@@ -262,41 +263,6 @@ function MoveSheet({
         ))}
       </Section>
     </Sheet>
-  );
-}
-
-function LastDays() {
-  const now = today();
-  const overview = useQuery({
-    queryKey: ['fitness', 'overview', now],
-    queryFn: () => unwrap(api.GET('/fitness/v1/stats/overview', { params: { query: { today: now } } })),
-  });
-  if (!overview.data) return <ErrorText error={overview.error} />;
-  return (
-    <>
-      <ErrorText error={overview.error} />
-      <Section header="Last 7 Days">
-        <ul className="last-days" role="list">
-          {overview.data.last_7_days.days.map((d) => (
-            <li key={d.date}>
-              <span className="letter" aria-hidden="true">
-                {fmtDate(d.date)[0]}
-              </span>
-              <span
-                className={`day${d.workouts > 0 ? ' trained' : ''}${d.is_today ? ' today' : ''}`}
-                aria-hidden="true"
-              >
-                {d.workouts > 0 && <Icon name="check" />}
-              </span>
-              <span className="visually-hidden">
-                {d.is_today ? 'Today' : fmtDate(d.date)}:{' '}
-                {d.workouts > 0 ? plural(d.workouts, 'workout') : 'no workout'}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-    </>
   );
 }
 

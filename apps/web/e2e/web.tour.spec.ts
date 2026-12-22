@@ -52,7 +52,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await section('Progress');
     await expect(page.getByTestId('profile-header')).toBeVisible();
     await shot('fitness-progress');
-    await page.getByRole('link', { name: 'Measures' }).click();
+    await page.getByRole('link', { name: 'Measurements' }).click();
     await shot('fitness-measures');
     await openSettings(page);
     await shot('fitness-settings');

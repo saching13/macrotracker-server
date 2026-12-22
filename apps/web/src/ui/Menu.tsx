@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { Icon } from '../components/ui';
+import { Icon } from './Icon';
 
 export interface MenuItem {
   label: string;

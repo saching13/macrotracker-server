@@ -1,215 +1,370 @@
-import { addDays, TREND_METRICS, type TrendMetric } from '@macrotracker/shared/fitness';
+import { addDays, isStatDate, MIN_STAT_DATE } from '@macrotracker/shared/fitness';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useNavigate, useParams } from '@tanstack/react-router';
+import { type FormEvent, useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
-import { BarChart, ShareBar } from '../../ui/charts';
-import { OrbLoader, Section } from '../../components/ui';
+import { Icon } from '../../ui/Icon';
 import { today } from '../../format';
 import {
-  type FitSettings,
+  AppButton,
+  Columns,
+  ErrorText,
+  FieldRow,
+  ListRow,
+  Loading,
+  Page,
+  Section,
+  Segmented,
+} from '../../ui';
+import { BarChart, HBar } from '../../ui/charts';
+import {
   fmtCount,
-  fmtDate,
-  fmtDateYear,
   fmtDuration,
   fmtMonth,
   fmtShortMonth,
   fmtVolume,
-  fmtWeight,
   label,
-  moduleOn,
   RECORD_LABELS,
   recordValue,
   useUnits,
 } from './common';
+import { dayLabel, shiftMonth } from './historyDates';
+import './reports.css';
 
-type Totals = Schemas['FitTotals'];
+type Period = 'month' | 'year';
+const PERIODS = [
+  { value: 'month', label: 'Month' },
+  { value: 'year', label: 'Year' },
+] as const;
 
-function TotalsGrid({ totals, units, previous }: { totals: Totals; units: FitSettings; previous?: Totals }) {
-  const delta = (a: number, b: number | undefined) => {
-    if (b === undefined || b === 0) return null;
-    const pct = Math.round(((a - b) / b) * 100);
-    return <span className="secondary small"> {pct >= 0 ? `+${pct}` : pct}%</span>;
-  };
-  return (
-    <div className="stat-grid four">
-      <div className="card stat">
-        <div className="value numeric">
-          {totals.workouts}
-          {delta(totals.workouts, previous?.workouts)}
-        </div>
-        <div className="secondary small">Workouts</div>
-      </div>
-      <div className="card stat">
-        <div className="value numeric">
-          {fmtDuration(totals.duration_s)}
-          {delta(totals.duration_s, previous?.duration_s)}
-        </div>
-        <div className="secondary small">Duration</div>
-      </div>
-      <div className="card stat">
-        <div className="value numeric">
-          {fmtVolume(totals.volume_kg, units.unit_weight)}
-          {delta(totals.volume_kg, previous?.volume_kg)}
-        </div>
-        <div className="secondary small">Volume</div>
-      </div>
-      <div className="card stat">
-        <div className="value numeric">
-          {fmtCount(totals.sets)}
-          {delta(totals.sets, previous?.sets)}
-        </div>
-        <div className="secondary small">Sets</div>
-      </div>
-    </div>
-  );
-}
+const count = (n: number, one: string) => `${fmtCount(n)} ${n === 1 ? one : `${one}s`}`;
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+/** "4.5 sets": a secondary muscle counts for part of a set. */
+const setsText = (n: number) => {
+  const sets = Math.round(n * 10) / 10;
+  return `${sets} ${sets === 1 ? 'set' : 'sets'}`;
+};
+/** "November 2026" or "2026", for any day in it. */
+const periodName = (p: Period, date: string) => (p === 'year' ? date.slice(0, 4) : fmtMonth(date));
+const startOf = (p: Period, date: string) =>
+  p === 'year' ? `${date.slice(0, 4)}-01-01` : `${date.slice(0, 7)}-01`;
+/** The last day of a year, or today in this one, so its Month opens on the latest month. */
+const yearDay = (year: string, now: string) => (`${year}-12-31` > now ? now : `${year}-12-31`);
+
+const trendQuery = (bucket: Period, to: string) => ({
+  queryKey: ['fitness', 'reports', bucket, to],
+  queryFn: () =>
+    unwrap(api.GET('/fitness/v1/stats/trend', { params: { query: { metric: 'workouts', bucket, to } } })),
+});
 
 export function ReportsPage() {
-  const date = today();
-  const navigate = useNavigate();
-  const lastMonth = addDays(`${date.slice(0, 7)}-01`, -1).slice(0, 7);
-  const [month, setMonth] = useState(lastMonth);
-  const year = Number(date.slice(0, 4));
+  const now = today();
+  const months = useQuery(trendQuery('month', now));
+  const years = useQuery(trendQuery('year', now));
+  /** The periods with a workout, newest first. */
+  const trained = (points: Schemas['FitBucketPoint'][]) => points.filter((p) => p.value > 0).reverse();
+  const recent = months.data && trained(months.data.points).slice(0, 12);
   return (
-    <Section header="Reports">
-      <form
-        className="row wrap"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (/^\d{4}-\d{2}$/.test(month))
-            void navigate({
-              to: '/fitness/reports/$period/$date',
-              params: { period: 'month', date: `${month}-01` },
-            });
-        }}
-      >
-        <span className="grow">Monthly report</span>
-        <input
-          className="input compact"
-          type="month"
-          aria-label="Report month"
-          value={month}
-          max={date.slice(0, 7)}
-          onChange={(e) => setMonth(e.target.value)}
-        />
-        <button className="button tonal" type="submit">
-          Open
-        </button>
-      </form>
-      {[year, year - 1, year - 2].map((y) => (
-        <Link
-          key={y}
-          className="row"
-          to="/fitness/reports/$period/$date"
-          params={{ period: 'year', date: `${y}-01-01` }}
-        >
-          <span className="grow">{y === year ? `${y} so far` : `${y} in review`}</span>
-          <span aria-hidden="true">›</span>
-        </Link>
-      ))}
-    </Section>
+    <Page title="Reports" back={{ to: '/fitness/progress', label: 'Progress' }}>
+      <ErrorText error={months.error ?? years.error} />
+      <Columns>
+        <div>
+          {!recent && !months.error && <Loading label="Loading the months" />}
+          {recent?.length === 0 && (
+            <Section>
+              <ListRow
+                title="No workouts yet."
+                detail="A month and its year show here once you’ve logged a workout in them."
+              />
+            </Section>
+          )}
+          {recent && recent.length > 0 && (
+            <Section header="Months">
+              {recent.map((p) => (
+                <ListRow
+                  key={p.start}
+                  title={fmtMonth(p.start)}
+                  value={count(p.value, 'workout')}
+                  to="/fitness/reports/$period/$date"
+                  params={{ period: 'month', date: p.start }}
+                />
+              ))}
+            </Section>
+          )}
+        </div>
+        <div>
+          {years.data && trained(years.data.points).length > 0 && (
+            <Section header="Years">
+              {trained(years.data.points).map((p) => {
+                const year = p.start.slice(0, 4);
+                return (
+                  <ListRow
+                    key={year}
+                    title={year}
+                    detail={year === now.slice(0, 4) ? 'So far' : undefined}
+                    value={count(p.value, 'workout')}
+                    to="/fitness/reports/$period/$date"
+                    params={{ period: 'year', date: yearDay(year, now) }}
+                  />
+                );
+              })}
+            </Section>
+          )}
+          <AnyMonth now={now} />
+        </div>
+      </Columns>
+    </Page>
   );
 }
+
+function AnyMonth({ now }: { now: string }) {
+  const navigate = useNavigate();
+  const [month, setMonth] = useState(shiftMonth(now.slice(0, 7), -1));
+  const [error, setError] = useState<string | null>(null);
+  const open = (e: FormEvent) => {
+    e.preventDefault();
+    const date = `${month.trim()}-01`;
+    // Some browsers have no month picker, and it's a text field there.
+    if (!isDay(date)) setError('Enter a month as YYYY-MM.');
+    else if (date > now) setError('That month hasn’t started yet.');
+    else void navigate({ to: '/fitness/reports/$period/$date', params: { period: 'month', date } });
+  };
+  return (
+    <form className="page-body report-list" noValidate onSubmit={open}>
+      <Section header="Any Month">
+        <FieldRow
+          label="Month"
+          type="month"
+          placeholder="YYYY-MM"
+          max={now.slice(0, 7)}
+          value={month}
+          aria-invalid={!!error || undefined}
+          onChange={(e) => {
+            setError(null);
+            setMonth(e.target.value);
+          }}
+        />
+      </Section>
+      <ErrorText error={error} />
+      <AppButton type="submit" wide>
+        Open Report
+      </AppButton>
+    </form>
+  );
+}
+
+/** A day that exists, in the years the statistics take: an address can say anything. */
+const isDay = (date: string) => isStatDate(date) && addDays(date, 0) === date;
 
 export function ReportPage() {
   const { period, date } = useParams({ from: '/fitness/reports/$period/$date' });
-  const units = useUnits();
-  const p = period === 'year' ? 'year' : 'month';
-  const report = useQuery({
-    queryKey: ['fitness', 'report', p, date],
-    queryFn: () => unwrap(api.GET('/fitness/v1/stats/report', { params: { query: { period: p, date } } })),
-  });
-  if (report.isPending) return <OrbLoader message="Putting the report together…" />;
-  if (report.isError) return <p className="error">{report.error.message}</p>;
-  const r = report.data;
-  const sharePrev = new Map(r.muscles.previous.map((m) => [m.muscle, m.share.sets]));
+  const now = today();
+  const known = (period === 'month' || period === 'year') && isDay(date);
+  if (known && startOf(period, date) <= now) return <Report period={period} date={date} now={now} />;
   return (
-    <>
-      <p>
-        <Link className="button plain" to="/fitness/progress">
-          ‹ Progress
-        </Link>
-      </p>
-      <h1>{p === 'year' ? `${r.from.slice(0, 4)} in review` : fmtMonth(r.from)}</h1>
-      <p className="secondary">
-        {fmtDateYear(r.from)} – {fmtDateYear(r.to)} · {r.workout_days.length} training days · longest streak{' '}
-        {r.longest_streak_weeks} weeks
-        {r.busiest_month && ` · busiest month ${fmtMonth(r.busiest_month)}`}
-      </p>
-      <TotalsGrid totals={r.totals} previous={r.previous.totals} units={units} />
-      <p className="footer">Against the previous {p}.</p>
-
-      {p === 'year' && r.months.length > 0 && (
-        <Section header="By month">
-          <BarChart
-            points={r.months.map((m) => ({
-              key: m.start,
-              label: fmtShortMonth(m.start),
-              value: m.volume_kg,
-            }))}
-            format={(v) => fmtVolume(v, units.unit_weight)}
-            summary={`Volume per month in ${r.from.slice(0, 4)}.`}
+    <Page title="Report" back={{ to: '/fitness/reports', label: 'Reports' }}>
+      <Section>
+        {known ? (
+          <ListRow title={`That ${period} hasn’t started yet.`} />
+        ) : (
+          <ListRow
+            title="There’s no report at this address."
+            detail="It ends in month or year, then a day in it, like month/2026-01-01."
           />
+        )}
+        <ListRow title="All Reports" to="/fitness/reports" />
+      </Section>
+    </Page>
+  );
+}
+
+function Report({ period, date, now }: { period: Period; date: string; now: string }) {
+  const navigate = useNavigate();
+  const start = startOf(period, date);
+  const report = useQuery({
+    queryKey: ['fitness', 'report', period, start],
+    queryFn: () =>
+      unwrap(api.GET('/fitness/v1/stats/report', { params: { query: { period, date: start } } })),
+  });
+  // Back leaves the reports looked through, rather than going through them again.
+  const show = (p: Period, d: string) =>
+    void navigate({
+      to: '/fitness/reports/$period/$date',
+      params: { period: p, date: d > now ? now : d },
+      replace: true,
+      resetScroll: false,
+    });
+  const beside = (by: -1 | 1) =>
+    period === 'month'
+      ? `${shiftMonth(date.slice(0, 7), by)}-01`
+      : `${String(Number(date.slice(0, 4)) + by).padStart(4, '0')}-12-31`;
+  const step = (by: -1 | 1) => {
+    const to = beside(by);
+    const none = startOf(period, to) > now || to < MIN_STAT_DATE;
+    return (
+      // Not `disabled`, which would drop the focus of whoever just pressed it.
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={`${by === 1 ? 'Next' : 'Previous'} ${label(period)}`}
+        aria-disabled={none}
+        onClick={() => !none && show(period, to)}
+      >
+        <Icon name={by === 1 ? 'forward' : 'back'} />
+      </button>
+    );
+  };
+  const name = periodName(period, date);
+  return (
+    <Page title={name} back={{ to: '/fitness/reports', label: 'Reports' }}>
+      <div className="report-bar">
+        <Segmented label="Period" value={period} options={PERIODS} onChange={(p) => show(p, date)} />
+        <div className="report-steps">
+          {step(-1)}
+          {step(1)}
+        </div>
+        <span className="visually-hidden" role="status">
+          {name}
+        </span>
+      </div>
+      <ErrorText error={report.error} />
+      {!report.data && !report.error && <Loading label="Putting the report together" />}
+      {report.data && <ReportBody report={report.data} period={period} now={now} />}
+    </Page>
+  );
+}
+
+function ReportBody({
+  report: r,
+  period,
+  now,
+}: {
+  report: Schemas['FitStatsReport'];
+  period: Period;
+  now: string;
+}) {
+  const units = useUnits();
+  const volume = (kg: number) => fmtVolume(kg, units.unit_weight);
+  const before = periodName(period, r.previous.from);
+  const totals = (
+    [
+      ['Workouts', 'workouts', fmtCount],
+      ['Duration', 'duration_s', fmtDuration],
+      ['Volume', 'volume_kg', volume],
+      ['Sets', 'sets', fmtCount],
+    ] as const
+  ).map(([title, key, text]) => {
+    const [value, past] = [r.totals[key], r.previous.totals[key]];
+    const change = past > 0 ? Math.round(((value - past) / past) * 100) : null;
+    return {
+      title,
+      value: text(value),
+      detail: `${before}: ${text(past)}${change === null ? '' : ` (${change >= 0 ? '+' : '−'}${Math.abs(change)}%)`}`,
+    };
+  });
+
+  const muscles = new Map(
+    r.muscles.previous.map((m) => [m.muscle, { sets: 0, share: 0, previous: m.share.sets }]),
+  );
+  for (const m of r.muscles.current) {
+    muscles.set(m.muscle, {
+      sets: m.sets,
+      share: m.share.sets,
+      previous: muscles.get(m.muscle)?.previous ?? 0,
+    });
+  }
+  const shares = [...muscles]
+    .filter(([, m]) => m.share > 0 || m.previous > 0)
+    .sort(([, a], [, b]) => b.share - a.share || b.previous - a.previous);
+  const longest = Math.max(...shares.map(([, m]) => Math.max(m.share, m.previous)));
+  const compare = shares.some(([, m]) => m.previous > 0);
+
+  const row = (title: string, value: string, detail?: string) => (
+    <ListRow key={title} testId="report-total" title={title} detail={detail} value={value} />
+  );
+  return (
+    <Columns>
+      <div>
+        <Section>
+          {totals.map((t) => row(t.title, t.value, t.detail))}
+          {row('Training Days', count(r.workout_days.length, 'day'))}
+          {row('Longest Streak', count(r.longest_streak_weeks, 'week'))}
+          {r.busiest_month && row('Busiest Month', fmtMonth(r.busiest_month))}
         </Section>
-      )}
 
-      <Section header="Muscles (share of sets)">
-        {r.muscles.current
-          .filter((m) => m.sets > 0)
-          .sort((a, b) => b.share.sets - a.share.sets)
-          .map((m) => (
-            <div className="row" key={m.muscle}>
-              <span className="muscle-name">{label(m.muscle)}</span>
-              <span className="grow">
-                <ShareBar value={m.share.sets} previous={sharePrev.get(m.muscle) ?? 0} />
-              </span>
-              <span className="numeric small">{Math.round(m.sets * 10) / 10} sets</span>
-            </div>
+        {r.months.length > 0 && (
+          <Section header="Volume by Month">
+            <BarChart
+              points={r.months.map((m) => ({
+                key: m.start,
+                label: fmtShortMonth(m.start),
+                value: m.volume_kg,
+              }))}
+              format={volume}
+              summary={`Volume by month in ${r.from.slice(0, 4)}: ${
+                r.months
+                  .filter((m) => m.volume_kg > 0)
+                  .map((m) => `${fmtMonth(m.start).split(' ')[0]} ${volume(m.volume_kg)}`)
+                  .join(', ') || 'none'
+              }.`}
+            />
+          </Section>
+        )}
+
+        <Section
+          header="Muscles"
+          footer={
+            shares.length === 0
+              ? undefined
+              : compare
+                ? `Share of sets. The thin bar is ${before}.`
+                : 'Share of sets.'
+          }
+        >
+          {shares.length === 0 && <ListRow title={`No working sets this ${period}.`} />}
+          {shares.map(([muscle, m]) => (
+            <HBar
+              key={muscle}
+              label={label(muscle)}
+              fraction={m.share / longest}
+              previous={compare ? m.previous / longest : undefined}
+              text={`${percent(m.share)}${compare ? ` (was ${percent(m.previous)})` : ''} · ${setsText(m.sets)}`}
+            />
           ))}
-        {r.muscles.current.length === 0 && <div className="row secondary">No training this {p}.</div>}
-      </Section>
+        </Section>
+      </div>
+      <div>
+        <Section
+          header="Personal Records"
+          footer={r.prs.length > 0 ? count(r.prs.length, 'record') : undefined}
+        >
+          {r.prs.length === 0 && <ListRow title={`No records this ${period}.`} />}
+          {r.prs.map((p) => (
+            <ListRow
+              key={`${p.workout_id}-${p.exercise_id}-${p.kind}`}
+              title={p.title}
+              detail={`${RECORD_LABELS[p.kind]} · ${dayLabel(p.local_date, now)}`}
+              value={recordValue(p.kind, p.value, units)}
+              to="/fitness/workouts/$id"
+              params={{ id: p.workout_id }}
+            />
+          ))}
+        </Section>
 
-      <Section header={`Records (${r.prs.length})`}>
-        {r.prs.map((x) => (
-          <Link
-            key={`${x.workout_id}-${x.exercise_id}-${x.kind}`}
-            className="row"
-            to="/fitness/workouts/$id"
-            params={{ id: x.workout_id }}
-          >
-            <span className="badge pr">PR</span>
-            <span className="grow">
-              <div className="name">{x.title}</div>
-              <div className="secondary small">
-                {RECORD_LABELS[x.kind]} · {fmtDate(x.local_date)}
-              </div>
-            </span>
-            <strong className="numeric">{recordValue(x.kind, x.value, units)}</strong>
-          </Link>
-        ))}
-        {r.prs.length === 0 && <div className="row secondary">No records this {p}.</div>}
-      </Section>
-
-      <Section header="Top exercises">
-        {r.top_exercises.map((e) => (
-          <Link
-            key={e.exercise_id}
-            className="row"
-            to="/fitness/exercises/$id"
-            params={{ id: e.exercise_id }}
-          >
-            <span className="grow">
-              <div className="name">{e.title}</div>
-              <div className="secondary small">
-                {e.sessions} sessions · {e.sets} sets
-              </div>
-            </span>
-            <span className="numeric small">{fmtVolume(e.volume_kg, units.unit_weight)}</span>
-          </Link>
-        ))}
-        {r.top_exercises.length === 0 && <div className="row secondary">Nothing logged.</div>}
-      </Section>
-    </>
+        <Section header="Top Exercises">
+          {r.top_exercises.length === 0 && <ListRow title={`No exercises this ${period}.`} />}
+          {r.top_exercises.map((e) => (
+            <ListRow
+              key={e.exercise_id}
+              title={e.title}
+              detail={`${count(e.sessions, 'session')} · ${count(e.sets, 'set')}`}
+              value={volume(e.volume_kg)}
+              to="/fitness/exercises/$id"
+              params={{ id: e.exercise_id }}
+            />
+          ))}
+        </Section>
+      </div>
+    </Columns>
   );
 }

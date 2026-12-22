@@ -1,6 +1,6 @@
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { type ComponentProps, type ReactNode, useId } from 'react';
-import { Icon } from '../components/ui';
+import { Icon } from './Icon';
 
 /** An inset grouped list: a gray header, rows in one card, and an optional footnote. */
 export function Section({

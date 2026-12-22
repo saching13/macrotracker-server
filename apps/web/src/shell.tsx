@@ -1,9 +1,9 @@
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useAuth } from './auth';
-import { Icon, OrbLoader } from './components/ui';
 import { LoginPage } from './pages/Login';
-import { BarSlots, ConfirmProvider, Menu, useConfirm } from './ui';
+import { BarSlots, ConfirmProvider, Loading, Menu, useConfirm } from './ui';
+import { Icon } from './ui/Icon';
 import { DISCARD, hasUnsaved } from './ui/Editor';
 
 /**
@@ -56,7 +56,7 @@ export function useArea(): Area {
 export function Shell() {
   const { session } = useAuth();
   const area = AREAS[useArea()];
-  if (session === undefined) return <OrbLoader message="Connecting…" />;
+  if (session === undefined) return <Loading label="Connecting" />;
   if (session === null) return <LoginPage areaName={area.name} />;
   // Inside the session, so signing out also drops an open question.
   return (

@@ -8,6 +8,7 @@ import {
   chronological,
   dataRange,
   distributionQuery,
+  muscleDistribution,
   muscleSetsQuery,
   nextBucketStart,
   overviewQuery,
@@ -139,6 +140,23 @@ describe('dataRange', () => {
     expect(dataRange([], {})).toBeNull();
     const ws = [logged('a', '2026-02-01', [])];
     expect(dataRange(ws, { from: '2026-01-01' })).toEqual({ from: '2026-01-01', to: '2026-02-01' });
+  });
+});
+
+describe('muscleDistribution', () => {
+  it('counts the days a muscle was trained: two workouts on one day are one, warm-ups are none', () => {
+    const ctx = statsContext({ exercises: { bench: info('weight_reps') } });
+    const workouts = [
+      logged('a', '2026-12-01', [['bench', [['normal', 60, 10]]]]),
+      logged('b', '2026-12-01', [['bench', [['normal', 60, 10]]]]),
+      logged('c', '2026-12-03', [['bench', [['normal', 60, 10]]]]),
+      logged('d', '2026-12-04', [['bench', [['warmup', 20, 10]]]]),
+    ];
+    const { muscles } = muscleDistribution(workouts, ctx, { from: '2026-12-01', to: '2026-12-07' });
+    expect(muscles.find((m) => m.muscle === 'chest')).toMatchObject({
+      workouts: 3,
+      days: 2,
+    });
   });
 });
 

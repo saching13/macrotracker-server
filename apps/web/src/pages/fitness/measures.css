@@ -1,0 +1,80 @@
+/* Measurements. Sizes in rem follow the browser's text size. */
+
+.measure-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.measure-chart p {
+  margin: 0;
+}
+
+.measure-latest {
+  scroll-margin-top: calc(var(--bar-height) + 80px);
+}
+
+.measure-latest:focus {
+  outline: none;
+}
+
+.measure-latest .value {
+  font-size: 2.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.measure-latest .day,
+.measure-note {
+  color: var(--secondary-label);
+}
+
+.measure-note {
+  font-size: 0.8125rem;
+}
+
+.measure-chart .line-chart {
+  padding: 0;
+}
+
+.measure-chart .measure-goal {
+  fill: var(--green);
+  opacity: 0.18;
+}
+
+.measure-chart .chart-labels {
+  flex-wrap: wrap;
+}
+
+.measure-row[aria-pressed='true'] {
+  background-color: color-mix(in srgb, var(--tint) 12%, var(--secondary-grouped-background));
+}
+
+.measure-row svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.measure-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.measure-form .list-row.field input[aria-invalid] {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .measure-row[aria-pressed='true'],
+  .measure-row[aria-pressed='true'] .row-value {
+    background-color: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

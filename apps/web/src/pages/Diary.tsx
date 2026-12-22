@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { api, type Schemas, unwrap } from '../api/client';
-import { Icon } from '../components/ui';
+import { Icon } from '../ui/Icon';
 import { addDays, amountText, dayLabel, today } from '../format';
 import { AppButton, Columns, ErrorText, ListRow, Loading, Page, Section } from '../ui';
 import { EditEntrySheet, LogFoodSheet, MEAL_NAMES } from './macro/LogFood';

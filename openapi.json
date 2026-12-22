@@ -3859,6 +3859,11 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "days": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "duration_s": {
             "type": "number"
           },
@@ -3891,6 +3896,7 @@
           "sets",
           "volume_kg",
           "workouts",
+          "days",
           "duration_s",
           "share"
         ]
@@ -14781,6 +14787,11 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "days": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "duration_s": {
             "type": "number"
           },
@@ -14814,6 +14825,7 @@
           "sets",
           "volume_kg",
           "workouts",
+          "days",
           "duration_s",
           "share"
         ],

@@ -1,6 +1,6 @@
 import { Link, type LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Icon } from '../components/ui';
+import { Icon } from './Icon';
 
 /** A page: its large title, an optional link back to the page it was opened from, and its actions. */
 export function Page({

@@ -15,7 +15,6 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ApiError } from './api/client';
 import { AuthProvider } from './auth';
-import { OrbLoader } from './components/ui';
 import { DashboardPage } from './pages/Dashboard';
 import { DiaryPage } from './pages/Diary';
 import { useFitnessEnabled } from './pages/fitness/common';
@@ -39,7 +38,7 @@ import { SettingsPage } from './pages/Settings';
 import { SettingsSectionPage } from './pages/settings/SectionPage';
 import { WeightPage } from './pages/Weight';
 import { Shell } from './shell';
-import { ListRow, Page, Section } from './ui';
+import { ListRow, Loading, Page, Section } from './ui';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -85,7 +84,7 @@ const moved = [
 /** Fitness pages, behind the server's FITNESS_ENABLED. */
 function FitnessGate() {
   const enabled = useFitnessEnabled();
-  if (enabled === undefined) return <OrbLoader message="Loading…" />;
+  if (enabled === undefined) return <Loading />;
   if (!enabled) {
     return (
       <Page title="Fitness">

@@ -10,6 +10,7 @@ function webAppRoutes(): string[] {
     macro: '/macro',
     fitness: '/fitness',
     history: '/fitness',
+    library: '/fitness',
   };
   const found: string[] = [];
   for (const m of src.matchAll(/getParentRoute: \(\) => (\w+),\s*path: '([^']*)'/g)) {

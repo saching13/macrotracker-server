@@ -623,6 +623,12 @@ dialog.alert p {
   color: var(--red);
 }
 
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 .spinner {
   width: 28px;
   height: 28px;
@@ -630,7 +636,7 @@ dialog.alert p {
   border: 3px solid var(--fill);
   border-top-color: var(--secondary-label);
   border-radius: 50%;
-  animation: orb-spin 0.9s linear infinite;
+  animation: spin 0.9s linear infinite;
 }
 
 .copy-text {
@@ -776,7 +782,6 @@ dialog.alert p {
 .bar-chart .bars {
   display: flex;
   align-items: flex-end;
-  gap: 2%;
   height: 150px;
   border-bottom: 1px solid var(--separator);
 }

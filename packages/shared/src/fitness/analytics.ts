@@ -254,6 +254,8 @@ export interface MuscleShare {
   volume_kg: number;
   /** Workouts that trained the muscle at all. */
   workouts: number;
+  /** Days with a working set for the muscle. */
+  days: number;
   /** Each workout's duration, split by its muscles' share of its effective sets. */
   duration_s: number;
   /** Each value as a share (0–1) of its sum over all muscles. */
@@ -269,7 +271,8 @@ export function muscleDistribution(
   ctx: StatsContext,
   range: DateRange,
 ): Distribution {
-  const acc = new Map<MuscleGroup, Omit<MuscleShare, 'share' | 'muscle'>>();
+  const acc = new Map<MuscleGroup, Omit<MuscleShare, 'share' | 'muscle' | 'days'>>();
+  const trained = new Map<MuscleGroup, Set<string>>();
   for (const w of within(workouts, range)) {
     const ms = workoutMuscles(w, ctx);
     const total = [...ms.values()].reduce((n, v) => n + v.sets, 0);
@@ -281,6 +284,9 @@ export function muscleDistribution(
       a.workouts += 1;
       a.duration_s += total > 0 ? (duration * v.sets) / total : 0;
       acc.set(m, a);
+      const dates = trained.get(m) ?? new Set();
+      if (v.sets > 0) dates.add(w.local_date);
+      trained.set(m, dates);
     }
   }
   const sum = { sets: 0, volume: 0, workouts: 0, duration: 0 };
@@ -297,6 +303,7 @@ export function muscleDistribution(
       .map(([muscle, a]) => ({
         muscle,
         ...a,
+        days: trained.get(muscle)!.size,
         share: {
           sets: part(a.sets, sum.sets),
           volume: part(a.volume_kg, sum.volume),

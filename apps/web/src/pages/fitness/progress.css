@@ -1,0 +1,196 @@
+/* Progress, Muscles and Statistics, and the last 7 days they share with Workout: what ui.css doesn't have. */
+
+/* ── The last 7 days ── */
+
+.last-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 14px 12px;
+  list-style: none;
+  text-align: center;
+}
+
+.last-days li {
+  position: relative;
+}
+
+.last-days .letter {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+  color: var(--secondary-label);
+}
+
+.last-days .day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(2rem, 100%);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--fill);
+}
+
+.last-days .trained {
+  background: var(--tint-fill);
+  color: var(--on-tint);
+}
+
+.last-days .today {
+  outline: 2px solid var(--label);
+}
+
+.last-days svg {
+  width: 50%;
+  height: 50%;
+}
+
+/* ── Rows whose numbers can be long: the value goes under the name when both don't fit ── */
+
+.progress-rows .list-row {
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.progress-rows .row-text {
+  flex: 1 1 7rem;
+}
+
+.progress-rows .row-value {
+  max-width: 100%;
+  margin-left: auto;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ── The weekly chart and the trend ── */
+
+.progress-head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 16px 0;
+}
+
+.progress-head h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* The page keeps its place while another chart loads. */
+.progress-chart {
+  min-height: calc(190px + 2rem);
+}
+
+.progress-bars {
+  padding: 8px 0;
+}
+
+/* Still the range before, while the new one loads. */
+.progress-stale {
+  opacity: 0.5;
+}
+
+/* ── The body figures ── */
+
+.body-figures {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-evenly;
+  gap: 12px;
+  padding: 16px;
+}
+
+.body-figures svg {
+  flex: 0 1 180px;
+  min-width: 0;
+  height: auto;
+  fill: var(--fill);
+  /* The shades are the data: contrast themes keep them. */
+  forced-color-adjust: none;
+}
+
+.body-figures .body-load {
+  fill: var(--kcal);
+}
+
+.body-figures .body-fatigued {
+  fill: var(--danger);
+}
+
+.body-figures .body-recovering {
+  fill: var(--fat);
+}
+
+.body-figures .body-fresh {
+  fill: var(--carb);
+}
+
+.body-empty {
+  margin: 0;
+  padding: 0 16px 16px;
+  text-align: center;
+  color: var(--secondary-label);
+}
+
+/* ── A muscle's sets week by week ── */
+
+.progress-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  position: relative;
+  padding: 8px 16px;
+}
+
+.progress-weeks .name {
+  flex: 0 0 6.5rem;
+}
+
+.progress-weeks .mini {
+  flex: 1 1 5rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 28px;
+}
+
+.progress-weeks .mini > span {
+  flex: 1 1 0;
+  min-height: 1px;
+  border-radius: 1px 1px 0 0;
+  background: var(--tint);
+}
+
+.progress-weeks .average {
+  flex: 0 0 auto;
+  min-width: 7.5rem;
+  margin-left: auto;
+  text-align: right;
+  color: var(--secondary-label);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Contrast themes drop our colors. */
+@media (forced-colors: active) {
+  .last-days .day {
+    border: 1px solid CanvasText;
+  }
+
+  .last-days .trained {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .progress-weeks .mini > span {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

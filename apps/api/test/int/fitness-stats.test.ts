@@ -210,6 +210,12 @@ describe('statistics endpoints', () => {
       level: 'intermediate',
     });
     expect((await get(headers, `/exercises/${PULLUP}/strength-level`)).lift).toBeNull();
+    // One never done still says it has a standard.
+    expect(await get(headers, '/exercises/Barbell_Deadlift/strength-level')).toMatchObject({
+      lift: 'deadlift',
+      best: null,
+      level: null,
+    });
 
     const all = await get<{ exercises: { exercise_id: string; title: string }[] }>(headers, '/records');
     expect(all.exercises[0]).toMatchObject({ exercise_id: BENCH });
@@ -249,11 +255,11 @@ describe('statistics endpoints', () => {
     ]);
     expect((await call(headers, 'GET', '/stats/muscles/sets?muscles=chest,wings')).statusCode).toBe(400);
 
-    const dist = await get<{ current: { muscles: { muscle: string }[] }; previous: { from: string } }>(
-      headers,
-      '/stats/muscles/distribution?from=2026-10-01&to=2026-10-31',
-    );
-    expect(dist.current.muscles[0]!.muscle).toBe('chest');
+    const dist = await get<{
+      current: { muscles: { muscle: string; days: number }[] };
+      previous: { from: string };
+    }>(headers, '/stats/muscles/distribution?from=2026-10-01&to=2026-10-31');
+    expect(dist.current.muscles[0]).toMatchObject({ muscle: 'chest', days: expect.any(Number) });
     expect(dist.previous.from).toBe('2026-08-31');
 
     const main = await get<{ exercises: { exercise_id: string; sessions: number }[] }>(

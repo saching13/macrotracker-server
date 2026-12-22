@@ -134,6 +134,14 @@ async function eachFitnessSheet(
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await look('discard changes');
   await page.getByRole('button', { name: 'Discard' }).click();
+  await open(page, '/fitness/measures');
+  await page.getByRole('button', { name: 'Add Entry' }).click();
+  await expect(sheet).toBeVisible();
+  await look('add entry');
+  await open(page, '/fitness/exercises');
+  await page.getByRole('button', { name: 'New Exercise' }).click();
+  await expect(sheet).toBeVisible();
+  await look('new exercise');
 }
 
 /** An account with something on every page, in the units with the longest numbers. */

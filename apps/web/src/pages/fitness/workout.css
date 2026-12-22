@@ -55,54 +55,6 @@
   height: 44px;
 }
 
-/* ── The last 7 days ── */
-
-.last-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  margin: 0;
-  padding: 14px 12px;
-  list-style: none;
-  text-align: center;
-}
-
-.last-days li {
-  position: relative;
-}
-
-.last-days .letter {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 0.75rem;
-  color: var(--secondary-label);
-}
-
-.last-days .day {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: min(2rem, 100%);
-  aspect-ratio: 1;
-  margin: 0 auto;
-  border-radius: 50%;
-  background: var(--fill);
-}
-
-.last-days .trained {
-  background: var(--tint-fill);
-  color: var(--on-tint);
-}
-
-.last-days .today {
-  outline: 2px solid var(--label);
-}
-
-.last-days svg {
-  width: 50%;
-  height: 50%;
-}
-
 /* ── Routines in folders ── */
 
 .folders {
@@ -220,18 +172,5 @@
 
   .session-head p {
     font-size: 0.8125rem;
-  }
-}
-
-/* Contrast themes drop our colors. */
-@media (forced-colors: active) {
-  .last-days .day {
-    border: 1px solid CanvasText;
-  }
-
-  .last-days .trained {
-    background: Highlight;
-    color: HighlightText;
-    forced-color-adjust: none;
   }
 }

@@ -20,3 +20,14 @@
   flex: none;
   margin: 0;
 }
+
+.list-row.field input::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--tint-on-fill);
+  font: inherit;
+  cursor: pointer;
+}
