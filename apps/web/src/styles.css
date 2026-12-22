@@ -108,6 +108,16 @@ h2 {
   transition: opacity 200ms ease-out;
 }
 
+/* An editor's Cancel and Save. */
+.bar-slot:empty {
+  display: none;
+}
+
+.nav-bar .bar-slot {
+  flex: none;
+  max-width: 45%;
+}
+
 /* Clear until something scrolls under it. */
 .nav-bar:not(.scrolled) {
   background: none;
@@ -283,8 +293,11 @@ h2 {
   font-weight: 600;
 }
 
-.menu [role='menuitem'] {
-  display: block;
+.menu [role] > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   width: 100%;
   min-height: 44px;
   padding: 0 16px;
@@ -296,18 +309,34 @@ h2 {
 }
 
 .menu-header + [role='menu'],
-.menu [role='menuitem'] + [role='menuitem'] {
+.menu [role] > button + button {
   border-top: 0.5px solid var(--separator);
 }
 
-.menu [role='menuitem']:hover,
-.menu [role='menuitem']:focus-visible {
+.menu [role] > button:hover:enabled,
+.menu [role] > button:focus-visible {
   background: var(--tertiary-fill);
   outline-offset: -3px;
 }
 
-.menu .destructive {
+.menu [role] > button.destructive {
   color: var(--red);
+}
+
+.menu [role] > button.new-section {
+  border-top-width: 6px;
+}
+
+.menu [role] > button:disabled {
+  color: var(--secondary-label);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.menu svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
 }
 
 /* ── Content layer: solid grouped surfaces ── */

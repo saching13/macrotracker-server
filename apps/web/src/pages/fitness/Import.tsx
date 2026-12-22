@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
 import { OrbLoader, Section, Sheet, SmallOrb } from '../../components/ui';
-import { browserZone, FitnessNav, label, useInvalidateFitness } from './common';
+import { browserZone, label, useInvalidateFitness } from './common';
 import { ExercisePicker } from './ExercisePicker';
 
 type Job = Schemas['FitImportJob'];
@@ -30,7 +30,6 @@ export function ImportPage() {
   return (
     <>
       <h1>Import & export</h1>
-      <FitnessNav />
       {jobId ? <JobView id={jobId} onDone={() => setJobId(null)} /> : <StartImport onStarted={setJobId} />}
       <Export />
     </>

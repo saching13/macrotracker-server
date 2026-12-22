@@ -1,9 +1,15 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { Icon } from '../components/ui';
 
 export interface MenuItem {
   label: string;
   onPress: () => void;
   destructive?: boolean;
+  disabled?: boolean;
+  /** One of several to choose from, with the current one marked. */
+  checked?: boolean;
+  /** Items of another section than the one before get a thicker line above. */
+  section?: number;
 }
 
 /**
@@ -31,7 +37,7 @@ export function Menu({
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const options = () => [...(list.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])];
+  const options = () => [...(list.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])];
 
   useEffect(() => {
     if (!open) return;
@@ -89,19 +95,22 @@ export function Menu({
         <div className="menu">
           {header && <div className="menu-header">{header}</div>}
           <div id={id} ref={list} role="menu" aria-label={label} onKeyDown={onKeyDown}>
-            {items.map((i) => (
+            {items.map((i, n) => (
               <button
                 key={i.label}
                 type="button"
-                role="menuitem"
+                role={i.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                aria-checked={i.checked}
+                disabled={i.disabled}
                 tabIndex={-1}
-                className={i.destructive ? 'destructive' : undefined}
+                className={`${i.destructive ? 'destructive' : ''}${n > 0 && (i.section ?? 0) !== (items[n - 1]!.section ?? 0) ? ' new-section' : ''}`}
                 onClick={() => {
                   close();
                   i.onPress();
                 }}
               >
-                {i.label}
+                <span>{i.label}</span>
+                {i.checked && <Icon name="check" />}
               </button>
             ))}
           </div>

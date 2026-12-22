@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { useAuth } from './auth';
 import { Icon, OrbLoader } from './components/ui';
 import { LoginPage } from './pages/Login';
-import { ConfirmProvider, Menu } from './ui';
+import { BarSlots, ConfirmProvider, Menu, useConfirm } from './ui';
+import { DISCARD, hasUnsaved } from './ui/Editor';
 
 /**
  * The two areas, like the two phone apps: /macro has only nutrition and
@@ -25,8 +26,8 @@ export const AREAS = {
     name: 'MacroTracker Fitness',
     settings: '/fitness/settings',
     places: [
-      { to: '/fitness', label: 'Workout', icon: 'fitness', also: ['/fitness/routines'] },
-      { to: '/fitness/workouts', label: 'History', icon: 'history', also: [] },
+      { to: '/fitness', label: 'Workout', icon: 'fitness', also: ['/fitness/routines', '/fitness/schedule'] },
+      { to: '/fitness/workouts', label: 'History', icon: 'history', also: ['/fitness/calendar'] },
       { to: '/fitness/exercises', label: 'Exercises', icon: 'exercises', also: [] },
       {
         to: '/fitness/progress',
@@ -68,6 +69,9 @@ function SignedIn() {
   const key = useArea();
   const area = AREAS[key];
   const scrolled = useScrolled(48);
+  // Where an editor puts its Cancel and Save.
+  const [start, setStart] = useState<HTMLElement | null>(null);
+  const [end, setEnd] = useState<HTMLElement | null>(null);
   const current = area.places.find(
     (p) => (p.to === `/${key}` ? path === p.to : under(path, p.to)) || p.also.some((a) => under(path, a)),
   );
@@ -93,13 +97,17 @@ function SignedIn() {
       </nav>
       <div className="page">
         <header className={`nav-bar glass${scrolled ? ' scrolled' : ''}`}>
+          <span className="bar-slot" ref={setStart} />
           <span className="title" aria-hidden="true">
             {title}
           </span>
+          <span className="bar-slot" ref={setEnd} />
           <ProfileButton settings={area.settings} />
         </header>
         <main>
-          <Outlet />
+          <BarSlots value={{ start, end }}>
+            <Outlet />
+          </BarSlots>
         </main>
       </div>
     </div>
@@ -110,8 +118,12 @@ function SignedIn() {
 function ProfileButton({ settings }: { settings: (typeof AREAS)[Area]['settings'] }) {
   const { session, signOut } = useAuth();
   const navigate = useNavigate();
+  const confirm = useConfirm();
   const user = session!.user;
   const name = user.display_name?.trim();
+  const leave = async () => {
+    if (!hasUnsaved() || (await confirm({ ...DISCARD, action: 'Discard and Sign Out' }))) await signOut();
+  };
   return (
     <Menu
       label="Account"
@@ -124,7 +136,7 @@ function ProfileButton({ settings }: { settings: (typeof AREAS)[Area]['settings'
       }
       items={[
         { label: 'Settings', onPress: () => void navigate({ to: settings }) },
-        { label: 'Sign Out', destructive: true, onPress: () => void signOut() },
+        { label: 'Sign Out', destructive: true, onPress: () => void leave() },
       ]}
     >
       {[...(name || user.email)][0]!.toUpperCase()}

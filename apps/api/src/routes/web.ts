@@ -23,6 +23,8 @@ export const WEB_PAGES = [
   '/settings',
   // Fitness (the app shows "switched off" when FITNESS_ENABLED is false).
   '/fitness',
+  '/fitness/schedule',
+  '/fitness/calendar',
   '/fitness/workouts',
   '/fitness/workouts/new',
   '/fitness/workouts/:id',

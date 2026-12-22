@@ -1,0 +1,226 @@
+/* The workout and routine editors, and the exercise picker. Sizes in rem follow the browser's text size. */
+
+.exercise-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 7px 16px;
+}
+
+.exercise-title h2 {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.exercise-title h2 .secondary {
+  font-weight: 400;
+}
+
+.exercise-title .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+.set-box {
+  container-type: inline-size;
+  padding: 8px 8px 0;
+}
+
+.set-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.set-table th {
+  padding: 4px 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--secondary-label);
+}
+
+.set-table td {
+  padding: 0;
+  text-align: center;
+}
+
+.set-table .set-extra td {
+  padding: 0 8px 6px;
+  text-align: left;
+  font-size: 0.8125rem;
+  color: var(--secondary-label);
+}
+
+/* Plain numbers, until pointed at or typed in. */
+.cell,
+.set-number {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--label);
+  font-size: 1rem;
+  text-align: center;
+  text-align-last: center;
+}
+
+select.cell {
+  appearance: none;
+}
+
+select.cell option {
+  background: var(--secondary-grouped-background);
+}
+
+.set-number {
+  color: var(--tint-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cell::placeholder {
+  color: var(--secondary-label);
+}
+
+.cell:hover,
+.cell:focus-visible,
+.set-number:hover {
+  background: var(--tertiary-fill);
+}
+
+.set-number:hover {
+  color: var(--tint-on-fill);
+}
+
+.cell[aria-invalid] {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}
+
+/* The menu starts at the set's number, on the left. */
+.set-table .menu {
+  left: 0;
+  right: auto;
+  text-align: left;
+  font-size: 1rem;
+}
+
+.rep-range {
+  display: flex;
+  align-items: center;
+}
+
+.add-set {
+  display: flex;
+  justify-content: center;
+}
+
+/* Not enough room for the columns at this text size: a block for each set. */
+@container (max-width: 15rem) {
+  .set-table thead {
+    display: none;
+  }
+
+  .set-table tbody,
+  .set-table tr {
+    display: block;
+  }
+
+  .set-table td {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .set-table td > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .set-table td[data-header]::before {
+    content: attr(data-header);
+    flex: 0 0 40%;
+    text-align: left;
+    color: var(--secondary-label);
+  }
+}
+
+.exercise-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 70dvh;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--fill);
+  color: var(--label);
+}
+
+.text-area {
+  display: block;
+  width: 100%;
+  min-height: 88px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--label);
+  resize: vertical;
+}
+
+.text-area::placeholder {
+  color: var(--secondary-label);
+}
+
+.undo-bar {
+  position: sticky;
+  bottom: calc(var(--tab-height) + 28px + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 16px;
+  border-radius: 16px;
+  background: var(--secondary-grouped-background);
+  box-shadow:
+    0 4px 20px var(--glass-shadow),
+    0 0 0 0.5px var(--separator);
+}
+
+.undo-bar > span {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 900px) {
+  .cell,
+  .set-number {
+    min-height: 40px;
+  }
+
+  .undo-bar {
+    bottom: 24px;
+  }
+}

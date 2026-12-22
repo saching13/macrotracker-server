@@ -18,15 +18,16 @@ import { DiaryPage } from './pages/Diary';
 import { useFitnessEnabled } from './pages/fitness/common';
 import { ExerciseDetailPage, ExercisesPage } from './pages/fitness/Exercises';
 import { FitnessSettingsPage } from './pages/fitness/FitnessSettings';
+import { CalendarPage } from './pages/fitness/Calendar';
 import { GymEditPage, GymsPage } from './pages/fitness/Gyms';
-import { FitnessHomePage } from './pages/fitness/Home';
+import { HistoryPage } from './pages/fitness/History';
 import { ImportPage } from './pages/fitness/Import';
 import { MeasuresPage } from './pages/fitness/Measures';
 import { ProgressPage, ReportPage } from './pages/fitness/Progress';
 import { EditRoutinePage, NewRoutinePage } from './pages/fitness/RoutineEditor';
-import { RoutinesPage } from './pages/fitness/Routines';
+import { SchedulePage } from './pages/fitness/Schedule';
+import { WorkoutPage } from './pages/fitness/Workout';
 import { EditWorkoutPage, NewWorkoutPage } from './pages/fitness/WorkoutEditor';
-import { WorkoutDetailPage, WorkoutsPage } from './pages/fitness/Workouts';
 import { RecipesPage } from './pages/Recipes';
 import { SettingsPage } from './pages/Settings';
 import { SettingsSectionPage } from './pages/settings/SectionPage';
@@ -93,9 +94,16 @@ function FitnessGate() {
   return <Outlet />;
 }
 const fitness = createRoute({ getParentRoute: () => root, path: '/fitness', component: FitnessGate });
+// One page for the list and a workout, so the list stays while the workout beside it changes.
+const history = createRoute({ getParentRoute: () => fitness, id: 'history', component: HistoryPage });
+const historyRoutes = [
+  createRoute({ getParentRoute: () => history, path: '/workouts' }),
+  createRoute({ getParentRoute: () => history, path: '/workouts/$id' }),
+];
 const fitnessRoutes = [
-  createRoute({ getParentRoute: () => fitness, path: '/', component: FitnessHomePage }),
-  createRoute({ getParentRoute: () => fitness, path: '/workouts', component: WorkoutsPage }),
+  createRoute({ getParentRoute: () => fitness, path: '/', component: WorkoutPage }),
+  createRoute({ getParentRoute: () => fitness, path: '/schedule', component: SchedulePage }),
+  createRoute({ getParentRoute: () => fitness, path: '/calendar', component: CalendarPage }),
   createRoute({
     getParentRoute: () => fitness,
     path: '/workouts/new',
@@ -112,14 +120,28 @@ const fitnessRoutes = [
       };
     },
   }),
-  createRoute({ getParentRoute: () => fitness, path: '/workouts/$id', component: WorkoutDetailPage }),
   createRoute({ getParentRoute: () => fitness, path: '/workouts/$id/edit', component: EditWorkoutPage }),
-  createRoute({ getParentRoute: () => fitness, path: '/routines', component: RoutinesPage }),
-  createRoute({ getParentRoute: () => fitness, path: '/routines/new', component: NewRoutinePage }),
+  // Routines moved to the Workout page.
+  createRoute({ getParentRoute: () => fitness, path: '/routines', beforeLoad: movedTo('/fitness') }),
+  createRoute({
+    getParentRoute: () => fitness,
+    path: '/routines/new',
+    component: NewRoutinePage,
+    validateSearch: (s: Record<string, unknown>): { folder?: string } =>
+      typeof s.folder === 'string' ? { folder: s.folder } : {},
+  }),
   createRoute({ getParentRoute: () => fitness, path: '/routines/$id', component: EditRoutinePage }),
   createRoute({ getParentRoute: () => fitness, path: '/exercises', component: ExercisesPage }),
   createRoute({ getParentRoute: () => fitness, path: '/exercises/$id', component: ExerciseDetailPage }),
-  createRoute({ getParentRoute: () => fitness, path: '/progress', component: ProgressPage }),
+  createRoute({
+    getParentRoute: () => fitness,
+    path: '/progress',
+    component: ProgressPage,
+    // The calendar was a part of this page.
+    beforeLoad: ({ location }) => {
+      if (location.hash === 'calendar') throw redirect({ to: '/fitness/calendar', replace: true });
+    },
+  }),
   createRoute({ getParentRoute: () => fitness, path: '/reports/$period/$date', component: ReportPage }),
   createRoute({ getParentRoute: () => fitness, path: '/measures', component: MeasuresPage }),
   createRoute({ getParentRoute: () => fitness, path: '/import', component: ImportPage }),
@@ -129,7 +151,11 @@ const fitnessRoutes = [
   createRoute({ getParentRoute: () => fitness, path: '/gyms/$id', component: GymEditPage }),
 ];
 const router = createRouter({
-  routeTree: root.addChildren([...moved, macro.addChildren(macroRoutes), fitness.addChildren(fitnessRoutes)]),
+  routeTree: root.addChildren([
+    ...moved,
+    macro.addChildren(macroRoutes),
+    fitness.addChildren([history.addChildren(historyRoutes), ...fitnessRoutes]),
+  ]),
 });
 
 declare module '@tanstack/react-router' {

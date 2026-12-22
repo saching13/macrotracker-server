@@ -5,7 +5,7 @@ import { WEB_PAGES } from '../../src/routes/web.js';
 /** The web app's routes, read from its router (apps/web/src/main.tsx). */
 function webAppRoutes(): string[] {
   const src = readFileSync(new URL('../../../web/src/main.tsx', import.meta.url), 'utf8');
-  const prefix: Record<string, string> = { root: '', macro: '/macro', fitness: '/fitness' };
+  const prefix: Record<string, string> = { root: '', macro: '/macro', fitness: '/fitness', history: '/fitness' };
   const found: string[] = [];
   for (const m of src.matchAll(/getParentRoute: \(\) => (\w+),\s*path: '([^']*)'/g)) {
     const base = prefix[m[1]!];

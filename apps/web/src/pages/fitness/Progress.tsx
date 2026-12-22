@@ -1,7 +1,7 @@
 import { addDays, TREND_METRICS, type TrendMetric } from '@macrotracker/shared/fitness';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
 import { BarChart, HeatMap, ShareBar } from '../../components/charts';
 import { OrbLoader, Section } from '../../components/ui';
@@ -16,7 +16,6 @@ import {
   fmtShortMonth,
   fmtVolume,
   fmtWeight,
-  FitnessNav,
   label,
   RECORD_LABELS,
   recordValue,
@@ -73,17 +72,9 @@ export function ProgressPage() {
     queryKey: ['fitness', 'overview', date],
     queryFn: () => unwrap(api.GET('/fitness/v1/stats/overview', { params: { query: { today: date } } })),
   });
-  // Jump to the calendar when linked to it.
-  useEffect(() => {
-    if (window.location.hash === '#calendar' && overview.isSuccess) {
-      document.getElementById('calendar')?.scrollIntoView();
-    }
-  }, [overview.isSuccess]);
-
   return (
     <>
       <h1>Progress</h1>
-      <FitnessNav />
       {overview.isPending ? (
         <OrbLoader message="Working out your stats…" />
       ) : overview.isError ? (

@@ -18,7 +18,6 @@ import {
   fmtDate,
   fmtDateYear,
   fmtWeight,
-  FitnessNav,
   inputText,
   inputValue,
   label,
@@ -96,7 +95,6 @@ export function MeasuresPage() {
   return (
     <>
       <h1>Measures</h1>
-      <FitnessNav />
       <div className="row wrap plain-row">
         <div className="segmented" role="group" aria-label="Range">
           {RANGES.map((r) => (
