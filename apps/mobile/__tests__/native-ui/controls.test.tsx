@@ -1,6 +1,6 @@
 import { AppButton, Menu, PickerRow, Segmented, confirm } from '@macrotracker/native-ui';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, Text } from 'react-native';
+import { Alert, Platform, StyleSheet, Text } from 'react-native';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -88,4 +88,13 @@ it('confirm resolves false when dismissed or canceled, true for its action', asy
   alert.mockImplementation((_t, _m, b) => b?.find((x) => x.text === 'Sign Out')?.onPress?.());
   await expect(confirm({ title: 'Sign Out?', action: 'Sign Out', destructive: true })).resolves.toBe(true);
   expect(alert.mock.calls.at(-1)![2]!.map((b) => b.style)).toEqual(['cancel', 'destructive']);
+});
+
+it('PickerRow is as wide as its row on Android, whose menu sizes itself to its content', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  await render(<PickerRow testID="unit" title="Weight" value="kg" choices={units} onChange={() => {}} />);
+  await fireEvent(screen.getByTestId('unit-row'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 343, height: 44 } },
+  });
+  expect(StyleSheet.flatten(screen.getByTestId('unit').props.style).width).toBe(343);
 });

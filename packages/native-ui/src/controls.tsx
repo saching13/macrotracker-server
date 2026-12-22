@@ -1,8 +1,8 @@
 import { type MenuAction, MenuView } from '@expo/ui/community/menu';
 import { SegmentedControl } from '@expo/ui/community/segmented-control';
 import { apple } from '@macrotracker/design-tokens';
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Icon, type IconName, sfSymbol } from './icon.tsx';
 import { RowContent, rowLabel } from './list.tsx';
 import { useAppTheme } from './theme.tsx';
@@ -38,11 +38,14 @@ export function Menu({
   items,
   accessibilityLabel,
   testID,
+  width,
   children,
 }: {
   items: readonly MenuItem[];
   accessibilityLabel: string;
   testID?: string;
+  /** The trigger's width, where it isn't its content's. */
+  width?: number;
   children: ReactNode;
 }) {
   const sections = [...new Set(items.map((i) => i.section ?? 0))];
@@ -65,7 +68,7 @@ export function Menu({
         accessible
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        style={styles.trigger}
+        style={[styles.trigger, width === undefined ? null : { width }]}
       >
         {children}
       </View>
@@ -91,10 +94,13 @@ export function PickerRow<T extends string>({
   testID?: string;
 }) {
   const { colors } = useAppTheme();
+  // Android's menu measures its trigger with no width limit, so it's given the row's.
+  const [width, setWidth] = useState<number>();
   const shown = valueLabel ?? choices.find((c) => c.value === value)?.label;
-  return (
+  const row = (
     <Menu
       testID={testID}
+      width={width}
       accessibilityLabel={rowLabel(title, shown)}
       items={choices.map((c) => ({
         key: c.value,
@@ -112,6 +118,12 @@ export function PickerRow<T extends string>({
         />
       </View>
     </Menu>
+  );
+  if (Platform.OS !== 'android') return row;
+  return (
+    <View testID={testID && `${testID}-row`} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {row}
+    </View>
   );
 }
 
