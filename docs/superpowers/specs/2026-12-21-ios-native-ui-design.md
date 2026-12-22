@@ -1,6 +1,6 @@
 # Fitness app: native iOS design (step 1 of 3)
 
-Status: waiting for approval. Mockups: "Fitness iOS redesign: before and after" (private canvas, link in chat).
+Status: approved by the owner on 2026-12-21. Mockups: "Fitness iOS redesign: before and after" (private canvas, link in chat).
 
 ## Why
 
@@ -73,7 +73,7 @@ Four tabs instead of five:
 | Workout | Today's session, routines, starting a workout |
 | History | Past workouts by week; calendar in the toolbar |
 | Exercises | The library with search and filters (was Progress › More) |
-| Progress | Charts, last 7 days with the body graph, statistics, measurements, photos, reports |
+| Progress | Charts, last 7 days, muscles, statistics, measurements, photos, reports |
 
 - Home and Workout merge, because Workout was empty unless a session was running.
 - Profile goes away. A person button at the top right of each tab opens **Settings** as a sheet, holding account, sync,
@@ -116,9 +116,10 @@ Four tabs instead of five:
     main muscle, as in the picker's form today.
   - A custom exercise's screen gets Edit and Archive. Archiving hides it from the lists and keeps its history. An
     Archived filter lists them, to restore one.
-- **Progress:** the weekly chart with its figure. Then the last 7 days in one card: the days trained, the Volume,
-  Frequency and Recovery switch, and the body graph, front and back, with the muscles listed below it. Then rows for
-  the rest. The body graph stays on this screen (the owner asked for that) and keeps its current art.
+- **Progress:** the weekly chart with its figure, the days trained in the last 7, then rows for the rest. Muscles is the
+  first row.
+- **Muscles:** its own screen, opened from Progress, so Progress stays short (the owner's choice). It has the Volume,
+  Frequency and Recovery switch, the body graph front and back with its current art, and the list of muscles.
 - **Settings:** grouped rows. Choices open system pop-up menus in place, not sheets. Switches save at once, as now.
 - **Editors** (routine, past workout, gym, measurement, custom exercise): sheets with Cancel and Save. Closing one with
   unsaved changes asks first.
