@@ -2,6 +2,7 @@ import {
   AppTabs,
   ContextMenu,
   HeaderActions,
+  Page,
   SwipeRow,
   closeOpenSwipe,
   usePageBottomInset,
@@ -214,4 +215,27 @@ describe('the bar above the tabs', () => {
     await show();
     expect(inset).toBe(os === 'ios' ? 0 : 34);
   });
+});
+
+it('a page makes room for its own keyboard, not one in a sheet over it', async () => {
+  const { setFocused } = jest.requireMock<{ setFocused: (on: boolean) => void }>('expo-router');
+  const page = (
+    <SafeAreaProvider initialMetrics={metrics}>
+      <Page>
+        <Text>Row</Text>
+      </Page>
+    </SafeAreaProvider>
+  );
+  const adjusts = () => {
+    let node = screen.getByText('Row').parent;
+    while (node && node.props.automaticallyAdjustKeyboardInsets === undefined) node = node.parent;
+    return node?.props.automaticallyAdjustKeyboardInsets;
+  };
+  await render(page);
+  expect(adjusts()).toBe(true);
+  setFocused(false);
+  await screen.unmount();
+  await render(page);
+  setFocused(true);
+  expect(adjusts()).toBe(false);
 });

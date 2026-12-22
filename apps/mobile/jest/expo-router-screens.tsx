@@ -45,4 +45,8 @@ export const Stack = {
 
 /** The screen under test is always the one in front, and nothing asks to leave it. */
 export const useFocusEffect = (effect: EffectCallback) => useEffect(effect, [effect]);
+let mockFocused = true;
+/** Puts another screen (a sheet) in front of the one under test, from its next render. */
+export const setFocused = (on: boolean) => void (mockFocused = on);
+export const useIsFocused = () => mockFocused;
 export const usePreventRemove = () => undefined;

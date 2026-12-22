@@ -12,6 +12,7 @@ import {
   Section,
   confirm,
   useAppTheme,
+  useKeyboardRoom,
   usePageBottomInset,
   useTextPrompt,
   closeOpenSwipe,
@@ -121,6 +122,7 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
   const close = useCloseLive();
   const insets = useSafeAreaInsets();
   const pageInset = usePageBottomInset();
+  const keyboardRoom = useKeyboardRoom();
   const { prompt, element } = useTextPrompt();
   const now = useNow(true);
   const session = snap.session!;
@@ -224,7 +226,7 @@ function InSession({ live, snap }: { live: LiveWorkout; snap: LiveSnapshot }) {
       <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
-          automaticallyAdjustKeyboardInsets
+          automaticallyAdjustKeyboardInsets={keyboardRoom}
           onScrollBeginDrag={closeOpenSwipe}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"

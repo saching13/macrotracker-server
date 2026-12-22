@@ -10,6 +10,7 @@ import {
   Page,
   Section,
   useAppTheme,
+  useKeyboardRoom,
   usePageBottomInset,
   closeOpenSwipe,
 } from '@macrotracker/native-ui';
@@ -78,6 +79,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const pageInset = usePageBottomInset();
+  const keyboardRoom = useKeyboardRoom();
   const data = useHistory(snap);
   // The workout as it was when editing began: Save writes the difference from it.
   const [base] = useState(original);
@@ -190,7 +192,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
       <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
-          automaticallyAdjustKeyboardInsets
+          automaticallyAdjustKeyboardInsets={keyboardRoom}
           onScrollBeginDrag={closeOpenSwipe}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
