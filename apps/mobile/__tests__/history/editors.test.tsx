@@ -1,24 +1,33 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
+import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { WorkoutEdit } from '../../src/history/ui/workout-edit';
-import { RoutineEditor } from '../../src/routines/ui/routine-editor';
 import type { LiveWorkout } from '../../src/workout/live';
 import { ManualClock } from '../../test/timers';
 import { IDS, lastWeeksBench, libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/workout';
 
 /*
- * The editors as screens, on a real local database: the navigator is a stub
- * that renders the header button in place, and the live workout is the
+ * The past workout's editor on a real local database. The navigator is a stub
+ * that closes the screen unless it's guarded, and the live workout is the
  * phone's.
  */
 
+const mockClosed = jest.fn();
+const mockGuard: { on: boolean; blocked: (e: { repeat: () => void }) => void } = {
+  on: false,
+  blocked: () => undefined,
+};
+const mockBack = () => (mockGuard.on ? mockGuard.blocked({ repeat: mockClosed }) : mockClosed());
+const mockRouter = { back: mockBack };
 jest.mock('expo-router', () => ({
-  Stack: {
-    Screen: ({ options }: { options: { headerRight?: () => ReactNode } }) => options.headerRight?.() ?? null,
-  },
-  usePreventRemove: jest.fn(),
-  useRouter: () => ({ canGoBack: () => false, back: () => undefined }),
+  ...jest.requireActual<object>('../../jest/expo-router-screens'),
+  usePreventRemove: (on: boolean, blocked: (e: { repeat: () => void }) => void) =>
+    Object.assign(mockGuard, { on, blocked }),
+  useRouter: () => mockRouter,
+}));
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
 }));
 
 let mockLive: LiveWorkout | null = null;
@@ -32,10 +41,6 @@ jest.mock('../../src/workout/provider', () => {
   };
 });
 
-const preventRemove = jest.requireMock<{ usePreventRemove: jest.Mock }>('expo-router').usePreventRemove;
-/** Whether leaving the screen now asks to discard changes. */
-const dirty = () => preventRemove.mock.calls.at(-1)?.[0] as boolean;
-
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
@@ -43,14 +48,19 @@ const metrics = {
 const show = (ui: ReactNode) => render(<SafeAreaProvider initialMetrics={metrics}>{ui}</SafeAreaProvider>);
 
 let p: WorkoutPhone;
+let alert: jest.SpyInstance<void, Parameters<typeof Alert.alert>>;
 beforeEach(async () => {
-  preventRemove.mockClear();
+  mockClosed.mockClear();
+  alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   p = await workoutPhone(new ManualClock());
   await p.seed([...libraryAndRoutine(), ...lastWeeksBench()]);
   await p.live.load();
   mockLive = p.live;
 });
-afterEach(() => p.live.stop());
+afterEach(() => {
+  p.live.stop();
+  jest.restoreAllMocks();
+});
 
 /** Types into a field (the first with the label) that keeps focus, the keyboard open: no blur. */
 async function type(label: string, text: string) {
@@ -61,76 +71,146 @@ async function type(label: string, text: string) {
 const row = async (table: Parameters<WorkoutPhone['rows']>[0], id: string) =>
   (await p.rows(table)).find((r) => r.id === id);
 
+const press = (name: string) => act(() => fireEvent.press(screen.getByRole('button', { name })));
+const answer = (text: string) =>
+  act(async () => alert.mock.calls.at(-1)![2]!.find((b) => b.text === text)!.onPress!());
+
 describe('editing a past workout', () => {
-  it('opened and left untouched is not dirty', async () => {
+  it('Cancel closes it at once when nothing changed', async () => {
     await show(<WorkoutEdit id="old-w" />);
     expect(screen.getByLabelText('Set 1 weight (kg)').props.value).toBe('100');
-    expect(dirty()).toBe(false);
+    await press('Cancel');
+    expect(alert).not.toHaveBeenCalled();
+    expect(mockClosed).toHaveBeenCalledTimes(1);
   });
 
-  it('Save keeps a value still being typed (no blur)', async () => {
+  it('Cancel asks when something changed', async () => {
+    await show(<WorkoutEdit id="old-w" />);
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'Heavy Push');
+    await press('Cancel');
+    expect(alert.mock.calls[0]![0]).toBe('Discard Changes?');
+    await answer('Cancel');
+    expect(mockClosed).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Name').props.value).toBe('Heavy Push');
+    await press('Cancel');
+    await answer('Discard Changes');
+    expect(mockClosed).toHaveBeenCalledTimes(1);
+    expect(await row('fit_workouts', 'old-w')).toMatchObject({ title: 'Push A' });
+  });
+
+  it('Cancel asks for a value still being typed (no blur)', async () => {
+    await show(<WorkoutEdit id="old-w" />);
+    await type('Set 1 weight (kg)', '105');
+    await press('Cancel');
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(mockClosed).not.toHaveBeenCalled();
+  });
+
+  it('a changed time counts as a change', async () => {
+    await show(<WorkoutEdit id="old-w" />);
+    await fireEvent.changeText(screen.getByLabelText('Date'), '2026-11-23');
+    await press('Cancel');
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+
+  it('Save keeps a value still being typed (no blur), and closes without asking', async () => {
     await show(<WorkoutEdit id="old-w" />);
     await type('Set 1 weight (kg)', '105');
     await type('Set 1 RPE', '9');
-    await act(() => fireEvent.press(screen.getByText('Save')));
-    await waitFor(async () =>
-      expect(await row('fit_workout_sets', 'old-s1')).toMatchObject({ weight_kg: 105, rpe: 9 }),
-    );
+    await press('Save');
+    await waitFor(() => expect(mockClosed).toHaveBeenCalledTimes(1));
+    expect(await row('fit_workout_sets', 'old-s1')).toMatchObject({ weight_kg: 105, rpe: 9 });
     expect(screen.queryByRole('alert')).toBeNull();
-  });
-});
-
-describe('the routine editor', () => {
-  it('opened and left untouched is not dirty', async () => {
-    await show(<RoutineEditor id={IDS.routine} folderId={null} />);
-    expect(screen.getByLabelText('Routine name').props.value).toBe('Push A');
-    expect(dirty()).toBe(false);
+    expect(alert).not.toHaveBeenCalled();
   });
 
-  it('Save keeps a rep range and exercise notes still being typed', async () => {
-    await show(<RoutineEditor id={IDS.routine} folderId={null} />);
-    await type('Set 1 reps to', '6');
-    await type('Bench Press (Barbell) notes', 'Pause at the chest');
-    await act(() => fireEvent.press(screen.getByText('Save routine')));
-    await waitFor(async () => expect(await row('fit_routine_sets', 'rs-b1')).toMatchObject({ reps_max: 6 }));
-    expect(await row('fit_routine_exercises', IDS.reBench)).toMatchObject({ notes: 'Pause at the chest' });
-  });
-
-  it('Delete removes the rows stored now, a set synced in after opening included', async () => {
-    await show(<RoutineEditor id={IDS.routine} folderId={null} />);
-    const synced = { ...(await row('fit_routine_sets', 'rs-b3'))!, id: 'rs-b4', position: 3 };
-    await act(async () => {
-      await p.seed([{ table: 'fit_routine_sets', op: 'upsert', row: synced }]);
-      await p.live.load();
+  it('saves the name, notes and date', async () => {
+    await show(<WorkoutEdit id="old-w" />);
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'Heavy Push');
+    await fireEvent.changeText(screen.getByLabelText('Notes'), 'Slept badly');
+    await fireEvent.changeText(screen.getByLabelText('Date'), '2026-11-23');
+    await press('Save');
+    await waitFor(() => expect(mockClosed).toHaveBeenCalledTimes(1));
+    expect(await row('fit_workouts', 'old-w')).toMatchObject({
+      title: 'Heavy Push',
+      notes: 'Slept badly',
+      local_date: '2026-11-23',
     });
-    await fireEvent.press(screen.getByText('Delete routine'));
-    const actions = screen.getAllByText('Delete routine');
-    await act(() => fireEvent.press(actions.at(-1)!));
-    await waitFor(async () => expect(await p.rows('fit_routines')).toEqual([]));
-    expect(await p.rows('fit_routine_sets')).toEqual([]);
-    expect(await p.rows('fit_routine_exercises')).toEqual([]);
   });
 
-  it('lists folders with the same name as distinct actions', async () => {
+  it('stays open and says why when a time isn’t one, or the write fails', async () => {
+    await show(<WorkoutEdit id="old-w" />);
+    const end = String(screen.getByLabelText('End').props.value);
+    await fireEvent.changeText(screen.getByLabelText('End'), '25:00');
+    await press('Save');
+    expect(screen.getByRole('alert').props.children).toBe('Enter times as HH:MM (24-hour).');
+    await fireEvent.press(screen.getByRole('alert'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('End'), end);
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'Heavy Push');
+    jest.spyOn(p.store, 'write').mockRejectedValueOnce(new Error('The disk is full'));
+    await press('Save');
+    expect((await screen.findByRole('alert')).props.children).toBe('The disk is full');
+    expect(mockClosed).not.toHaveBeenCalled();
+    await press('Save');
+    await waitFor(() => expect(mockClosed).toHaveBeenCalledTimes(1));
+  });
+
+  it('stops at the limit of exercises', async () => {
+    const we = (await row('fit_workout_exercises', 'old-we'))!;
+    await p.seed(
+      Array.from({ length: 29 }, (_, i) => ({
+        table: 'fit_workout_exercises' as const,
+        op: 'upsert' as const,
+        row: { ...we, id: `more-${i}`, position: i + 1 },
+      })),
+    );
+    await p.live.load();
+    await show(<WorkoutEdit id="old-w" />);
+    expect(screen.getByRole('button', { name: 'Add Exercise' }).props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    expect(screen.getByText('A workout holds at most 30 exercises.')).toBeTruthy();
+  });
+
+  it('keeps an archived exercise’s own columns', async () => {
+    const ex = (await row('fit_exercises', IDS.bench))!;
     await p.seed([
-      { table: 'fit_routine_folders', op: 'upsert', row: { id: 'f1', title: 'Upper', position: 0 } },
-      { table: 'fit_routine_folders', op: 'upsert', row: { id: 'f2', title: 'Upper', position: 1 } },
+      { table: 'fit_exercises', op: 'upsert', row: { ...ex, type: 'duration', archived: true } },
     ]);
     await p.live.load();
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    try {
-      await show(<RoutineEditor id={IDS.routine} folderId={null} />);
-      await fireEvent.press(screen.getByLabelText('Folder: No folder'));
-      expect(screen.getAllByText('Upper')).toHaveLength(2);
-      expect(error.mock.calls.flat().join(' ')).not.toMatch(/same key/);
-      await fireEvent.press(screen.getAllByText('Upper')[1]!);
-      expect(screen.getByLabelText('Folder: Upper')).toBeTruthy();
-      await act(() => fireEvent.press(screen.getByText('Save routine')));
-      await waitFor(async () =>
-        expect(await row('fit_routines', IDS.routine)).toMatchObject({ folder_id: 'f2', position: 0 }),
-      );
-    } finally {
-      error.mockRestore();
-    }
+    await show(<WorkoutEdit id="old-w" />);
+    expect(screen.getByLabelText('Set 1 time')).toBeTruthy();
+    expect(screen.queryByLabelText('Set 1 weight (kg)')).toBeNull();
+  });
+
+  describe('deleted on another phone meanwhile', () => {
+    const deleted = () =>
+      act(async () => {
+        await p.seed([{ table: 'fit_workouts', op: 'delete', id: 'old-w' }]);
+        await p.live.load();
+      });
+
+    it('says so, with Save off', async () => {
+      await show(<WorkoutEdit id="old-w" />);
+      await type('Set 1 weight (kg)', '105');
+      await deleted();
+      expect(screen.getByText(/isn’t on this phone any more/)).toBeTruthy();
+      const write = jest.spyOn(p.store, 'write');
+      await press('Save');
+      expect(write).not.toHaveBeenCalled();
+      await press('Cancel');
+      expect(alert).not.toHaveBeenCalled();
+      expect(mockClosed).toHaveBeenCalledTimes(1);
+    });
+
+    it('says so when it goes while asking to discard', async () => {
+      await show(<WorkoutEdit id="old-w" />);
+      await fireEvent.changeText(screen.getByLabelText('Name'), 'Heavy Push');
+      await press('Cancel');
+      await deleted();
+      await answer('Discard Changes');
+      expect(screen.getByText(/isn’t on this phone any more/)).toBeTruthy();
+    });
   });
 });

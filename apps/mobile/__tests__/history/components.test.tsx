@@ -136,8 +136,11 @@ describe('PastExercise', () => {
       />,
     );
     expect(screen.getByText('W')).toBeTruthy();
+    expect(screen.getByLabelText('Warm-up set, 20 kg × 10')).toBeTruthy();
     expect(screen.getByText('100 kg × 5 · RPE 8.5')).toBeTruthy();
-    expect(screen.getByLabelText('Personal record: Heaviest weight, Best 1RM')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Set 1, 100 kg × 5, RPE 8.5, Personal record: Heaviest weight, Best 1RM'),
+    ).toBeTruthy();
     expect(screen.getByText('Session volume')).toBeTruthy();
     expect(screen.getByText('Instead of Incline Press')).toBeTruthy();
     expect(screen.getByText('Superset A')).toBeTruthy();

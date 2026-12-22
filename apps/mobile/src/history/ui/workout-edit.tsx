@@ -1,14 +1,27 @@
-import { layout, radius, space, typography } from '@macrotracker/design-tokens';
+import { apple } from '@macrotracker/design-tokens';
+import {
+  AppButton,
+  AppText,
+  ErrorText,
+  FieldRow,
+  HeaderActions,
+  ListRow,
+  Loading,
+  Page,
+  Section,
+  useAppTheme,
+  usePageBottomInset,
+} from '@macrotracker/native-ui';
 import { randomUUID } from 'expo-crypto';
-import { usePreventRemove, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { gymSpec } from '../../settings/gyms';
+import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useUnsavedChanges } from '../../navigation/unsaved';
 import { supersetNames } from '../../routines/editor';
-import { Loading, StackPage } from '../../stack-page';
-import { useTheme } from '../../theme';
-import { Body, Button } from '../../ui';
+import { gymSpec } from '../../settings/gyms';
 import { previousBySet, priorBests } from '../../workout/derive';
+import { clock } from '../../workout/fields';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
 import * as ops from '../../workout/session';
@@ -17,8 +30,7 @@ import { ExerciseCard } from '../../workout/ui/exercise-card';
 import { ExercisePicker } from '../../workout/ui/exercise-picker';
 import { type PendingEdits, ScreenEdits, flushEdits } from '../../workout/ui/number-cell';
 import { exerciseItems, setItems } from '../../workout/ui/workout-menus';
-import { ActionSheet } from '../../workout/ui/sheet';
-import { Stats } from '../../workout/ui/summary';
+import { volumeLabel } from '../../workout/ui/summary';
 import {
   MAX_EXERCISES,
   canAddExercise,
@@ -36,24 +48,35 @@ import {
 } from '../edit';
 import { useHistory } from './use-history';
 
-/** Editing a finished workout: values, sets, exercises, title, notes, date and times. */
+/** Editing a finished workout: values, sets, exercises, name, notes, date and times. */
 export function WorkoutEdit({ id }: { id: string }) {
   const { live, snap } = useLiveWorkout();
-  if (!live || !snap?.loaded) return <Loading title="Edit workout" />;
-  const original = sessionOf(snap.past, id);
-  if (!original) {
-    return (
-      <StackPage title="Edit workout">
-        <Body secondary>This workout isn’t on this phone any more.</Body>
-      </StackPage>
-    );
-  }
-  return <Editor key={id} live={live} snap={snap} original={original} />;
+  const router = useRouter();
+  const ready = live && snap?.loaded;
+  const original = ready ? sessionOf(snap.past, id) : null;
+  if (ready && original) return <Editor key={id} live={live} snap={snap} original={original} />;
+  return (
+    <>
+      <HeaderActions placement="left" actions={[{ label: 'Cancel', onPress: () => router.back() }]} />
+      <HeaderActions actions={[{ label: 'Save', prominent: true, disabled: true }]} />
+      {ready ? (
+        <Page>
+          <Section>
+            <ListRow title="This workout isn’t on this phone any more. It may have been deleted on another device." />
+          </Section>
+        </Page>
+      ) : (
+        <Loading />
+      )}
+    </>
+  );
 }
 
 function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapshot; original: Session }) {
-  const { colors, scheme } = useTheme();
+  const { colors, scheme } = useAppTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const pageInset = usePageBottomInset();
   const data = useHistory(snap);
   // The workout as it was when editing began: Save writes the difference from it.
   const [base] = useState(original);
@@ -69,11 +92,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
   const [times, setTimes] = useState<WorkoutTimes>(() => timesOf(original.workout, deviceClock));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [picker, setPicker] = useState(false);
-  // Leaving with unsaved changes: the blocked navigation, until confirmed (then `discarded`).
-  const [leaving, setLeaving] = useState<(() => void) | null>(null);
-  const [discarded, setDiscarded] = useState<(() => void) | null>(null);
 
   const baseTimes = useMemo(() => timesOf(base.workout, deviceClock), [base]);
   const dirty =
@@ -81,11 +100,19 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
     times.date !== baseTimes.date ||
     times.start !== baseTimes.start ||
     times.end !== baseTimes.end;
-  usePreventRemove(dirty && !saved && !discarded, ({ repeat }) => setLeaving(() => repeat));
+  const leave = useUnsavedChanges(dirty);
+  // Cancel commits what's still being typed, then closes from an effect: by
+  // then the guard above knows about it.
+  const [canceling, setCanceling] = useState(false);
+  const cancel = () => {
+    flushEdits(edits);
+    setCanceling(true);
+  };
   useEffect(() => {
-    if (saved && router.canGoBack()) router.back();
-  }, [saved, router]);
-  useEffect(() => discarded?.(), [discarded]);
+    if (!canceling) return;
+    setCanceling(false);
+    router.back();
+  }, [canceling, router]);
 
   const ctx = data?.ctx;
   // The records before this workout depend on its start, which the draft keeps until saved.
@@ -115,114 +142,96 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
     ? pastTotals('workout' in retimed ? { ...draft, workout: retimed.workout } : draft, ctx)
     : null;
 
+  const fail = (why: string) => {
+    // The message is at the bottom of the screen, where the keyboard is.
+    Keyboard.dismiss();
+    setError(why);
+  };
   const save = async () => {
     setError(null);
     // Values still being typed (the keyboard is open) are part of the save.
     flushEdits(edits);
     const current = latest.current;
     const moved = retime(current.workout, times, deviceClock);
-    if ('error' in moved) return setError(moved.error);
+    if ('error' in moved) return fail(moved.error);
     const next = { ...current, workout: moved.workout };
     const problem = checkDraft(next);
-    if (problem) return setError(problem);
+    if (problem) return fail(problem);
     setSaving(true);
     try {
       await live.save(saveWrites(base, next));
-      setSaved(true);
+      leave(() => router.back());
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
       setSaving(false);
+      fail(e instanceof Error ? e.message : String(e));
     }
   };
 
-  const input = [
-    typography.body,
-    styles.input,
-    { color: colors.label, backgroundColor: colors.tertiaryFill },
-  ];
-  const timeField = (key: keyof WorkoutTimes, label: string, placeholder: string, flex = 1) => (
-    <View style={{ flex }}>
-      <Text style={[typography.caption, { color: colors.secondaryLabel, marginBottom: space.xs }]}>
-        {label}
-      </Text>
-      <TextInput
-        accessibilityLabel={label}
-        value={times[key]}
-        placeholder={placeholder}
-        placeholderTextColor={colors.tertiaryLabel}
-        keyboardAppearance={scheme}
-        keyboardType="numbers-and-punctuation"
-        autoCorrect={false}
-        onChangeText={(t) => setTimes((x) => ({ ...x, [key]: t }))}
-        style={input}
-      />
-    </View>
+  const timeField = (key: keyof WorkoutTimes, title: string, placeholder: string) => (
+    <FieldRow
+      title={title}
+      value={times[key]}
+      placeholder={placeholder}
+      keyboardAppearance={scheme}
+      keyboardType="numbers-and-punctuation"
+      autoCorrect={false}
+      onChangeText={(t) => setTimes((x) => ({ ...x, [key]: t }))}
+    />
   );
 
   return (
     <ScreenEdits.Provider value={edits}>
-      <StackPage
-        title="Edit workout"
-        headerRight={() => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Save"
-            testID="edit-workout-save"
-            onPress={() => void save()}
-            disabled={saving}
-            hitSlop={8}
-          >
-            <Text
-              style={[typography.body, { color: colors.kcal, fontWeight: '700', opacity: saving ? 0.4 : 1 }]}
-            >
-              Save
-            </Text>
-          </Pressable>
-        )}
-      >
-        <TextInput
-          accessibilityLabel="Workout title"
-          testID="edit-workout-title"
-          value={draft.workout.title}
-          maxLength={200}
-          onChangeText={(title) => change((d) => ({ ...d, workout: { ...d.workout, title } }))}
-          keyboardAppearance={scheme}
-          style={[typography.title, { color: colors.label, marginBottom: space.s }]}
-        />
-        <View style={styles.row}>
-          {timeField('date', 'Date', 'YYYY-MM-DD', 1.6)}
-          {timeField('start', 'Start', 'HH:MM')}
-          {timeField('end', 'End', 'HH:MM')}
-        </View>
-        <TextInput
-          accessibilityLabel="Notes"
-          value={draft.workout.notes ?? ''}
-          placeholder="Notes"
-          maxLength={4000}
-          multiline
-          placeholderTextColor={colors.tertiaryLabel}
-          keyboardAppearance={scheme}
-          onChangeText={(notes) => change((d) => ({ ...d, workout: { ...d.workout, notes: notes || null } }))}
-          style={[...input, { minHeight: 72, textAlignVertical: 'top', marginTop: space.m }]}
-        />
-        {totals ? (
-          <View style={{ marginTop: space.m }}>
-            <Stats durationS={totals.duration_s} volumeKg={totals.volume_kg} sets={totals.sets} unit={unit} />
-          </View>
-        ) : null}
-        {error ? (
-          <Text
-            accessibilityRole="alert"
-            style={[typography.footnote, { color: colors.danger, marginTop: space.m }]}
-          >
-            {error}
-          </Text>
-        ) : null}
+      <HeaderActions placement="left" actions={[{ label: 'Cancel', disabled: saving, onPress: cancel }]} />
+      <HeaderActions
+        actions={[{ label: 'Save', prominent: true, disabled: saving, onPress: () => void save() }]}
+      />
+      <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.content, { paddingBottom: pageInset + (error ? 96 : 32) }]}
+        >
+          <Section>
+            <FieldRow
+              title="Name"
+              testID="edit-workout-title"
+              value={draft.workout.title}
+              maxLength={200}
+              keyboardAppearance={scheme}
+              onChangeText={(title) => change((d) => ({ ...d, workout: { ...d.workout, title } }))}
+            />
+            {timeField('date', 'Date', 'YYYY-MM-DD')}
+            {timeField('start', 'Start', 'HH:MM')}
+            {timeField('end', 'End', 'HH:MM')}
+          </Section>
+          <Section>
+            <TextInput
+              accessibilityLabel="Notes"
+              value={draft.workout.notes ?? ''}
+              placeholder="Notes"
+              maxLength={4000}
+              multiline
+              placeholderTextColor={colors.tertiaryLabel}
+              keyboardAppearance={scheme}
+              onChangeText={(notes) =>
+                change((d) => ({ ...d, workout: { ...d.workout, notes: notes || null } }))
+              }
+              style={[apple.text.body, styles.notes, { color: colors.label }]}
+            />
+          </Section>
+          {totals ? (
+            <Section footer="Records and stats follow the edit, here and in every later workout. New sets with nothing entered are left out.">
+              <ListRow title="Duration" value={clock(totals.duration_s)} />
+              <ListRow title="Volume" value={volumeLabel(totals.volume_kg, unit)} />
+              <ListRow title="Sets" value={String(totals.sets)} />
+            </Section>
+          ) : null}
 
-        <View style={{ marginVertical: space.l, gap: space.l }}>
           {exercises.map((e) => {
-            const lib = snap.library.get(e.exercise_id);
+            // Archived exercises too: their sets keep the values they were logged with.
+            const lib = snap.exercises.get(e.exercise_id);
             return (
               <ExerciseCard
                 key={e.id}
@@ -239,7 +248,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
                 superset={e.superset_group !== null ? (names.get(e.superset_group) ?? null) : null}
                 substitutedFor={
                   e.substituted_for
-                    ? (snap.library.get(e.substituted_for)?.title ?? 'the planned exercise')
+                    ? (snap.exercises.get(e.substituted_for)?.title ?? 'the planned exercise')
                     : null
                 }
                 stopwatch={null}
@@ -266,41 +275,41 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
               />
             );
           })}
-        </View>
-        <View style={{ gap: space.m }}>
-          <Button
-            title="Add exercise"
-            tone="tonal"
+          <AppButton
+            title="Add Exercise"
+            kind="tinted"
             disabled={!canAddExercise(draft)}
             onPress={() => setPicker(true)}
           />
           {!canAddExercise(draft) ? (
-            <Body secondary>A workout holds at most {MAX_EXERCISES} exercises.</Body>
+            <AppText variant="footnote" color="secondaryLabel" style={styles.hint}>
+              {`A workout holds at most ${MAX_EXERCISES} exercises.`}
+            </AppText>
           ) : null}
-          <Button title={saving ? 'Saving…' : 'Save changes'} disabled={saving} onPress={() => void save()} />
-        </View>
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: space.m }]}>
-          Records and stats follow the edit, here and in every later workout. New sets with nothing entered
-          are left out.
-        </Text>
+        </ScrollView>
 
-        <ActionSheet
-          visible={leaving !== null}
-          onClose={() => setLeaving(null)}
-          title="Discard your changes?"
-          actions={[
-            {
-              label: 'Discard changes',
-              tone: 'danger',
-              onPress: () => {
-                setDiscarded(() => leaving);
-                setLeaving(null);
+        {/* Over the page: it can be scrolled anywhere when Save is tapped. */}
+        {error ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Hides this message"
+            onPress={() => setError(null)}
+            style={[
+              styles.error,
+              {
+                bottom: insets.bottom + 8,
+                backgroundColor: colors.secondaryGroupedBackground,
+                borderColor: colors.separator,
               },
-            },
-          ]}
-        />
+            ]}
+          >
+            <ErrorText>{error}</ErrorText>
+          </Pressable>
+        ) : null}
+
         <ExercisePicker
           visible={picker}
+          title="Add Exercise"
           library={pickable(snap.library, snap.prefs)}
           catalogMissing={snap.catalogVersion === null}
           onClose={() => setPicker(false)}
@@ -310,17 +319,25 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
             apply((d) => ops.addExercise(d, ex, opCtx));
           }}
         />
-      </StackPage>
+      </View>
     </ScreenEdits.Provider>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space.s },
-  input: {
-    minHeight: layout.minTouch,
-    paddingHorizontal: space.m,
-    paddingVertical: space.s,
-    borderRadius: radius.control,
+  screen: { flex: 1 },
+  content: { padding: 16, gap: 24 },
+  notes: { minHeight: 88, paddingHorizontal: 16, paddingVertical: 14, textAlignVertical: 'top' },
+  hint: { paddingHorizontal: 16, marginTop: -16 },
+  error: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    elevation: 6,
   },
 });
