@@ -35,24 +35,27 @@ export class LibraryService {
     return withContext(this.db, { userId: actor.userId }, fn);
   }
 
-  async list(actor: SyncActor, q: string | undefined, limit: number): Promise<SharedRecipe[]> {
+  /** Shared recipes by name; `mine` gives all of the caller's own, without the limit. */
+  async list(
+    actor: SyncActor,
+    { q, limit, mine }: { q?: string | undefined; limit: number; mine?: boolean },
+  ): Promise<SharedRecipe[]> {
     return this.tx(actor, async (tx) => {
       const terms = (q ?? '').split(/\s+/).filter(Boolean);
       const like = (t: string) => `%${t.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      const rows = await tx
+      const found = tx
         .select()
         .from(s.sharedRecipes)
         .where(
-          terms.length === 0
-            ? undefined
-            : and(
-                ...terms.map((t) =>
-                  or(ilike(s.sharedRecipes.name, like(t)), ilike(s.sharedRecipes.ownerName, like(t))),
-                ),
-              ),
+          and(
+            mine ? eq(s.sharedRecipes.ownerId, actor.userId) : undefined,
+            ...terms.map((t) =>
+              or(ilike(s.sharedRecipes.name, like(t)), ilike(s.sharedRecipes.ownerName, like(t))),
+            ),
+          ),
         )
-        .orderBy(asc(s.sharedRecipes.name))
-        .limit(limit);
+        .orderBy(asc(s.sharedRecipes.name));
+      const rows = await (mine ? found : found.limit(limit));
       return this.out(tx, actor, rows);
     });
   }

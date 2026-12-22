@@ -19,6 +19,7 @@ export function Sheet({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const d = ref.current!;
     const before = document.activeElement as HTMLElement | null;
@@ -26,9 +27,15 @@ export function Sheet({
     d.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     return () => {
       d.close();
-      before?.focus();
+      // What opened it may be gone, as after a delete.
+      if (before?.isConnected) before.focus();
+      else document.querySelector<HTMLElement>('main h1')?.focus();
     };
   }, []);
+  // New content took the focused control away, and nothing in it claimed the focus.
+  useEffect(() => {
+    if (!ref.current!.contains(document.activeElement)) heading.current?.focus();
+  }, [title]);
   return (
     <dialog
       ref={ref}
@@ -50,7 +57,9 @@ export function Sheet({
         ) : (
           <span className="icon-button" aria-hidden="true" />
         )}
-        <h2>{title}</h2>
+        <h2 ref={heading} tabIndex={-1}>
+          {title}
+        </h2>
         <button className="icon-button" type="button" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </button>

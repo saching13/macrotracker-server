@@ -44,4 +44,4 @@ or a weigh-in stays one click.
 
 ### Task 5: Checks
 
-- [ ] The four pages and their sheets in `a11y.spec.ts`; screenshots at 390, 768 and 1,440 px. Review, PR.
+- [x] The four pages and their sheets in `a11y.spec.ts`; screenshots at 390, 768 and 1,440 px. Review, PR.

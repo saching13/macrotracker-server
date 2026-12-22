@@ -1,7 +1,7 @@
 import type { Meal } from '@macrotracker/shared/diary';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, type Schemas, unwrap } from '../api/client';
 import { Icon } from '../components/ui';
 import { addDays, amountText, dayLabel, today } from '../format';
@@ -11,6 +11,50 @@ import { Macros } from './macro/Macros';
 import { energyText, useEnergyUnit } from './macro/shared';
 
 const MEALS: Meal[] = ['breakfast', 'lunch', 'snack', 'dinner'];
+
+const FIRST_DAY = '1900-01-01';
+const LAST_DAY = '2200-12-31';
+
+/**
+ * The day, to change. A date picked from the calendar opens at once. A typed
+ * one waits for Enter or for leaving the field: on the way, every key can make
+ * some date (2026 passes through the year 2), or none.
+ */
+function DateField({ date, onGo }: { date: string; onGo: (date: string) => void }) {
+  const [draft, setDraft] = useState(date);
+  const [shown, setShown] = useState(date);
+  const typing = useRef(false);
+  if (shown !== date) {
+    setShown(date);
+    setDraft(date);
+  }
+  const commit = (d: string) => {
+    typing.current = false;
+    if (d < FIRST_DAY || d > LAST_DAY || d.length !== FIRST_DAY.length) setDraft(date);
+    else if (d !== date) onGo(d);
+  };
+  return (
+    <input
+      className="date-field"
+      type="date"
+      aria-label="Go to date"
+      required
+      min={FIRST_DAY}
+      max={LAST_DAY}
+      value={draft}
+      onPointerDown={() => (typing.current = false)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit(draft);
+        else if (e.key !== 'Tab') typing.current = true;
+      }}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (!typing.current && e.target.value) commit(e.target.value);
+      }}
+      onBlur={() => commit(draft)}
+    />
+  );
+}
 
 export function DiaryPage() {
   const { date: param } = useSearch({ from: '/macro/diary' });
@@ -40,15 +84,7 @@ export function DiaryPage() {
           >
             <Icon name="back" />
           </button>
-          <input
-            className="date-field"
-            type="date"
-            aria-label="Go to date"
-            required
-            value={date}
-            // Empty while it's being typed.
-            onChange={(e) => e.target.value && go(e.target.value)}
-          />
+          <DateField date={date} onGo={go} />
           <button
             className="icon-button"
             type="button"

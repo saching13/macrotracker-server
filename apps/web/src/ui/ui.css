@@ -17,6 +17,11 @@
   overflow-wrap: anywhere;
 }
 
+h1[tabindex='-1']:focus,
+.app-sheet-head h2:focus {
+  outline: none;
+}
+
 .back-link {
   flex: 0 0 100%;
   display: inline-flex;
@@ -434,22 +439,69 @@ button.list-row:hover {
   opacity: 0.4;
 }
 
+.week-box {
+  container-type: inline-size;
+}
+
 .week-row {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
-  padding: 14px 8px;
-  text-align: center;
-  font-size: min(0.875rem, 3.4vw);
+  padding: 8px 16px;
   font-variant-numeric: tabular-nums;
+}
+
+.week-row > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  padding: 6px 0;
+}
+
+.week-row .name {
+  flex: 1 1 auto;
+}
+
+.week-row .letter {
+  display: none;
+  color: var(--secondary-label);
 }
 
 .week-row .today {
   font-weight: 700;
 }
 
-.week-row span {
-  display: block;
+/* Room for "10,042" in each column, at the reader's text size. */
+@container (min-width: 21rem) {
+  .week-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    padding: 14px 8px;
+    text-align: center;
+    font-size: 0.8125rem;
+  }
+
+  .week-row > div {
+    display: block;
+    padding: 0;
+  }
+
+  .week-row span,
+  .week-row .letter {
+    display: block;
+  }
+
+  .week-row .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@container (min-width: 27rem) {
+  .week-row {
+    font-size: 0.875rem;
+  }
 }
 
 /* ── Sheets ── */
@@ -671,6 +723,12 @@ dialog.alert p {
 
 /* Contrast themes drop our colors, so the switch goes back to the browser's own. */
 @media (forced-colors: active) {
+  .segments button[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
   .toggle {
     appearance: auto;
     width: 22px;

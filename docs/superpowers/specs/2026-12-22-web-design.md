@@ -18,9 +18,10 @@ the same thing is found in different places.
 ## Not in this step
 
 - New features, except the phone's body figures on Muscles. Photos and live workouts stay phone only.
-- The database, sync, and how statistics are calculated. The API changes in two small ways only: the server's list of web
-  addresses gains the new pages, so reloading one works, and the statistics gain the number of days a muscle was trained,
-  so Frequency means the same as on the phone.
+- The database, sync, and how statistics are calculated. The API changes in three small ways only: the server's list of web
+  addresses gains the new pages, so reloading one works; the statistics gain the number of days a muscle was trained, so
+  Frequency means the same as on the phone; and the shared library can list only your own recipes, so the page knows which
+  are shared however long the library is.
 - The phone app. Its screens don't change.
 - An offline or installable web app, and a dark mode switch (the app follows the system, the owner's choice).
 

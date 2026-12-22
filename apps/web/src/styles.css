@@ -136,6 +136,9 @@ h2 {
 /* An area's places: a floating tab bar, or a sidebar from 900 px. */
 
 .sections {
+  /* Its labels stay readable over a filled button scrolled behind it. */
+  --glass-tint: color-mix(in srgb, var(--secondary-grouped-background) 92%, transparent);
+
   position: fixed;
   left: 50%;
   bottom: calc(var(--space-m) + env(safe-area-inset-bottom));

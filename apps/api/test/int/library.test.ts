@@ -63,6 +63,21 @@ async function cook(role: 'member' | 'admin' = 'member') {
 }
 
 describe('shared recipe library', () => {
+  it('lists only yours with `mine`, all of them, whatever the limit', async () => {
+    const [alice, bob] = [await cook(), await cook()];
+    for (const c of [alice, bob]) {
+      const r = await c.call('POST', '/macro/v1/library', { recipe_id: 'porridge' });
+      expect(r.status).toBe(200);
+    }
+    const mine = await alice.call<{ recipes: SharedRecipe[] }>('GET', '/macro/v1/library?mine=true&limit=1');
+    expect(mine.body.recipes.map((r) => [r.mine, r.from_recipe_id])).toEqual([[true, 'porridge']]);
+    const all = await alice.call<{ recipes: SharedRecipe[] }>(
+      'GET',
+      '/macro/v1/library?mine=false&limit=100',
+    );
+    expect(all.body.recipes.some((r) => !r.mine)).toBe(true);
+  });
+
   it('one account shares, another browses and copies; the copy syncs to their phone', async () => {
     const alice = await cook();
     const bob = await cook();

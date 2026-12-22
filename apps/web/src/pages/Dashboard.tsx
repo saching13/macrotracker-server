@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api, type Schemas, unwrap } from '../api/client';
 import { TrendChart } from '../components/TrendChart';
 import { Icon } from '../components/ui';
-import { formatEnergyNumber, formatWeight, today, weekdayLetter } from '../format';
+import { formatEnergyNumber, formatWeight, today, weekdayLetter, weekdayName } from '../format';
 import { AppButton, Columns, ErrorText, ListRow, Loading, Page, Section, Sheet } from '../ui';
 import { LogFoodSheet } from './macro/LogFood';
 import { Macros } from './macro/Macros';
@@ -99,6 +99,7 @@ function Estimate({ status: s, energy }: { status: Status; energy: string }) {
 /** 1 for Monday to 7 for Sunday. */
 const weekdayOf = (date: string) => ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
 
+/** A week of targets: seven columns, or a row a day where those wouldn't fit. */
 function Week({
   days,
   energy,
@@ -111,14 +112,19 @@ function Week({
   protein?: boolean;
 }) {
   return (
-    <div className="week-row">
-      {days.map((d) => (
-        <div key={d.weekday ?? 0} className={today != null && today === d.weekday ? 'today' : undefined}>
-          <span className="secondary">{weekdayLetter(d.weekday ?? 1)}</span>
-          <span>{formatEnergyNumber(d.kcal, energy)}</span>
-          {protein && <span className="secondary">{Math.round(d.protein_g)} g</span>}
-        </div>
-      ))}
+    <div className="week-box">
+      <div className="week-row">
+        {days.map((d) => (
+          <div key={d.weekday ?? 0} className={today != null && today === d.weekday ? 'today' : undefined}>
+            <span className="letter" aria-hidden="true">
+              {weekdayLetter(d.weekday ?? 1)}
+            </span>
+            <span className="name">{weekdayName(d.weekday ?? 1)}</span>
+            <span>{formatEnergyNumber(d.kcal, energy)}</span>
+            {protein && <span className="secondary">{Math.round(d.protein_g)} g</span>}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -134,7 +140,8 @@ function CheckInSheet({ date, energy, onClose }: { date: string; energy: string;
     onSuccess: (status: Status) => {
       qc.setQueryData(['status', date], status);
       void qc.invalidateQueries({ queryKey: ['day'] });
-      onClose();
+      // Not now: the sheet still showing it is about to close.
+      void qc.invalidateQueries({ queryKey: ['check-in'], refetchType: 'none' });
     },
   });
   const p = preview.data;
@@ -161,7 +168,12 @@ function CheckInSheet({ date, energy, onClose }: { date: string; energy: string;
             <Week days={p.week} energy={energy} protein />
           </Section>
           <ErrorText error={accept.error} />
-          <AppButton kind="filled" wide disabled={accept.isPending} onClick={() => accept.mutate()}>
+          <AppButton
+            kind="filled"
+            wide
+            disabled={accept.isPending}
+            onClick={() => accept.mutate(undefined, { onSuccess: onClose })}
+          >
             {accept.isPending ? 'Saving…' : 'Use These Targets'}
           </AppButton>
         </>

@@ -23,7 +23,7 @@ export function WeightPage() {
   const [value, setValue] = useState('');
   const [day, setDay] = useState(date);
   const refresh = () =>
-    Promise.all(['weights', 'status'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    Promise.all(['weights', 'status', 'check-in'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
   const n = parseNumber(value);
   const ok = Number.isFinite(n) && n > 0 && day !== '';
   const add = useMutation({
@@ -84,7 +84,7 @@ export function WeightPage() {
           </form>
         </div>
         <div>
-          <ErrorText error={remove.error ?? weights.error} />
+          <ErrorText error={remove.error ?? weights.error ?? status.error} />
           {!shown && !weights.error && <Loading />}
           {shown && (
             <Section header="Last 60 Days">

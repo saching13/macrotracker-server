@@ -23,7 +23,7 @@ const servingsOf = (r: { servings: number }) => (r.servings > 0 ? r.servings : 1
 const servingsText = (n: number) => `${trim(n)} ${n === 1 ? 'serving' : 'servings'}`;
 
 const libraryQuery = (q: string) => ({
-  queryKey: ['library', q],
+  queryKey: ['library', 'search', q],
   queryFn: () =>
     unwrap(api.GET('/macro/v1/library', { params: { query: { q: q || undefined, limit: 50 } } })),
 });
@@ -33,14 +33,11 @@ function useLibraryChanged() {
   return () => Promise.all(['library', 'recipes'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
-function useRemoveShared(onDone?: () => void) {
+function useRemoveShared() {
   const changed = useLibraryChanged();
   return useMutation({
     mutationFn: (id: string) => unwrap(api.DELETE('/macro/v1/library/{id}', { params: { path: { id } } })),
-    onSuccess: async () => {
-      await changed();
-      onDone?.();
-    },
+    onSuccess: changed,
   });
 }
 
@@ -63,46 +60,67 @@ function YourRecipes() {
   const energy = useEnergyUnit();
   const changed = useLibraryChanged();
   const mine = useQuery({ queryKey: ['recipes'], queryFn: () => unwrap(api.GET('/macro/v1/recipes')) });
-  // The whole library, whatever the search shows: it says which of these are shared.
-  const library = useQuery(libraryQuery(''));
+  // Not from the list on this page, which is searched and stops at 50.
+  const shares = useQuery({
+    queryKey: ['library', 'mine'],
+    queryFn: () => unwrap(api.GET('/macro/v1/library', { params: { query: { mine: 'true' } } })),
+  });
   const share = useMutation({
     mutationFn: (recipe_id: string) => unwrap(api.POST('/macro/v1/library', { body: { recipe_id } })),
     onSuccess: changed,
   });
   const remove = useRemoveShared();
   const sharedAs = new Map(
-    (library.data?.recipes ?? []).flatMap((r) =>
-      r.mine && r.from_recipe_id ? [[r.from_recipe_id, r.id] as const] : [],
+    (shares.data?.recipes ?? []).flatMap((r) =>
+      r.from_recipe_id ? [[r.from_recipe_id, r.id] as const] : [],
     ),
   );
+  const busy = share.isPending || remove.isPending;
   if (!mine.data) return mine.error ? <ErrorText error={mine.error} /> : <Loading />;
   return (
     <>
-      <ErrorText error={share.error ?? remove.error ?? mine.error} />
+      <ErrorText error={share.error ?? remove.error ?? mine.error ?? shares.error} />
       <Section
         header="Your Recipes"
         footer="Build recipes in the app. Sharing puts a copy in the library for everyone on this server; recipes with INDB foods can’t be shared."
       >
         {mine.data.recipes.map((r) => {
           const shared = sharedAs.get(r.id);
+          const state =
+            share.isPending && share.variables === r.id
+              ? ' · Sharing…'
+              : remove.isPending && remove.variables === shared
+                ? ' · Removing…'
+                : shared
+                  ? ' · shared'
+                  : '';
           return (
             <ListRow
               key={r.id}
               title={r.name}
-              detail={`${energyText(r.total_kcal / servingsOf(r), energy)} per serving · ${servingsText(r.servings)}${
-                shared ? ' · shared' : ''
-              }`}
+              detail={`${energyText(r.total_kcal / servingsOf(r), energy)} per serving · ${servingsText(r.servings)}${state}`}
               trailing={
                 <Menu
                   label={`More for ${r.name}`}
                   items={[
-                    { label: shared ? 'Update Shared' : 'Share', onPress: () => share.mutate(r.id) },
+                    {
+                      label: shared ? 'Update Shared' : 'Share',
+                      onPress: () => {
+                        if (busy) return;
+                        remove.reset();
+                        share.mutate(r.id);
+                      },
+                    },
                     ...(shared
                       ? [
                           {
                             label: 'Remove from Library',
                             destructive: true,
-                            onPress: () => remove.mutate(shared),
+                            onPress: () => {
+                              if (busy) return;
+                              share.reset();
+                              remove.mutate(shared);
+                            },
                           },
                         ]
                       : []),
@@ -165,12 +183,9 @@ function SharedSheet({ recipe, energy, onClose }: { recipe: Shared; energy: stri
   const add = useMutation({
     mutationFn: () =>
       unwrap(api.POST('/macro/v1/library/{id}/copy', { params: { path: { id: recipe.id } } })),
-    onSuccess: async () => {
-      await changed();
-      onClose();
-    },
+    onSuccess: changed,
   });
-  const remove = useRemoveShared(onClose);
+  const remove = useRemoveShared();
   const s = servingsOf(recipe);
   return (
     <Sheet title={recipe.name} onClose={onClose}>
@@ -199,12 +214,17 @@ function SharedSheet({ recipe, energy, onClose }: { recipe: Shared; energy: stri
           kind="destructive"
           wide
           disabled={remove.isPending}
-          onClick={() => remove.mutate(recipe.id)}
+          onClick={() => remove.mutate(recipe.id, { onSuccess: onClose })}
         >
           Remove from Library
         </AppButton>
       ) : (
-        <AppButton kind="filled" wide disabled={add.isPending} onClick={() => add.mutate()}>
+        <AppButton
+          kind="filled"
+          wide
+          disabled={add.isPending}
+          onClick={() => add.mutate(undefined, { onSuccess: onClose })}
+        >
           {add.isPending ? 'Adding…' : recipe.added_as ? 'Add Again' : 'Add to My Recipes'}
         </AppButton>
       )}

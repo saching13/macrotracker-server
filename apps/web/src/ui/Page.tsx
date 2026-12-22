@@ -26,7 +26,8 @@ export function Page({
             {back.label}
           </Link>
         )}
-        <h1>{title}</h1>
+        {/* Takes the focus when what had it is gone, as after a delete. */}
+        <h1 tabIndex={-1}>{title}</h1>
         {actions && <div className="page-actions">{actions}</div>}
       </div>
       <div className={`page-body${narrow ? ' narrow' : ''}`}>{children}</div>

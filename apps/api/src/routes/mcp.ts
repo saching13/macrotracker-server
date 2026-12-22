@@ -177,7 +177,8 @@ function buildServer(
         },
         annotations: read,
       },
-      ({ query, limit }) => run(async () => ({ recipes: await library.list(actor, query, limit ?? 20) })),
+      ({ query, limit }) =>
+        run(async () => ({ recipes: await library.list(actor, { q: query, limit: limit ?? 20 }) })),
     );
     server.registerTool(
       'list_weights',

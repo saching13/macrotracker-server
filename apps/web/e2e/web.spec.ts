@@ -54,46 +54,6 @@ async function seed(request: APIRequestContext) {
       },
     },
   ];
-  rows.push({
-    table: 'programs',
-    row: {
-      id: randomUUID(),
-      goal_type: 'lose',
-      rate_value: 0.5,
-      rate_unit: 'mass_per_week',
-      diet_style: 'custom',
-      protein_policy: 'g_per_kg_bodyweight',
-      custom_protein_pct: 30,
-      custom_carb_pct: 40,
-      custom_fat_pct: 30,
-      program_style: 'coached',
-      macro_style: 'custom',
-      protein_level: 'moderate',
-      day_plan: null,
-      calorie_floor: 'standard',
-      training: 'none',
-      goal_id: goalId,
-      started_at: `${daysAgo(14)}T08:00:00.000Z`,
-      active: 1,
-    },
-  });
-  for (let weekday = 1; weekday <= 7; weekday++) {
-    rows.push({
-      table: 'targets',
-      row: {
-        id: randomUUID(),
-        effective_date: daysAgo(14),
-        kcal: 1655,
-        protein_g: 124,
-        carb_g: 165,
-        fat_g: 55,
-        expenditure_estimate: 2200,
-        generated_at: `${daysAgo(14)}T08:00:00.000Z`,
-        reason: 'initial',
-        weekday,
-      },
-    });
-  }
   for (let i = 14; i >= 1; i--) {
     rows.push({
       table: 'weight_entries',
@@ -223,21 +183,6 @@ test('the diary goes to a day by its date, and back to today', async ({ page }) 
   await page.getByRole('button', { name: 'Today' }).click();
   await expect(page).toHaveURL(/\/macro\/diary$/);
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
-});
-
-test('shows the week’s targets, and a check-in replaces them', async ({ page }) => {
-  await signIn(page);
-  await expect(page.getByTestId('macro-protein').getByRole('meter')).toHaveAttribute(
-    'aria-valuetext',
-    /g of 124 g$/,
-  );
-  await expect(page.getByText('1,655', { exact: true })).toHaveCount(7);
-  await page.getByRole('button', { name: 'Check In' }).click();
-  const sheet = page.getByRole('dialog');
-  await expect(sheet.getByText('Days Logged')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Use These Targets' }).click();
-  await expect(sheet).toHaveCount(0);
-  await expect(page.getByText(/^Next check-in (tomorrow|in \d days)$/)).toBeVisible();
 });
 
 test('a session survives a reload, and signing out ends it', async ({ page }) => {

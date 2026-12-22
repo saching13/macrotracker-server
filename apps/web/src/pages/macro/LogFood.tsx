@@ -125,20 +125,23 @@ function RecipeList({ onPick }: { onPick: (r: Recipe) => void }) {
   });
   if (!recipes.data) return recipes.error ? <ErrorText error={recipes.error} /> : <Loading />;
   return (
-    <Section>
-      {recipes.data.recipes.map((r) => (
-        <ListRow
-          key={r.id}
-          testId="recipe-result"
-          title={r.name}
-          detail={`${energyText(r.total_kcal / (r.servings > 0 ? r.servings : 1), energy)} per serving`}
-          onPress={() => onPick(r)}
-        />
-      ))}
-      {recipes.data.recipes.length === 0 && (
-        <ListRow title="No recipes yet" detail="Build them in the app, or add one from the library." />
-      )}
-    </Section>
+    <>
+      <ErrorText error={recipes.error} />
+      <Section>
+        {recipes.data.recipes.map((r) => (
+          <ListRow
+            key={r.id}
+            testId="recipe-result"
+            title={r.name}
+            detail={`${energyText(r.total_kcal / (r.servings > 0 ? r.servings : 1), energy)} per serving`}
+            onPress={() => onPick(r)}
+          />
+        ))}
+        {recipes.data.recipes.length === 0 && (
+          <ListRow title="No recipes yet" detail="Build them in the app, or add one from the library." />
+        )}
+      </Section>
+    </>
   );
 }
 
@@ -184,13 +187,13 @@ type NewEntry = { date: string; time: string } & (
 
 function useLog(onDone: () => void) {
   const invalidate = useInvalidateDiary();
-  return useMutation({
+  const log = useMutation({
     mutationFn: (body: NewEntry) => unwrap(api.POST('/macro/v1/entries', { body })),
-    onSuccess: async () => {
-      await invalidate();
-      onDone();
-    },
+    onSuccess: invalidate,
   });
+  // Given here, onDone is skipped when this form is gone: a slow log doesn't
+  // close the sheet someone has moved on in.
+  return { ...log, send: (body: NewEntry) => log.mutate(body, { onSuccess: onDone }) };
 }
 
 function TimeRow({ value, onChange }: { value: string; onChange: (t: string) => void }) {
@@ -219,7 +222,7 @@ function FoodAmount({ food, date, onDone }: { food: Food; date: string; onDone: 
       error={log.error}
       summary={`${energyText(ok ? (food.kcal_per_serving * quantity) / food.serving_qty : 0, energy)} · ${mealLabel(time)}`}
       onLog={() =>
-        log.mutate({
+        log.send({
           date,
           time,
           food_id: food.id,
@@ -265,7 +268,7 @@ function RecipeAmount({ recipe, date, onDone }: { recipe: Recipe; date: string; 
       busy={log.isPending}
       error={log.error}
       summary={`${energyText(kcal, energy)} · ${mealLabel(time)}`}
-      onLog={() => log.mutate({ date, time, recipe_id: recipe.id, quantity: n })}
+      onLog={() => log.send({ date, time, recipe_id: recipe.id, quantity: n })}
     >
       <FieldRow
         label="Servings"
@@ -281,6 +284,7 @@ function RecipeAmount({ recipe, date, onDone }: { recipe: Recipe; date: string; 
 }
 
 function QuickAdd({ date, onDone }: { date: string; onDone: () => void }) {
+  const energy = useEnergyUnit();
   const [v, setV] = useState({ kcal: '', protein_g: '', carb_g: '', fat_g: '' });
   const [time, setTime] = useState(defaultTime(date));
   // Macros may be left empty; calories may not.
@@ -304,9 +308,9 @@ function QuickAdd({ date, onDone }: { date: string; onDone: () => void }) {
       ok={ok}
       busy={log.isPending}
       error={log.error}
-      summary={mealLabel(time)}
+      summary={`${ok ? `${energyText(num(v.kcal), energy)} · ` : ''}${mealLabel(time)}`}
       onLog={() =>
-        log.mutate({
+        log.send({
           date,
           time,
           kcal: num(v.kcal),
@@ -336,10 +340,6 @@ export function EditEntrySheet({ entry, onClose }: { entry: Entry; onClose: () =
   const [time, setTime] = useState(entry.time ?? MEAL_DEFAULT_TIMES[entry.meal as Meal] ?? '12:00');
   const n = parseNumber(text);
   const ok = Number.isFinite(n) && (quick ? n >= 0 : n > 0);
-  const done = async () => {
-    await invalidate();
-    onClose();
-  };
   const save = useMutation({
     mutationFn: () => {
       const body: { time?: string; kcal?: number; quantity?: number; serving_amount?: number } = {};
@@ -348,11 +348,11 @@ export function EditEntrySheet({ entry, onClose }: { entry: Entry; onClose: () =
       if (text !== trim(before)) body[quick ? 'kcal' : inServings ? 'serving_amount' : 'quantity'] = n;
       return unwrap(api.PATCH('/macro/v1/entries/{id}', { params: { path: { id: entry.id } }, body }));
     },
-    onSuccess: done,
+    onSuccess: invalidate,
   });
   const remove = useMutation({
     mutationFn: () => unwrap(api.DELETE('/macro/v1/entries/{id}', { params: { path: { id: entry.id } } })),
-    onSuccess: done,
+    onSuccess: invalidate,
   });
   const busy = save.isPending || remove.isPending;
   return (
@@ -365,7 +365,9 @@ export function EditEntrySheet({ entry, onClose }: { entry: Entry; onClose: () =
         className="page-body"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ok && !busy) save.mutate();
+          if (!ok || busy) return;
+          remove.reset();
+          save.mutate(undefined, { onSuccess: onClose });
         }}
       >
         <Section>
@@ -383,7 +385,15 @@ export function EditEntrySheet({ entry, onClose }: { entry: Entry; onClose: () =
         <AppButton kind="filled" type="submit" wide disabled={!ok || busy}>
           {save.isPending ? 'Saving…' : 'Save'}
         </AppButton>
-        <AppButton kind="destructive" wide disabled={busy} onClick={() => remove.mutate()}>
+        <AppButton
+          kind="destructive"
+          wide
+          disabled={busy}
+          onClick={() => {
+            save.reset();
+            remove.mutate(undefined, { onSuccess: onClose });
+          }}
+        >
           Delete
         </AppButton>
       </form>
