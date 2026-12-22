@@ -1,10 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { radius, space, typography } from '@macrotracker/design-tokens';
+import { apple } from '@macrotracker/design-tokens';
+import { AppText, Icon, useAppTheme } from '@macrotracker/native-ui';
 import { type ExerciseMedia, mediaCredits, mediaFrames, mediaThumbnail } from '@macrotracker/shared';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useReduceMotion, useTheme } from '../../theme';
-import { Orb } from '../../ui';
+import { AccessibilityInfo, ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import type { MediaState } from '../cache';
 import { useMediaFile } from '../provider';
 
@@ -13,18 +11,36 @@ export const FRAME_MS = 1000;
 
 const ROLE_LABEL: Record<string, string> = { start: 'Start position', end: 'End position', demo: 'Demo' };
 
+/** Whether the system asks for reduced motion. */
+function useReduceMotion(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(
+      (v) => live && setOn(v),
+      () => undefined,
+    );
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setOn);
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, []);
+  return on;
+}
+
 function Placeholder({ state, compact }: { state: MediaState; compact?: boolean }) {
-  const { colors } = useTheme();
-  if (state.kind === 'loading') return <Orb size={compact ? 16 : 40} />;
+  const { colors } = useAppTheme();
+  if (state.kind === 'loading') return <ActivityIndicator />;
   return (
     <View style={styles.placeholder} accessibilityLabel="No picture">
-      <Ionicons name="image-outline" size={compact ? 18 : 32} color={colors.tertiaryLabel} />
+      <Icon name="workout" size={compact ? 20 : 32} color={colors.tertiaryLabel} />
       {compact ? null : (
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, textAlign: 'center' }]}>
+        <AppText variant="footnote" color="secondaryLabel" style={styles.center}>
           {state.kind === 'missing'
             ? 'This server doesn’t have this picture.'
             : 'The picture shows once the phone is online.'}
-        </Text>
+        </AppText>
       )}
     </View>
   );
@@ -35,7 +51,7 @@ function Placeholder({ state, compact }: { state: MediaState; compact?: boolean 
  * motion (a GIF can't be paused).
  */
 function Demo({ media, title }: { media: ExerciseMedia; title: string }) {
-  const { colors } = useTheme();
+  const { colors } = useAppTheme();
   const reduceMotion = useReduceMotion();
   const [asked, setAsked] = useState(false);
   const show = media.kind !== 'gif' || !reduceMotion || asked;
@@ -44,8 +60,7 @@ function Demo({ media, title }: { media: ExerciseMedia; title: string }) {
   if (!show) {
     return (
       <Pressable accessibilityRole="button" onPress={() => setAsked(true)} style={styles.play}>
-        <Ionicons name="play-circle-outline" size={18} color={colors.label} />
-        <Text style={[typography.footnote, { color: colors.label }]}>Show the animated demo</Text>
+        <AppText color="tintText">Show the Animated Demo</AppText>
       </Pressable>
     );
   }
@@ -68,13 +83,12 @@ function Demo({ media, title }: { media: ExerciseMedia; title: string }) {
 
 /** In place of a video, which the phone doesn't play yet. */
 function VideoPlaceholder() {
-  const { colors } = useTheme();
+  const { colors } = useAppTheme();
   return (
     <View style={[styles.frame, styles.placeholder, { backgroundColor: colors.fill }]}>
-      <Ionicons name="videocam-outline" size={32} color={colors.tertiaryLabel} />
-      <Text style={[typography.footnote, { color: colors.secondaryLabel, textAlign: 'center' }]}>
+      <AppText variant="footnote" color="secondaryLabel" style={styles.center}>
         This exercise has a video; the phone can’t play it yet.
-      </Text>
+      </AppText>
     </View>
   );
 }
@@ -88,7 +102,7 @@ function VideoPlaceholder() {
  * placeholder says so). The credits name every listed file's source.
  */
 export function ExerciseMediaView({ media, title }: { media: readonly ExerciseMedia[]; title: string }) {
-  const { colors } = useTheme();
+  const { colors } = useAppTheme();
   const reduceMotion = useReduceMotion();
   const frames = mediaFrames(media);
   const [chosen, setChosen] = useState<boolean | null>(null);
@@ -113,7 +127,7 @@ export function ExerciseMediaView({ media, title }: { media: readonly ExerciseMe
   const ratio = frame?.width && frame.height ? frame.width / frame.height : 3 / 2;
 
   return (
-    <View style={{ gap: space.s }}>
+    <View style={styles.media}>
       {frame ? (
         <Pressable
           accessibilityRole={frames.length === 2 ? 'button' : 'image'}
@@ -137,9 +151,9 @@ export function ExerciseMediaView({ media, title }: { media: readonly ExerciseMe
       ) : null}
       {frame && frames.length === 2 ? (
         <View style={styles.controls}>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel, flex: 1 }]}>
+          <AppText variant="footnote" color="secondaryLabel" style={styles.role}>
             {ROLE_LABEL[frame.role] ?? frame.role}
-          </Text>
+          </AppText>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={playing ? 'Pause the animation' : 'Play the animation'}
@@ -147,26 +161,22 @@ export function ExerciseMediaView({ media, title }: { media: readonly ExerciseMe
               setChosen(!playing);
               if (playing) setIndex(0);
             }}
-            hitSlop={space.s}
             style={styles.play}
           >
-            <Ionicons name={playing ? 'pause' : 'play'} size={18} color={colors.label} />
-            <Text style={[typography.footnote, { color: colors.label }]}>{playing ? 'Pause' : 'Play'}</Text>
+            <AppText color="tintText">{playing ? 'Pause' : 'Play'}</AppText>
           </Pressable>
         </View>
       ) : null}
       {demo && demo.kind !== 'video' ? <Demo media={demo} title={title} /> : null}
       {hasVideo ? <VideoPlaceholder /> : null}
-      <Text
-        style={[typography.caption, { color: colors.tertiaryLabel }]}
-      >{`Pictures: ${credits.join('; ')}`}</Text>
+      <AppText variant="caption" color="secondaryLabel">{`Pictures: ${credits.join('; ')}`}</AppText>
     </View>
   );
 }
 
 /** A small square of an exercise's first still picture, for lists; an icon when it has none (or only a GIF). */
 export function ExerciseThumb({ media, size = 40 }: { media: readonly ExerciseMedia[]; size?: number }) {
-  const { colors } = useTheme();
+  const { colors } = useAppTheme();
   const thumb = mediaThumbnail(media);
   const state = useMediaFile(thumb?.sha256 ?? null);
   return (
@@ -184,26 +194,31 @@ export function ExerciseThumb({ media, size = 40 }: { media: readonly ExerciseMe
       ) : thumb ? (
         <Placeholder state={state} compact />
       ) : (
-        <Ionicons name="barbell-outline" size={size / 2} color={colors.tertiaryLabel} />
+        <Icon name="workout" size={size / 2} color={colors.tertiaryLabel} />
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  media: { gap: 8 },
   frame: {
     width: '100%',
-    borderRadius: radius.card,
+    borderRadius: 12,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 120,
   },
-  placeholder: { alignItems: 'center', justifyContent: 'center', gap: space.s, padding: space.m },
-  controls: { flexDirection: 'row', alignItems: 'center' },
-  play: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 32 },
+  placeholder: { alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 },
+  center: { textAlign: 'center' },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  role: { flex: 1 },
+  play: { minHeight: apple.metrics.minTouch, minWidth: apple.metrics.minTouch, justifyContent: 'center' },
   thumb: {
-    borderRadius: radius.control,
+    borderRadius: 8,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

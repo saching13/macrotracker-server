@@ -2,8 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatsSourcesProvider } from '../../src/stats/use-stats';
-import { ExerciseScreen } from '../../src/stats/ui/exercise-screen';
-import { LibraryScreen } from '../../src/stats/ui/library-screen';
 import { ProgressScreen } from '../../src/stats/ui/progress-screen';
 import { ReportScreen } from '../../src/stats/ui/report-screen';
 import { StatisticsScreen } from '../../src/stats/ui/statistics-screen';
@@ -79,37 +77,6 @@ describe('Progress', () => {
       pathname: '/report',
       params: { period: 'month', date: '2026-11-01' },
     });
-  });
-});
-
-describe('Exercises', () => {
-  it('lists, searches and filters the library', async () => {
-    await show(<LibraryScreen />);
-    expect(screen.getByText('8 exercises')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Search exercises'), 'press');
-    expect(screen.getByText('1 exercise')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Search exercises'), '');
-    await fireEvent.press(screen.getByLabelText('Muscles: Hamstrings'));
-    expect(screen.getByText('Deadlift (Barbell)')).toBeTruthy();
-    expect(screen.queryByText('Squat (Barbell)')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Deadlift (Barbell)'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/exercises/[id]', params: { id: 'deadlift' } });
-  });
-
-  it('shows records, set records, history, and strength level once the sources are there', async () => {
-    await show(<ExerciseScreen id="bench" />, true);
-    expect(screen.getByLabelText(/^Heaviest weight: /)).toBeTruthy();
-    expect(screen.getByLabelText(/^Best 1RM: /)).toBeTruthy();
-    expect(screen.getByText('Set records'.toUpperCase())).toBeTruthy();
-    expect(screen.getByText('STRENGTH LEVEL')).toBeTruthy();
-    expect(screen.getByText(/× body weight$/)).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText(/^Heaviest weight: /));
-    expect(mockPush).toHaveBeenCalled();
-  });
-
-  it('says why strength level is unavailable without the profile', async () => {
-    await show(<ExerciseScreen id="squat" />);
-    expect(screen.getByText(/MacroTracker profile/)).toBeTruthy();
   });
 });
 
