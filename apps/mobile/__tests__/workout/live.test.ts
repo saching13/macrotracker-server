@@ -171,6 +171,26 @@ describe('starting', () => {
   });
 });
 
+describe('an archived exercise still in a routine', () => {
+  it('starts, logs and keeps notes as itself', async () => {
+    const p = await seeded();
+    const plank = snap(p).library.get(IDS.plank)!;
+    const inRoutine = snap(p).routineExercises.find((e) => e.id === IDS.reBench)!;
+    await p.seed([
+      { table: 'fit_exercises', op: 'upsert', row: { ...plank.own!, archived: true } },
+      { table: 'fit_routine_exercises', op: 'upsert', row: { ...inRoutine, exercise_id: IDS.plank } },
+    ]);
+    await p.live.load();
+    expect(p.live.planFor(IDS.routine)[0]).toMatchObject({ title: 'Plank' });
+    await p.live.startRoutine(IDS.routine);
+    expect(card(p, 0).exercise_title).toBe('Plank');
+    expect(p.live.infoFor(card(p, 0).id)).toMatchObject({ title: 'Plank', type: 'duration' });
+    await p.live.setPinnedNote(IDS.plank, 'Elbows in');
+    expect(snap(p).exercises.get(IDS.plank)?.pinned_note).toBe('Elbows in');
+    expect(snap(p).library.has(IDS.plank)).toBe(false);
+  });
+});
+
 describe('Previous and completing sets', () => {
   it('Previous is the same set from last time, counted per set type', async () => {
     const p = await seeded();

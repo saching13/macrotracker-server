@@ -136,7 +136,7 @@ function Exercise({
                     label: 'More',
                     menu: [
                       { key: 'edit', title: 'Edit', icon: 'edit', onPress: edit },
-                      { key: 'archive', title: 'Archive', icon: 'folder', onPress: () => void archive() },
+                      { key: 'archive', title: 'Archive', icon: 'archive', onPress: () => void archive() },
                     ],
                   },
                 ]

@@ -1,15 +1,25 @@
-import { HeaderActions } from '@macrotracker/native-ui';
-import { filterMenu, filterNames } from '../list';
-import type { ExerciseActionsProps } from './exercise-actions.types';
+import { type HeaderAction, HeaderActions } from '@macrotracker/native-ui';
+import { type ExerciseFilter, filterMenu, filterNames } from '../list';
 
-/** The exercise lists' toolbar: Filter, then the screen's own buttons (iOS: `exercise-actions.ios.tsx`). */
+interface ExerciseActionsProps {
+  filter: ExerciseFilter;
+  onFilter: (patch: Partial<ExerciseFilter>) => void;
+  /** Whether the menu offers Archived. */
+  archived?: boolean;
+  /** After Filter: icon buttons. */
+  actions?: readonly HeaderAction[];
+}
+
+/** The exercise lists' toolbar: Filter, then the screen's own buttons. */
 export function ExerciseActions({ filter, onFilter, archived = false, actions = [] }: ExerciseActionsProps) {
+  const on = filterNames(filter).length > 0;
   return (
     <HeaderActions
       actions={[
         {
-          icon: 'filter',
-          label: filterNames(filter).length ? 'Filter, on' : 'Filter',
+          icon: on ? 'filterOn' : 'filter',
+          active: on,
+          label: on ? 'Filter, on' : 'Filter',
           menu: filterMenu(filter, onFilter, { archived }),
         },
         ...actions,
