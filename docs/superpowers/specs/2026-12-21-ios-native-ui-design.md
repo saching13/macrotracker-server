@@ -111,7 +111,9 @@ Four tabs instead of five:
 - **Live workout:** one grouped section per exercise.
   - The target shows once under the name when the working sets share it, and under each set when they differ.
   - Values are plain numbers in regular weight in aligned columns, black once the set is done and gray until then. Only
-    the exercise name is semibold; its target and the column headings are small and gray. The tap areas stay at least 44
+    the exercise name is semibold; its target and the column headings are small and gray. A thin outline marks
+    each value still to fill in, and turns blue while you type; it goes away once the set is done. The exercise's rest time
+    shows next to its target. The tap areas stay at least 44
     points high. The done button is a thin circle that turns pale green with a green check.
   - Plates, records and the stopwatch stay as they are.
   - Swipe a set left to delete it. Tap its number for type, copy and delete.
