@@ -70,9 +70,12 @@ fifth tab.
   between left and eaten. This Week: calories a day against the target, with a menu for calories, protein, carbs or
   fat; tapping a bar shows that day. Trends: weight and expenditure for the last 7 days, and Insights. Last 7 Days:
   days with food logged and with a weigh-in.
-- **Diary:** the week as rings that fill toward each day's target; swipe it to change weeks. Then the day's totals, and a card
-  per meal with a + that logs at that meal's time. The meal comes from the time, as on the web and in the shared rules. This replaces the
-  current app's hour-by-hour timeline; each food still shows its time. Tapping a food edits its time and amount;
+- **Diary:** the week as rings that fill toward each day's target; swipe it to change weeks. Then the day's totals, and a timeline
+  with a row per hour, 7 AM to 10 PM, as in the current app (the owner's choice, instead of grouping by meal). Every hour
+  has a + that logs at that hour, and lists its foods with their times and the hour's calories. The current hour is
+  marked and scrolled into view. Diary Hours, below the timeline and in Settings, changes the first and last hour; it's
+  kept on the phone. Food outside those hours still shows: the day stretches to include it. The meal stored with each food still comes from
+  its time, for the web and Apple Health, but this app doesn't show it. Tapping a food edits its time and amount;
   swiping deletes it. A date menu jumps to any day. Without targets, a row leads to Strategy.
 - **Log Food:** full screen, with the time at the top. The search field has a barcode button beside it. Before typing: Quick Add,
   New Food or Recipe, then Recent, Favorites, Recipes or My Foods. The + on a row adds its usual amount; tapping the row opens the amount.
@@ -98,7 +101,7 @@ fifth tab.
   Side by Side and Slider. Compare also keeps today's date presets, and sharing the picture.
 - **Insights:** 30 Days, 90 Days, Year or All: expenditure against eaten and target, calories within 10% or 25% of
   target, weight, average macros, and a summary per week. Touching a chart shows its values.
-- **Settings:** account and sync, units, profile, check-in day, food regions, which measurements and photo poses to show,
+- **Settings:** account and sync, units, profile, check-in day, diary hours, food regions, which measurements and photo poses to show,
   Apple Health, reminders, Move From the Old App, import, backups, licenses. Every choice in the current app has a place, except as listed under
   "What changes".
 - **Sign in:** as in Fitness, plus invitation links. A new account goes through setup after it.
