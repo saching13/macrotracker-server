@@ -1,3 +1,4 @@
+import { Dimensions } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useSyncExternalStore } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,6 +13,8 @@ import { ActionSheet } from '../../src/workout/ui/sheet';
 
 const set = (over: Partial<WorkoutSetRow> = {}): WorkoutSetRow => ({ ...emptySet('s1', 'we1', 0), ...over });
 
+const copySet = jest.fn();
+
 async function row(over: Partial<SetRowProps> = {}) {
   const props: SetRowProps = {
     set: set({ target_weight_kg: 100, target_reps: 5, target_reason: 'Routine target' }),
@@ -24,7 +27,9 @@ async function row(over: Partial<SetRowProps> = {}) {
     effort: 'rpe',
     onChange: jest.fn(),
     onToggle: jest.fn(),
-    onActions: jest.fn(),
+    menu: [{ key: 'copy', title: 'Copy Set', onPress: copySet }],
+    onDelete: jest.fn(),
+    showTarget: true,
     onStopwatch: jest.fn(),
     ...over,
   };
@@ -39,6 +44,13 @@ describe('SetRow', () => {
     expect(screen.getByText('Target 100 kg × 5 · Routine target')).toBeTruthy();
     expect(screen.getByLabelText('Set 1 weight (kg)').props.placeholder).toBe('100');
     expect(screen.getByLabelText('Set 1 reps').props.placeholder).toBe('5');
+  });
+
+  it('puts Previous under the values when the text is large', async () => {
+    Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 2 } });
+    await row();
+    expect(screen.queryByText('97.5 kg × 5')).toBeNull();
+    expect(screen.getByText('Previous 97.5 kg × 5')).toBeTruthy();
   });
 
   it('commits typed values on blur, in kg, and RPE snapped to half steps', async () => {
@@ -75,9 +87,12 @@ describe('SetRow', () => {
     expect(check.props.accessibilityState).toMatchObject({ checked: true });
     await fireEvent.press(check);
     expect(p.onToggle).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText('Set 1 options'));
-    expect(p.onActions).toHaveBeenCalled();
+    expect(screen.getByLabelText('Set 1 options')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Copy Set' }));
+    expect(copySet).toHaveBeenCalled();
     expect(screen.getByLabelText('Personal record')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete set 1' }));
+    expect(p.onDelete).toHaveBeenCalled();
   });
 
   it('a warm-up is labeled W; timed exercises get a stopwatch, cardio distance and time', async () => {
@@ -95,7 +110,7 @@ describe('SetRow', () => {
       exerciseType: 'distance_duration',
       previous: { weight_kg: null, reps: null, duration_s: 1500, distance_m: 5000 },
     });
-    expect(screen.getByText('5 km · 25:00')).toBeTruthy();
+    expect(screen.getByText('Previous 5 km · 25:00')).toBeTruthy();
     const time = screen.getByLabelText('Set 1 time');
     await fireEvent(time, 'focus');
     await fireEvent.changeText(time, '24:30');
@@ -109,7 +124,7 @@ describe('SetRow', () => {
       distanceUnit: 'mi',
       previous: { weight_kg: null, reps: null, duration_s: 1500, distance_m: 5000 },
     });
-    expect(screen.getByText('3.107 mi · 25:00')).toBeTruthy();
+    expect(screen.getByText('Previous 3.107 mi · 25:00')).toBeTruthy();
     const distance = screen.getByLabelText('Set 1 distance (mi)');
     expect(distance.props.placeholder).toBe('3.107');
     await fireEvent(distance, 'focus');
@@ -182,11 +197,11 @@ describe('a set row on the live workout', () => {
         stopwatch={null}
         onSetChange={(id, patch) => void live.updateSet(id, patch)}
         onToggleSet={(id) => void live.toggleSet(id)}
-        onSetActions={() => undefined}
+        setMenu={() => []}
+        onDeleteSet={() => undefined}
         onStopwatch={() => undefined}
         onAddSet={() => undefined}
-        onWarmups={() => undefined}
-        onMenu={() => undefined}
+        menu={[]}
         onPinnedNote={() => undefined}
       />
     );
@@ -263,6 +278,7 @@ describe('ExerciseCard', () => {
     notes: null,
   };
 
+  const swap = jest.fn();
   async function card(over: Partial<ExerciseCardProps> = {}) {
     const props: ExerciseCardProps = {
       exercise,
@@ -284,11 +300,11 @@ describe('ExerciseCard', () => {
       stopwatch: null,
       onSetChange: jest.fn(),
       onToggleSet: jest.fn(),
-      onSetActions: jest.fn(),
+      setMenu: () => [],
+      onDeleteSet: jest.fn(),
       onStopwatch: jest.fn(),
       onAddSet: jest.fn(),
-      onWarmups: jest.fn(),
-      onMenu: jest.fn(),
+      menu: [{ key: 'swap', title: 'Swap', onPress: swap }],
       onPinnedNote: jest.fn(),
       ...over,
     };
@@ -318,12 +334,12 @@ describe('ExerciseCard', () => {
 
     await fireEvent.press(screen.getByLabelText('Complete set 1'));
     expect(p.onToggleSet).toHaveBeenCalledWith('a');
-    await fireEvent.press(screen.getByText('+ Add set'));
+    await fireEvent.press(screen.getByText('Add Set'));
     expect(p.onAddSet).toHaveBeenCalled();
-    await fireEvent.press(screen.getByText('Warm-up sets'));
-    expect(p.onWarmups).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText('Bench Press (Barbell) options'));
-    expect(p.onMenu).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Swap' }));
+    expect(swap).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete set 2' }));
+    expect(p.onDeleteSet).toHaveBeenCalledWith('b');
   });
 
   it('switches the effort column between RPE and RIR', async () => {
@@ -336,8 +352,48 @@ describe('ExerciseCard', () => {
     expect(p.onSetChange).toHaveBeenCalledWith('a', { rir: 2 });
   });
 
-  it('no warm-up button for exercises without weight', async () => {
-    await card({ type: 'duration' });
-    expect(screen.queryByText('Warm-up sets')).toBeNull();
+  it('shows a note only when there is one, and Add Note opens it', async () => {
+    const p = await card({ pinnedNote: null });
+    const label = 'Bench Press (Barbell) pinned note';
+    expect(screen.queryByLabelText(label)).toBeNull();
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Add Note' }));
+    await fireEvent(screen.getByLabelText(label), 'focus');
+    await fireEvent.changeText(screen.getByLabelText(label), 'Seat at 4');
+    await fireEvent(screen.getByLabelText(label), 'blur');
+    expect(p.onPinnedNote).toHaveBeenCalledWith('Seat at 4');
+  });
+
+  const target = (id: string, position: number, kg: number, over: Partial<WorkoutSetRow> = {}) =>
+    set({ id, position, target_weight_kg: kg, target_reps: 5, target_reason: 'All reps last time', ...over });
+
+  it('shows a target the working sets share once, with the rest time', async () => {
+    await card({
+      restS: 150,
+      sets: [
+        target('w', 0, 40, { type: 'warmup', target_reason: null }),
+        target('a', 1, 100),
+        target('b', 2, 100),
+      ],
+    });
+    expect(screen.getByText('Target 100 kg × 5 · Rest 2:30')).toBeTruthy();
+    expect(screen.getByText('All reps last time')).toBeTruthy();
+    // The warm-up's own target isn't the shared one.
+    expect(screen.getAllByText(/^Target /)).toHaveLength(2);
+    expect(screen.getByText('Target 40 kg × 5')).toBeTruthy();
+  });
+
+  it('shows targets that differ under each set', async () => {
+    await card({ restS: 90, sets: [target('a', 0, 100), target('b', 1, 90)] });
+    expect(screen.getByText('Rest 1:30')).toBeTruthy();
+    expect(screen.getByText('Target 100 kg × 5 · All reps last time')).toBeTruthy();
+    expect(screen.getByText('Target 90 kg × 5 · All reps last time')).toBeTruthy();
+  });
+
+  it('takes the effort column from outside, so the choice outlives the screen', async () => {
+    const onEffort = jest.fn();
+    await card({ effort: 'rir', onEffort });
+    expect(screen.getByLabelText('Set 1 RIR')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Log RPE instead'));
+    expect(onEffort).toHaveBeenCalledWith('rpe');
   });
 });

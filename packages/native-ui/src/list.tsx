@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Icon } from './icon.tsx';
-import { usePageBottomInset } from './navigation.tsx';
+import { usePageBottomInset } from './inset.tsx';
 import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
 
@@ -20,6 +20,9 @@ const { listRadius, margin, minTouch, rowHeight } = apple.metrics;
 
 /** Above this text size a row's value goes under its title instead of beside it. */
 const STACK_FROM = 1.5;
+
+/** Whether text is so large that things side by side should go under each other. */
+export const useLargeText = (): boolean => useWindowDimensions().fontScale > STACK_FROM;
 
 /** A grouped-list screen: scrolls under the system bars, and dragging puts the keyboard away. */
 export function Page({
@@ -104,7 +107,7 @@ export function RowContent({
   accessory?: ReactNode;
   testID?: string;
 }) {
-  const stacked = useWindowDimensions().fontScale > STACK_FROM;
+  const stacked = useLargeText();
   const color = tone === 'tint' ? 'tintText' : tone === 'destructive' ? 'red' : 'label';
   return (
     <View style={styles.row}>
@@ -140,6 +143,7 @@ export function ListRow({
   accessory,
   tone = 'default',
   disabled = false,
+  selected,
   testID,
 }: {
   title: string;
@@ -150,6 +154,8 @@ export function ListRow({
   accessory?: ReactNode;
   tone?: 'default' | 'tint' | 'destructive';
   disabled?: boolean;
+  /** For a list to pick one from: the chosen row has a check, and none has a chevron. */
+  selected?: boolean;
   testID?: string;
 }) {
   const { colors } = useAppTheme();
@@ -160,7 +166,17 @@ export function ListRow({
       subtitle={subtitle}
       value={value}
       tone={tone}
-      accessory={accessory === undefined && onPress && tone === 'default' ? chevron : accessory}
+      accessory={
+        selected !== undefined ? (
+          selected ? (
+            <Icon name="check" size={18} color={colors.tint} />
+          ) : null
+        ) : accessory === undefined && onPress && tone === 'default' ? (
+          chevron
+        ) : (
+          accessory
+        )
+      }
       testID={testID ? `${testID}-content` : undefined}
     />
   );
@@ -180,7 +196,7 @@ export function ListRow({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={selected === undefined ? { disabled } : { disabled, selected }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [

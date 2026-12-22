@@ -1,14 +1,13 @@
-# Finishes the open workout from the bottom of the live screen.
+# Finishes the open workout: Finish in the bar, Save on its sheet, then Done
+# on the summary.
 appId: com.macrotracker.fitness
 ---
-- scrollUntilVisible:
-    element:
-      id: finish-workout
-- tapOn:
-    id: finish-workout
-- tapOn:
-    id: save-workout
+- tapOn: Finish
 - extendedWaitUntil:
-    visible: Workout saved
+    visible: Finish Workout
+    timeout: 8000
+- tapOn: Save
+- extendedWaitUntil:
+    visible: Workout Saved
     timeout: 15000
 - tapOn: Done

@@ -1,9 +1,14 @@
-import type { ReactNode } from 'react';
-import { Pressable, Text } from 'react-native';
+import { type EffectCallback, type ReactNode, useEffect } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
 /** For a screen tested without a navigator: its header buttons, rendered in place. */
 export const Stack = {
-  Screen: () => null,
+  Screen: ({ options }: { options?: { title?: string; headerTitle?: unknown } }) =>
+    typeof options?.headerTitle === 'function' ? (
+      <>{(options.headerTitle as () => ReactNode)()}</>
+    ) : options?.title ? (
+      <Text>{options.title}</Text>
+    ) : null,
   Toolbar: Object.assign(({ children }: { children?: ReactNode }) => <>{children}</>, {
     Button: (p: {
       children?: ReactNode;
@@ -20,5 +25,24 @@ export const Stack = {
         <Text>{p.children}</Text>
       </Pressable>
     ),
+    /** Always open, like the stand-in for the other system menus. */
+    Menu: (p: { children?: ReactNode; accessibilityLabel?: string }) => (
+      <View accessibilityLabel={p.accessibilityLabel}>{p.children}</View>
+    ),
+    MenuAction: (p: { children?: ReactNode; disabled?: boolean; isOn?: boolean; onPress?: () => void }) => (
+      <Pressable
+        accessibilityRole="menuitem"
+        accessibilityLabel={String(p.children)}
+        accessibilityState={{ disabled: p.disabled ?? false, checked: p.isOn }}
+        disabled={p.disabled}
+        onPress={p.onPress}
+      >
+        <Text />
+      </Pressable>
+    ),
   }),
 };
+
+/** The screen under test is always the one in front, and nothing asks to leave it. */
+export const useFocusEffect = (effect: EffectCallback) => useEffect(effect, [effect]);
+export const usePreventRemove = () => undefined;

@@ -24,6 +24,17 @@ const SYMBOLS = {
   trophy: { ios: 'trophy', android: 'trophy' },
   timer: { ios: 'timer', android: 'timer' },
   remove: { ios: 'minus.circle.fill', android: 'remove_circle' },
+  start: { ios: 'play.fill', android: 'play_arrow' },
+  edit: { ios: 'pencil', android: 'edit' },
+  note: { ios: 'note.text', android: 'sticky_note_2' },
+  swap: { ios: 'arrow.triangle.2.circlepath', android: 'swap_horiz' },
+  up: { ios: 'arrow.up', android: 'arrow_upward' },
+  down: { ios: 'arrow.down', android: 'arrow_downward' },
+  copy: { ios: 'plus.square.on.square', android: 'content_copy' },
+  link: { ios: 'link', android: 'link' },
+  warmup: { ios: 'flame', android: 'local_fire_department' },
+  open: { ios: 'chevron.down', android: 'expand_more' },
+  addFolder: { ios: 'folder.badge.plus', android: 'create_new_folder' },
   folder: { ios: 'folder', android: 'folder' },
 } as const satisfies Record<string, Symbols>;
 

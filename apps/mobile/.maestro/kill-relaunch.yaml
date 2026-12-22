@@ -1,0 +1,28 @@
+# The app is killed mid-workout: it opens again on the workout, with the set
+# logged before.
+appId: com.macrotracker.fitness
+name: kill-relaunch
+---
+- launchApp
+- tapOn:
+    id: tab-workout
+- tapOn: Start Maestro Push
+- extendedWaitUntil:
+    visible:
+      id: set-complete
+    timeout: 15000
+- tapOn:
+    id: set-complete
+    index: 0
+- extendedWaitUntil:
+    visible: Skip rest
+    timeout: 5000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 1 set · .*
+    timeout: 15000
+- runFlow: common/discard.yaml
+- extendedWaitUntil:
+    visible: Start Empty Workout
+    timeout: 8000

@@ -1,5 +1,4 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { layout, radius, space, typography } from '@macrotracker/design-tokens';
+import { AppText, Icon, Menu, type MenuItem, SwipeRow, useAppTheme } from '@macrotracker/native-ui';
 import {
   type DistanceUnit,
   type ExerciseType,
@@ -8,8 +7,7 @@ import {
   units,
 } from '@macrotracker/shared';
 import { useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   FIELDS,
   SET_TYPE_LABEL,
@@ -30,6 +28,7 @@ import {
 import type { SetPatch } from '../session';
 import type { WorkoutSetRow } from '../types';
 import { NumberCell, type PendingEdits, flushEdits } from './number-cell';
+import { useSetColumns } from './set-columns';
 
 export type Effort = 'rpe' | 'rir';
 
@@ -52,18 +51,27 @@ export interface SetRowProps {
   onChange: (patch: SetPatch) => void;
   /** ✓ (the live session); without it the row has no check (editing a past workout). */
   onToggle?: () => void;
-  /** Set type, copy, delete. */
-  onActions: () => void;
+  /** The number's menu: set type, copy, delete. */
+  menu: readonly MenuItem[];
+  /** Swiping the row left. */
+  onDelete: () => void;
+  /** The set's target and reason under it; not when the exercise's header has them. */
+  showTarget: boolean;
   onStopwatch?: () => void;
 }
 
 /**
  * One set: type · Previous · the exercise's values · RPE/RIR · ✓, with the
- * target as the placeholder (and its reason underneath).
+ * target as the placeholder.
  */
 export function SetRow(p: SetRowProps) {
-  const { colors } = useTheme();
+  const { colors, hex } = useAppTheme();
   const { set, exerciseType: type, unit, distanceUnit: dist } = p;
+  const { width, textScale, previousBeside } = useSetColumns({
+    type,
+    check: !!p.onToggle,
+    stopwatch: !!p.onStopwatch,
+  });
   // Typed values not committed yet; ✓ commits them before toggling.
   const edits = useRef<PendingEdits>(new Set()).current;
   const fields = FIELDS[type];
@@ -72,14 +80,7 @@ export function SetRow(p: SetRowProps) {
   const done = live && set.completed_at !== null;
   const name = set.type === 'normal' ? `Set ${p.number}` : `${SET_TYPE_NAME[set.type]} set`;
   const badge = set.type === 'normal' ? String(p.number) : SET_TYPE_LABEL[set.type];
-  const badgeColor =
-    set.type === 'warmup'
-      ? colors.fat
-      : set.type === 'failure'
-        ? colors.danger
-        : set.type === 'normal'
-          ? colors.label
-          : colors.weight;
+  const badgeColor = set.type === 'normal' ? 'label' : set.type === 'failure' ? 'red' : 'secondaryLabel';
   const prev = p.previous ? setSummary(p.previous, type, unit, dist) : null;
   const target = setSummary(
     { weight_kg: set.target_weight_kg, reps: set.target_reps, duration_s: null, distance_m: null },
@@ -88,29 +89,46 @@ export function SetRow(p: SetRowProps) {
   );
   const timed = fields.includes('duration');
 
-  return (
-    <View style={[styles.wrap, done && { backgroundColor: colors.tertiaryFill }]} testID={`set-${set.id}`}>
+  const meta = [
+    previousBeside || prev === null ? null : `Previous ${prev}`,
+    p.showTarget && target ? `Target ${target}${set.target_reason ? ` · ${set.target_reason}` : ''}` : null,
+  ].filter((m) => m !== null);
+
+  const row = (
+    <View
+      style={[styles.wrap, { backgroundColor: colors.secondaryGroupedBackground }]}
+      testID={`set-${set.id}`}
+    >
       <View style={styles.row}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${name} options`}
-          onPress={p.onActions}
-          style={styles.badge}
-          hitSlop={6}
-        >
-          <Text style={[typography.body, { color: badgeColor, fontWeight: '700' }]}>{badge}</Text>
-        </Pressable>
-        <Text
-          style={[typography.footnote, styles.previous, { color: colors.secondaryLabel }]}
-          numberOfLines={1}
-          accessibilityLabel={`${name} previous: ${prev ?? 'none'}`}
-        >
-          {prev ?? '–'}
-        </Text>
+        <Menu items={p.menu} accessibilityLabel={`${name} options`}>
+          <View style={[styles.badge, { width: width('set') }]}>
+            <AppText color={badgeColor} maxFontSizeMultiplier={textScale}>
+              {badge}
+            </AppText>
+          </View>
+        </Menu>
+        {previousBeside ? (
+          <AppText
+            variant="footnote"
+            color="secondaryLabel"
+            style={styles.previous}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            maxFontSizeMultiplier={textScale}
+            accessibilityLabel={`${name} previous: ${prev ?? 'none'}`}
+          >
+            {prev ?? '–'}
+          </AppText>
+        ) : (
+          <View style={styles.previous} />
+        )}
         {fields.includes('weight') ? (
           <NumberCell
             label={`${name} weight (${units.massLabel(unit)})`}
             testID="set-weight"
+            width={width('weight')}
+            textScale={textScale}
             value={set.weight_kg === null ? '' : weightText(set.weight_kg, unit)}
             placeholder={
               set.target_weight_kg !== null
@@ -132,7 +150,8 @@ export function SetRow(p: SetRowProps) {
           <NumberCell
             label={`${name} reps`}
             testID="set-reps"
-            width={44}
+            width={width('reps')}
+            textScale={textScale}
             keyboardType="number-pad"
             value={set.reps === null ? '' : String(set.reps)}
             placeholder={
@@ -154,6 +173,8 @@ export function SetRow(p: SetRowProps) {
         {fields.includes('distance') ? (
           <NumberCell
             label={`${name} distance (${distanceUnit(type, dist)})`}
+            width={width('distance')}
+            textScale={textScale}
             value={set.distance_m === null ? '' : metersToField(set.distance_m, type, dist)}
             placeholder={
               p.previous?.distance_m != null
@@ -177,14 +198,16 @@ export function SetRow(p: SetRowProps) {
               onPress={p.onStopwatch}
               style={[styles.stopwatch, { backgroundColor: colors.fill }]}
             >
-              <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]}>
+              <AppText style={styles.figures} maxFontSizeMultiplier={textScale}>
                 {clock(p.stopwatch.elapsedS)}
-              </Text>
+              </AppText>
             </Pressable>
           ) : (
             <View style={styles.timed}>
               <NumberCell
                 label={`${name} time`}
+                width={width('duration')}
+                textScale={textScale}
                 value={set.duration_s === null ? '' : clock(set.duration_s)}
                 placeholder={p.previous?.duration_s != null ? clock(p.previous.duration_s) : '0:00'}
                 done={done}
@@ -200,9 +223,9 @@ export function SetRow(p: SetRowProps) {
                   accessibilityRole="button"
                   accessibilityLabel={`${name} start stopwatch`}
                   onPress={p.onStopwatch}
-                  hitSlop={6}
+                  hitSlop={10}
                 >
-                  <Ionicons name="stopwatch-outline" size={22} color={colors.secondaryLabel} />
+                  <Icon name="timer" size={22} color={colors.tint} />
                 </Pressable>
               ) : null}
             </View>
@@ -210,7 +233,8 @@ export function SetRow(p: SetRowProps) {
         ) : null}
         <NumberCell
           label={`${name} ${p.effort === 'rpe' ? 'RPE' : 'RIR'}`}
-          width={40}
+          width={width('effort')}
+          textScale={textScale}
           value={
             p.effort === 'rpe'
               ? set.rpe === null
@@ -239,97 +263,86 @@ export function SetRow(p: SetRowProps) {
               flushEdits(edits);
               p.onToggle?.();
             }}
-            style={[styles.check, { backgroundColor: done ? colors.carb : colors.fill }]}
+            style={styles.checkArea}
           >
-            <Ionicons name="checkmark" size={20} color={done ? '#fff' : colors.secondaryLabel} />
+            <View
+              style={[
+                styles.check,
+                done
+                  ? // The system's green at a quarter strength.
+                    { borderColor: 'transparent', backgroundColor: `${hex.green}40` }
+                  : { borderColor: colors.tertiaryLabel },
+              ]}
+            >
+              {done ? <Icon name="check" size={15} color={colors.green} /> : null}
+            </View>
           </Pressable>
         ) : null}
       </View>
-      {target || p.pr || p.plates ? (
-        <View style={styles.meta}>
+      {meta.length || p.pr || p.plates ? (
+        <View style={[styles.meta, { paddingLeft: width('set') + 6 }]}>
           {p.pr ? (
-            <View style={[styles.pr, { backgroundColor: colors.fat }]} accessibilityLabel="Personal record">
-              <Ionicons name="trophy" size={11} color="#000" />
-              <Text style={[typography.caption, { color: '#000', fontWeight: '700' }]}>PR</Text>
+            <View
+              accessible
+              style={[styles.pr, { backgroundColor: colors.yellow }]}
+              accessibilityLabel="Personal record"
+            >
+              <Icon name="trophy" size={11} color="#000" />
+              <AppText variant="caption" style={styles.prText}>
+                PR
+              </AppText>
             </View>
           ) : null}
-          {target ? (
-            <Text
-              style={[typography.caption, { color: colors.secondaryLabel, flexShrink: 1 }]}
-              numberOfLines={2}
-            >
-              Target {target}
-              {set.target_reason ? ` · ${set.target_reason}` : ''}
-            </Text>
-          ) : null}
+          {meta.map((m) => (
+            <AppText key={m} variant="caption" color="secondaryLabel">
+              {m}
+            </AppText>
+          ))}
           {p.plates ? (
-            <Text
-              style={[typography.caption, { color: colors.secondaryLabel, flexShrink: 1 }]}
-              numberOfLines={1}
+            <AppText
+              variant="caption"
+              color="secondaryLabel"
               accessibilityLabel={`Load ${p.plates}`}
               testID="set-plates"
             >
-              {target ? '· ' : ''}
               {p.plates}
-            </Text>
+            </AppText>
           ) : null}
         </View>
       ) : null}
     </View>
   );
+  return (
+    <SwipeRow action="Delete" accessibilityLabel={`Delete ${name.toLowerCase()}`} onAction={p.onDelete}>
+      {row}
+    </SwipeRow>
+  );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    paddingHorizontal: space.m,
-    paddingVertical: space.xs,
-    borderRadius: radius.control,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s,
-    minHeight: layout.minTouch - 4,
-  },
-  badge: {
-    width: 28,
-    alignItems: 'center',
-  },
-  previous: {
-    flex: 1,
-    minWidth: 48,
-  },
-  timed: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-  },
+  wrap: { paddingLeft: 10, paddingRight: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  badge: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  previous: { flex: 1 },
+  timed: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stopwatch: {
-    minWidth: 82,
+    minWidth: 86,
     minHeight: 36,
-    borderRadius: radius.control - 4,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  figures: { fontVariant: ['tabular-nums'] },
+  checkArea: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   check: {
-    width: 40,
-    height: 36,
-    borderRadius: radius.control - 4,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  meta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s,
-    paddingLeft: 28 + space.s,
-    paddingBottom: space.xs,
-  },
-  pr: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 6,
-    borderRadius: radius.pill,
-  },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingBottom: 6 },
+  pr: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 6, borderRadius: 999 },
+  prText: { color: '#000', fontWeight: '600' },
 });

@@ -68,6 +68,8 @@ phone over USB or `ADB_CONNECT`; `make mobile-emulator` for a headless emulator 
   `headerStyle` unset on iOS, or the header loses the system's glass. Buttons, menu items and section headers use title
   case. Unit tests replace system menus and segmented controls with the stand-ins in `apps/mobile/jest/`, so check their
   layout on a simulator. A screen every tab can open goes in `app/(tabs)/(workout,history,exercises,progress)/`.
+  A workout's exercise and set menus come from `src/workout/ui/workout-menus.ts`, for the live workout and a past one
+  alike. Whatever leaves the live screen while it stays in progress must flush what's being typed (`ScreenEdits`).
 - **MCP tools (`routes/mcp.ts`, `routes/fitness-mcp.ts`) are thin wrappers over `DataService`** (fitness:
   `FitnessDataService` / `FitnessStatsService`), never their own queries or writes. A tool is registered only when the
   caller's scopes (`mcp:*` for the diary, `fitness:*` for fitness) and the `MCP_*_ENABLED` flags allow it; anything that

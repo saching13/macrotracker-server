@@ -1,5 +1,4 @@
 import { layout, radius, space, typography } from '@macrotracker/design-tokens';
-import { SET_TYPES } from '@macrotracker/shared';
 import { randomUUID } from 'expo-crypto';
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,7 +9,6 @@ import { Loading, StackPage } from '../../stack-page';
 import { useTheme } from '../../theme';
 import { Body, Button } from '../../ui';
 import { previousBySet, priorBests } from '../../workout/derive';
-import { SET_TYPE_NAME } from '../../workout/fields';
 import type { LiveSnapshot, LiveWorkout } from '../../workout/live';
 import { useLiveWorkout } from '../../workout/provider';
 import * as ops from '../../workout/session';
@@ -18,7 +16,8 @@ import { type Session, pickable } from '../../workout/types';
 import { ExerciseCard } from '../../workout/ui/exercise-card';
 import { ExercisePicker } from '../../workout/ui/exercise-picker';
 import { type PendingEdits, ScreenEdits, flushEdits } from '../../workout/ui/number-cell';
-import { ActionSheet, type SheetAction } from '../../workout/ui/sheet';
+import { exerciseItems, setItems } from '../../workout/ui/workout-menus';
+import { ActionSheet } from '../../workout/ui/sheet';
 import { Stats } from '../../workout/ui/summary';
 import {
   MAX_EXERCISES,
@@ -72,8 +71,6 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [picker, setPicker] = useState(false);
-  const [cardMenu, setCardMenu] = useState<string | null>(null);
-  const [setMenu, setSetMenu] = useState<string | null>(null);
   // Leaving with unsaved changes: the blocked navigation, until confirmed (then `discarded`).
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const [discarded, setDiscarded] = useState<(() => void) | null>(null);
@@ -138,54 +135,6 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
       setSaving(false);
     }
   };
-
-  const menuEx = exercises.find((e) => e.id === cardMenu) ?? null;
-  const menuIndex = menuEx ? exercises.indexOf(menuEx) : -1;
-  const cardActions: SheetAction[] = menuEx
-    ? [
-        {
-          label: 'Move up',
-          onPress: () => apply((d) => ops.moveExercise(d, menuEx.id, -1)),
-          disabled: menuIndex === 0,
-        },
-        {
-          label: 'Move down',
-          onPress: () => apply((d) => ops.moveExercise(d, menuEx.id, 1)),
-          disabled: menuIndex === exercises.length - 1,
-        },
-        menuEx.superset_group !== null
-          ? { label: 'Remove from superset', onPress: () => apply((d) => ops.toggleSuperset(d, menuEx.id)) }
-          : {
-              label: 'Superset with next',
-              onPress: () => apply((d) => ops.toggleSuperset(d, menuEx.id)),
-              disabled: menuIndex === exercises.length - 1,
-            },
-        {
-          label: 'Remove exercise',
-          tone: 'danger',
-          onPress: () => apply((d) => ops.removeExercise(d, menuEx.id).writes),
-        },
-      ]
-    : [];
-  const menuSet = draft.sets.find((s) => s.id === setMenu) ?? null;
-  const setActions: SheetAction[] = menuSet
-    ? [
-        ...SET_TYPES.map((t) => ({
-          label: `${t === menuSet.type ? '✓ ' : ''}${SET_TYPE_NAME[t]}`,
-          onPress: () => apply((d) => ops.updateSet(d, menuSet.id, { type: t })),
-        })),
-        {
-          label: 'Copy set',
-          onPress: () => apply((d) => ops.copySet(d, menuSet.id, opCtx)),
-          disabled: !canAddSet(draft, menuSet.workout_exercise_id),
-        },
-        {
-          label: 'Delete set',
-          tone: 'danger',
-          onPress: () => apply((d) => ops.removeSet(d, menuSet.id).writes),
-        },
-      ]
-    : [];
 
   const input = [
     typography.body,
@@ -271,7 +220,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
           </Text>
         ) : null}
 
-        <View style={{ marginTop: space.l }}>
+        <View style={{ marginVertical: space.l, gap: space.l }}>
           {exercises.map((e) => {
             const lib = snap.library.get(e.exercise_id);
             return (
@@ -295,9 +244,23 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
                 }
                 stopwatch={null}
                 onSetChange={(setId, patch) => apply((d) => ops.updateSet(d, setId, patch))}
-                onSetActions={setSetMenu}
+                setMenu={(id) =>
+                  setItems(
+                    draft.sets.find((x) => x.id === id)!,
+                    {
+                      change: (patch) => apply((d) => ops.updateSet(d, id, patch)),
+                      copy: canAddSet(draft, e.id) ? () => apply((d) => ops.copySet(d, id, opCtx)) : null,
+                      remove: () => apply((d) => ops.removeSet(d, id).writes),
+                    },
+                  )
+                }
+                onDeleteSet={(id) => apply((d) => ops.removeSet(d, id).writes)}
                 onAddSet={canAddSet(draft, e.id) ? () => apply((d) => ops.addSet(d, e.id, opCtx)) : null}
-                onMenu={() => setCardMenu(e.id)}
+                menu={exerciseItems(e, exercises, {
+                  move: (by) => apply((d) => ops.moveExercise(d, e.id, by)),
+                  superset: () => apply((d) => ops.toggleSuperset(d, e.id)),
+                  remove: () => apply((d) => ops.removeExercise(d, e.id).writes),
+                })}
                 gym={workoutGym}
                 equipment={lib?.equipment ?? null}
               />
@@ -321,18 +284,6 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
           are left out.
         </Text>
 
-        <ActionSheet
-          visible={menuEx !== null}
-          onClose={() => setCardMenu(null)}
-          title={menuEx?.exercise_title ?? ''}
-          actions={cardActions}
-        />
-        <ActionSheet
-          visible={menuSet !== null}
-          onClose={() => setSetMenu(null)}
-          title="Set"
-          actions={setActions}
-        />
         <ActionSheet
           visible={leaving !== null}
           onClose={() => setLeaving(null)}

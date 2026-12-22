@@ -1,0 +1,75 @@
+import type { DistanceUnit, ExerciseType, WeightUnit } from '@macrotracker/shared';
+import { units } from '@macrotracker/shared';
+import { useWindowDimensions } from 'react-native';
+import { FIELDS, distanceUnit } from '../fields';
+
+/** Text in the set table stops growing at the largest standard size, so its columns still fit. */
+export const MAX_TEXT_SCALE = 1.35;
+/** Above this, Previous goes under the values even where it would fit beside them. */
+const PREVIOUS_BESIDE_UNTIL = 1.15;
+/** The least room for Previous beside the values. */
+const PREVIOUS_WIDTH = 52;
+/** The page's margins, the rows' own padding, and the gap between columns (set-row.tsx). */
+const MARGINS = 32;
+const PADDING = 16;
+const GAP = 6;
+/** The stopwatch button beside the time, with its gap. */
+export const STOPWATCH_WIDTH = 28;
+
+const WIDTH = { set: 32, weight: 60, reps: 46, distance: 60, duration: 58, effort: 46, check: 44 } as const;
+export type SetColumn = keyof typeof WIDTH;
+
+export interface SetTable {
+  type: ExerciseType;
+  check: boolean;
+  stopwatch: boolean;
+}
+
+export interface SetColumns {
+  width: (c: SetColumn) => number;
+  /** The most the table's text may grow. */
+  textScale: number;
+  previousBeside: boolean;
+}
+
+/** Column widths that follow the text size as far as the screen has room, so nothing is cut off. */
+export function fitColumns(window: { width: number; fontScale: number }, table: SetTable): SetColumns {
+  const values = (['weight', 'reps', 'distance', 'duration'] as const).filter((f) =>
+    FIELDS[table.type].includes(f),
+  );
+  const growing = (['set', ...values, 'effort'] as const).reduce((n, c) => n + WIDTH[c], 0);
+  const gaps = values.length + 2 + (table.check ? 1 : 0);
+  const fixed =
+    PADDING +
+    GAP * gaps +
+    (table.check ? WIDTH.check : 0) +
+    (table.stopwatch && values.includes('duration') ? STOPWATCH_WIDTH : 0);
+  const room = window.width - MARGINS - fixed;
+  const scale = Math.min(Math.max(1, window.fontScale), MAX_TEXT_SCALE, room / growing);
+  return {
+    width: (c) => (c === 'check' ? WIDTH.check : Math.floor(WIDTH[c] * scale)),
+    textScale: Math.max(1, scale),
+    previousBeside: window.fontScale <= PREVIOUS_BESIDE_UNTIL && room - growing * scale >= PREVIOUS_WIDTH,
+  };
+}
+
+/** The set table's columns, for its headings and rows alike. */
+export function useSetColumns(table: SetTable): SetColumns {
+  const { width, fontScale } = useWindowDimensions();
+  return fitColumns({ width, fontScale }, table);
+}
+
+/** An exercise's value columns with their headings, in the order they're filled in. */
+export function valueColumns(
+  type: ExerciseType,
+  unit: WeightUnit,
+  distance: DistanceUnit,
+): { key: 'weight' | 'reps' | 'distance' | 'duration'; heading: string }[] {
+  const fields = FIELDS[type];
+  return [
+    { key: 'weight' as const, heading: units.massLabel(unit) },
+    { key: 'reps' as const, heading: 'Reps' },
+    { key: 'distance' as const, heading: distanceUnit(type, distance) },
+    { key: 'duration' as const, heading: 'Time' },
+  ].filter((c) => fields.includes(c.key));
+}

@@ -4,7 +4,9 @@ import type { SymbolViewProps } from 'expo-symbols';
 import type { ComponentProps, ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Menu, type MenuItem } from './controls.tsx';
 import { Icon, type IconName, sfSymbol } from './icon.tsx';
+import { PlainAccessoryRoom } from './inset.tsx';
 import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
 
@@ -26,12 +28,22 @@ export interface TabSpec {
   testID: string;
 }
 
-/** The system's tab bar. `accessory` floats above it, and beside it once scrolling shrinks the bar (iOS 26). */
+const PLAIN_ACCESSORY = { height: 56, gap: 8 };
+/** The tab bars' heights without the safe area: UIKit's, and Material's. */
+const TAB_BAR = { ios: 49, android: 80 };
+
+/**
+ * The system's tab bar. `accessory` floats above it, and beside it once
+ * scrolling shrinks the bar (iOS 26). Older iOS and Android have no such
+ * part, so it sits in a plain bar there.
+ */
 export function AppTabs({ tabs, accessory }: { tabs: readonly TabSpec[]; accessory?: ReactNode }) {
   const { colors } = useAppTheme();
-  return (
+  const { bottom } = useSafeAreaInsets();
+  const system = Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26;
+  const bar = (
     <NativeTabs minimizeBehavior="onScrollDown" tintColor={colors.tint}>
-      {accessory ? <NativeTabs.BottomAccessory>{accessory}</NativeTabs.BottomAccessory> : null}
+      {accessory && system ? <NativeTabs.BottomAccessory>{accessory}</NativeTabs.BottomAccessory> : null}
       {tabs.map((t) => (
         <NativeTabs.Trigger key={t.name} name={t.name} testID={t.testID}>
           <NativeTabs.Trigger.Label>{t.title}</NativeTabs.Trigger.Label>
@@ -39,6 +51,29 @@ export function AppTabs({ tabs, accessory }: { tabs: readonly TabSpec[]; accesso
         </NativeTabs.Trigger>
       ))}
     </NativeTabs>
+  );
+  if (system) return bar;
+  return (
+    <PlainAccessoryRoom value={accessory ? PLAIN_ACCESSORY.height + PLAIN_ACCESSORY.gap * 2 : 0}>
+      <View style={styles.tabs}>
+        {bar}
+        {accessory ? (
+          <View
+            testID="plain-accessory"
+            style={[
+              styles.accessory,
+              {
+                bottom: bottom + TAB_BAR[Platform.OS === 'ios' ? 'ios' : 'android'] + PLAIN_ACCESSORY.gap,
+                backgroundColor: colors.secondaryGroupedBackground,
+                borderColor: colors.separator,
+              },
+            ]}
+          >
+            {accessory}
+          </View>
+        ) : null}
+      </View>
+    </PlainAccessoryRoom>
   );
 }
 
@@ -67,12 +102,6 @@ export function useStackOptions(): StackOptions {
 /** For each tab's root screen. */
 export const largeTitle: StackOptions = { headerLargeTitleEnabled: true };
 
-/** Bottom padding for a scrolling page: iOS insets the page itself, Android leaves it to the app. */
-export function usePageBottomInset(): number {
-  const { bottom } = useSafeAreaInsets();
-  return Platform.OS === 'ios' ? 0 : bottom;
-}
-
 export interface HeaderAction {
   /** Left out, the button shows its label. */
   icon?: IconName;
@@ -81,7 +110,9 @@ export interface HeaderAction {
   /** The screen's main action, such as Save. */
   prominent?: boolean;
   disabled?: boolean;
-  onPress: () => void;
+  onPress?: () => void;
+  /** Opens this menu instead. */
+  menu?: readonly MenuItem[];
 }
 
 /** Buttons in the current screen's navigation bar. */
@@ -96,49 +127,89 @@ export function HeaderActions({
   if (Platform.OS === 'ios') {
     return (
       <Stack.Toolbar placement={placement}>
-        {actions.map((a) => (
-          <Stack.Toolbar.Button
-            key={a.label}
-            icon={a.icon ? sfSymbol(a.icon) : undefined}
-            accessibilityLabel={a.label}
-            variant={a.prominent ? 'done' : 'plain'}
-            tintColor={a.prominent ? hex.tintFill : undefined}
-            disabled={a.disabled}
-            onPress={a.onPress}
-          >
-            {a.icon ? undefined : a.label}
-          </Stack.Toolbar.Button>
-        ))}
+        {actions.map((a) =>
+          a.menu ? (
+            <Stack.Toolbar.Menu
+              key={a.label}
+              icon={a.icon ? sfSymbol(a.icon) : undefined}
+              title={a.icon ? undefined : a.label}
+              accessibilityLabel={a.label}
+            >
+              {a.menu.map((i) => (
+                <Stack.Toolbar.MenuAction
+                  key={i.key}
+                  icon={i.icon ? sfSymbol(i.icon) : undefined}
+                  isOn={i.checked}
+                  destructive={i.destructive}
+                  disabled={i.disabled}
+                  onPress={i.onPress}
+                >
+                  {i.title}
+                </Stack.Toolbar.MenuAction>
+              ))}
+            </Stack.Toolbar.Menu>
+          ) : (
+            <Stack.Toolbar.Button
+              key={a.label}
+              icon={a.icon ? sfSymbol(a.icon) : undefined}
+              accessibilityLabel={a.label}
+              variant={a.prominent ? 'done' : 'plain'}
+              tintColor={a.prominent ? hex.tintFill : undefined}
+              disabled={a.disabled}
+              onPress={a.onPress}
+            >
+              {a.icon ? undefined : a.label}
+            </Stack.Toolbar.Button>
+          ),
+        )}
       </Stack.Toolbar>
     );
   }
   const buttons = () => (
     <View style={styles.actions}>
-      {actions.map((a) => (
-        <Pressable
-          key={a.label}
-          accessibilityRole="button"
-          accessibilityLabel={a.label}
-          accessibilityState={{ disabled: a.disabled ?? false }}
-          disabled={a.disabled}
-          onPress={a.onPress}
-          style={[styles.action, a.disabled ? styles.disabled : null]}
-        >
-          {a.icon ? (
-            <Icon name={a.icon} size={24} />
-          ) : (
-            <AppText variant="headline" color="tintText">
-              {a.label}
-            </AppText>
-          )}
-        </Pressable>
-      ))}
+      {actions.map((a) =>
+        a.menu ? (
+          <Menu key={a.label} items={a.menu} accessibilityLabel={a.label}>
+            <View style={styles.action}>
+              <Icon name={a.icon ?? 'more'} size={24} />
+            </View>
+          </Menu>
+        ) : (
+          <Pressable
+            key={a.label}
+            accessibilityRole="button"
+            accessibilityLabel={a.label}
+            accessibilityState={{ disabled: a.disabled ?? false }}
+            disabled={a.disabled}
+            onPress={a.onPress}
+            style={[styles.action, a.disabled ? styles.disabled : null]}
+          >
+            {a.icon ? (
+              <Icon name={a.icon} size={24} />
+            ) : (
+              <AppText variant="headline" color="tintText">
+                {a.label}
+              </AppText>
+            )}
+          </Pressable>
+        ),
+      )}
     </View>
   );
   return <Stack.Screen options={placement === 'left' ? { headerLeft: buttons } : { headerRight: buttons }} />;
 }
 
 const styles = StyleSheet.create({
+  tabs: { flex: 1 },
+  accessory: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    height: PLAIN_ACCESSORY.height,
+    borderRadius: PLAIN_ACCESSORY.height / 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
   actions: { flexDirection: 'row' },
   // Material's smallest touch target.
   action: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },

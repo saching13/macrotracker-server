@@ -1,8 +1,8 @@
-import { type MenuAction, MenuView } from '@expo/ui/community/menu';
+import { type MenuAction, type MenuComponentRef, MenuView } from '@expo/ui/community/menu';
 import { SegmentedControl } from '@expo/ui/community/segmented-control';
 import { apple } from '@macrotracker/design-tokens';
-import { type ReactNode, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { type ReactNode, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Icon, type IconName, sfSymbol } from './icon.tsx';
 import { RowContent, rowLabel } from './list.tsx';
 import { useAppTheme } from './theme.tsx';
@@ -22,7 +22,17 @@ export interface MenuItem {
   checked?: boolean;
   /** Items with the same number sit together; a divider separates the groups. */
   section?: number;
-  onPress: () => void;
+  onPress?: () => void;
+  /** Opens these instead (not in a toolbar's menu). */
+  submenu?: readonly MenuItem[];
+}
+
+/** Runs the item with this key, in a submenu too. */
+function press(items: readonly MenuItem[], key: string): void {
+  for (const i of items) {
+    if (i.submenu) press(i.submenu, key);
+    else if (i.key === key && !i.disabled) i.onPress?.();
+  }
 }
 
 const toAction = (item: MenuItem): MenuAction => ({
@@ -31,7 +41,96 @@ const toAction = (item: MenuItem): MenuAction => ({
   image: item.icon ? sfSymbol(item.icon) : undefined,
   state: item.checked === undefined ? undefined : item.checked ? 'on' : 'off',
   attributes: { destructive: item.destructive, disabled: item.disabled },
+  ...(item.submenu ? { subactions: item.submenu.map(toAction) } : {}),
 });
+
+const toActions = (items: readonly MenuItem[]): MenuAction[] => {
+  const sections = [...new Set(items.map((i) => i.section ?? 0))];
+  if (sections.length < 2) return items.map(toAction);
+  return sections.map((s) => ({
+    id: `section-${s}`,
+    title: '',
+    displayInline: true,
+    subactions: items.filter((i) => (i.section ?? 0) === s).map(toAction),
+  }));
+};
+
+/**
+ * A menu's trigger as wide as its row. iOS measures the trigger by its
+ * content, where a child flexing along a row fills the width; Android gives
+ * it no width limit at all, so there it's told the row's.
+ */
+function FullWidth({
+  testID,
+  children,
+}: {
+  testID?: string;
+  children: (width: number | undefined) => ReactNode;
+}) {
+  const [width, setWidth] = useState<number>();
+  if (Platform.OS !== 'android') return children(undefined);
+  return (
+    <View testID={testID && `${testID}-row`} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {children(width)}
+    </View>
+  );
+}
+
+/**
+ * A row that opens on a tap and shows the system's menu when held. Screen
+ * readers get the items as actions. Nothing says a row can be held, so offer
+ * the same items on the screen it opens.
+ */
+export function ContextMenu({
+  items,
+  onPress,
+  accessibilityLabel,
+  testID,
+  children,
+}: {
+  items: readonly MenuItem[];
+  onPress: () => void;
+  accessibilityLabel: string;
+  testID?: string;
+  children: ReactNode;
+}) {
+  const { colors } = useAppTheme();
+  const menu = useRef<MenuComponentRef>(null);
+  return (
+    <FullWidth testID={testID}>
+      {(width) => (
+        <MenuView
+          ref={menu}
+          shouldOpenOnLongPress
+          actions={toActions(items)}
+          onPressAction={(e) => press(items, e.nativeEvent.event)}
+        >
+          <Pressable
+            testID={testID}
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel}
+            accessibilityActions={items
+              .filter((i) => !i.disabled && !i.submenu)
+              .map((i) => ({ name: i.key, label: i.title }))}
+            onAccessibilityAction={(e) => press(items, e.nativeEvent.actionName)}
+            onPress={onPress}
+            // Handled even where the system opens the menu, so letting go isn't a tap.
+            onLongPress={() => {
+              if (Platform.OS === 'android') menu.current?.show();
+            }}
+            style={({ pressed }) => [
+              styles.trigger,
+              { backgroundColor: pressed ? colors.fill : colors.secondaryGroupedBackground },
+              width === undefined ? null : { width },
+            ]}
+          >
+            <View style={styles.fill}>{children}</View>
+          </Pressable>
+        </MenuView>
+      )}
+    </FullWidth>
+  );
+}
 
 /** The system's menu, opened in place by tapping `children`. */
 export function Menu({
@@ -48,21 +147,8 @@ export function Menu({
   width?: number;
   children: ReactNode;
 }) {
-  const sections = [...new Set(items.map((i) => i.section ?? 0))];
-  const actions =
-    sections.length < 2
-      ? items.map(toAction)
-      : sections.map((s) => ({
-          id: `section-${s}`,
-          title: '',
-          displayInline: true,
-          subactions: items.filter((i) => (i.section ?? 0) === s).map(toAction),
-        }));
   return (
-    <MenuView
-      actions={actions}
-      onPressAction={(e) => items.find((i) => i.key === e.nativeEvent.event)?.onPress()}
-    >
+    <MenuView actions={toActions(items)} onPressAction={(e) => press(items, e.nativeEvent.event)}>
       <View
         testID={testID}
         accessible
@@ -94,10 +180,8 @@ export function PickerRow<T extends string>({
   testID?: string;
 }) {
   const { colors } = useAppTheme();
-  // Android's menu measures its trigger with no width limit, so it's given the row's.
-  const [width, setWidth] = useState<number>();
   const shown = valueLabel ?? choices.find((c) => c.value === value)?.label;
-  const row = (
+  const row = (width: number | undefined) => (
     <Menu
       testID={testID}
       width={width}
@@ -119,12 +203,7 @@ export function PickerRow<T extends string>({
       </View>
     </Menu>
   );
-  if (Platform.OS !== 'android') return row;
-  return (
-    <View testID={testID && `${testID}-row`} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {row}
-    </View>
-  );
+  return <FullWidth testID={testID}>{row}</FullWidth>;
 }
 
 /** The system's segmented control. `name` says what it switches, for screen readers. */
@@ -153,8 +232,6 @@ export function Segmented<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  // A row, not a column: iOS measures a menu's trigger by its content, and only
-  // a child that flexes along a row makes it fill the width.
   trigger: { minHeight: apple.metrics.minTouch, flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
 });

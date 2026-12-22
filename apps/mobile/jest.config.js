@@ -5,6 +5,7 @@ module.exports = {
   preset: 'jest-expo',
   // The first render in a file loads much of React Native, seconds on a busy machine.
   testTimeout: 20_000,
+  setupFilesAfterEnv: ['<rootDir>/jest/setup.ts'],
   testEnvironmentOptions: {
     ...preset.testEnvironmentOptions,
     // @macrotracker/shared's TypeScript sources (see metro.config.js).
