@@ -96,8 +96,9 @@ Four tabs instead of five:
 
 - **Workout:** a card for today's session with Start Workout, and Move in its menu. Then Start Empty Workout, then the
   routines in their folders. While a session runs, starting another is disabled and the card shows Resume.
-  - **Folders** replace the Manage Routines screen. Each is a group with its name and number of routines; tapping it opens
-    or closes it in place. Several can be open. Routines in no folder come last, under Not in a Folder; without any
+  - **Folders** replace the Manage Routines screen. Each is a heading (20, semibold, with a blue arrow) outside the card, with its
+    number of routines in gray; tapping it opens or closes it in place. Its routines sit in a card below, in regular
+    weight with a small gray exercise preview, so a folder never looks like a routine. Several can be open. Routines in no folder come last, under Not in a Folder; without any
     folders, the routines are one plain list.
   - The phone remembers which folders are open (on the device only, not synced). The first time, only the folder with the
     routine you did last is open.
@@ -109,8 +110,9 @@ Four tabs instead of five:
   - The schedule opens from the menu on today's card, or from a row in its place when nothing is planned.
 - **Live workout:** one grouped section per exercise.
   - The target shows once under the name when the working sets share it, and under each set when they differ.
-  - Values are plain numbers in aligned columns, with the target in grey until typed. The tap areas stay at least 44
-    points high. The done button is a circle that fills green.
+  - Values are plain numbers in regular weight in aligned columns, black once the set is done and gray until then. Only
+    the exercise name is semibold; its target and the column headings are small and gray. The tap areas stay at least 44
+    points high. The done button is a thin circle that turns pale green with a green check.
   - Plates, records and the stopwatch stay as they are.
   - Swipe a set left to delete it. Tap its number for type, copy and delete.
   - The exercise's menu holds Add Warm-up Sets, Add Note, Swap, Move Up, Move Down, Superset with Next and Remove. A
@@ -130,6 +132,15 @@ Four tabs instead of five:
   first row.
 - **Muscles:** its own screen, opened from Progress, so Progress stays short (the owner's choice). It has the Volume,
   Frequency and Recovery switch, the body graph front and back with its current art, and the list of muscles.
+- **Statistics:** 30 Days, 3 Months, Year or All, then sets per muscle (the top six, with Show All), each muscle's share
+  of sets against the period before, and the main exercises. The body graph that's here today is only on Muscles.
+- **Measurements:** one card with the metric (picked from a menu), its latest value, the range and the line chart, then
+  the history. The + button adds a measurement; tapping a day edits it. Body weight keeps its goal band.
+- **Photos:** a grid grouped by day with the pose on each photo, filtered by All, Front, Side or Back (photos with the
+  pose Other show under All). The + button offers Take Photo and Choose Photo. Upload problems show above the grid.
+  Measurements and Photos are separate rows on Progress instead of one screen with a switch.
+- **Reports:** one screen with Month or Year and arrows to step between them: totals against the period before, workout
+  days on a calendar (Year shows workouts per month instead), records, muscles and top exercises.
 - **Settings:** grouped rows. Choices open system pop-up menus in place, not sheets. Switches save at once, as now.
 - **Editors** (routine, past workout, gym, measurement, custom exercise): sheets with Cancel and Save. Closing one with
   unsaved changes asks first.
