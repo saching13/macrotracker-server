@@ -1,6 +1,6 @@
 # Fitness app: native iOS design (step 1 of 3)
 
-Status: approved by the owner on 2026-12-21. Mockups: "Fitness iOS redesign: before and after" (private canvas, link in chat).
+Status: waiting for final approval. Mockups: "Fitness iOS redesign: before and after" (private canvas, link in chat).
 
 ## Why
 
@@ -23,7 +23,7 @@ The whole program, one design and set of PRs per step:
 
 ## Not in this step
 
-- New features, except managing custom exercises (below), or changes to data, sync, the API, or `packages/shared`.
+- New features, except managing custom exercises and folders that open and close (below), or changes to data, sync, the API, or `packages/shared`.
 - The web app. It must look exactly as it does now after this step.
 - Android polish. Android keeps working and gets the new layout, with plain fallbacks where a control is iOS-only.
 - iPad, widgets, Live Activities, Apple Watch.
@@ -40,11 +40,11 @@ This fails if it loses a feature, slows down logging a set, or replaces one set 
 
 ## Approaches
 
-| Approach | Trade-off |
-|---|---|
+| Approach                                              | Trade-off                                                                                                                                                                                |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **A. Native controls, React Native content (chosen)** | Bars, tabs, sheets, menus and pickers are the system's. Lists, cards, charts and the set table stay React Native, styled to system metrics. Keeps the tested logic and works on Android. |
-| B. Every screen in SwiftUI through `@expo/ui` | The most native lists, but a rewrite of every screen, separate Android screens, and harder tests. |
-| C. Restyle the current components | The least work, but still imitations, which is the original complaint. |
+| B. Every screen in SwiftUI through `@expo/ui`         | The most native lists, but a rewrite of every screen, separate Android screens, and harder tests.                                                                                        |
+| C. Restyle the current components                     | The least work, but still imitations, which is the original complaint.                                                                                                                   |
 
 The owner chose Apple's HIG as the standard, then two apps with one shared kit. A is the way to build that here.
 
@@ -68,12 +68,12 @@ The owner chose Apple's HIG as the standard, then two apps with one shared kit. 
 
 Four tabs instead of five:
 
-| Tab | Holds |
-|---|---|
-| Workout | Today's session, routines, starting a workout |
-| History | Past workouts by week; calendar in the toolbar |
-| Exercises | The library with search and filters (was Progress › More) |
-| Progress | Charts, last 7 days, muscles, statistics, measurements, photos, reports |
+| Tab       | Holds                                                                   |
+| --------- | ----------------------------------------------------------------------- |
+| Workout   | Today's session, routines, starting a workout                           |
+| History   | Past workouts by week; calendar in the toolbar                          |
+| Exercises | The library with search and filters (was Progress › More)               |
+| Progress  | Charts, last 7 days, muscles, statistics, measurements, photos, reports |
 
 - Home and Workout merge, because Workout was empty unless a session was running.
 - Profile goes away. A person button at the top right of each tab opens **Settings** as a sheet, holding account, sync,
@@ -94,9 +94,19 @@ Four tabs instead of five:
 
 ## Screens
 
-- **Workout:** a card for today's session with Start Workout, and Move in its menu. Then routines, in their folders: tapping
-  a row opens the routine, and its Start button starts it. Start Empty Workout is the last row. The + button makes a
-  routine or folder. While a session runs, starting another is disabled and the card shows Resume.
+- **Workout:** a card for today's session with Start Workout, and Move in its menu. Then Start Empty Workout, then the
+  routines in their folders. While a session runs, starting another is disabled and the card shows Resume.
+  - **Folders** replace the Manage Routines screen. Each is a group with its name and number of routines; tapping it opens
+    or closes it in place. Several can be open. Routines in no folder come last, under Not in a Folder; without any
+    folders, the routines are one plain list.
+  - The phone remembers which folders are open (on the device only, not synced). The first time, only the folder with the
+    routine you did last is open.
+  - A routine shows its name, up to two lines of its exercises, and Start. Tapping it opens the routine. Holding it shows
+    Edit, Move to Folder, Move Up, Move Down and Delete; the routine's own screen has the same menu.
+  - A folder's menu has New Routine, Rename, Move Up, Move Down and Delete Folder. Deleting a folder keeps its routines.
+  - Move to Folder is a sheet listing the folders, with the current one checked, No Folder, and New Folder.
+  - The + button makes a routine or a folder. Naming a folder is a small dialog with Cancel and Save.
+  - The schedule opens from the menu on today's card, or from a row in its place when nothing is planned.
 - **Live workout:** one grouped section per exercise.
   - The target shows once under the name when the working sets share it, and under each set when they differ.
   - Values are plain numbers in aligned columns, with the target in grey until typed. The tap areas stay at least 44
@@ -146,8 +156,8 @@ and the Figtree fonts are removed once unused.
 Each is a PR to `integration`, and the app works after every one:
 
 1. The kit, native tabs and navigation, Settings. Existing screens move into the four tabs as they are.
-2. Workout tab, live workout, the accessory bar, Finish.
-3. History and its editor, routines and schedule.
+2. Workout tab with routine folders, live workout, the accessory bar, Finish.
+3. History and its editor, the routine editor and the schedule.
 4. Exercises, Progress, statistics, reports, measurements, photos, sign in. Remove the old components, update the docs.
 
 First, a short trial build on the simulator checks the three riskiest parts: the accessory bar updating every second,
