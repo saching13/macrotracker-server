@@ -62,7 +62,7 @@ export function SetTable({
         <thead>
           <tr>
             {['Set', ...headers].map((h) => (
-              <th key={h} scope="col">
+              <th key={h} scope="col" className={/^(Set|RPE|RIR)$/.test(h) ? 'narrow' : undefined}>
                 {h}
               </th>
             ))}

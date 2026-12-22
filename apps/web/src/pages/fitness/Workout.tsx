@@ -422,15 +422,15 @@ function Routines({ naming, onName }: { naming: Naming | null; onName: (n: Namin
               <div key={key}>
                 <div className="folder-line" data-row={key}>
                   <h3>
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      aria-label={`${title}, ${plural(g.routines.length, 'routine')}`}
-                      onClick={() => toggle(key)}
-                    >
+                    <button type="button" aria-expanded={isOpen} onClick={() => toggle(key)}>
                       <Icon name={isOpen ? 'down' : 'forward'} />
                       <span className="name">{title}</span>
-                      <span>{g.routines.length}</span>
+                      <span>
+                        {g.routines.length}
+                        <span className="visually-hidden">
+                          {g.routines.length === 1 ? ' routine' : ' routines'}
+                        </span>
+                      </span>
                     </button>
                   </h3>
                   {g.folder && (

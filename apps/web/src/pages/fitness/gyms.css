@@ -30,27 +30,7 @@
   width: 44px;
 }
 
-.gym-editor .list {
-  container-type: inline-size;
-}
-
-/* Not enough room beside the label at this text size: the field goes below it. */
 @container (max-width: 15rem) {
-  .gym-editor .list .list-row.field {
-    flex-wrap: wrap;
-  }
-
-  .gym-editor .list .list-row.field label {
-    flex: 1 1 100%;
-    overflow-wrap: anywhere;
-  }
-
-  .gym-editor .list .list-row.field input {
-    flex: 1 1 0;
-    margin: 0 -8px;
-    text-align: left;
-  }
-
   .gym-table .remove-cell {
     margin-left: auto;
   }

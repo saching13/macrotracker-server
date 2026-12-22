@@ -96,7 +96,7 @@ h2 {
   height: var(--bar-height);
   display: flex;
   align-items: center;
-  gap: var(--space-m);
+  gap: var(--space-s);
   padding: 0 var(--space-l);
 }
 
@@ -416,7 +416,8 @@ a.row:hover {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 

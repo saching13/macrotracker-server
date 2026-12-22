@@ -181,6 +181,7 @@ button.list-row:hover {
   color: var(--secondary-label);
   text-align: right;
   text-align-last: right;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 

@@ -81,7 +81,8 @@ const names = (page: Page) => routines(page).locator('a:first-child > span:first
 const options = (page: Page, name: string) =>
   page.getByRole('button', { name: `${name} options`, exact: true });
 const item = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true });
-const folderLine = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, `) });
+const folderLine = (page: Page, name: string) =>
+  page.getByRole('button', { name: new RegExp(`^${name} \\d`) });
 const pick = async (page: Page, menu: Locator, name: string) => {
   await menu.click();
   await item(page, name).click();
@@ -275,7 +276,7 @@ test('a routine: opened, started, moved, put in a folder and deleted', async ({ 
   await expect(names(page)).toHaveText(['Bravo', 'Alpha', 'Charlie']);
   await expect(options(page, 'Alpha')).toBeFocused();
   await expect.poll(async () => titles(await server.routines())).toEqual(['Bravo', 'Alpha', 'Charlie']);
-  expect((await server.routines()).map((r) => r.position)).toEqual([0, 1, 2]);
+  await expect.poll(async () => (await server.routines()).map((r) => r.position)).toEqual([0, 1, 2]);
 
   const travel = await server.folder('Travel', 0);
   await page.waitForLoadState('networkidle');
@@ -286,7 +287,7 @@ test('a routine: opened, started, moved, put in a folder and deleted', async ({ 
   await expect(sheet.getByText('Not in a Folder')).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Not in a Folder' })).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Travel' }).click();
-  await expect(folderLine(page, 'Travel')).toHaveAccessibleName('Travel, 1 routine');
+  await expect(folderLine(page, 'Travel')).toHaveAccessibleName('Travel 1 routine');
   await expect(options(page, 'Alpha')).toBeFocused();
   await expect(sheet).toHaveCount(0);
   await expect.poll(async () => (await server.routines()).find((r) => r.id === a)?.folder_id).toBe(travel);
@@ -362,7 +363,7 @@ test('a folder: made, renamed, moved, filled and deleted', async ({ page, reques
   await sheet.getByLabel('Name').fill(' Travel ');
   await page.keyboard.press('Enter');
   await expect(sheet).toHaveCount(0);
-  await expect(folderLine(page, 'Travel')).toHaveAccessibleName('Travel, 0 routines');
+  await expect(folderLine(page, 'Travel')).toHaveAccessibleName('Travel 0 routines');
   expect(titles(await server.folders())).toEqual(['Upper', 'Travel']);
 
   const travel = (await server.folders())[1]!.id;

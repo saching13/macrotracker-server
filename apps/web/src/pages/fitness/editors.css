@@ -44,6 +44,10 @@
   color: var(--secondary-label);
 }
 
+.set-table th.narrow {
+  width: 15%;
+}
+
 .set-table td {
   padding: 0;
   text-align: center;
@@ -57,7 +61,7 @@
 }
 
 /* Plain numbers, until pointed at or typed in. */
-.cell,
+.set-table .cell,
 .set-number {
   width: 100%;
   min-width: 0;
@@ -72,11 +76,11 @@
   text-align-last: center;
 }
 
-select.cell {
+.set-table select.cell {
   appearance: none;
 }
 
-select.cell option {
+.set-table select.cell option {
   background: var(--secondary-grouped-background);
 }
 
@@ -86,12 +90,12 @@ select.cell option {
   cursor: pointer;
 }
 
-.cell::placeholder {
+.set-table .cell::placeholder {
   color: var(--secondary-label);
 }
 
-.cell:hover,
-.cell:focus-visible,
+.set-table .cell:hover,
+.set-table .cell:focus-visible,
 .set-number:hover {
   background: var(--tertiary-fill);
 }
@@ -100,7 +104,7 @@ select.cell option {
   color: var(--tint-on-fill);
 }
 
-.cell[aria-invalid] {
+.set-table .cell[aria-invalid] {
   outline: 2px solid var(--red);
   outline-offset: -2px;
 }
@@ -215,7 +219,7 @@ select.cell option {
 }
 
 @media (min-width: 900px) {
-  .cell,
+  .set-table .cell,
   .set-number {
     min-height: 40px;
   }
@@ -247,5 +251,27 @@ select.cell option {
     display: grid;
     grid-template-columns: 340px minmax(0, 1fr);
     align-items: start;
+  }
+}
+
+:is(.editor-columns, .gym-editor) .list {
+  container-type: inline-size;
+}
+
+/* Not enough room beside the label at this text size: the field goes below it. */
+@container (max-width: 15rem) {
+  .list .list-row.field {
+    flex-wrap: wrap;
+  }
+
+  .list .list-row.field label {
+    flex: 1 1 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .list .list-row.field input {
+    flex: 1 1 0;
+    margin: 0 -8px;
+    text-align: left;
   }
 }

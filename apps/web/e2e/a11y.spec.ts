@@ -153,10 +153,15 @@ async function open(page: Page, path: string) {
 }
 
 async function check(page: Page, what: string) {
-  // Axe skips a short value beside a row's separator line, so measure without the lines.
+  // Axe skips a short value beside a row's separator line, so measure without the lines. It also
+  // doesn't know an open sheet is above the page, so it would take what's behind for covering it.
   await page.evaluate(() => {
     const plain = new CSSStyleSheet();
-    plain.replaceSync('.list-row::before { content: none !important; }');
+    plain.replaceSync(`
+      .list > *::before { content: none !important; }
+      body:has(dialog[open]) :not(dialog[open], dialog[open] *, :has(dialog[open])) {
+        visibility: hidden !important;
+      }`);
     document.adoptedStyleSheets = [plain];
   });
   const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
@@ -165,10 +170,13 @@ async function check(page: Page, what: string) {
     .map((v) => `${what}: ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
   expect(bad).toEqual([]);
   // A gradient behind text makes axe skip it: contrast in rows must really be measured.
+  const menuOpen = await page.getByRole('menu').isVisible();
   const skipped = incomplete
     .filter((v) => v.id === 'color-contrast')
     .flatMap((v) => v.nodes.map((n) => `${n.target.join(' ')}: ${n.any.map((c) => c.message).join(' ')}`))
-    .filter((t) => t.includes('list'));
+    .filter((t) => t.includes('list'))
+    // What an open menu covers was measured on the page itself.
+    .filter((t) => !(menuOpen && t.includes('overlapped') && !t.includes('.menu')));
   expect(skipped, `${what}: not measured`).toEqual([]);
 }
 
@@ -248,9 +256,16 @@ async function fits(page: Page, what: string) {
       document.documentElement.scrollWidth - window.innerWidth,
       sheet ? sheet.scrollWidth - sheet.clientWidth : 0,
     );
-    return { sideways, cut, outside };
+    // What sticks out, to find it by.
+    const wide =
+      sideways > 0
+        ? [...document.querySelectorAll('main *')]
+            .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5)
+            .map((e) => `${e.tagName}.${e.className} ${e.textContent?.slice(0, 30)}`)
+        : [];
+    return { sideways, wide, cut, outside };
   });
-  expect(over, what).toEqual({ sideways: 0, cut: [], outside: [] });
+  expect(over, what).toEqual({ sideways: 0, wide: [], cut: [], outside: [] });
 }
 
 const doubleText = (page: Page) =>
@@ -301,6 +316,11 @@ test('fitness with 200% text', async ({ page, request }) => {
     }
   }
   await eachFitnessSheet(page, a, (what) => fits(page, what));
+
+  // Days are squares in the year's map, however narrow.
+  await open(page, '/fitness/calendar');
+  const day = await page.locator('.heatmap .cell').nth(30).boundingBox();
+  expect(Math.abs(day!.width - day!.height)).toBeLessThan(1);
 });
 
 test('fitness fits at every width', async ({ page, request }) => {

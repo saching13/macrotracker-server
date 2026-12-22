@@ -635,6 +635,7 @@ function ProgressionRows({
         <>
           <FieldRow
             label="Increase By"
+            suffix={value.unit}
             inputMode="decimal"
             value={value.increment}
             aria-invalid={bad.increment || undefined}
