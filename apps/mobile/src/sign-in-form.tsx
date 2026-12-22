@@ -1,10 +1,7 @@
-import { space, typography } from '@macrotracker/design-tokens';
+import { AppButton, ErrorText, FieldRow, Section, useAppTheme } from '@macrotracker/native-ui';
 import { loginBody } from '@macrotracker/shared';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
 import { normalizeServerUrl } from './server-url';
-import { useTheme } from './theme';
-import { Button, Field } from './ui';
 
 export interface SignInValues {
   serverUrl: string;
@@ -23,7 +20,7 @@ export function SignInForm({
   initialServerUrl?: string | null;
   onSubmit: (v: SignInValues) => Promise<void>;
 }) {
-  const { colors } = useTheme();
+  const { scheme } = useAppTheme();
   const [serverUrl, setServerUrl] = useState(initialServerUrl ?? '');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -48,56 +45,56 @@ export function SignInForm({
   }
 
   return (
-    <View>
-      <Field
-        label="Server"
-        testID="sign-in-server"
-        value={serverUrl}
-        onChangeText={setServerUrl}
-        placeholder="http://100.64.0.7:8080"
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-        textContentType="URL"
-      />
-      <Field
-        label="Email"
-        testID="sign-in-email"
-        value={email}
-        onChangeText={setEmail}
-        placeholder="you@example.com"
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="email-address"
-        textContentType="username"
-        autoComplete="email"
-      />
-      <Field
-        label="Password"
-        testID="sign-in-password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        textContentType="password"
-        autoComplete="current-password"
-        onSubmitEditing={() => void submit()}
-      />
-      {error ? (
-        <Text
-          accessibilityRole="alert"
-          style={[typography.body, { color: colors.danger, marginTop: space.m }]}
-        >
-          {error}
-        </Text>
-      ) : null}
-      <View style={{ marginTop: space.xl }}>
-        <Button
-          title={busy ? 'Signing in…' : 'Sign in'}
-          disabled={busy}
-          testID="sign-in-submit"
-          onPress={() => void submit()}
+    <>
+      <Section footer="Your MacroTracker server. It can be on your tailnet or home network.">
+        <FieldRow
+          title="Server"
+          testID="sign-in-server"
+          value={serverUrl}
+          onChangeText={setServerUrl}
+          placeholder="http://100.64.0.7:8080"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          textContentType="URL"
+          keyboardAppearance={scheme}
         />
-      </View>
-    </View>
+      </Section>
+      <Section>
+        <FieldRow
+          title="Email"
+          testID="sign-in-email"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="you@example.com"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          textContentType="username"
+          autoComplete="email"
+          keyboardAppearance={scheme}
+        />
+        <FieldRow
+          title="Password"
+          testID="sign-in-password"
+          value={password}
+          onChangeText={setPassword}
+          placeholder="Required"
+          secureTextEntry
+          textContentType="password"
+          autoComplete="current-password"
+          returnKeyType="go"
+          onSubmitEditing={() => void submit()}
+          keyboardAppearance={scheme}
+        />
+      </Section>
+      <ErrorText>{error}</ErrorText>
+      <AppButton
+        title={busy ? 'Signing In…' : 'Sign In'}
+        disabled={busy}
+        testID="sign-in-submit"
+        onPress={() => void submit()}
+      />
+    </>
   );
 }

@@ -35,7 +35,6 @@ jest.mock('../../src/session', () => {
     }),
   };
 });
-jest.mock('../../src/fonts', () => ({ useAppFonts: () => true }));
 jest.mock('../../src/sync/provider', () => ({
   SyncProvider: ({ children }: { children: ReactNode }) => children,
   useSyncStatus: () => ({

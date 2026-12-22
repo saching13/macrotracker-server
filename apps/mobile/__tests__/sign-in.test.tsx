@@ -29,7 +29,7 @@ describe('SignInForm', () => {
     await fireEvent.changeText(screen.getByLabelText('Server'), '100.64.0.7:8080');
     await fireEvent.changeText(screen.getByLabelText('Email'), ' me@example.com ');
     await fireEvent.changeText(screen.getByLabelText('Password'), 'correct horse');
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign In' }));
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith({
         serverUrl: 'http://100.64.0.7:8080',
@@ -50,7 +50,25 @@ describe('SignInForm', () => {
     );
     await fireEvent.changeText(screen.getByLabelText('Email'), 'me@example.com');
     await fireEvent.changeText(screen.getByLabelText('Password'), 'nope');
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign In' }));
     expect(await screen.findByText('Wrong email or password')).toBeTruthy();
+  });
+
+  it('lets the system fill in the saved account, and signs in from the keyboard', async () => {
+    const onSubmit = jest.fn(async () => undefined);
+    await render(<SignInForm initialServerUrl="http://h" onSubmit={onSubmit} />);
+    expect(screen.getByLabelText('Email').props).toMatchObject({
+      textContentType: 'username',
+      autoComplete: 'email',
+    });
+    expect(screen.getByLabelText('Password').props).toMatchObject({
+      textContentType: 'password',
+      autoComplete: 'current-password',
+      secureTextEntry: true,
+    });
+    await fireEvent.changeText(screen.getByLabelText('Email'), 'me@example.com');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'correct horse');
+    await fireEvent(screen.getByLabelText('Password'), 'submitEditing');
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
   });
 });

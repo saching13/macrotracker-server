@@ -1,26 +1,23 @@
-import { NavigationTheme, useStackOptions } from '@macrotracker/native-ui';
+import { NavigationTheme, useAppTheme, useStackOptions } from '@macrotracker/native-ui';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useAppFonts } from '../src/fonts';
 import { SessionProvider, useSession } from '../src/session';
 import { SyncProvider } from '../src/sync/provider';
-import { useTheme } from '../src/theme';
 import { MediaProvider } from '../src/media/provider';
 import { PhotosProvider } from '../src/photos/provider';
 import { LiveWorkoutProvider } from '../src/workout/provider';
-import { Orb } from '../src/ui';
+import { Orb } from '../src/orb';
 
 /** A link to a screen over the tabs opens with the tabs under it. */
 export const unstable_settings = { anchor: '(tabs)' };
 
 function Root() {
   const { ready, signedIn } = useSession();
-  const fontsReady = useAppFonts();
-  const { colors } = useTheme();
+  const { colors } = useAppTheme();
   const stack = useStackOptions();
-  if (!ready || !fontsReady) {
+  if (!ready) {
     return (
       <View
         style={{

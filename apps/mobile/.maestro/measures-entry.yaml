@@ -1,4 +1,4 @@
-# Progress → Measures → Add measurement: today's body fat.
+# Progress → Measurements → Add Entry: today's body fat.
 appId: com.macrotracker.fitness
 name: measures-entry
 ---
@@ -7,16 +7,15 @@ name: measures-entry
     id: tab-progress
 # The row is below the fold; iOS only sees what's on screen.
 - scrollUntilVisible:
-    element: Measures.*
-- tapOn: Measures.*
-- tapOn: Add measurement
+    element: Measurements.*
+- tapOn: Measurements.*
+- tapOn: Add Entry
 - tapOn:
     id: measure-bf_percent
+    point: '95%,50%'
+- eraseText: 6
 - inputText: '18.5'
-- runFlow: common/hide-keyboard.yaml
-- scrollUntilVisible:
-    element: Save
 - tapOn: Save
 - extendedWaitUntil:
-    visible: Latest Body fat.*
+    visible: Latest Body Fat.*18\.5.*
     timeout: 10000

@@ -320,6 +320,5 @@ describe('Account', () => {
 
 it('Licenses reads each entry as one element', async () => {
   await show(<LicensesScreen />);
-  expect(screen.getByLabelText(/^Figtree, SIL Open Font License 1\.1\. /)).toBeTruthy();
-  expect(screen.getByTestId('ofl-text')).toBeTruthy();
+  expect(screen.getByLabelText(/^MacroTracker, MIT License\. /)).toBeTruthy();
 });

@@ -13,10 +13,11 @@ tags:
 - launchApp
 - tapOn:
     id: tab-progress
-- tapOn: Measures.*
 - scrollUntilVisible:
-    element: Choose photo
-- tapOn: Choose photo
+    element: Photos.*
+- tapOn: Photos.*
+- tapOn: Add Photo
+- tapOn: Choose Photo
 - tapOn:
     point: 20%,25%
 - extendedWaitUntil:
@@ -24,5 +25,5 @@ tags:
     timeout: 15000
 - tapOn: Save
 - extendedWaitUntil:
-    notVisible: Try again
+    notVisible: Try Again
     timeout: 60000

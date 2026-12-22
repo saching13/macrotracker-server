@@ -2,19 +2,16 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { MeasureEditScreen } from '../../src/measures/ui/measure-edit';
-import { MeasuresScreen } from '../../src/measures/ui/measures-screen';
 import { ScheduleScreen } from '../../src/routines/ui/schedule-screen';
 import type { LocalWrite } from '../../src/sync/types';
 import type { LiveWorkout } from '../../src/workout/live';
-import type { BodyMeasurementRow } from '../../src/workout/types';
 import { NextTargets } from '../../src/workout/ui/summary';
 import { WorkoutScreen } from '../../src/workout/ui/workout-screen';
 import { ManualClock } from '../../test/timers';
 import { IDS, libraryAndRoutine, workoutPhone, type WorkoutPhone } from '../../test/workout';
 
 /*
- * The schedule and measures screens on a phone with a routine
+ * The schedule and the Workout tab on a phone with a routine
  * (Push A); the navigator is a stub. Today is Tuesday 2026-12-01.
  */
 

@@ -2,7 +2,8 @@ import { apple } from '@macrotracker/design-tokens';
 import { AppText, Icon, useAppTheme } from '@macrotracker/native-ui';
 import { type ExerciseMedia, mediaCredits, mediaFrames, mediaThumbnail } from '@macrotracker/shared';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { useReduceMotion } from '../../reduce-motion';
 import type { MediaState } from '../cache';
 import { useMediaFile } from '../provider';
 
@@ -10,24 +11,6 @@ import { useMediaFile } from '../provider';
 export const FRAME_MS = 1000;
 
 const ROLE_LABEL: Record<string, string> = { start: 'Start position', end: 'End position', demo: 'Demo' };
-
-/** Whether the system asks for reduced motion. */
-function useReduceMotion(): boolean {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    let live = true;
-    AccessibilityInfo.isReduceMotionEnabled().then(
-      (v) => live && setOn(v),
-      () => undefined,
-    );
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setOn);
-    return () => {
-      live = false;
-      sub.remove();
-    };
-  }, []);
-  return on;
-}
 
 function Placeholder({ state, compact }: { state: MediaState; compact?: boolean }) {
   const { colors } = useAppTheme();

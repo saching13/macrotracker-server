@@ -1,8 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { colors } from '@macrotracker/design-tokens';
 import { processColor } from 'react-native';
 import { BodyMap } from '../../src/stats/ui/body-map';
-import { FilterChips, Segmented } from '../../src/stats/ui/charts';
 import { BodyGraph } from '../../src/stats/ui/parts';
 import type { Shade } from '../../src/stats/view';
 
@@ -44,40 +43,5 @@ describe('BodyMap', () => {
   it('says so when nothing is shaded', async () => {
     await render(<BodyGraph shades={[]} empty="No sets in the last 7 days." />);
     expect(screen.getByText('No sets in the last 7 days.')).toBeTruthy();
-  });
-});
-
-describe('controls', () => {
-  it('Segmented selects an option', async () => {
-    const onChange = jest.fn();
-    await render(
-      <Segmented
-        name="Chart"
-        options={['duration', 'volume', 'reps'] as const}
-        value="duration"
-        onChange={onChange}
-      />,
-    );
-    expect(screen.getByLabelText('Chart: Duration').props.accessibilityState).toMatchObject({
-      selected: true,
-    });
-    await fireEvent.press(screen.getByLabelText('Chart: Volume'));
-    expect(onChange).toHaveBeenCalledWith('volume');
-  });
-
-  it('FilterChips pick a value or all', async () => {
-    const onChange = jest.fn();
-    await render(
-      <FilterChips
-        name="Muscles"
-        values={['chest', 'upper_back'] as const}
-        value="chest"
-        onChange={onChange}
-      />,
-    );
-    await fireEvent.press(screen.getByLabelText('Muscles: Upper back'));
-    expect(onChange).toHaveBeenLastCalledWith('upper_back');
-    await fireEvent.press(screen.getByLabelText('Muscles: All muscles'));
-    expect(onChange).toHaveBeenLastCalledWith(null);
   });
 });
