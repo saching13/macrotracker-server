@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { api, newId, type Schemas, unwrap } from '../../api/client';
-import { Icon } from '../../components/ui';
+import { Icon } from '../../ui/Icon';
 import {
   Editor,
   FieldRow,

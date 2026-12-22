@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { newAccount, password, signInAs } from './account';
+import { daysAgo, newAccount, password, signInAs } from './account';
 import { fitnessAccount } from './fitness-account';
 
 /**
@@ -80,6 +80,15 @@ const fitnessPages = (a: Awaited<ReturnType<typeof fitnessAccount>>) => [
   '/fitness/gyms',
   '/fitness/gyms/new',
   `/fitness/gyms/${a.gym}`,
+  '/fitness/exercises',
+  `/fitness/exercises/${a.bench}`,
+  '/fitness/progress',
+  '/fitness/muscles',
+  '/fitness/statistics',
+  '/fitness/measures',
+  '/fitness/reports',
+  `/fitness/reports/year/${daysAgo(0).slice(0, 4)}-01-01`,
+  '/fitness/import',
 ];
 
 /** Their menus and sheets. */
@@ -125,6 +134,14 @@ async function eachFitnessSheet(
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await look('discard changes');
   await page.getByRole('button', { name: 'Discard' }).click();
+  await open(page, '/fitness/measures');
+  await page.getByRole('button', { name: 'Add Entry' }).click();
+  await expect(sheet).toBeVisible();
+  await look('add entry');
+  await open(page, '/fitness/exercises');
+  await page.getByRole('button', { name: 'New Exercise' }).click();
+  await expect(sheet).toBeVisible();
+  await look('new exercise');
 }
 
 /** An account with something on every page, in the units with the longest numbers. */
@@ -236,7 +253,7 @@ async function fits(page: Page, what: string) {
   const over = await page.evaluate(() => {
     const cut = [
       ...document.querySelectorAll<HTMLElement>(
-        '.sections a span, .app-button, h1, input.cell, .set-number, .macros .value, .week-row span:not(.visually-hidden)',
+        '.sections a span, .app-button, .list-row.field label, h1, input.cell, .set-number, .macros .value, .week-row span:not(.visually-hidden)',
       ),
     ]
       .filter(

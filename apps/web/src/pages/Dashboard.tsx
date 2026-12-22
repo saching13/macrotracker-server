@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type Schemas, unwrap } from '../api/client';
-import { TrendChart } from '../components/TrendChart';
-import { Icon } from '../components/ui';
+import { TrendChart } from './TrendChart';
+import { Icon } from '../ui/Icon';
 import { formatEnergyNumber, formatWeight, today, weekdayLetter, weekdayName } from '../format';
 import { AppButton, Columns, ErrorText, ListRow, Loading, Page, Section, Sheet } from '../ui';
 import { LogFoodSheet } from './macro/LogFood';

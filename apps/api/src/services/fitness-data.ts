@@ -241,8 +241,11 @@ export class FitnessDataService {
     workouts: readonly LoggedWorkout[],
     weights: BodyWeight[],
     weekStart?: WeekStart,
+    /** Exercises asked about, in `workouts` or not. */
+    exerciseIds: readonly string[] = [],
   ): Promise<{ ctx: StatsContext; library: Map<string, FitExercise> }> {
-    const ids = [...new Set(workouts.flatMap((w) => w.exercises.map((e) => e.exercise_id)))];
+    const logged = workouts.flatMap((w) => w.exercises.map((e) => e.exercise_id));
+    const ids = [...new Set([...exerciseIds, ...logged])];
     const library = await this.library(tx, userId, ids);
     return {
       library,

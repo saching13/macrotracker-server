@@ -2,7 +2,7 @@ import { displayToKg, kgToDisplay, massLabel } from '@macrotracker/shared/units'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, unwrap } from '../api/client';
-import { TrendChart } from '../components/TrendChart';
+import { TrendChart } from './TrendChart';
 import { addDays, dayLabel, formatWeight, today } from '../format';
 import { AppButton, Columns, ErrorText, FieldRow, ListRow, Loading, Page, Section } from '../ui';
 import { parseNumber, useProfile } from './macro/shared';

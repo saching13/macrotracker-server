@@ -18,3 +18,4 @@ export * from './photo.js';
 export * from './plates.js';
 export * from './gym-api.js';
 export * from './media.js';
+export * from './body.js';

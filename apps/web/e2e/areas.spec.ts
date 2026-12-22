@@ -45,6 +45,9 @@ test('old addresses open the page that replaced them', async ({ page }) => {
     ['/fitness/routines', '/fitness'],
     ['/fitness/progress#calendar', '/fitness/calendar'],
     ['/fitness/schedule', '/fitness/schedule'],
+    ['/fitness/muscles', '/fitness/muscles'],
+    ['/fitness/statistics', '/fitness/statistics'],
+    ['/fitness/reports', '/fitness/reports'],
   ] as const) {
     await page.waitForLoadState('networkidle');
     await page.goto(from);

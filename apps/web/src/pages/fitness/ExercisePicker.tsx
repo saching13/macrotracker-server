@@ -15,8 +15,13 @@ export type ExerciseFilter = {
   archived?: boolean;
 };
 
+export const NO_FILTER: ExerciseFilter = { q: '', muscle: '', equipment: '' };
+
+/** "None" would read as nothing chosen. */
+export const equipmentName = (e: FitExercise['equipment']) => (e === 'none' ? 'No equipment' : label(e));
+
 /** The library (catalog plus the account's own), searched and filtered on the server. */
-export function useExercises(f: ExerciseFilter, limit = 100) {
+export function useExercises(f: ExerciseFilter, limit = 100, enabled = true) {
   const units = useUnits();
   const q = useDeferredValue(f.q.trim());
   const query = useQuery({
@@ -37,98 +42,77 @@ export function useExercises(f: ExerciseFilter, limit = 100) {
         }),
       ),
     placeholderData: (prev) => prev,
+    enabled,
   });
+  // A failed search leaves the list that was there.
+  const [last, setLast] = useState(query.data);
+  if (query.data && query.data !== last) setLast(query.data);
+  const found = (query.data ?? last)?.exercises ?? [];
   // The cardio module off hides cardio exercises.
-  const exercises = (query.data?.exercises ?? []).filter(
+  const exercises = found.filter(
     (e) => moduleOn(units, 'cardio') || (e.type !== 'distance_duration' && e.primary_muscle !== 'cardio'),
   );
-  return { ...query, exercises };
+  return { ...query, exercises, found: found.length };
 }
 
-export function ExerciseFilters({
+/** The search field and the muscle and equipment menus. */
+export function ExerciseFilterFields({
   filter,
   onChange,
+  autoFocus,
 }: {
   filter: ExerciseFilter;
-  onChange: (f: ExerciseFilter) => void;
+  onChange: (change: Partial<ExerciseFilter>) => void;
+  autoFocus?: boolean;
 }) {
   return (
-    <div className="filters">
-      <input
-        className="input"
-        type="search"
+    <>
+      <SearchField
+        label="Search exercises"
         placeholder="Search exercises"
-        aria-label="Search exercises"
         value={filter.q}
-        onChange={(e) => onChange({ ...filter, q: e.target.value })}
+        onChange={(q) => onChange({ q })}
+        autoFocus={autoFocus}
       />
-      <select
-        className="input"
-        aria-label="Muscle"
-        value={filter.muscle}
-        onChange={(e) => onChange({ ...filter, muscle: e.target.value as ExerciseFilter['muscle'] })}
-      >
-        <option value="">All muscles</option>
-        {MUSCLE_GROUPS.map((m) => (
-          <option key={m} value={m}>
-            {label(m)}
-          </option>
-        ))}
-      </select>
-      <select
-        className="input"
-        aria-label="Equipment"
-        value={filter.equipment}
-        onChange={(e) => onChange({ ...filter, equipment: e.target.value as ExerciseFilter['equipment'] })}
-      >
-        <option value="">All equipment</option>
-        {EQUIPMENT.map((m) => (
-          <option key={m} value={m}>
-            {label(m)}
-          </option>
-        ))}
-      </select>
-    </div>
+      <div className="filter-row">
+        <select
+          className="filter"
+          aria-label="Muscle"
+          value={filter.muscle}
+          onChange={(e) => onChange({ muscle: e.target.value as ExerciseFilter['muscle'] })}
+        >
+          <option value="">All Muscles</option>
+          {MUSCLE_GROUPS.map((m) => (
+            <option key={m} value={m}>
+              {label(m)}
+            </option>
+          ))}
+        </select>
+        <select
+          className="filter"
+          aria-label="Equipment"
+          value={filter.equipment}
+          onChange={(e) => onChange({ equipment: e.target.value as ExerciseFilter['equipment'] })}
+        >
+          <option value="">All Equipment</option>
+          {EQUIPMENT.map((m) => (
+            <option key={m} value={m}>
+              {equipmentName(m)}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
   );
 }
 
 /** Picks one exercise from the library, in a sheet that stays the same height while the list changes. */
 export function ExercisePicker({ onPick }: { onPick: (e: FitExercise) => void }) {
-  const [filter, setFilter] = useState<ExerciseFilter>({ q: '', muscle: '', equipment: '' });
+  const [filter, setFilter] = useState(NO_FILTER);
   const list = useExercises(filter, 50);
-  const choose = <K extends 'muscle' | 'equipment'>(
-    key: K,
-    name: string,
-    all: string,
-    of: readonly string[],
-  ) => (
-    <select
-      className="filter"
-      aria-label={name}
-      value={filter[key]}
-      onChange={(e) => setFilter({ ...filter, [key]: e.target.value as ExerciseFilter[K] })}
-    >
-      <option value="">{all}</option>
-      {of.map((m) => (
-        <option key={m} value={m}>
-          {label(m)}
-        </option>
-      ))}
-    </select>
-  );
   return (
     <div className="exercise-picker">
-      <SearchField
-        label="Search exercises"
-        placeholder="Search exercises"
-        value={filter.q}
-        onChange={(q) => setFilter({ ...filter, q })}
-        autoFocus
-      />
-      <div className="filter-row">
-        {choose('muscle', 'Muscle', 'All Muscles', MUSCLE_GROUPS)}
-        {choose('equipment', 'Equipment', 'All Equipment', EQUIPMENT)}
-      </div>
+      <ExerciseFilterFields filter={filter} onChange={(f) => setFilter({ ...filter, ...f })} autoFocus />
       <ErrorText error={list.error} />
       {list.isPending ? (
         <Loading label="Searching" />
@@ -146,7 +130,7 @@ export function ExercisePicker({ onPick }: { onPick: (e: FitExercise) => void })
               <span className="row-text">
                 <span>{e.title}</span>
                 <span className="row-detail">
-                  {label(e.primary_muscle)} · {label(e.equipment)}
+                  {label(e.primary_muscle)} · {equipmentName(e.equipment)}
                   {e.is_custom ? ' · Custom' : ''}
                 </span>
               </span>

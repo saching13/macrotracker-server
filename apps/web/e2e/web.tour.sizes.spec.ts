@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newAccount, password, signInAs } from './account';
+import { daysAgo, newAccount, password, signInAs } from './account';
 import { fitnessAccount } from './fitness-account';
 
 /** The rebuilt pages at phone, tablet and computer widths, for looking at: `SCREENSHOTS=1 make e2e`. */
@@ -88,6 +88,14 @@ for (const [name, options] of [
       ['/fitness/gyms', 'f-gyms'],
       [`/fitness/gyms/${a.gym}`, 'f-gym'],
       ['/fitness/progress', 'f-progress'],
+      ['/fitness/muscles', 'f-muscles'],
+      ['/fitness/statistics', 'f-statistics'],
+      ['/fitness/measures', 'f-measures'],
+      ['/fitness/reports', 'f-reports'],
+      [`/fitness/reports/year/${daysAgo(0).slice(0, 4)}-01-01`, 'f-report'],
+      ['/fitness/exercises', 'f-exercises'],
+      [`/fitness/exercises/${a.bench}`, 'f-exercise'],
+      ['/fitness/import', 'f-import'],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

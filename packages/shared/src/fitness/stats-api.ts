@@ -85,6 +85,8 @@ const muscleShare = z
     sets: z.number(),
     volume_kg: kg,
     workouts: z.number().int(),
+    /** Days with a working set for the muscle. */
+    days: z.number().int(),
     duration_s: z.number(),
     /** Each value as a share (0–1) of its sum over all muscles. */
     share: z.object({ sets: z.number(), volume: z.number(), workouts: z.number(), duration: z.number() }),

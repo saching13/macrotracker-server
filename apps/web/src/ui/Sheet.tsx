@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react';
-import { Icon } from '../components/ui';
+import { Icon } from './Icon';
 
 /**
  * A modal sheet: from the bottom on a phone, centered on a computer. Escape,
@@ -41,6 +41,12 @@ export function Sheet({
       ref={ref}
       className="app-sheet"
       aria-label={title}
+      // Browsers let only one Escape in a row be refused through onCancel; the next would close it unasked.
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        e.preventDefault();
+        onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

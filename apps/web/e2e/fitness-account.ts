@@ -4,8 +4,8 @@ import { type Account, daysAgo, newAccount } from './account';
 
 /**
  * An account with something on every fitness page: folders, a schedule with a
- * moved session, workouts with records and a superset over five weeks, and an
- * active gym. In pounds and miles, the units with the longest numbers.
+ * moved session, workouts with records and a superset over five weeks,
+ * measurements, and an active gym. In pounds and miles, the units with the longest numbers.
  */
 export async function fitnessAccount(request: APIRequestContext) {
   const account: Account = await newAccount(request);
@@ -31,6 +31,17 @@ export async function fitnessAccount(request: APIRequestContext) {
     equipment: 'machine',
     primary_muscle: 'cardio',
   });
+  for (const [ago, cm] of [
+    [40, 33.5],
+    [12, 34.1],
+    [1, 34.9],
+  ] as const) {
+    await call('PUT', `/fitness/v1/body-measurements/${daysAgo(ago)}`, {
+      bf_percent: 17.5,
+      left_bicep_cm: cm,
+      waist_cm: 84.2,
+    });
+  }
   const gym = randomUUID();
   await call('POST', '/fitness/v1/gyms', {
     id: gym,
@@ -128,5 +139,5 @@ export async function fitnessAccount(request: APIRequestContext) {
       ],
     });
   }
-  return { ...account, gym, routines, folders, workout: workouts.at(-1)! };
+  return { ...account, bench, gym, routines, folders, workout: workouts.at(-1)! };
 }

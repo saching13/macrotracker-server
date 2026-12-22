@@ -1,4 +1,4 @@
-import { Icon } from '../components/ui';
+import { Icon } from './Icon';
 
 /** Picks one of a few views of the same thing. */
 export function Segmented<T extends string>({

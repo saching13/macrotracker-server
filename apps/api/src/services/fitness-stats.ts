@@ -111,6 +111,7 @@ export class FitnessStatsService {
         workouts,
         weights,
         weekStart,
+        opts.exerciseIds,
       );
       return fn({ workouts, ctx, library, weights, tx });
     });

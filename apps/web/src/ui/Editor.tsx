@@ -19,8 +19,8 @@ export const DISCARD = {
 };
 
 /** Whether the open page has changes that would be lost, for what leaves without navigating (Sign Out). */
-let unsaved = false;
-export const hasUnsaved = () => unsaved;
+let unsaved = 0;
+export const hasUnsaved = () => unsaved > 0;
 
 /** Goes back to the page this one was opened from, or to `to` when it was opened by its address; asks nothing. */
 export function useLeave(to: LinkProps['to'], params?: Record<string, string>) {
@@ -32,6 +32,20 @@ export function useLeave(to: LinkProps['to'], params?: Record<string, string>) {
       void navigate({ to, params: params as LinkProps['params'], replace: true, ignoreBlocker: true });
     }
   };
+}
+
+/** Asks before the page is left, however it's left, while it has changes that would be lost. */
+export function useUnsaved(dirty: boolean) {
+  const confirm = useConfirm();
+  const ask = useCallback(async () => !(await confirm(DISCARD)), [confirm]);
+  useBlocker({ shouldBlockFn: ask, enableBeforeUnload: true, disabled: !dirty });
+  useEffect(() => {
+    if (!dirty) return;
+    unsaved++;
+    return () => {
+      unsaved--;
+    };
+  }, [dirty]);
 }
 
 /**
@@ -65,14 +79,7 @@ export function Editor({
   const confirm = useConfirm();
   const { start, end } = use(BarSlots);
   const back = useLeave(cancelTo, cancelParams);
-  const ask = useCallback(async () => !(await confirm(DISCARD)), [confirm]);
-  useBlocker({ shouldBlockFn: ask, enableBeforeUnload: true, disabled: !dirty });
-  useEffect(() => {
-    unsaved = dirty;
-    return () => {
-      unsaved = false;
-    };
-  }, [dirty]);
+  useUnsaved(dirty);
   const cancel = async () => {
     if (!dirty || (await confirm(DISCARD))) back();
   };

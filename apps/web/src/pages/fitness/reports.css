@@ -1,0 +1,41 @@
+/* Reports. */
+
+.report-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.report-bar .segments {
+  flex: 0 1 20rem;
+  min-width: min(100%, 12rem);
+}
+
+.report-bar .icon-button {
+  width: 44px;
+  height: 44px;
+  color: var(--tint-text);
+}
+
+.report-bar .icon-button:hover {
+  color: var(--tint-on-fill);
+}
+
+.report-bar .icon-button[aria-disabled='true'] {
+  background: none;
+  color: var(--secondary-label);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.report-steps {
+  display: flex;
+  gap: 8px;
+}
+
+.report-list .list-row.field input[aria-invalid] {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}

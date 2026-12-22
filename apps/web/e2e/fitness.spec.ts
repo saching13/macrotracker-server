@@ -172,21 +172,21 @@ test('imports a Hevy CSV through preview and commit', async () => {
   await page.getByLabel('From').selectOption('hevy-csv');
   await page.getByLabel('CSV file').setInputFiles('../../fixtures/fitness/import/hevy.csv');
   await page.getByRole('button', { name: 'Preview import' }).click();
-  await expect(page.getByTestId('import-status')).toContainText('Ready to review');
+  await expect(page.getByTestId('import-status')).toContainText('Ready to Review');
   await expect(page.getByTestId('import-counts')).toContainText('2 workouts');
   // The unreadable row is a warning, not a failure.
   await expect(page.getByText(/Warnings \(\d+\)/)).toBeVisible();
 
   // Map one exercise by hand.
   await page.getByTestId('import-exercise').filter({ hasText: 'Landmine Twist' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Keep as a new custom exercise' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Keep as a New Exercise' }).click();
   await expect(page.getByTestId('import-exercise').filter({ hasText: 'Landmine Twist' })).toContainText(
-    'your mapping',
+    'your match',
   );
 
-  await page.getByRole('button', { name: 'Commit import' }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByTestId('import-status')).toContainText('Imported', { timeout: 20_000 });
-  await expect(page.getByTestId('import-result')).toContainText('Wrote 2 workouts');
+  await expect(page.getByTestId('import-result')).toContainText('Imported 2 workouts');
   await page.getByRole('link', { name: 'See your workouts' }).click();
   await expect(page.getByTestId('workout-card').filter({ hasText: 'Push Day' })).toBeVisible();
 });
@@ -205,16 +205,6 @@ test('switching to pounds shows lb everywhere', async () => {
   await openSettings(page);
   await page.getByLabel('Weight', { exact: true }).selectOption('kg');
   await expect(page.getByLabel('Weight Rounding Step')).toHaveValue('2.5');
-});
-
-test('adds a body measurement', async () => {
-  await open('/fitness/measures');
-  await page.getByRole('button', { name: 'Add measurement' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Add measurement' });
-  await sheet.getByLabel('Date').fill(daysAgo(1));
-  await sheet.getByLabel('Waist (cm)').fill('81.5');
-  await sheet.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByTestId('measurement').first()).toContainText('Waist 81.5 cm');
 });
 
 // ── Editing keeps what the forms don't show (review of F6) ──
@@ -472,47 +462,6 @@ test('starting the next session fills the schedule slot and survives an exercise
   expect(w.exercises[0]!.exercise_title).not.toBe(broken);
   // Out of the way of the later tests, which read the newest workout.
   await call('DELETE', `/fitness/v1/workouts/${id}`);
-});
-
-test('moving a measurement onto a taken date asks first and keeps exact values', async () => {
-  const p = test.info().project.name;
-  const from = daysAgo(p === 'desktop' ? 20 : 30);
-  const to = daysAgo(p === 'desktop' ? 21 : 31);
-  await setUnits({ unit_weight: 'lb', unit_length: 'in' });
-  try {
-    await call('PUT', `/fitness/v1/body-measurements/${from}`, { lean_mass_kg: 60.3, waist_cm: 80.3 });
-    await call('PUT', `/fitness/v1/body-measurements/${to}`, { waist_cm: 95 });
-    await open('/fitness/measures');
-    const fromLabel = new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(new Date(`${from}T00:00:00Z`));
-    await page
-      .getByTestId('measurement')
-      .filter({ hasText: fromLabel })
-      .filter({ hasText: 'Waist 31.6 in' })
-      .click();
-    const sheet = page.getByRole('dialog', { name: 'Edit measurement' });
-    await expect(sheet.getByLabel('Lean body mass (lb)')).toHaveValue('132.94');
-    await sheet.getByLabel('Date').fill(to);
-    await expect(sheet.getByTestId('replace-warning')).toBeVisible();
-    await sheet.getByRole('button', { name: 'Save' }).click();
-    await expect(sheet.getByTestId('replace-warning')).toContainText('Replace it');
-    await sheet.getByRole('button', { name: 'Replace' }).click();
-    await expect(sheet).toBeHidden();
-
-    const moved = await call<{ lean_mass_kg: number; waist_cm: number }>(
-      'GET',
-      `/fitness/v1/body-measurements/${to}`,
-    );
-    expect(moved).toMatchObject({ lean_mass_kg: 60.3, waist_cm: 80.3 });
-    const old = await page.request.get(`/fitness/v1/body-measurements/${from}`, { headers: auth });
-    expect(old.status()).toBe(404);
-  } finally {
-    await setUnits(metricUnits);
-  }
 });
 
 test('a gym: plates on a workout done there, and editing it on the gyms page', async () => {

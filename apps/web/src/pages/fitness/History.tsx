@@ -3,7 +3,7 @@ import { type InfiniteData, useInfiniteQuery, useMutation, useQueryClient } from
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { api, type Schemas, unwrap } from '../../api/client';
-import { Icon } from '../../components/ui';
+import { Icon } from '../../ui/Icon';
 import { today } from '../../format';
 import { AppButton, ButtonLink, ErrorText, ListRow, Loading, Page, Section } from '../../ui';
 import { fmtDuration, fmtVolume, useInvalidateFitness, useUnits, useWeekStart } from './common';

@@ -4,7 +4,6 @@ import {
   type DateRange,
   type Distribution,
   type ExerciseRecords,
-  type LoggedWorkout,
   type MainExercise,
   type MuscleGroup,
   type MuscleRecovery,
@@ -77,26 +76,13 @@ export const muscleSetTotals = (d: StatsData, range: DateRange): MuscleSets[] =>
 export const firstWorkoutDate = (d: StatsData): string | null =>
   d.workouts.reduce<string | null>((lo, w) => (lo === null || w.local_date < lo ? w.local_date : lo), null);
 
-/**
- * Days in the range each muscle was trained (the body graph's Frequency):
- * the shared distribution of each day, counting the days a muscle got sets.
- */
-export function trainedDays(d: StatsData, range: DateRange): Map<MuscleGroup, number> {
-  const byDate = new Map<string, LoggedWorkout[]>();
-  for (const w of d.workouts) {
-    if (w.local_date < range.from || w.local_date > range.to) continue;
-    const day = byDate.get(w.local_date);
-    if (day) day.push(w);
-    else byDate.set(w.local_date, [w]);
-  }
-  const out = new Map<MuscleGroup, number>();
-  for (const [date, day] of byDate) {
-    for (const m of muscleDistribution(day, d.ctx, { from: date, to: date }).muscles) {
-      if (m.sets > 0) out.set(m.muscle, (out.get(m.muscle) ?? 0) + 1);
-    }
-  }
-  return out;
-}
+/** Days in the range each muscle was trained (the body graph's Frequency). */
+export const trainedDays = (d: StatsData, range: DateRange): Map<MuscleGroup, number> =>
+  new Map(
+    muscleDistribution(d.workouts, d.ctx, range)
+      .muscles.filter((m) => m.days > 0)
+      .map((m) => [m.muscle, m.days]),
+  );
 
 /** Most-logged exercises; a side of the range left out is the data's. */
 export function topExercises(d: StatsData, range: Partial<DateRange>, limit = 10): MainExercise[] {

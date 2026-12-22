@@ -55,13 +55,14 @@ phone over USB or `ADB_CONNECT`; `make mobile-emulator` for a headless emulator 
   app's synced tables change.
 - **Reference foods (USDA, INDB) never reach the server.** INDB may not be redistributed.
 - **The web app follows the same design as the mobile app** (Apple's Human Interface Guidelines; spec:
-  `docs/superpowers/specs/2026-12-22-web-design.md`), moving over in four parts. It has two areas that never list each
+  `docs/superpowers/specs/2026-12-22-web-design.md`). It has two areas that never list each
   other's pages: `/macro` (nutrition only) and `/fitness` (fitness only), defined in `apps/web/src/shell.tsx`; the link
-  between them is a row in Settings, and Settings and Sign Out are in the profile menu. New and rebuilt pages use the parts
-  in `apps/web/src/ui` (styles in `ui/ui.css`); pages not rebuilt yet use `components/ui.tsx` and `styles.css`. Colors
+  between them is a row in Settings, and Settings and Sign Out are in the profile menu. Pages are built from the parts
+  in `apps/web/src/ui` (named as in the kit, styles in `ui/ui.css`); a page's own CSS sits beside it and is global, so prefix
+  its class names. Pages that edit use `Editor` or `useUnsaved`, and read what they edit again on opening (`readNow`). Colors
   come from `packages/design-tokens` (`make gen-tokens`): blue text is `--tint-text`, or `--tint-on-fill` on gray; filled
   buttons are `--tint-fill`, at most one a page. A new address also goes in `WEB_PAGES` (`apps/api/src/routes/web.ts`), and
-  an old one keeps working through a redirect. Add rebuilt pages to `e2e/a11y.spec.ts`. It talks to the API only through
+  an old one keeps working through a redirect. Every page is in `e2e/a11y.spec.ts`. It talks to the API only through
   the shared generated client (`@macrotracker/api-client`, wrapped for the cookie session in
   `apps/web/src/api/client.ts`; `make gen-openapi`). Plain HTTP must keep working (tailnet): no secure-context-only
   browser APIs, no `upgrade-insecure-requests` without HTTPS.

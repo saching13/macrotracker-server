@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { api, ApiError, type Schemas, unwrap } from '../../api/client';
-import { Icon } from '../../components/ui';
+import { Icon } from '../../ui/Icon';
 import { ButtonLink, ErrorText, ListRow, Loading, Menu, Page, Section, useConfirm } from '../../ui';
 import {
   type FitExercise,

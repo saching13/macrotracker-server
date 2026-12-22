@@ -19,6 +19,7 @@ supportedArchitectures:
 overrides:
   cross-spawn: ^7.1.1
   plist: ^5.0.1
+  css-select>domutils: ^4.1.0
 
 # @react-native/jest-preset requires react-native without declaring it, so it
 # would resolve through pnpm's hidden hoisting, which may pick a variant other

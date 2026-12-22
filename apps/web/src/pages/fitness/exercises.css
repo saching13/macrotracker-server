@@ -1,0 +1,151 @@
+/* The exercise list, an exercise and its pictures. The list with a pane beside it is in history.css. */
+
+.ex-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ex-thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--fill);
+}
+
+.ex-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ex-media {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 560px;
+}
+
+.ex-media p {
+  margin: 0;
+}
+
+.ex-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--fill);
+}
+
+.ex-frame img,
+.ex-frame video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ex-media-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.ex-media-controls .segments {
+  flex: 0 1 12rem;
+}
+
+.pane-head h2[tabindex='-1']:focus {
+  outline: none;
+}
+
+.ex-note {
+  white-space: pre-line;
+}
+
+.ex-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.ex-session h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.ex-session h3 a {
+  display: inline-block;
+  color: var(--label);
+  text-decoration: none;
+}
+
+.ex-session h3 a:hover {
+  text-decoration: underline;
+}
+
+.ex-steps {
+  margin: 0;
+  padding: 12px 16px 12px 2.5rem;
+}
+
+.ex-steps li + li {
+  margin-top: 8px;
+}
+
+/* ── The form ── */
+
+.ex-muscles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ex-muscles legend {
+  margin: 0 16px 7px;
+  padding: 0;
+  font-weight: 600;
+  color: var(--secondary-label);
+}
+
+.ex-muscles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--secondary-grouped-background);
+  cursor: pointer;
+}
+
+.ex-muscles input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--tint-fill);
+}
+
+@media (max-width: 899.98px) {
+  .ex-session h3 a {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 10px 0;
+  }
+}

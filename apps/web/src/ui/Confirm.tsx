@@ -73,6 +73,12 @@ function Alert({
       role="alertdialog"
       aria-labelledby={id}
       aria-describedby={message ? `${id}m` : undefined}
+      // As in Sheet: a second Escape in a row skips onCancel.
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        onAnswer(false);
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onAnswer(false);

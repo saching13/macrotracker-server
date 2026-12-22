@@ -7,7 +7,7 @@ import {
   metersToDisplayDistance,
 } from '@macrotracker/shared/units';
 import { type ComponentProps, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { Icon } from '../../components/ui';
+import { Icon } from '../../ui/Icon';
 import { AppButton, Menu, type MenuItem } from '../../ui';
 import {
   type FitSettings,

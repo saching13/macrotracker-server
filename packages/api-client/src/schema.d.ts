@@ -8976,6 +8976,7 @@ export interface components {
             sets: number;
             volume_kg: number;
             workouts: number;
+            days: number;
             duration_s: number;
             share: {
                 sets: number;
@@ -10788,6 +10789,7 @@ export interface components {
             sets: number;
             volume_kg: number;
             workouts: number;
+            days: number;
             duration_s: number;
             share: {
                 sets: number;
