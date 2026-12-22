@@ -71,8 +71,9 @@ The web is two separate areas, like the two phone apps (the owner's choice, 2026
 | `/macro`   | Dashboard, Diary, Recipes, Weight     | MacroTracker         |
 | `/fitness` | Workout, History, Exercises, Progress | MacroTracker Fitness |
 
-- On a phone, an area's four places are its tab bar, with Settings behind the person button at the top right. On a computer
-  (900 px and wider) they're a sidebar, with Settings as its last row.
+- On a phone, an area's four places are its tab bar. On a computer (900 px and wider) they're a sidebar.
+- At the top right of every page, at every size, is a round profile button with the account's initial (the owner's
+  request). Its menu shows the name and email, then Settings and Sign Out. Settings has no other entry in the navigation.
 - `/` opens `/macro`. The only link between the areas is a row in Settings: Open Fitness, or Open MacroTracker. Without
   fitness on the server, that row is hidden and `/fitness` says so, as now.
 - One sign-in covers both. Signing in returns to the address that was asked for.

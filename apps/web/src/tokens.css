@@ -20,6 +20,15 @@
   --carb: #3fa56e;
   --fat: #e8ae2c;
   --weight: #8e5cf0;
+  --tint: #0088ff;
+  --tint-text: #0064c8;
+  --tint-fill: #0071e3;
+  --on-tint: #ffffff;
+  --green: #34c759;
+  --red: #d70015;
+  --yellow: #ffcc00;
+  --sidebar: #ececf0;
+  --switch-on: #248a3d;
 
   --radius-card: 16px;
   --radius-control: 12px;
@@ -53,5 +62,14 @@
     --carb: #5dba87;
     --fat: #ffd15e;
     --weight: #b18cff;
+    --tint: #0091ff;
+    --tint-text: #0091ff;
+    --tint-fill: #0071e3;
+    --on-tint: #ffffff;
+    --green: #30d158;
+    --red: #ff6961;
+    --yellow: #ffd60a;
+    --sidebar: #161618;
+    --switch-on: #248a3d;
   }
 }

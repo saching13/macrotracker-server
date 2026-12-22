@@ -51,6 +51,9 @@
 - [ ] Tests (e2e): `/` opens `/macro`; `/diary?date=2026-12-01`, `/recipes`, `/weight` and `/settings` land under `/macro`
       with their query; each area's nav lists exactly its four places; no nav link leads to the other area; the
       `/macro` settings row "Open Fitness" opens `/fitness`, and "Open MacroTracker" goes back.
+- [ ] Tests (e2e): the profile button (named "Account") is on every page at both sizes; its menu shows the email, Settings
+      opens the area's settings, Sign Out ends the session; arrow keys, Escape and focus return work. `Menu` moves here
+      from Task 3 for it.
 - [ ] Unit: `web-pages.test.ts` knows the `macro` parent. Expect FAIL, then implement. Redirects are routes with
       `beforeLoad: ({ location }) => { throw redirect({ to, search, hash, replace: true }) }`. Expect PASS. Commit.
 

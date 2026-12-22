@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apple, toCss } from '../src/index';
+import { apple } from '../src/index';
 
 /** WCAG relative luminance contrast of two opaque hex colors. */
 function contrast(a: string, b: string): number {
@@ -22,6 +22,4 @@ describe('Apple tokens', () => {
     expect(contrast(c.tintText, c.secondaryGroupedBackground)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(c.onTint, c.tintFill)).toBeGreaterThanOrEqual(4.5);
   });
-
-  it('leaves the web tokens alone', () => expect(toCss()).not.toContain('0088ff'));
 });
