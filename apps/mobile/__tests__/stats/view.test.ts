@@ -6,7 +6,7 @@ import {
   exerciseRecords,
   statsContext,
 } from '@macrotracker/shared';
-import { trainedDays } from '../../src/stats/compute';
+import { muscleSetTotals, overview, trainedDays } from '../../src/stats/compute';
 import { liftOf, localRows, statsData } from '../../src/stats/data';
 import {
   NO_FILTER,
@@ -17,8 +17,13 @@ import {
   frequencyShades,
   hoursThisWeek,
   isCalendarDate,
+  muscleRangeOf,
+  muscleRows,
   periodLabel,
+  rangeFrequencyShades,
   rangeOf,
+  rangeVolumeShades,
+  reportDay,
   reportDateParam,
   recordCards,
   recoveryShades,
@@ -28,6 +33,7 @@ import {
   strengthView,
   trendBars,
   volumeShades,
+  weekFigure,
   weekStrip,
 } from '../../src/stats/view';
 import { buildLibrary, customExerciseRow } from '../../src/workout/library';
@@ -63,6 +69,14 @@ describe('profile header', () => {
     expect(hoursThisWeek(3600)).toBe('1 hour this week');
     expect(hoursThisWeek(5400)).toBe('1.5 hours this week');
     expect(hoursThisWeek(0)).toBe('0 hours this week');
+  });
+
+  it('this week’s figure for each metric', () => {
+    const week = { workouts: 2, duration_s: 5400, volume_kg: 1000, sets: 9, reps: 1 };
+    expect(weekFigure(week, 'duration', 'kg')).toBe('1.5 hours this week');
+    expect(weekFigure(week, 'volume', 'lb')).toBe('2,205 lb this week');
+    expect(weekFigure(week, 'reps', 'kg')).toBe('1 rep this week');
+    expect(weekFigure({ ...week, reps: 1234 }, 'reps', 'kg')).toBe('1,234 reps this week');
   });
 
   it('trend bars in the user’s units', () => {
@@ -223,6 +237,114 @@ describe('body graph shades', () => {
         ['triceps', 2],
       ]),
     );
+  });
+});
+
+describe('muscles over a range', () => {
+  it('ranges end today; all time starts at the first workout', () => {
+    const today = '2026-12-10';
+    expect(muscleRangeOf('7d', today, null)).toEqual({ from: '2026-12-04', to: today });
+    expect(muscleRangeOf('30d', today, null)).toEqual({ from: '2026-11-11', to: today });
+    expect(muscleRangeOf('all', today, '2025-03-02')).toEqual({ from: '2025-03-02', to: today });
+  });
+
+  it('volume shades scale to the range’s busiest muscle', () => {
+    expect(
+      rangeVolumeShades([
+        { muscle: 'chest', sets: 80 },
+        { muscle: 'biceps', sets: 20.5 },
+        { muscle: 'neck', sets: 0 },
+      ]),
+    ).toEqual([
+      { muscle: 'chest', intensity: 1, tone: 'load', text: '80 sets' },
+      { muscle: 'biceps', intensity: 20.5 / 80, tone: 'load', text: '20.5 sets' },
+    ]);
+    expect(rangeVolumeShades([])).toEqual([]);
+  });
+
+  it('frequency of 7 days or fewer counts days; past that it is the average a week', () => {
+    const days = new Map([
+      ['chest', 3],
+      ['biceps', 1],
+    ] as const);
+    const to = '2026-12-10';
+    expect(rangeFrequencyShades(days, { from: '2026-12-04', to })).toEqual(frequencyShades(days, 7));
+    // All time, begun 3 days ago: still out of a week.
+    expect(rangeFrequencyShades(days, { from: '2026-12-08', to })).toEqual(frequencyShades(days, 7));
+    // Four weeks.
+    const month = rangeFrequencyShades(
+      new Map([
+        ['chest', 8],
+        ['biceps', 4],
+        ['lats', 5],
+        ['quadriceps', 28],
+        ['neck', 0],
+      ]),
+      { from: '2026-11-13', to },
+    );
+    expect(month.map((s) => [s.muscle, s.intensity, s.text])).toEqual([
+      ['quadriceps', 1, '7 days a week'],
+      ['chest', 0.5, '2 days a week'],
+      ['lats', 0.3125, '1.3 days a week'],
+      ['biceps', 0.25, '1 day a week'],
+    ]);
+    const year = rangeFrequencyShades(new Map([['chest', 1]]), { from: '2025-12-11', to });
+    expect(year[0]!.text).toBe('Under 0.1 days a week');
+  });
+
+  it('lists every muscle, the shaded ones first; what isn’t a muscle only when trained', () => {
+    const rows = muscleRows(
+      [
+        { muscle: 'chest', intensity: 1, tone: 'load', text: '8 sets' },
+        { muscle: 'cardio', intensity: 0.1, tone: 'load', text: '1 set' },
+      ],
+      '0 sets',
+    );
+    expect(rows.slice(0, 3)).toEqual([
+      { muscle: 'chest', label: 'Chest', text: '8 sets' },
+      { muscle: 'cardio', label: 'Cardio', text: '1 set' },
+      { muscle: 'abdominals', label: 'Abdominals', text: '0 sets' },
+    ]);
+    expect(rows).toHaveLength(18);
+    expect(rows.map((r) => r.muscle)).not.toContain('full_body');
+  });
+
+  it('the last 7 days’ volume is the overview’s', () => {
+    const exercises = buildLibrary(
+      [
+        cat('bench', 'Bench'),
+        cat('row', 'Row', { primary_muscle: 'lats', secondary_muscles: ['biceps', 'upper_back'] }),
+      ],
+      [],
+    );
+    const workouts = ['2026-12-03', '2026-12-04', '2026-12-10', '2026-12-11'].map((local_date, i) => ({
+      id: `w${i}`,
+      title: '',
+      started_at: `${local_date}T08:00:00.000Z`,
+      ended_at: `${local_date}T09:00:00.000Z`,
+      local_date,
+      exercises: ['bench', 'row'].map((exercise_id, position) => ({
+        exercise_id,
+        title: '',
+        position,
+        sets: (['warmup', 'normal', 'normal'] as const).slice(0, 2 + position).map((type, n) => ({
+          id: `${i}-${position}-${n}`,
+          type,
+          position: n,
+          weight_kg: 60,
+          reps: 5,
+          duration_s: null,
+          distance_m: null,
+        })),
+      })),
+    }));
+    const d = { ...statsData({ workouts: [], exercises: [], sets: [] }, exercises), workouts };
+    const today = '2026-12-10';
+    const o = overview(d, today);
+    const totals = muscleSetTotals(d, muscleRangeOf('7d', today, null));
+    expect(totals).toEqual(o.last_7_days.muscles);
+    expect(totals[0]).toEqual({ muscle: 'lats', sets: 4 });
+    expect(rangeVolumeShades(totals)).toEqual(volumeShades(o));
   });
 });
 
@@ -477,6 +599,19 @@ describe('advanced and reports', () => {
     expect(stepReport('month', '2026-11-01', -1, today, null)).toBeNull();
     expect(stepReport('year', '2025-01-01', 1, today, '2024-06-01')).toBe('2026-01-01');
     expect(stepReport('year', '2025-01-01', -1, today, '2024-06-01')).toBe('2024-01-01');
+  });
+});
+
+describe('switching a report between month and year', () => {
+  const today = '2026-12-10';
+  it('a month keeps its date; a year stands on its last day so far', () => {
+    expect(reportDay('month', '2026-11-01', today)).toBe('2026-11-01');
+    expect(reportDay('year', '2025-01-01', today)).toBe('2025-12-31');
+    expect(reportDay('year', '2026-01-01', today)).toBe(today);
+  });
+  it('a link from before the first workout can step forward', () => {
+    expect(stepReport('month', '2020-03-01', 1, today, '2026-10-05')).toBe('2020-04-01');
+    expect(stepReport('month', '2020-03-01', -1, today, '2026-10-05')).toBeNull();
   });
 });
 

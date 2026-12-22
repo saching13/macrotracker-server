@@ -34,44 +34,11 @@ describe('BodyMap', () => {
     expect(lats.props.fillOpacity).toBeCloseTo(0.675);
   });
 
-  it('lists muscles the figures can’t show', async () => {
-    await render(
-      <BodyGraph
-        shades={[{ muscle: 'cardio', intensity: 1, tone: 'load', text: '3 sets' }]}
-        empty="Nothing"
-      />,
-    );
-    expect(screen.getByText('Cardio (not on the figure): 3 sets')).toBeTruthy();
-  });
-
-  it('always lists muscles off the figure, capping only the drawn ones', async () => {
-    const drawn = [
-      'chest',
-      'shoulders',
-      'triceps',
-      'biceps',
-      'lats',
-      'upper_back',
-      'quadriceps',
-      'hamstrings',
-      'glutes',
-      'calves',
-    ] as const;
-    const shades: Shade[] = [
-      ...drawn.map((muscle) => ({ muscle, intensity: 1, tone: 'load' as const, text: '5 sets' })),
-      { muscle: 'cardio', intensity: 0.2, tone: 'load', text: '1 set' },
-      { muscle: 'full_body', intensity: 0.1, tone: 'load', text: '1 set' },
-    ];
+  it('shows both figures and nothing under them when something is shaded', async () => {
     await render(<BodyGraph shades={shades} empty="Nothing" />);
-    expect(screen.getByText('Hamstrings: 5 sets')).toBeTruthy();
-    expect(screen.queryByText('Glutes: 5 sets')).toBeNull();
-    expect(screen.getByText('Cardio (not on the figure): 1 set')).toBeTruthy();
-    expect(screen.getByText('Full body (not on the figure): 1 set')).toBeTruthy();
-    expect(
-      screen.getByLabelText(
-        /Hamstrings: 5 sets\. Cardio \(not on the figure\): 1 set\. Full body \(not on the figure\): 1 set$/,
-      ),
-    ).toBeTruthy();
+    expect(screen.getByLabelText('Front: Chest 8 sets')).toBeTruthy();
+    expect(screen.getByLabelText('Back: Lats Fatigued, 40%')).toBeTruthy();
+    expect(screen.queryByText('Nothing')).toBeNull();
   });
 
   it('says so when nothing is shaded', async () => {
