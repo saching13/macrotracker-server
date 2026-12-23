@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 import type { LogWhen } from '../data/actions';
+import { useDeletedPicks } from '../data/hooks';
 import { useActions } from '../data/provider';
 import type { PickedItem } from '../data/types';
 import { useSession } from '../session';
@@ -17,7 +18,8 @@ import { useSession } from '../session';
 /*
  * The foods picked in Log Food and not logged yet. It lives above the routes,
  * so Amount, Barcode and Quick Add add to the same ones. Closing Log Food
- * clears it (after asking), and so does signing out.
+ * clears it (after asking), and so does signing out. One whose food or recipe
+ * is deleted, here or on another device, is dropped.
  */
 
 export interface LogBasket {
@@ -45,11 +47,21 @@ const Ctx = createContext<LogBasket | null>(null);
 export function LogBasketProvider({ children }: { children: ReactNode }) {
   const { logFoods } = useActions();
   const { signedIn, userId } = useSession();
-  const [items, setItems] = useState<readonly PickedItem[]>([]);
+  const [picked, setItems] = useState<readonly PickedItem[]>([]);
+  const deleted = useDeletedPicks(picked);
+  const items = useMemo(
+    () => (deleted?.size ? picked.filter((i) => !deleted.has(i)) : picked),
+    [picked, deleted],
+  );
   const [logging, setLogging] = useState(false);
   const busy = useRef(false);
 
   useEffect(() => setItems([]), [signedIn, userId]);
+
+  // For good, so it doesn't come back if the food does.
+  useEffect(() => {
+    if (deleted?.size) setItems((all) => all.filter((i) => !deleted.has(i)));
+  }, [deleted]);
 
   const add = useCallback((item: PickedItem) => setItems((all) => [...all, item]), []);
   const replace = useCallback(

@@ -7,6 +7,7 @@ import { DAY_TABLES, WEEK_TABLES, diaryDay, diaryWeek, entryById, targetsOn } fr
 import {
   FOOD_TABLES,
   type FoodSearch,
+  deletedPicks,
   favoriteFoods,
   foodByBarcode,
   foodById,
@@ -24,6 +25,7 @@ import type {
   DiaryEntry,
   DiaryWeekDay,
   Food,
+  PickedItem,
   Recipe,
   RecipeDetail,
   RecentFood,
@@ -98,6 +100,11 @@ export const useFavorites = (): Food[] | null => useLive(FOOD_TABLES, favoriteFo
 const RECIPES = ['recipes'] as const;
 /** Newest first. */
 export const useRecipes = (): Recipe[] | null => useLive(RECIPES, listRecipes);
+
+const PICKED = ['foods', 'recipes'] as const;
+/** Those of the picked things whose food or recipe has been deleted since. */
+export const useDeletedPicks = (items: readonly PickedItem[]): ReadonlySet<PickedItem> | null =>
+  useLive(PICKED, (d) => deletedPicks(d, items), [items]);
 
 const LOGGED = ['log_entries'] as const;
 /** By recipe, how many servings it was last logged with. */

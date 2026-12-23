@@ -8,7 +8,15 @@ import {
   setUnits,
   toggleFavorite,
 } from '../../src/data/actions';
-import { favoriteFoods, foodByBarcode, foodById, myFoods, searchFoods } from '../../src/data/foods';
+import { pickFood, pickNewFood, pickQuick, pickRecipe } from '../../src/data/pick';
+import {
+  deletedPicks,
+  favoriteFoods,
+  foodByBarcode,
+  foodById,
+  myFoods,
+  searchFoods,
+} from '../../src/data/foods';
 import { listRecipes, recipeById } from '../../src/data/recipes';
 import type { Food, FoodInput } from '../../src/data/types';
 import { copyReferenceFoods } from '../../src/db/reference-foods';
@@ -383,4 +391,36 @@ it('Units change only their columns of the profile, and need one', async () => {
   expect(await t.store.rows('user_profile')).toEqual([{ ...row, unit_energy: 'kj' }]);
   await setUnits(t.data, { mass: 'kg' });
   expect(await t.store.rows('user_profile')).toEqual([{ ...row, unit_energy: 'kj', unit_mass: 'kg' }]);
+});
+
+it('knows which picked things were deleted since, and never takes a reference food for one', async () => {
+  const t = await testData();
+  const gram = { label: 'g', base_amount: 1, named: false };
+  const own = async (name: string) => {
+    const id = await saveFood(t.data, food(name));
+    return { id, item: pickFood(foodById(t.data, id)!, gram, 50) };
+  };
+  const [kept, hidden, gone] = [await own('Kept'), await own('Hidden'), await own('Gone')];
+  reference(t, 'ref', 'Banana');
+  const banana = pickFood(foodById(t.data, 'ref')!, gram, 50);
+  const recipe = await saveRecipe(t.data, {
+    name: 'Bowl',
+    servings: 1,
+    items: [{ food_id: kept.id, quantity: 50 }],
+  });
+  const bowl = pickRecipe(recipeById(t.data, recipe)!, 1);
+  const rest = [
+    pickNewFood(food('Online'), gram, 50),
+    pickQuick({ kcal: 1, protein_g: 0, carb_g: 0, fat_g: 0 }),
+  ];
+  const all = [kept.item, hidden.item, gone.item, banana, bowl, ...rest];
+  expect([...deletedPicks(t.data, all)]).toEqual([]);
+
+  await archiveFood(t.data, hidden.id);
+  await archiveRecipe(t.data, recipe);
+  await t.data.write([{ table: 'foods', op: 'delete', id: gone.id }]);
+  // While the USDA foods are copied in again after an update, they're all missing for a moment.
+  t.db.delete(reference_foods).run();
+  t.data.changed(['reference_foods']);
+  expect([...deletedPicks(t.data, all)]).toEqual([hidden.item, gone.item, bowl]);
 });

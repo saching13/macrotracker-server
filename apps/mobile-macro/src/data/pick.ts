@@ -20,7 +20,7 @@ const nextKey = () => `picked-${++picked}`;
 
 /** `amount` of a serving of a food: 2 of `{label: 'cup', base_amount: 80}` is 160 g. */
 export function pickFood(food: Food, option: ServingOption, amount: number): PickedItem {
-  return { ...picking(food, option, amount), food_id: food.id };
+  return { ...picking(food, option, amount), food_id: food.id, reference: food.reference };
 }
 
 /** The same for a food from Open Food Facts that isn't saved: logging it saves it. */

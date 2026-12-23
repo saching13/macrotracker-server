@@ -245,6 +245,36 @@ describe('picking and logging', () => {
 });
 
 describe('what’s picked', () => {
+  it('a food or recipe deleted after it was picked isn’t logged; the others are', async () => {
+    await seed({
+      foods: [OATS, { ...OATS, id: 'rice', name: 'Rice' }],
+      recipes: [{ id: 'r', name: 'Porridge', total_kcal: 380, servings: 1 }],
+    });
+    const write = jest.spyOn(SqliteStore.prototype, 'write');
+    await openFoods();
+    await press('Add Oats');
+    await press('Add Rice');
+    await press(/^Oats, /);
+    answerAlerts('Delete Food');
+    await press('Edit Food');
+    await press('Delete Food');
+    await wait(500);
+    await act(async () => router.dismissTo('/log-food'));
+    expect(button(/^1 food picked/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Recipes' }));
+    await press('Add Porridge');
+    expect(button(/^2 foods picked/)).toBeTruthy();
+    // Another device deletes the recipe, and sync brings that here.
+    const store = write.mock.contexts[0] as SqliteStore<string>;
+    await act(async () => store.write([{ table: 'recipes', op: 'delete', id: 'r' }]));
+    await wait(50);
+    expect(button(/^1 food picked/)).toBeTruthy();
+    await press('Log Foods');
+    await wait(500);
+    expect(await entries()).toMatchObject([{ food_id: 'rice' }]);
+  });
+
   it('is listed to change or remove, and the list closes when it’s empty', async () => {
     await openFoods();
     await press('Add Oats');

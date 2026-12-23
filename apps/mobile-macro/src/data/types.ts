@@ -131,6 +131,8 @@ export interface PickedItem extends Macros {
   kind: 'food' | 'recipe' | 'quick';
   name: string;
   food_id: string | null;
+  /** One of the phone's USDA or INDB foods, which can't be deleted. */
+  reference?: boolean;
   recipe_id: string | null;
   quantity: number;
   serving_label: string | null;

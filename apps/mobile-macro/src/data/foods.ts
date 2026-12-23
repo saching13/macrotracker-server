@@ -1,4 +1,4 @@
-import { type FoodServing, type FoodSource, type Food, type RecentFood } from './types';
+import type { Food, FoodServing, FoodSource, PickedItem, RecentFood } from './types';
 import {
   barcodeForms,
   defaultAmount,
@@ -14,6 +14,7 @@ import {
 import { and, asc, desc, eq, inArray, isNotNull, max, sql } from 'drizzle-orm';
 import { food_servings, foods, log_entries, reference_foods, reference_stars } from '../db/schema';
 import type { LocalTable, MacroData } from './macro-data';
+import { recipesById } from './recipes';
 
 /* Reading foods: the account's own, and the phone's reference foods (USDA, INDB), as one kind of thing. */
 
@@ -114,6 +115,20 @@ export function foodsById(data: MacroData, ids: readonly string[]): Food[] {
 }
 
 export const foodById = (data: MacroData, id: string): Food | null => foodsById(data, [id])[0] ?? null;
+
+/** Those of the picked things whose own food or recipe has been deleted since, here or on another device. */
+export function deletedPicks(data: MacroData, items: readonly PickedItem[]): ReadonlySet<PickedItem> {
+  const own = ownFoods(data);
+  const recipes = recipesById(data);
+  const deleted = (row: { archived: boolean } | undefined) => !row || row.archived;
+  return new Set(
+    items.filter(
+      (i) =>
+        (i.food_id !== null && !i.reference && deleted(own.get(i.food_id))) ||
+        (i.recipe_id !== null && deleted(recipes.get(i.recipe_id))),
+    ),
+  );
+}
 
 /** My Foods: made here or saved from a barcode, by name. Imported ones are found by searching. */
 export const myFoods = (data: MacroData): Food[] =>
