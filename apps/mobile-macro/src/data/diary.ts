@@ -1,4 +1,4 @@
-import { addDays, engine, sumMacros, weekStartOf } from '@macrotracker/shared';
+import { addDays, engine, plan, sumMacros, weekStartOf } from '@macrotracker/shared';
 import { and, desc, eq, gte, isNull, lte, or } from 'drizzle-orm';
 import { app_meta, log_entries, targets } from '../db/schema';
 import { entryTime } from '../time';
@@ -22,8 +22,11 @@ export const WEEK_TABLES = ['log_entries', 'targets', 'app_meta'] as const satis
  * The targets a day is measured against, as the server reads them: the latest
  * that had begun, for every day or for this weekday.
  */
-export function targetsOn(data: MacroData, date: string): DayTargets | null {
-  const weekday = engine.weekdayOf(engine.toDay(date));
+export const targetsOn = (data: MacroData, date: string): DayTargets | null =>
+  targetsFor(data, date, engine.weekdayOf(engine.toDay(date)));
+
+/** What a weekday (1 is Monday) has by the targets in effect on `date`. */
+export function targetsFor(data: MacroData, date: string, weekday: number): DayTargets | null {
   const row = data.db
     .select()
     .from(targets)
@@ -37,16 +40,12 @@ export function targetsOn(data: MacroData, date: string): DayTargets | null {
 }
 
 /** Days marked as not fully logged. */
-const partialDays = (data: MacroData): ReadonlySet<string> =>
-  data.cached('partial-days', ['app_meta'], () => {
-    const row = data.db.select().from(app_meta).where(eq(app_meta.key, 'partial_days')).get();
-    try {
-      const days = JSON.parse(row?.value ?? '[]') as unknown;
-      return new Set(Array.isArray(days) ? days.filter((d): d is string => typeof d === 'string') : []);
-    } catch {
-      return new Set<string>(); // malformed: none
-    }
-  });
+export const partialDays = (data: MacroData): ReadonlySet<string> =>
+  data.cached('partial-days', ['app_meta'], () =>
+    plan.parsePartialDays(
+      data.db.select().from(app_meta).where(eq(app_meta.key, 'partial_days')).get()?.value,
+    ),
+  );
 
 export function entriesOn(data: MacroData, date: string): DiaryEntry[] {
   const rows = data.db.select().from(log_entries).where(eq(log_entries.local_date, date)).all();

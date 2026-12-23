@@ -124,6 +124,15 @@ export interface DiaryWeekDay {
   partial: boolean;
 }
 
+/** A day whose food looks partly logged, or is marked so. */
+export interface PartialDay {
+  date: string;
+  /** Logged that day. */
+  kcal: number;
+  /** Left out of the estimate. */
+  marked: boolean;
+}
+
 /** Something chosen in Log Food and not logged yet. Its macros are worked out when it's picked. */
 export interface PickedItem extends Macros {
   /** Tells picked items apart; nothing else uses it. */
