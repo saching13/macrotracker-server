@@ -3,7 +3,7 @@
  * (`invalid_row`) in push and bootstrap, and what the app checks before it
  * writes locally, so an edit the server would refuse never reaches the outbox.
  * One definition for both (apps/api/src/services/sync.ts FITNESS_DOMAIN,
- * apps/mobile/src/sync/sqlite-store.ts).
+ * apps/mobile/src/sync/domain.ts).
  *
  * Runs on the raw input (before or after the row schema), so it only judges
  * fields of the expected types and leaves the rest to the schema.
