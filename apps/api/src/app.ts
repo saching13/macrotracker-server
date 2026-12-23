@@ -4,7 +4,7 @@ import fastifyCors from '@fastify/cors';
 import fastifyHelmet from '@fastify/helmet';
 import fastifyRateLimit from '@fastify/rate-limit';
 import fastifySwagger from '@fastify/swagger';
-import Fastify, { LogController, type FastifyInstance } from 'fastify';
+import Fastify, { LogController, type FastifyInstance, type FastifyPluginAsync } from 'fastify';
 import {
   jsonSchemaTransform,
   jsonSchemaTransformObject,
@@ -37,7 +37,7 @@ import { GoTrue } from './services/gotrue.js';
 import { fsErrorFields, PhotoStore } from './services/photos.js';
 import { FitnessCatalog } from './services/fitness-catalog.js';
 import { FitnessDataService } from './services/fitness-data.js';
-import { FITNESS_DOMAIN, SYNC_DOMAINS } from './services/sync.js';
+import { FITNESS_DOMAIN, MACRO_DOMAIN, SYNC_DOMAINS } from './services/sync.js';
 import { setWebhookEvents } from './services/webhook-events.js';
 import { WebhookService, webhookKey } from './services/webhooks.js';
 import { version } from './version.js';
@@ -213,6 +213,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   }
   await app.register(dataRoutes, { prefix: '/macro/v1' });
   await app.register(libraryRoutes, { prefix: '/macro/v1/library' });
+  await app.register(legacyMacroRoutes, { prefix: '/v1' });
   if (config.FITNESS_ENABLED) {
     await app.register(fitnessRoutes, { prefix: '/fitness/v1', ...(opts.hevy ? { hevy: opts.hevy } : {}) });
   }
@@ -226,6 +227,19 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
 
   return app;
 }
+
+/**
+ * The nutrition API at the addresses it had before /macro/v1: the Flutter app syncs through them, so they stay until
+ * nobody uses it. Left out of the API document; new clients use /macro/v1.
+ */
+const legacyMacroRoutes: FastifyPluginAsync = async (app) => {
+  app.addHook('onRoute', (route) => {
+    route.schema = { ...route.schema, hide: true };
+  });
+  await app.register(syncRoutes, { prefix: '/sync', domain: MACRO_DOMAIN });
+  await app.register(dataRoutes);
+  await app.register(libraryRoutes, { prefix: '/library' });
+};
 
 /**
  * After a push or bootstrap that touches a progress photo row: restarts the
