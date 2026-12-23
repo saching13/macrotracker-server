@@ -86,11 +86,15 @@ it('never opens while the server can’t be reached before the first sync', asyn
   expect(screen).toHavePathname('/');
 });
 
-it('offline, opens for an account that was all here already', async () => {
+it('offline, waits: a profile made elsewhere since the last sync would be replaced', async () => {
   n.net.at.delete(HOME);
   markSynced({ db: n.db, changed: () => undefined } as never);
+  inAccount();
   await open();
-  expect(screen).toHavePathname('/setup');
+  expect(screen).toHavePathname('/');
+  n.net.at.set(HOME, n.home);
+  await wait(120_000);
+  expect(screen).toHavePathname('/');
 });
 
 it('waits for this sync when the profile may be on its way', async () => {

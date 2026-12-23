@@ -74,7 +74,7 @@ export async function editGoal(
   change: { targetKg?: number | null; rateKg?: number },
 ): Promise<void> {
   const { rows, at } = ready(data);
-  const maintain = plan.activeGoal(rows.goals)?.goal_type === 'maintain';
+  const maintain = plan.currentPlan(rows).goal?.goal_type === 'maintain';
   checkGoal(maintain ? { targetKg: change.targetKg } : change);
   await data.write(planWrites(plan.editGoal(rows, change, { program: data.uuid() }, at)));
 }
@@ -88,9 +88,10 @@ export async function reopenGoal(data: MacroData, id: string): Promise<void> {
 /** Deletes an earlier goal: not the current one, nor one the program in use follows. */
 export async function deleteGoal(data: MacroData, id: string): Promise<void> {
   checkSynced(data);
-  const { goals, programs } = planRows(data);
-  if (!goals.some((g) => g.id === id)) throw new Error('This goal was deleted.');
-  if (plan.activeGoal(goals)?.id === id || plan.activeProgram(programs)?.goal_id === id) {
+  const rows = planRows(data);
+  if (!rows.goals.some((g) => g.id === id)) throw new Error('This goal was deleted.');
+  const { goal, program } = plan.currentPlan(rows);
+  if (goal?.id === id || program?.goal_id === id) {
     throw new Error('This is your current goal. Set a new one before deleting it.');
   }
   await data.write([{ table: 'goals', op: 'delete', id }]);
@@ -114,7 +115,7 @@ function checkChoices(c: plan.ProgramChoices): void {
 
 /** A program change also ends the older of two current goals, which two offline phones can leave. */
 function withOneGoal(rows: plan.PlanRows, change: plan.PlanChange, at: plan.At): plan.PlanChange {
-  const goal = plan.activeGoal(rows.goals);
+  const { goal } = plan.currentPlan(rows);
   if (goal === null) return change;
   const older = plan.onlyActiveGoal(rows.goals, goal, at.now).filter((g) => g.id !== goal.id);
   return { ...change, goals: older };
@@ -142,7 +143,19 @@ export async function completeCheckIn(data: MacroData): Promise<void> {
   const { rows, at } = ready(data);
   const targets = plan.issueTargets(rows, at, 'check_in');
   if (targets.length === 0) throw new Error('Set a program first.');
-  await data.write(upserts('targets', targets));
+  await data.write([...upserts('targets', targets), ...agreed(rows, at)]);
+}
+
+/** What two offline phones left that doesn't agree, put right; other apps read it as it's stored. */
+function agreed(rows: plan.PlanRows, at: plan.At): Write[] {
+  const { goal, program } = plan.currentPlan(rows);
+  const goals = goal ? plan.onlyActiveGoal(rows.goals, goal, at.now).filter((g) => g.id !== goal.id) : [];
+  // `currentPlan` gives a program that agrees as the row itself.
+  const agrees = program === null || rows.programs.includes(program);
+  const programs = program
+    ? plan.onlyActiveProgram(rows.programs, program).filter((p) => p.id !== program.id || !agrees)
+    : [];
+  return planWrites({ goals, programs, targets: [] });
 }
 
 /** Leaves a day out of the estimate, or counts it again. */

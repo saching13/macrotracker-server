@@ -1,9 +1,10 @@
 import * as engine from '../engine/index.js';
 import { addDays } from '../fitness/dates.js';
 import {
-  activeGoal,
   activeProgram,
   type At,
+  currentPlan,
+  followGoal,
   type GoalRow,
   type GoalType,
   issueTargets,
@@ -120,12 +121,8 @@ function applyGoal(rows: PlanRows, goal: GoalRow, programId: string, at: At): Pl
   const current = activeProgram(rows.programs);
   if (current === null) return { goals, programs: [], targets: [] };
   const programs = onlyActiveProgram(rows.programs, {
-    ...current,
+    ...followGoal(current, goal),
     id: programId,
-    goal_type: goal.goal_type,
-    rate_value: goal.rate_value,
-    rate_unit: goal.rate_unit,
-    goal_id: goal.id,
     started_at: at.now,
   });
   const after = { ...rows, goals: merged(rows.goals, goals), programs: merged(rows.programs, programs) };
@@ -165,7 +162,7 @@ export function editGoal(
   ids: { program: string },
   at: At,
 ): PlanChange {
-  const goal = activeGoal(rows.goals);
+  const { goal } = currentPlan(rows);
   if (goal === null) throw new Error('Set a goal first.');
   const edited: GoalRow = {
     ...goal,

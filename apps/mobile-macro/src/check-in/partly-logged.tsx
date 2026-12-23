@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useActions } from '../data/provider';
 import type { PartialDay } from '../data/types';
+import { useAnnounce } from '../ui/announce';
 import { useEnergy } from '../ui/energy';
 import { dateLabel } from '../ui/format';
 
@@ -10,16 +11,23 @@ import { dateLabel } from '../ui/format';
 export function PartlyLogged({
   days,
   today,
+  expenditureKcal,
   disabled,
 }: {
   days: readonly PartialDay[];
   today: string;
+  /** Without the days left out. */
+  expenditureKcal: number;
   /** It's being accepted: the switches do nothing. */
   disabled: boolean;
 }) {
   const { setPartialDay } = useActions();
   const energy = useEnergy();
   const [error, setError] = useState<string | null>(null);
+  const [changed, setChanged] = useState(false);
+  useAnnounce(error);
+  // The new figure is above the switch, where a screen reader isn't.
+  useAnnounce(changed ? `Expenditure: ${energy.format(expenditureKcal)} ${energy.unit}` : null);
   // A day switched here stays, though it may not look partly logged once it counts again.
   const [switched, setSwitched] = useState<readonly PartialDay[]>([]);
   const shown = [
@@ -34,6 +42,7 @@ export function PartlyLogged({
     setSwitched((all) => [...all.filter((d) => d.date !== day.date), day]);
     try {
       await setPartialDay(day.date, out);
+      setChanged(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

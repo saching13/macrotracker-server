@@ -1,8 +1,7 @@
 import * as engine from '../engine/index.js';
 import {
-  activeGoal,
-  activeProgram,
   type At,
+  currentPlan,
   engineProgram,
   issueTargets,
   merged,
@@ -176,8 +175,7 @@ function newProgram(
   now: string,
   dietSetsCarbs: boolean,
 ): ProgramRow | null {
-  const from = activeProgram(rows.programs);
-  const goal = activeGoal(rows.goals);
+  const { goal, program: from } = currentPlan(rows);
   const base =
     from ??
     (goal && {
@@ -228,7 +226,7 @@ export function editProgram(
   at: At,
   dietSetsCarbs = DIET_SETS_COLLABORATIVE_CARBS,
 ): PlanChange {
-  const program = activeProgram(rows.programs);
+  const { program } = currentPlan(rows);
   if (program === null) throw new Error('Set a program first.');
   return applyProgram(rows, { ...program, ...programColumns(choices, program, dietSetsCarbs) }, at);
 }

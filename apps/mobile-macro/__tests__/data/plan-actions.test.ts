@@ -226,14 +226,17 @@ describe('goals', () => {
     expect(writes).toEqual([]);
     await deleteGoal(data, 'goal-1');
     expect(writes).toEqual([[{ table: 'goals', op: 'delete', id: 'goal-1' }]]);
-    // Two phones offline: the program in use can follow a goal that isn't the newest.
+    // Two phones offline: the newest program can have been made for a goal that has ended since.
     await data.write([
       ...upsertAll('goals', [goalRow({ id: 'followed', status: 'archived' })]),
       ...upsertAll('programs', [
         programRow({ id: 'newest', goal_id: 'followed', started_at: '2026-12-24T00:00:00.000Z' }),
       ]),
     ]);
-    await expect(deleteGoal(data, 'followed')).rejects.toThrow('This is your current goal');
+    const follows = { goal: { id: goal!.id }, program: { id: 'newest', goal_id: goal!.id } };
+    expect(planView(data, TODAY)).toMatchObject(follows);
+    await deleteGoal(data, 'followed');
+    expect(planView(data, TODAY)).toMatchObject(follows);
   });
 });
 

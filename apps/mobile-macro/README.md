@@ -128,4 +128,6 @@ whatever day it is at that moment.
 - Every write to a synced table goes through `src/data/actions.ts` or `plan-actions.ts`, reading and writing with no `await` in between.
 - `reference_foods`, `reference_stars` and `prefs` never sync, and a reset leaves them. INDB's foods never go in this repo.
 - A new synced column is `.optional()` and nullable on the wire, and nullable here.
+- What the app does by itself (setup opening, the first targets) waits for `useUpToDate()`: a sync that finished since it opened.
+- The goal and program in use come from `plan.currentPlan(rows)`, never each on its own: two offline phones can disagree.
 - An entry's name is looked up, but its numbers are its own.

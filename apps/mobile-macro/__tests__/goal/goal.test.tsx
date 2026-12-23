@@ -489,6 +489,40 @@ describe('Edit Goal', () => {
     expect((await active()).goal).toEqual(goalRow({ target_weight_kg: 74.4 }));
   });
 
+  it('a goal without a target can stay without one: only the pace changes', async () => {
+    await open('edit', { goal: { target_weight_kg: null } });
+    await press('Continue Without a Target');
+    await slide(0.01);
+    await press('Next');
+    expect(screen.queryByLabelText(/^Target/)).toBeNull();
+    expect(screen.queryByLabelText(/^Estimated Finish/)).toBeNull();
+    await press('Save');
+    const { goal } = await active();
+    expect(goal!.target_weight_kg).toBeNull();
+    expect(goal!.rate_value).not.toBe(0.5);
+  });
+
+  it('looking through a goal without a target changes nothing', async () => {
+    await open('edit', { goal: { target_weight_kg: null } });
+    const before = await active();
+    await press('Continue Without a Target');
+    await press('Next');
+    await press('Save');
+    expect(await active()).toEqual(before);
+  });
+
+  it('a goal with a target isn’t offered that', async () => {
+    await open('edit');
+    expect(screen.queryByText('Continue Without a Target')).toBeNull();
+  });
+
+  it('a reached goal’s pace can change without another target', async () => {
+    await open('edit', { goal: { target_weight_kg: 90 } });
+    expect(screen.getByRole('alert')).toBeTruthy();
+    await press('Next');
+    expect(step()).toBe('Step 2 of 3');
+  });
+
   it('a maintenance goal has no pace', async () => {
     await open('edit', { goal: { goal_type: 'maintain', target_weight_kg: 80, rate_value: 0 } });
     expect(step()).toBe('Step 1 of 2');

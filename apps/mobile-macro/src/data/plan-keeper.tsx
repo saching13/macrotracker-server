@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { useSyncStatus } from '../sync/provider';
+import { useUpToDate } from '../sync/up-to-date';
 import type { MacroData } from './macro-data';
 import { PLAN_TABLES } from './plan';
 import { issueInitialTargets } from './plan-actions';
@@ -12,17 +12,16 @@ const none = () => () => undefined;
  * MacroDataProvider; it draws nothing.
  */
 export function PlanKeeper({ data }: { data: MacroData | null }): null {
-  const { phase } = useSyncStatus();
-  // While rows are still arriving, the targets may be on the next page.
-  const arriving = phase === 'syncing';
+  // Otherwise the targets may be on a page that hasn't arrived.
+  const upToDate = useUpToDate();
   const getVersion = useCallback(() => data?.version(PLAN_TABLES) ?? 0, [data]);
   const version = useSyncExternalStore(data?.subscribe ?? none, getVersion);
   useEffect(() => {
-    if (!data || arriving) return;
+    if (!data || !upToDate) return;
     // If it couldn't be saved, the next change tries again.
     issueInitialTargets(data).catch((e: unknown) =>
       console.warn('first targets:', e instanceof Error ? e.message : e),
     );
-  }, [data, arriving, version]);
+  }, [data, upToDate, version]);
   return null;
 }

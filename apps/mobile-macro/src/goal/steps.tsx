@@ -193,11 +193,21 @@ const DIRECTIONS: Record<number, string> = {
   1: 'Gain slowly',
 };
 
-export function SummaryStep({ choice, now }: { choice: plan.GoalChoice & { targetKg: number }; now: Now }) {
+export function SummaryStep({ choice, now }: { choice: plan.GoalChoice; now: Now }) {
   const w = useWeightUnit();
   const energy = useEnergy();
   const { type, targetKg, rateKg } = choice;
-  if (type === 'maintain') {
+  if (type === 'maintain' && targetKg === null) {
+    return (
+      <Question title="Your goal">
+        <Section footer={`Your trend weight is ${w.format(now.trendKg)}.`}>
+          <ListRow title="Weight" value="No Target" />
+          <ListRow title="At First" value={DIRECTIONS[0]} />
+        </Section>
+      </Question>
+    );
+  }
+  if (type === 'maintain' && targetKg !== null) {
     const { low, high } = engine.maintenanceRange(targetKg);
     return (
       <Question title="Your goal">
@@ -213,7 +223,7 @@ export function SummaryStep({ choice, now }: { choice: plan.GoalChoice & { targe
   return (
     <Question title="Your goal">
       <Section footer="The estimates change as you log food and weight.">
-        <ListRow title="Target" value={w.format(targetKg)} />
+        {targetKg === null ? null : <ListRow title="Target" value={w.format(targetKg)} />}
         <ListRow title="Rate" value={w.perWeek(rateKg)} subtitle={shareText(rateKg / now.trendKg)} />
         {finish ? <ListRow title="Estimated Finish" value={fullDate(finish)} /> : null}
         <ListRow title="Starting Calories" value={`${energy.format(dailyKcal)} ${energy.unit} a day`} />

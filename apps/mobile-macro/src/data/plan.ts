@@ -114,12 +114,12 @@ export function planView(data: MacroData, today: string): PlanView {
   const synced = isSynced(data);
   return data.cached(`plan:${today}:${synced}`, ROW_TABLES, () => {
     const rows = planRows(data);
-    const program = plan.activeProgram(rows.programs);
+    const { goal, program } = plan.currentPlan(rows);
     const replay = synced ? replayOf(data, today) : null;
     return {
       synced,
       profile: rows.profile,
-      goal: plan.activeGoal(rows.goals),
+      goal,
       program,
       replay,
       checkIn: program && replay ? plan.checkInStatus(rows, today) : null,

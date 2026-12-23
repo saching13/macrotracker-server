@@ -12,6 +12,7 @@ import { Closable } from '../log/notes';
 import { routes } from '../navigation/routes';
 import { useSyncStatus } from '../sync/provider';
 import { DataNotice } from '../ui/data-notice';
+import { useAnnounce } from '../ui/announce';
 import { useToday } from '../ui/today';
 import { weekChanges } from './changes';
 import { LastWeek } from './last-week';
@@ -74,6 +75,7 @@ function CheckIn(live: Figures) {
   // sheet would say that nothing changes while it closes.
   const [accepted, setAccepted] = useState<Figures | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const saving = useRef(false);
   const { preview, week, partial, manual } = accepted ?? live;
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -112,7 +114,12 @@ function CheckIn(live: Figures) {
       }
     >
       <LastWeek preview={preview} />
-      <PartlyLogged days={partial} today={today} disabled={accepted !== null} />
+      <PartlyLogged
+        days={partial}
+        today={today}
+        expenditureKcal={preview.expenditureKcal}
+        disabled={accepted !== null}
+      />
       <NewTargets changes={weekChanges(week, preview.week)} today={today} manual={manual} />
     </BarPage>
   );

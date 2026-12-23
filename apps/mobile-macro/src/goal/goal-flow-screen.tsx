@@ -134,6 +134,8 @@ function Flow({
   ];
   const step = steps[at]!;
   const targetKg = chosenKg ?? stored?.target_weight_kg ?? offeredKg(type ?? 'lose', trendKg, w.unit);
+  // One stored without a target stays so until one is chosen; the wheels only offer one.
+  const goalKg = chosenKg ?? (stored ? stored.target_weight_kg : targetKg);
   const storedPace = stored ? plan.weeklyKg(stored, trendKg) / trendKg : null;
   const pace = chosenPace ?? storedPace ?? plan.DEFAULT_PACE;
   const rateKg = type === 'maintain' ? 0 : pace * trendKg;
@@ -197,12 +199,24 @@ function Flow({
       return (
         <FlowScreen
           {...flow}
-          disabled={targetProblem !== null}
+          // A stored target that's been reached, or is out of the wheels' limits, may stay.
+          disabled={targetProblem !== null && (chosenKg !== null || stored?.target_weight_kg == null)}
           onButton={() => {
             // Going on accepts what's offered, which would otherwise move with the trend.
             if (stored?.target_weight_kg == null) setTarget(targetKg);
             go(1);
           }}
+          secondary={
+            stored && stored.target_weight_kg === null
+              ? {
+                  title: 'Continue Without a Target',
+                  onPress: () => {
+                    setTarget(null);
+                    go(1);
+                  },
+                }
+              : undefined
+          }
         >
           <TargetStep
             type={type!}
@@ -233,7 +247,7 @@ function Flow({
     case 'summary':
       return (
         <FlowScreen {...flow} button={stored ? 'Save' : 'Set Goal'} onButton={() => void save()}>
-          <SummaryStep choice={{ type: type!, targetKg, rateKg }} now={now} />
+          <SummaryStep choice={{ type: type!, targetKg: goalKg, rateKg }} now={now} />
         </FlowScreen>
       );
     case 'done':

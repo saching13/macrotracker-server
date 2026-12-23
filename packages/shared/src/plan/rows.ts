@@ -63,6 +63,32 @@ export const activeProgram = (programs: readonly ProgramRow[]): ProgramRow | nul
     (p) => p.started_at,
   );
 
+/**
+ * The goal and the program in use, which always agree. Two phones that each
+ * changed the plan while offline can leave a program that follows a goal
+ * that has ended: it then follows the current one.
+ */
+export function currentPlan(rows: Pick<PlanRows, 'goals' | 'programs'>): {
+  goal: GoalRow | null;
+  program: ProgramRow | null;
+} {
+  const program = activeProgram(rows.programs);
+  const own = rows.goals.find((g) => g.id === program?.goal_id);
+  if (own?.status === 'active') return { goal: own, program };
+  const goal = activeGoal(rows.goals);
+  // One that never had a goal keeps its own numbers.
+  if (program === null || program.goal_id === null || goal === null) return { goal, program };
+  return { goal, program: followGoal(program, goal) };
+}
+
+export const followGoal = (program: ProgramRow, goal: GoalRow): ProgramRow => ({
+  ...program,
+  goal_type: goal.goal_type,
+  rate_value: goal.rate_value,
+  rate_unit: goal.rate_unit,
+  goal_id: goal.id,
+});
+
 /** The `partial_days` setting; unreadable: none. */
 export function parsePartialDays(value: string | null | undefined): Set<string> {
   try {
@@ -131,7 +157,7 @@ export function engineProgram(rows: PlanRows, program: ProgramRow): engine.Progr
 
 /** The active program's week, Monday first. */
 export function weekFor(rows: PlanRows, replay: engine.EngineReplay): engine.WeekPlan | null {
-  const program = activeProgram(rows.programs);
+  const { program } = currentPlan(rows);
   return program && engine.computeWeekPlan(replay.state, engineProgram(rows, program));
 }
 

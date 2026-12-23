@@ -1,7 +1,7 @@
 import { type LocalWrite, SqliteStore, type SyncDb } from '@macrotracker/mobile-core/sync';
 import { addDays, engine, plan, type SyncTable } from '@macrotracker/shared';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import { Dimensions } from 'react-native';
+import { AccessibilityInfo, Dimensions } from 'react-native';
 import { currentWeek, planRows } from '../../src/data/plan';
 import { app_meta, targets } from '../../src/db/schema';
 import { macroDomain } from '../../src/sync/domain';
@@ -276,10 +276,16 @@ describe('Partly Logged Days', () => {
     await seed({ intakes: intakes() });
     await open();
     jest.spyOn(SqliteStore.prototype, 'write').mockRejectedValueOnce(new Error('The phone is full.'));
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     await flip('Tue, Dec 22', true);
+    expect(said).toHaveBeenLastCalledWith('The phone is full.');
     expect(screen.getByText('The phone is full.')).toBeTruthy();
     expect(leaveOut('Tue, Dec 22').props.value).toBe(false);
     await flip('Tue, Dec 22', true);
+    // What it changes is elsewhere on the screen.
+    const spoken = said.mock.lastCall![0];
+    expect(spoken).toMatch(/^Expenditure: [\d,]+ kcal$/);
+    expect(label('Expenditure').startsWith(spoken)).toBe(true);
     expect(screen.queryByText('The phone is full.')).toBeNull();
     expect(leaveOut('Tue, Dec 22').props.value).toBe(true);
   });
@@ -329,7 +335,9 @@ describe('Accept', () => {
     await seed();
     await open();
     jest.spyOn(SqliteStore.prototype, 'write').mockRejectedValueOnce(new Error('The phone is full.'));
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     await press('Accept');
+    expect(said).toHaveBeenLastCalledWith('The phone is full.');
     expect(screen).toHavePathname('/check-in');
     expect(screen.getByText('The phone is full.')).toBeTruthy();
     expect(issued()).toEqual([]);

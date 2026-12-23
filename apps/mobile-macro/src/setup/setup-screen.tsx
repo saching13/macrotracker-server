@@ -172,7 +172,7 @@ function Setup({ hasProfile, latestKg }: { hasProfile: boolean; latestKg: number
     welcome: () => (
       <Question
         title="Set up your daily targets"
-        detail="A few questions give you calories and macros for each day. Your weigh-ins and your diary then keep them right for you."
+        detail="A few questions give you calories and macros for each day. Your weigh-ins and your diary then keep them right for you. If you used the old MacroTracker app, skip this and choose Move From the Old App in Settings."
       >
         {null}
       </Question>

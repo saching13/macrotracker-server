@@ -22,7 +22,15 @@ import { localDate } from '../../src/time';
 import { ACCOUNT, openDb } from '../../test/app';
 import type { TestDb } from '../../test/db';
 import { startNetwork } from '../../test/network';
-import { dataOver, type PlanSeed, planSeed, seedPlan, upsertAll, weightRow } from '../../test/plan-rows';
+import {
+  dataOver,
+  type PlanSeed,
+  planSeed,
+  seedPlan,
+  upsertAll,
+  weightRow,
+  intakeRow,
+} from '../../test/plan-rows';
 
 /* The hooks, the actions and PlanKeeper inside the app's own providers, with a server that answers. */
 
@@ -203,7 +211,6 @@ describe('the first targets', () => {
   const stored = () => db.select().from(targets).all();
 
   it('are issued by the app itself once, when all it takes for them is there', async () => {
-    offline();
     await seedHere({ targets: null, weights: null });
     await render(<Probe />, { wrapper: App });
     await shows({ synced: true, week: 0 });
@@ -235,6 +242,41 @@ describe('the first targets', () => {
     await shows({ weights: 1200, week: 7 });
     expect(stored().map((t) => t.reason)).toEqual(Array(7).fill('check_in'));
     expect(await store().pendingCount()).toBe(0);
+  });
+
+  it('aren’t issued on half of what arrived, when a sync stops between its pages', async () => {
+    // Synced before, when the account was empty.
+    await seedHere({ profile: null, goal: null, program: null, weights: null, intakes: null, targets: null });
+    const old = addDays(today(), -700);
+    const eaten = Array.from({ length: 496 }, (_, i) => intakeRow(addDays(old, i), 2000));
+    const s = planSeed(today(), { targets: addDays(today(), -3) });
+    otherPhone(upsertAll('log_entries', eaten));
+    otherPhone([
+      ...upsertAll('user_profile', [s.profile!]),
+      ...upsertAll('goals', s.goals),
+      ...upsertAll('programs', s.programs),
+      ...upsertAll('weight_entries', [weightRow(old, 110)]),
+    ]);
+    otherPhone(upsertAll('targets', s.targets));
+    const real = global.fetch;
+    let pulls = 0;
+    let drop = true;
+    global.fetch = ((input: string | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (drop && url.includes('since=') && ++pulls > 1)
+        return Promise.reject(new TypeError('Network request failed'));
+      return real(input, init);
+    }) as typeof fetch;
+    await render(<Probe />, { wrapper: App });
+    await shows({ weights: 1 });
+    await act(async () => new Promise((r) => setTimeout(r, 300)));
+    expect(pulls).toBeGreaterThan(1);
+    expect(stored()).toEqual([]);
+    drop = false;
+    await act(async () => sync.syncNow());
+    await shows({ week: 7 });
+    expect(stored().map((t) => t.reason)).toEqual(Array(7).fill('check_in'));
+    global.fetch = real;
   });
 
   it('aren’t issued before the first full sync', async () => {

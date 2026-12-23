@@ -185,7 +185,7 @@ it('shows rows other apps wrote as they are', async () => {
   expect(JSON.stringify(planRows(data))).toBe(before);
 });
 
-it('two active goals and programs: the newest', async () => {
+it('two active goals and programs: the newest program, and the goal it follows', async () => {
   const { data } = await open();
   await seedPlan(data);
   await data.write([
@@ -195,8 +195,18 @@ it('two active goals and programs: the newest', async () => {
     ]),
     ...upsertAll('programs', [programRow({ id: 'p2', started_at: '2026-06-01T00:00:00.000Z' })]),
   ]);
-  expect(planView(data, TODAY)).toMatchObject({ goal: { id: 'g2' }, program: { id: 'p2' } });
+  expect(planView(data, TODAY)).toMatchObject({ goal: { id: 'goal-1' }, program: { id: 'p2' } });
+  await data.write(
+    upsertAll('programs', [programRow({ id: 'p3', goal_id: 'g2', started_at: '2026-06-02T00:00:00.000Z' })]),
+  );
+  expect(planView(data, TODAY)).toMatchObject({ goal: { id: 'g2' }, program: { id: 'p3' } });
   expect(goalList(data).map((g) => g.id)).toEqual(['g3', 'g2', 'goal-1']);
+  // The program's goal is gone or has ended: it follows the one that's left.
+  await data.write([{ table: 'goals', op: 'delete', id: 'g2' }]);
+  expect(planView(data, TODAY)).toMatchObject({
+    goal: { id: 'goal-1' },
+    program: { id: 'p3', goal_id: 'goal-1' },
+  });
 });
 
 it('the week’s targets are what each weekday has today', async () => {

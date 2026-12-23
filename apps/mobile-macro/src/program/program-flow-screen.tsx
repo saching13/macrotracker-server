@@ -129,7 +129,7 @@ function ProgramFlow({ start, view }: { start: Start; view: PlanView | null }) {
     setError(null);
     try {
       // Read now, in the same turn as the write: the screen may not have followed a sync yet.
-      const current = data && plan.activeProgram(planRows(data).programs);
+      const current = data && plan.currentPlan(planRows(data)).program;
       const replaced = editing
         ? current?.id !== start.program?.id || seen(current) !== seen(start.program)
         : choices.diet === 'custom' && seen(current) !== seen(start.program);
