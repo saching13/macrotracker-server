@@ -24,8 +24,8 @@ jest.mock('../../src/db/bundled-foods', () => ({
 jest.mock('@macrotracker/native-ui', () => jest.requireActual<{ kit: object }>('../../test/kit').kit);
 
 let data: MacroData | null;
-jest.mock('../../src/ui/placeholder', () => ({
-  Placeholder: function Probe() {
+jest.mock('../../src/navigation/settings-button', () => ({
+  SettingsButton: function Probe() {
     data = jest.requireActual<typeof Provider>('../../src/data/provider').useMacroData();
     return null;
   },
