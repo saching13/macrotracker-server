@@ -1,1 +1,1 @@
-export { DashboardScreen as default } from '../../../src/screens/dashboard';
+export { DashboardScreen as default } from '../../../src/dashboard/dashboard-screen';

@@ -21,4 +21,8 @@ describe.each(['light', 'dark'] as const)('%s', (scheme) => {
     }
     expect(contrast(label, tint)).toBeGreaterThanOrEqual(4.5);
   });
+  it.each(['protein', 'carbs', 'fat', 'calories'] as const)('text on full %s can be read', (macro) => {
+    const { fill, onFill } = macroColors[scheme][macro];
+    expect(contrast(onFill, fill)).toBeGreaterThanOrEqual(4.5);
+  });
 });

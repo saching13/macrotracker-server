@@ -4,5 +4,11 @@ import { TabStack } from '../../../src/navigation/tab-stack';
 export const unstable_settings = { anchor: 'strategy' };
 
 export default function StrategyTab() {
-  return <TabStack root="strategy" title="Strategy" />;
+  return (
+    <TabStack
+      root="strategy"
+      title="Strategy"
+      screens={{ 'past-goals': 'Past Goals', 'partial-days': 'Partly Logged Days' }}
+    />
+  );
 }

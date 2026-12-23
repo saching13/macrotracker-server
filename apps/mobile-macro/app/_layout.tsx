@@ -52,6 +52,19 @@ function Root() {
         <Stack.Screen name="foods/[id]/edit" options={sheet('Food')} />
         <Stack.Screen name="recipes/[id]/edit" options={sheet('Recipe')} />
         <Stack.Screen name="(ingredient)" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="log-weight" options={sheet('Log Weight')} />
+        <Stack.Screen name="check-in" options={sheet('Weekly Check-In')} />
+        <Stack.Screen name="goal" options={sheet('Goal')} />
+        <Stack.Screen name="program" options={sheet('Program')} />
+        <Stack.Screen
+          name="setup"
+          options={{
+            headerShown: true,
+            title: 'Set Up Your Plan',
+            presentation: 'fullScreenModal',
+            gestureEnabled: false,
+          }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
