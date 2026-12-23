@@ -93,8 +93,9 @@ fifth tab.
   the new food is then offered for logging. A product without a complete label says what's missing.
 - **Food and recipe editors:** sheets with Cancel and Save. One form replaces the current three steps for a food.
   Recipes and your own foods can now be edited and deleted (today a recipe can't be). A deleted one is hidden, not erased, so past diary entries keep their name and numbers. Renaming a food renames it in the past too, as now.
-- **Strategy:** the check-in card when it's due, the goal with a menu (Edit, New Goal), the week's targets as a table with the
-  protein, carbs and fat columns filled in the current app's macro colors, the program, then the estimate, partly logged days and past goals.
+- **Strategy:** the check-in card when it's due, the goal with a menu (Edit, New Goal), the week's targets as in the current
+  app: a column per day with its calories above stacked protein, carbs and fat blocks, sized by their share of the calories. The blocks use soft tints of the macro
+  colors, and today's the full colors. Then the program, then the estimate, partly logged days and past goals.
 - **Goal, program and first-time setup:** the current steps, choices, limits and warnings, one question a screen, with the system's
   pickers and sliders. The artificial wait while "aligning your plan" goes away.
 - **Check-In:** last week's figures, partly logged days to leave out (this updates the new targets at once), then the new targets
