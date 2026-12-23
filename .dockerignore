@@ -12,3 +12,10 @@ apps/mobile/node_modules
 apps/mobile/android
 apps/mobile/ios
 apps/mobile/.expo
+apps/mobile-macro/node_modules
+apps/mobile-macro/android
+apps/mobile-macro/ios
+apps/mobile-macro/.expo
+apps/mobile-macro/dist-ios
+# 4 MB of foods the server never reads
+apps/mobile-macro/assets

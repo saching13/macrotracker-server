@@ -1,0 +1,95 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+import { type ConfigPlugin, withAndroidManifest } from 'expo/config-plugins';
+
+/*
+ * The source of truth for the native projects: `expo prebuild` generates
+ * android/ and ios/ from this file (they are not committed).
+ *
+ * Plain HTTP must keep working: a self-hosted server on a tailnet or LAN
+ * often has no TLS (Tailscale's WireGuard already encrypts the hop).
+ *
+ * - iOS App Transport Security blocks plain HTTP by default, and
+ *   `NSAllowsLocalNetworking` doesn't cover a tailnet `100.x` address (iOS
+ *   counts only private ranges and `.local` names as local). The URL is typed
+ *   in at sign-in, so as on Android it can't be scoped: `NSAllowsArbitraryLoads`
+ *   allows it. iOS ignores that key when any other `NSAllows*` key is set, so
+ *   it stands alone.
+ * - Android blocks cleartext in release builds. The server URL is typed in at
+ *   sign-in, so it can't be scoped to known hosts (network security configs
+ *   match domains, not address ranges): `usesCleartextTraffic` allows it.
+ */
+/*
+ * Release numbering. `version` is the user-facing version (bump it for a
+ * release). The build number (Android `versionCode`, iOS `buildNumber`) must
+ * only go up between installs of the same app: `make macro-ios` and
+ * `make macro-apk-preview` pass the commit count of HEAD as `MT_BUILD_NUMBER`, and
+ * the short commit as `MT_GIT_COMMIT` (shown under Settings › About). Builds
+ * that don't (Metro, `expo export`) are build 1.
+ */
+const VERSION = '0.1.0';
+const buildNumber = /^[1-9]\d{0,8}$/.test(process.env.MT_BUILD_NUMBER ?? '')
+  ? Number(process.env.MT_BUILD_NUMBER)
+  : 1;
+const commit = /^[0-9a-f]{7,40}$/.test(process.env.MT_GIT_COMMIT ?? '') ? process.env.MT_GIT_COMMIT! : null;
+
+const withCleartextTraffic: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (c) => {
+    const app = c.modResults.manifest.application?.[0];
+    if (app) app.$['android:usesCleartextTraffic'] = 'true';
+    return c;
+  });
+
+export default ({ config }: ConfigContext): ExpoConfig =>
+  withCleartextTraffic({
+    ...config,
+    name: 'MacroTracker',
+    slug: 'macrotracker',
+    scheme: 'mtmacro',
+    version: VERSION,
+    orientation: 'portrait',
+    userInterfaceStyle: 'automatic',
+    // The current app's mark on blue instead of green, so the two can be told
+    // apart while both are installed (scripts/gen-icons.py). No splash image (no
+    // expo-splash-screen): a plain launch screen (Android 12+ shows the icon),
+    // then the app's own loading orb.
+    icon: './assets/icon.png',
+    // Left out when unknown: Expo embeds a null here as {}.
+    extra: commit ? { commit } : {},
+    ios: {
+      buildNumber: String(buildNumber),
+      bundleIdentifier: 'com.macrotracker.macro',
+      supportsTablet: false,
+      infoPlist: {
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
+      },
+    },
+    android: {
+      versionCode: buildNumber,
+      adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#3f82f0' },
+      package: 'com.macrotracker.macro',
+      // Expo's libraries ask for these; the app uses none of them. There is no
+      // push, no biometrics, no overlay, and the camera only reads barcodes.
+      blockedPermissions: [
+        'android.permission.SYSTEM_ALERT_WINDOW',
+        'android.permission.DUMP',
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.WRITE_EXTERNAL_STORAGE',
+        'android.permission.USE_BIOMETRIC',
+        'android.permission.USE_FINGERPRINT',
+        'android.permission.RECORD_AUDIO',
+      ],
+    },
+    plugins: [
+      'expo-router',
+      'expo-secure-store',
+      [
+        'expo-camera',
+        {
+          cameraPermission: 'The camera reads the barcodes on packages, to find the food.',
+          microphonePermission: false,
+          recordAudioAndroid: false,
+        },
+      ],
+    ],
+    experiments: { typedRoutes: true },
+  });

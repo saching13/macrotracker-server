@@ -6,6 +6,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-ios/**',
       '**/node_modules/**',
       '**/coverage/**',
       'apps/api/drizzle/**',
@@ -16,6 +17,10 @@ export default tseslint.config(
       'apps/mobile/.expo/**',
       'apps/mobile/.maestro-out/**',
       'apps/mobile/expo-env.d.ts',
+      'apps/mobile-macro/android/**',
+      'apps/mobile-macro/ios/**',
+      'apps/mobile-macro/.expo/**',
+      'apps/mobile-macro/expo-env.d.ts',
       '**/playwright-report/**',
       '**/test-results/**',
     ],
@@ -36,13 +41,13 @@ export default tseslint.config(
   },
   {
     // Metro, Babel and Jest load these as CommonJS.
-    files: ['apps/mobile/*.js'],
+    files: ['apps/mobile/*.js', 'apps/mobile-macro/*.js'],
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
-    // Metro bundles assets through `require` (fonts, images).
-    files: ['apps/mobile/**/*.{ts,tsx}'],
+    // Metro bundles assets through `require` (fonts, images, the USDA foods).
+    files: ['apps/mobile/**/*.{ts,tsx}', 'apps/mobile-macro/**/*.{ts,tsx}'],
     rules: { '@typescript-eslint/no-require-imports': ['error', { allow: ['/assets/'] }] },
   },
   {
@@ -62,7 +67,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/mobile/__tests__/**'],
+    files: ['apps/mobile/__tests__/**', 'apps/mobile-macro/__tests__/**', 'apps/mobile-macro/jest/**'],
     languageOptions: { globals: { ...globals.jest } },
   },
   {

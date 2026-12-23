@@ -14,6 +14,11 @@ apps/mobile/ios
 apps/mobile/.expo
 apps/mobile/.maestro-out
 apps/mobile/src/db/migrations
+apps/mobile-macro/android
+apps/mobile-macro/ios
+apps/mobile-macro/.expo
+apps/mobile-macro/dist-ios
+apps/mobile-macro/src/db/migrations
 fixtures/fitness/stats/expected.json
 fixtures/fitness/free-exercise-db/media-manifest.json
 .superpowers/

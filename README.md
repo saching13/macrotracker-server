@@ -47,6 +47,7 @@ repo.
 | `packages/mobile-core`   | Sign-in, session and sync engine for the mobile apps                   |
 | `packages/native-ui`     | The mobile apps' native controls, colors and text styles               |
 | `apps/mobile`            | Expo (React Native) fitness app; see "Mobile app"                      |
+| `apps/mobile-macro`      | Expo (React Native) diary app, in progress; see its README             |
 | `fixtures/engine`        | Golden vectors from the app's Dart engine (see below)                  |
 | `docker/db/roles.sql`    | First-boot database roles and grants                                   |
 | `compose.yaml`           | `db`, `auth`, `api` (+ a `node` toolbox for dev and tests)             |

@@ -1,0 +1,25 @@
+const preset = require('jest-expo/jest-preset');
+
+/** @type {import('jest').Config} */
+module.exports = {
+  preset: 'jest-expo',
+  // The first render in a file loads much of React Native, seconds on a busy machine.
+  testTimeout: 20_000,
+  setupFilesAfterEnv: ['<rootDir>/jest/setup.ts'],
+  testEnvironmentOptions: {
+    ...preset.testEnvironmentOptions,
+    // @macrotracker/shared's TypeScript sources (see metro.config.js).
+    customExportConditions: [...(preset.testEnvironmentOptions?.customExportConditions ?? []), 'development'],
+  },
+  // packages/native-ui and packages/mobile-core use the app's copies of native packages.
+  resolver: './jest.resolver.js',
+  // packages/shared imports `./x.js` meaning `./x.ts` (Node ESM style).
+  moduleNameMapper: {
+    '^(\\.{1,2}/.*)\\.js$': '$1',
+    // The bundled foods' file: an asset number, as Metro gives (tests that read it use test/db.ts).
+    '\\.sqlite$': '<rootDir>/jest/asset.ts',
+    // System menus and segmented controls: stand-ins that render their items.
+    '^@expo/ui/community/menu$': '<rootDir>/jest/expo-ui-menu.tsx',
+    '^@expo/ui/community/segmented-control$': '<rootDir>/jest/expo-ui-segmented.tsx',
+  },
+};
