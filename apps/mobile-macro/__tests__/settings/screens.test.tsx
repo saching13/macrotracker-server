@@ -110,7 +110,7 @@ describe('Settings', () => {
     expect(screen.getByRole('button', { name: `${ME}, Synced just now` })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Server: 100.64.0.7:8080' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Diary Hours: 7 AM – 10 PM' })).toBeTruthy();
-    for (const later of ['Profile', 'Check-In Day', 'Apple Health', 'Backups', 'Daily Reminder']) {
+    for (const later of ['Apple Health', 'Backups', 'Daily Reminder']) {
       expect(screen.queryByText(later)).toBeNull();
     }
     await pressRow('About and Licenses');
@@ -337,7 +337,7 @@ describe('signing in', () => {
     await type('Email', ME);
     await type('Password', PASSWORD);
     await press('sign-in-submit');
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/setup'); // a new account
     expect(await secureStore.getItemAsync('mtmacro.server_url')).toBe(HOME);
     const login = n.net.seen.find((r) => r.path === '/v1/auth/login')!;
     expect(login.body).toMatchObject({
@@ -381,7 +381,7 @@ describe('signing in', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The passwords don’t match.');
     await type('Confirm', 'long enough');
     await press('link-submit');
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/setup');
     expect(await session()).toMatchObject({ email: 'new@example.com', userId: OTHER });
   });
 
