@@ -326,6 +326,24 @@ MT_E2E_SERVER=http://100.64.0.7:8080 MT_E2E_EMAIL=e2e@example.com MT_E2E_PASSWOR
 Maestro can't switch airplane mode on iOS, so the `android-only` flows never run there. On Linux, `make mobile-e2e-ios`
 stops and points to `make mobile-e2e`. Its reports go to `~/.maestro/tests/` on the Mac.
 
+### The MacroTracker app
+
+`apps/mobile-macro/.maestro/` has that app's flows, run the same way on the Mac with `make macro-e2e-ios`, a Release
+build of it on the booted simulator, and the same `MT_E2E_*` variables (`MT_E2E_DEVICE=<udid>` picks one of several
+booted simulators). There is no Android run yet. The flows delete everything in the account's diary for today and add a
+food, "Maestro Oat Bar", so the same rule holds: a throwaway account only. Signing in from a clean install also clears
+the simulator's whole keychain, which signs Fitness out on it.
+
+| Flow            | Checks                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| `sign-in`       | Seeds the account through the API (`common/seed.js`), signs in from a clean install, syncs |
+| `log-search`    | Finds a USDA food by searching and logs 150 g of it with the keypad                        |
+| `log-barcode`   | Logs a food by typing its barcode number                                                   |
+| `quick-add`     | Logs calories without a food                                                               |
+| `edit-entry`    | Changes the amount of a food in the Diary                                                  |
+| `delete-entry`  | Swipes to delete, Undo, and deletes again                                                  |
+| `change-server` | Change Server with a wrong password, then the right one; the diary stays                   |
+
 ### Order and extra passes
 
 The flows in `config.yaml`'s `flowsOrder` run first, in that order, and stop at the first failure. That list holds

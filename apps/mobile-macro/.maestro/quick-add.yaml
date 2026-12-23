@@ -1,0 +1,25 @@
+# Quick Add: calories alone, without a food.
+appId: com.macrotracker.macro
+name: quick-add
+tags:
+  - smoke
+---
+- launchApp
+- tapOn: Dashboard
+- tapOn:
+    text: Log Food
+    index: 0
+- tapOn: Quick Add.*
+- extendedWaitUntil:
+    visible: Calories \(kcal\)
+    timeout: 8000
+- waitForAnimationToEnd
+# Calories has the keyboard already.
+- inputText: '321'
+- tapOn: Log Food
+- extendedWaitUntil:
+    notVisible: Calories \(kcal\)
+    timeout: 8000
+- tapOn: Diary
+- scrollUntilVisible:
+    element: 'Quick Add, .*321 kcal'

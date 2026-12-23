@@ -1,0 +1,14 @@
+# Goes back one screen. Maestro's back is the Android Back button; iPhones
+# have none, so on iOS tap the header's Back button.
+appId: com.macrotracker.macro
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Back

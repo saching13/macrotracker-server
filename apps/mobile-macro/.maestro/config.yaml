@@ -1,0 +1,18 @@
+# Maestro end-to-end flows for the MacroTracker app: `make macro-e2e-ios` on
+# the Mac (docs/mobile-install.md, "End-to-end tests"). They share one
+# signed-in phone and one throwaway account, so they run in this order and
+# stop at the first failure. common/ holds subflows and the seed script; only
+# the top-level files are flows. A flow that can't run on every platform must
+# stay out of this list: see Fitness's config.yaml.
+flows:
+  - '*'
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - sign-in
+    - log-search
+    - log-barcode
+    - quick-add
+    - edit-entry
+    - delete-entry
+    - change-server

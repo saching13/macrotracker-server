@@ -1,0 +1,40 @@
+# Finds a USDA food by searching, logs 150 g of it from its amount, and sees
+# it in the Diary.
+appId: com.macrotracker.macro
+name: log-search
+tags:
+  - smoke
+---
+- launchApp
+- tapOn: Dashboard
+- tapOn:
+    text: Log Food
+    index: 0
+- extendedWaitUntil:
+    visible: Quick Add.*
+    timeout: 8000
+- waitForAnimationToEnd
+# The search field has the keyboard as soon as the screen is open.
+- inputText: bananas raw
+- runFlow: common/hide-keyboard.yaml
+- extendedWaitUntil:
+    visible: 'Bananas, raw.*'
+    timeout: 10000
+- tapOn:
+    text: 'Bananas, raw.*'
+    index: 0
+- tapOn:
+    id: amount
+- tapOn: '1'
+- tapOn: '5'
+- tapOn: '0'
+- tapOn: Done
+- assertVisible: 134 kcal.*
+- tapOn: Log Food
+- extendedWaitUntil:
+    notVisible:
+      id: amount
+    timeout: 8000
+- tapOn: Diary
+- scrollUntilVisible:
+    element: 'Bananas, raw, 150 g, .*'
