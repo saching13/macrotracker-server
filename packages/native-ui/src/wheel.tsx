@@ -23,7 +23,7 @@ function Wheel({ column: { label, items, value, onChange } }: { column: WheelCol
       <AppText variant="footnote" color="secondaryLabel" style={styles.label}>
         {label}
       </AppText>
-      <Picker<string> selectedValue={value} onValueChange={pick}>
+      <Picker<string> selectedValue={value} onValueChange={pick} style={styles.wheel}>
         {items.map((i) => (
           <Picker.Item key={i.value} value={i.value} label={i.label} />
         ))}
@@ -65,4 +65,7 @@ const styles = StyleSheet.create({
   // A wheel wider than its column would take the touches meant for the next one.
   column: { flex: 1, overflow: 'hidden' },
   label: { textAlign: 'center', paddingBottom: 4 },
+  // The system's wheel is 320 points wide whatever its room, and starts at the left: centered, a
+  // narrower column cuts both sides alike and its numbers stay in the middle.
+  wheel: Platform.OS === 'ios' ? { width: 320, alignSelf: 'center' } : {},
 });
