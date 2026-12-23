@@ -8,7 +8,7 @@ import { useAppTheme } from './theme.tsx';
 /* Small charts drawn with react-native-svg: bars, a line, and horizontal bars. */
 
 /** The width a chart gets from its container (or `width` when given, as tests do). */
-function useWidth(given?: number): [number, (e: LayoutChangeEvent) => void] {
+export function useWidth(given?: number): [number, (e: LayoutChangeEvent) => void] {
   const [w, setW] = useState(given ?? 0);
   return [given ?? w, (e) => setW(Math.round(e.nativeEvent.layout.width))];
 }
@@ -18,11 +18,13 @@ export interface ChartBar {
   label: string;
   value: number;
   text: string;
+  /** A line across the bar at this value; say it in `text` too. */
+  target?: number;
 }
 
 /**
- * Vertical bars, oldest first; tapping a bar reads out its value (the newest
- * is selected at first). The first, middle and last labels go under the axis.
+ * Vertical bars, oldest first; tapping a bar reads out its value (at first
+ * `initialKey`'s, or the newest's). The first, middle and last labels go under the axis.
  * For screen readers the chart is its name and the selected bar, then each
  * bar as its own button ("Nov 30: 2 h").
  */
@@ -32,6 +34,8 @@ export function BarChart({
   color,
   width: given,
   label,
+  initialKey,
+  showSelected = true,
 }: {
   bars: readonly ChartBar[];
   height?: number;
@@ -39,13 +43,19 @@ export function BarChart({
   width?: number;
   /** What the chart shows, for screen readers ("Duration per week"). */
   label: string;
+  /** The bar selected at first. */
+  initialKey?: string;
+  /** False leaves out the line above the bars with the selected one's value. */
+  showSelected?: boolean;
 }) {
   const { hex } = useAppTheme();
   const [width, onLayout] = useWidth(given);
   const [picked, setPicked] = useState<string | null>(null);
   const fill = color ?? hex.tint;
-  const selected = bars.find((b) => b.key === picked) ?? bars.at(-1) ?? null;
-  const max = Math.max(0, ...bars.map((b) => b.value));
+  const selected =
+    bars.find((b) => b.key === picked) ?? bars.find((b) => b.key === initialKey) ?? bars.at(-1) ?? null;
+  const spoken = `${label}. ${selected ? `${selected.label}: ${selected.text}` : 'No data'}`;
+  const max = Math.max(0, ...bars.flatMap((b) => [b.value, b.target ?? 0]));
   const n = Math.max(1, bars.length);
   const slot = width / n;
   const gap = Math.min(6, slot * 0.25);
@@ -53,15 +63,21 @@ export function BarChart({
     bars.length > 2 ? [0, Math.floor((bars.length - 1) / 2), bars.length - 1] : bars.map((_, i) => i);
   return (
     <View onLayout={onLayout}>
-      <AppText
-        variant="footnote"
-        color="secondaryLabel"
-        testID="bar-selected"
-        accessibilityLabel={`${label}. ${selected ? `${selected.label}: ${selected.text}` : 'No data'}`}
-      >
-        {selected ? `${selected.label} · ${selected.text}` : ' '}
-      </AppText>
-      <View style={{ height, marginTop: 8 }}>
+      {showSelected ? (
+        <AppText variant="footnote" color="secondaryLabel" testID="bar-selected" accessibilityLabel={spoken}>
+          {selected ? `${selected.label} · ${selected.text}` : ' '}
+        </AppText>
+      ) : null}
+      <View style={{ height, marginTop: showSelected ? 8 : 0 }}>
+        {showSelected ? null : (
+          // The chart's name, which the line above says otherwise.
+          <View
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={spoken}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
         {width > 0 ? (
           <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
             <Svg width={width} height={height}>
@@ -86,6 +102,23 @@ export function BarChart({
                     rx={Math.min(4, (slot - gap) / 2)}
                     fill={fill}
                     opacity={selected?.key === b.key ? 1 : 0.55}
+                  />
+                );
+              })}
+              {bars.map((b, i) => {
+                if (b.target === undefined) return null;
+                const y =
+                  max > 0 ? Math.min(height - 1, height - (b.target / max) * (height - 4)) : height - 1;
+                return (
+                  <Line
+                    key={b.key}
+                    testID={`bar-target-${b.key}`}
+                    x1={i * slot + gap / 4}
+                    x2={(i + 1) * slot - gap / 4}
+                    y1={y}
+                    y2={y}
+                    stroke={hex.label}
+                    strokeWidth={2}
                   />
                 );
               })}

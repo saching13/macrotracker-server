@@ -13,5 +13,6 @@ export * from './feedback.tsx';
 export { View as __reactNative } from 'react-native';
 export * from './prompt.tsx';
 export * from './swipe.tsx';
-export * from './charts.tsx';
+export { BarChart, type ChartBar, type ChartPointView, HBar, LineChart } from './charts.tsx';
+export * from './time-chart.tsx';
 export * from './search.tsx';

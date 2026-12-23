@@ -45,6 +45,10 @@ const SYMBOLS = {
   barcode: { ios: 'barcode.viewfinder', android: 'barcode_scanner' },
   star: { ios: 'star', android: 'star' },
   starOn: { ios: 'star.fill', android: 'star' },
+  'check-in': { ios: 'calendar.badge.checkmark', android: 'event_available' },
+  weight: { ios: 'scalemass', android: 'monitor_weight' },
+  goal: { ios: 'flag', android: 'flag' },
+  warning: { ios: 'exclamationmark.triangle', android: 'warning' },
 } as const satisfies Record<string, Symbols>;
 
 export type IconName = keyof typeof SYMBOLS;
