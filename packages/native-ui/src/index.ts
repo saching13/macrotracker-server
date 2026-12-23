@@ -15,4 +15,7 @@ export * from './prompt.tsx';
 export * from './swipe.tsx';
 export { BarChart, type ChartBar, type ChartPointView, HBar, LineChart } from './charts.tsx';
 export * from './time-chart.tsx';
+export * from './progress-bar.tsx';
+export * from './slider.tsx';
+export * from './wheel.tsx';
 export * from './search.tsx';
