@@ -34,7 +34,9 @@ tags:
     visible: What do you weigh\?
     timeout: 5000
 - waitForAnimationToEnd
-- inputText: '72'
+# Its keys, not inputText: see quick-add.yaml.
+- tapOn: '7'
+- tapOn: '2'
 - tapOn: Continue
 - tapOn: Lightly Active.*
 - tapOn: Continue

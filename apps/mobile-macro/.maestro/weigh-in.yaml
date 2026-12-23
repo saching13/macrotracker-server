@@ -22,12 +22,12 @@ tags:
 - assertVisible: '.*71\.0 kg.*'
 - swipe:
     from:
-      text: '.*, 71\.0 kg'
+      text: '.*: 71\.0 kg'
     direction: LEFT
     duration: 400
 - waitForAnimationToEnd
 - tapOn:
-    text: '.*, 71\.0 kg'
+    text: '.*: 71\.0 kg'
     point: '92%,50%'
 - tapOn: Undo
 - waitForAnimationToEnd

@@ -67,7 +67,7 @@ function clear() {
       // Entries of earlier days are only this script's.
       const mine = c.table === 'log_entries' && c.id.indexOf('e2e-') === 0;
       if (c.row && (PLAN_TABLES.indexOf(c.table) >= 0 || mine)) {
-        gone.push({ table: c.table, op: 'delete', id: c.id, row: null });
+        gone.push({ table: c.table, op: 'delete', id: c.id });
       }
     }
     since = page.next;
