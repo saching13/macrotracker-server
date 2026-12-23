@@ -114,6 +114,12 @@ services:
       # Requests per address per minute.
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
       TRUST_PROXY: ${TRUST_PROXY:-}
+      WEBHOOKS_ENABLED: ${WEBHOOKS_ENABLED:-true}
+      # false on a server strangers can sign up to: webhooks then can't call the LAN or tailnet.
+      WEBHOOK_ALLOW_PRIVATE: ${WEBHOOK_ALLOW_PRIVATE:-true}
+      WEBHOOK_TIMEOUT_MS: ${WEBHOOK_TIMEOUT_MS:-10000}
+      # No value: passed on only when set (an empty key would be refused).
+      WEBHOOK_SECRET_KEY:
     volumes:
       # Progress photo files, <user_id>/<sha256>; the backup job archives them.
       - fitness-photos:/data/fitness-photos
