@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { type SourceFood, toFoodRow, writeFoods } from './foods.ts';
+import { type SourceFood, toFoodRows, writeFoods } from './foods.ts';
 
 // https://fdc.nal.usda.gov/download-datasets, "SR Legacy", 04/2018 (USDA's last release of it).
 const SOURCE = {
@@ -27,7 +27,7 @@ if (sha256(zip) !== SOURCE.sha256) {
 
 const json = execFileSync('unzip', ['-p', zip], { maxBuffer: 2 ** 29 }).toString('utf8');
 const { SRLegacyFoods: foods } = JSON.parse(json) as { SRLegacyFoods: SourceFood[] };
-const rows = foods.map(toFoodRow).filter((row) => row !== null);
+const rows = toFoodRows(foods);
 writeFoods(output, rows);
 
 const bytes = readFileSync(output).length;

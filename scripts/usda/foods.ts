@@ -141,6 +141,58 @@ export function toFoodRow(food: SourceFood): FoodRow | null {
   };
 }
 
+interface SourceError {
+  fdcId: number;
+  nutrientId: number;
+  amount: number;
+}
+
+/**
+ * Values in the source that can't be right: over 100 times those of its closest foods. They're left out, as if USDA
+ * hadn't reported them, because guessing the right number would be making one up. High values that related foods
+ * bear out stay, such as instant tea's 133 mg of manganese.
+ */
+export const SOURCE_ERRORS: readonly SourceError[] = [
+  // PurAmino Toddler Powder, copper and manganese. PurAmino infant powder, otherwise alike, has 0.37 and 0.124 mg.
+  { fdcId: 172294, nutrientId: 1098, amount: 370 },
+  { fdcId: 172294, nutrientId: 1101, amount: 124 },
+  // Enfamil Newborn powder, manganese. Enfamil Premium powder has 0.077 mg.
+  { fdcId: 168966, nutrientId: 1101, amount: 77 },
+  // Good Start 2 Soy powder, manganese. Other Good Start powders have 0.077 mg; this one ready to feed has 0.033.
+  { fdcId: 168972, nutrientId: 1101, amount: 55 },
+  // Similac NeoSure powder, manganese. Other Similac powders have 0.023 to 0.129 mg; this one ready to feed has 0.006.
+  { fdcId: 172324, nutrientId: 1101, amount: 51.5 },
+  // Slimfast high protein whey powder, manganese. Whey protein isolate has 1.16 mg, dried whey under 0.02.
+  { fdcId: 173174, nutrientId: 1101, amount: 269 },
+  // High protein nutritional shake mix, manganese. Whey isolate has 1.16 mg and soy protein powder 0.849.
+  { fdcId: 174181, nutrientId: 1101, amount: 125 },
+  // Dried Chinese jujube, manganese. Raw jujube has 0.084 mg, and drying concentrates it about 3.6 times.
+  { fdcId: 168152, nutrientId: 1101, amount: 31.1 },
+  // Gerber 2nd Foods apple, carrot and squash, vitamin C. Apple and sweet potato baby food has 6.4 mg.
+  { fdcId: 173487, nutrientId: 1162, amount: 2730 },
+  // Silk Hazelnut Creamer, vitamin C. Silk French Vanilla Creamer has none, and every other value the same.
+  { fdcId: 173782, nutrientId: 1162, amount: 200 },
+];
+
+/** Every food's row, without the source's errors. Stops if a listed error is gone, so the list can't go stale. */
+export function toFoodRows(foods: readonly SourceFood[], errors = SOURCE_ERRORS): FoodRow[] {
+  const left = new Set(errors);
+  const rows = foods.map((food) => {
+    const wrong = errors.filter((e) => e.fdcId === food.fdcId);
+    if (!wrong.length) return toFoodRow(food);
+    const foodNutrients = food.foodNutrients.filter(({ nutrient, amount }) => {
+      const error = wrong.find((e) => e.nutrientId === nutrient.id && e.amount === amount);
+      if (error) left.delete(error);
+      return !error;
+    });
+    return toFoodRow({ ...food, foodNutrients });
+  });
+  for (const { fdcId, nutrientId, amount } of left) {
+    throw new Error(`food ${fdcId} no longer has ${amount} for nutrient ${nutrientId}: update SOURCE_ERRORS`);
+  }
+  return rows.filter((row) => row !== null);
+}
+
 /** Writes the file afresh. The columns are the app's `foods` columns, so rows copy across by name. */
 export function writeFoods(path: string, rows: readonly FoodRow[]): void {
   rmSync(path, { force: true });

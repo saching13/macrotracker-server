@@ -6,7 +6,14 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, describe, it } from 'node:test';
 import { fingerprints } from './fingerprints.ts';
-import { NUTRIENT_SOURCES, type SourceFood, toFoodRow, writeFoods } from './foods.ts';
+import {
+  NUTRIENT_SOURCES,
+  SOURCE_ERRORS,
+  type SourceFood,
+  toFoodRow,
+  toFoodRows,
+  writeFoods,
+} from './foods.ts';
 
 const root = join(import.meta.dirname, '../..');
 const assets = join(root, 'apps/mobile-macro/assets');
@@ -63,6 +70,22 @@ describe('a food from the source', () => {
 
   it('skips a food without its core macros', () => {
     assert.equal(toFoodRow({ ...food(), foodNutrients: core.slice(1) }), null);
+  });
+
+  describe('with a known source error', () => {
+    const copper = (value: number) => amount(1098, '312', 'Copper, Cu', 'mg', value);
+    const error = { fdcId: 173944, nutrientId: 1098, amount: 370 };
+
+    it('leaves that value out as if it were not reported, and nothing else', () => {
+      const [row] = toFoodRows([food(copper(370), amount(1087, '301', 'Calcium, Ca', 'mg', 5))], [error]);
+      assert.equal(row?.nutrients, '{"calcium":5}');
+    });
+
+    it('stops when the source no longer has the value', () => {
+      assert.throws(() => toFoodRows([food(copper(0.37))], [error]), /173944.*1098/);
+      assert.throws(() => toFoodRows([food()], [error]), /173944.*1098/);
+      assert.throws(() => toFoodRows([], [error]), /173944.*1098/);
+    });
   });
 
   it('writes the same bytes for the same foods', () => {
@@ -149,6 +172,22 @@ describe('the bundled file', () => {
     assert.equal(named('Carrots, raw').nutrients.vitamin_a, 835); // µg RAE; USDA also lists 16,700 IU
     // Enriched flour's DFE counts its folic acid 1.7 times: more than its total folate, 183 µg.
     assert.equal(named('Wheat flour, white, all-purpose, enriched, bleached').nutrients.folate, 291);
+  });
+
+  it("leaves out the source's impossible values, and keeps high ones that are real", () => {
+    assert.equal(SOURCE_ERRORS.length, 10);
+    const toddler = named(
+      'Toddler drink, MEAD JOHNSON, PurAmino Toddler Powder, with ARA and DHA, not reconstituted',
+    );
+    assert.ok(!('copper' in toddler.nutrients) && !('manganese' in toddler.nutrients));
+    assert.equal(toddler.nutrients.zinc, 5);
+    const baby = named('Babyfood, GERBER, 2nd Foods, apple, carrot and squash, organic');
+    assert.ok(!('vitamin_c' in baby.nutrients));
+    assert.equal(named('Beverages, tea, instant, unsweetened, powder').nutrients.manganese, 133);
+    const manganese = all.map(
+      (r) => (JSON.parse(String(r.nutrients)) as Record<string, number> | null)?.manganese ?? 0,
+    );
+    assert.equal(Math.max(...manganese), 133);
   });
 
   it('matches its manifest', () => {
