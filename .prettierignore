@@ -17,3 +17,5 @@ apps/mobile/src/db/migrations
 fixtures/fitness/stats/expected.json
 fixtures/fitness/free-exercise-db/media-manifest.json
 .superpowers/
+fixtures/foods/search.json
+fixtures/foods/rules.json

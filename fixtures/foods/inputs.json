@@ -1,0 +1,1315 @@
+{
+  "queries": [
+    "egg",
+    "eggs",
+    "egg white",
+    "milk",
+    "milk whole",
+    "nonfat milk",
+    "chicken",
+    "chicken breast",
+    "breast chicken",
+    "chicken breast roasted",
+    "chick",
+    "rice",
+    "brown rice",
+    "white rice cooked",
+    "bread",
+    "butter",
+    "peanut butter",
+    "almond",
+    "banana",
+    "apples raw",
+    "oranges",
+    "orange juice",
+    "100% orange juice",
+    "100%",
+    "%",
+    "berries",
+    "blueberries",
+    "tomatoes",
+    "mangoes",
+    "hummus",
+    "grass",
+    "swiss",
+    "bass",
+    "oats",
+    "yogurt",
+    "greek yogurt",
+    "cheese",
+    "cottage cheese",
+    "atlantic salmon",
+    "tuna canned water",
+    "shrimp",
+    "ground beef 80",
+    "sirloin",
+    "turkey breast",
+    "tofu",
+    "firm tofu",
+    "lentils",
+    "kidney beans",
+    "chickpeas",
+    "garbanzo",
+    "broccoli raw",
+    "carrots",
+    "pepper",
+    "red pepper",
+    "sweet corn",
+    "olive oil",
+    "oil olive",
+    "brown sugar",
+    "dark chocolate",
+    "green tea",
+    "red wine",
+    "pepperoni pizza",
+    "french fries",
+    "ice cream",
+    "pancakes",
+    "tomato soup",
+    "spaghetti",
+    "whey",
+    "protein powder",
+    "chia",
+    "flax",
+    "quinoa",
+    "couscous",
+    "ketchup",
+    "mayonnaise",
+    "soya",
+    "soya chunks",
+    "soy chunks",
+    "soya milk",
+    "soy",
+    "curd",
+    "yoghurt",
+    "greek yoghurt",
+    "aubergine",
+    "aubergines",
+    "capsicum",
+    "red capsicum",
+    "courgettes",
+    "coriander",
+    "prawns",
+    "mince",
+    "minced beef",
+    "chickpea flour",
+    "chana",
+    "maize",
+    "maize flour",
+    "porridge",
+    "biscuits",
+    "chocolate biscuits",
+    "crisps",
+    "potato crisps",
+    "rocket",
+    "beetroot",
+    "spring onion",
+    "lady finger",
+    "bhindi",
+    "paneer",
+    "ghee",
+    "atta",
+    "jaggery",
+    "groundnuts",
+    "groundnut oil",
+    "mutton",
+    "mutton curry",
+    "semolina",
+    "rava",
+    "sooji",
+    "dal",
+    "aloo",
+    "aloo gobi",
+    "gobi",
+    "palak",
+    "palak paneer",
+    "chunk",
+    "chiken",
+    "chiken breast",
+    "chickne",
+    "chikcen brest",
+    "yogrut",
+    "protien",
+    "protien powder",
+    "brocoli",
+    "broccolli",
+    "spinich",
+    "tomatoe",
+    "potatos",
+    "avacado",
+    "almnod",
+    "syoya chunks",
+    "panner",
+    "panir",
+    "omlette",
+    "cheder",
+    "mozarella",
+    "parmesian",
+    "zuchini",
+    "strawbery",
+    "bluberries",
+    "raspbery",
+    "pinaple",
+    "cinamon",
+    "sandwhich",
+    "spagetti",
+    "letuce",
+    "cucmber",
+    "salmn",
+    "shirmp",
+    "hamburgr",
+    "vannila",
+    "peanutt",
+    "cashw",
+    "walnt",
+    "oatmeel",
+    "quinao",
+    "lentls",
+    "avocdao tost",
+    "coriandr",
+    "auberigne",
+    "corgette",
+    "mayonaise",
+    "worcestershire",
+    "worchestershire",
+    "tilapa",
+    "egg egg",
+    "chicken  BREAST!",
+    "  Milk  ",
+    "milk, whole",
+    "McDONALD'S",
+    "kellogg's",
+    "m&m",
+    "b",
+    "2%",
+    "2% milk",
+    "xyz",
+    "xyzzy",
+    "qqqqqqqq",
+    "egz",
+    "jalapeño",
+    "crème",
+    "crème brûlée",
+    "constructor",
+    "__proto__",
+    "toString",
+    "chicken xyzzy",
+    "breast of chicken",
+    "nutrela",
+    "amul",
+    "amul paneer",
+    "kebab",
+    "kelvin",
+    "kimchi",
+    "éclair",
+    "snack_bar",
+    "snack",
+    "apple snack",
+    "emoji",
+    "zero-width",
+    "deluxe",
+    "syrup maple",
+    "roasted",
+    "oes",
+    "pea",
+    "chip",
+    "nuts",
+    "",
+    "   ",
+    "!!!"
+  ],
+  "extra_foods": [
+    {
+      "name": "Soya Chunks",
+      "brand": "Nutrela"
+    },
+    {
+      "name": "Paneer",
+      "brand": "Amul"
+    },
+    {
+      "name": "Paneer, low fat",
+      "brand": "Amul"
+    },
+    {
+      "name": "Cheeseburger Deluxe",
+      "brand": "Amul Foods"
+    },
+    {
+      "name": "100% orange juice"
+    },
+    {
+      "name": "Snack_Bar 50%"
+    },
+    {
+      "name": "Snack Bar"
+    },
+    {
+      "name": "Crème brûlée"
+    },
+    {
+      "name": "ÉCLAIR"
+    },
+    {
+      "name": "éclair, mini"
+    },
+    {
+      "name": "İskender kebab"
+    },
+    {
+      "name": "Kelvin kimchi"
+    },
+    {
+      "name": "Kelvin kimchi, hot"
+    },
+    {
+      "name": "🍎🍎 Apple snack"
+    },
+    {
+      "name": "Apple snack ab"
+    },
+    {
+      "name": "ｚ emoji"
+    },
+    {
+      "name": "😀 emoji"
+    },
+    {
+      "name": "Oat bar",
+      "brand": "Kebab & Co"
+    },
+    {
+      "name": "Toast"
+    },
+    {
+      "name": "Hoisoya sauce"
+    },
+    {
+      "name": "Cottage cheeses"
+    }
+  ],
+  "favorites": [
+    "Paneer, low fat",
+    "Hoisoya sauce",
+    "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+    "Egg, whole, raw, fresh"
+  ],
+  "products": [
+    {
+      "case": "jar",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Nutella",
+          "brands": "Ferrero, Nutella",
+          "serving_size": "15 g",
+          "serving_quantity": 15,
+          "serving_quantity_unit": "g",
+          "quantity": "400 g",
+          "product_quantity": 400,
+          "product_quantity_unit": "g",
+          "nutriments": {
+            "energy-kcal_100g": 539,
+            "proteins_100g": 6.3,
+            "carbohydrates_100g": 57.5,
+            "fat_100g": 30.9,
+            "fiber_100g": "3.4",
+            "saturated-fat_100g": 10.6,
+            "sugars_100g": 56.3,
+            "sodium_100g": 0.0428,
+            "cholesterol_100g": 0.005,
+            "trans-fat_100g": 0,
+            "calcium_100g": 0.108,
+            "iron_100g": 0.0033,
+            "vitamin-d_100g": 2.5e-6
+          }
+        }
+      }
+    },
+    {
+      "case": "kilojoules only",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Oats",
+          "nutriments": {
+            "proteins_100g": 13,
+            "carbohydrates_100g": 60,
+            "fat_100g": 7,
+            "energy_100g": 1569
+          }
+        }
+      }
+    },
+    {
+      "case": "kilojoules by name first",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Oats",
+          "nutriments": {
+            "proteins_100g": 13,
+            "carbohydrates_100g": 60,
+            "fat_100g": 7,
+            "energy_100g": 1,
+            "energy-kj_100g": 1569
+          }
+        }
+      }
+    },
+    {
+      "case": "unknown product",
+      "answer": {
+        "code": "123",
+        "status": "failure",
+        "product": null
+      }
+    },
+    {
+      "case": "no product",
+      "answer": {
+        "status": "success"
+      }
+    },
+    {
+      "case": "empty answer",
+      "answer": {}
+    },
+    {
+      "case": "not an object",
+      "answer": [1, 2]
+    },
+    {
+      "case": "null",
+      "answer": null
+    },
+    {
+      "case": "only calories",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Mystery",
+          "nutriments": {
+            "energy-kcal_100g": 100
+          }
+        }
+      }
+    },
+    {
+      "case": "no calories",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Mystery",
+          "nutriments": {
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          }
+        }
+      }
+    },
+    {
+      "case": "no nutrition",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Mystery"
+        }
+      }
+    },
+    {
+      "case": "empty nutrition",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Mystery",
+          "nutriments": {}
+        }
+      }
+    },
+    {
+      "case": "no carbs",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Mystery",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "fat_100g": 2
+          }
+        }
+      }
+    },
+    {
+      "case": "text numbers",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Text",
+          "nutriments": {
+            "energy-kcal_100g": "250",
+            "proteins_100g": " 5.5 ",
+            "carbohydrates_100g": "1e1",
+            "fat_100g": ".5",
+            "sodium_100g": "0.4"
+          }
+        }
+      }
+    },
+    {
+      "case": "text that isn't a number",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Text",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": "",
+            "carbohydrates_100g": 10,
+            "fat_100g": "traces"
+          }
+        }
+      }
+    },
+    {
+      "case": "warnings",
+      "answer": {
+        "code": "123",
+        "status": "success_with_warnings",
+        "product": {
+          "product_name": "Rice",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          }
+        }
+      }
+    },
+    {
+      "case": "English name",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "  ",
+          "product_name_en": "Rice cakes",
+          "generic_name": "Snack",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          }
+        }
+      }
+    },
+    {
+      "case": "generic name",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "",
+          "generic_name": " Snack ",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          }
+        }
+      }
+    },
+    {
+      "case": "no name",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          }
+        }
+      }
+    },
+    {
+      "case": "brand list",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Paneer",
+          "brands": ["Amul", "Amul Dairy"],
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          }
+        }
+      }
+    },
+    {
+      "case": "blank brand",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Paneer",
+          "brands": " ",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          }
+        }
+      }
+    },
+    {
+      "case": "water",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Water",
+          "quantity": "1,5 L",
+          "nutriments": {
+            "energy-kcal_100g": 0,
+            "proteins_100g": 0,
+            "carbohydrates_100g": 0,
+            "fat_100g": 0
+          }
+        }
+      }
+    },
+    {
+      "case": "bottle and container",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "serving_size": "1 bottle (330 ml)",
+          "serving_quantity": 330,
+          "serving_quantity_unit": "ml",
+          "product_quantity": 1000,
+          "product_quantity_unit": "ml"
+        }
+      }
+    },
+    {
+      "case": "package text makes a drink",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "quantity": "500 ml",
+          "serving_size": "500 ml",
+          "serving_quantity": 500
+        }
+      }
+    },
+    {
+      "case": "centiliter can",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "quantity": "33 cl",
+          "serving_size": "1 can",
+          "serving_quantity": "330"
+        }
+      }
+    },
+    {
+      "case": "biscuits",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "quantity": "250 g",
+          "serving_size": "2 biscuits (25 g)",
+          "serving_quantity": 25,
+          "serving_quantity_unit": "g"
+        }
+      }
+    },
+    {
+      "case": "grams serving of a drink",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "quantity": "1 L",
+          "serving_size": "1 scoop (30 g)",
+          "serving_quantity": 30,
+          "serving_quantity_unit": "g"
+        }
+      }
+    },
+    {
+      "case": "kilogram bag",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "quantity": "1 kg"
+        }
+      }
+    },
+    {
+      "case": "package in another unit",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "product_quantity": 12,
+          "product_quantity_unit": "oz"
+        }
+      }
+    },
+    {
+      "case": "serving close to the package",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "quantity": "250.3 g",
+          "serving_size": "1 pack",
+          "serving_quantity": 250
+        }
+      }
+    },
+    {
+      "case": "zero serving",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "serving_size": "1 cup",
+          "serving_quantity": 0
+        }
+      }
+    },
+    {
+      "case": "upper-case unit",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "serving_size": "1 Glass (200 ML)",
+          "serving_quantity": 200,
+          "serving_quantity_unit": "ML"
+        }
+      }
+    },
+    {
+      "case": "half a cup",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "serving_size": "1/2 cup (120 ml)",
+          "serving_quantity": 120,
+          "serving_quantity_unit": "ml"
+        }
+      }
+    },
+    {
+      "case": "comma decimals",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "serving_size": "1 slice (12,5 g)",
+          "serving_quantity": 12.5,
+          "quantity": "0,5 kg"
+        }
+      }
+    },
+    {
+      "case": "unit isn't text",
+      "answer": {
+        "code": "123",
+        "status": "success",
+        "product": {
+          "product_name": "Shake",
+          "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 5,
+            "carbohydrates_100g": 10,
+            "fat_100g": 2
+          },
+          "serving_size": "1 slice",
+          "serving_quantity": 12.5,
+          "serving_quantity_unit": 5
+        }
+      }
+    }
+  ],
+  "off_searches": [
+    {
+      "case": "hits",
+      "limit": 20,
+      "answer": {
+        "hits": [
+          {
+            "code": "0",
+            "product_name": "Kirkland",
+            "nutriments": {
+              "energy-kcal_100g": 0,
+              "proteins_100g": 0,
+              "carbohydrates_100g": 0,
+              "fat_100g": 0
+            }
+          },
+          {
+            "code": "1",
+            "product_name": "Whole milk",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            },
+            "brands": ["A", "B"]
+          },
+          {
+            "code": "2",
+            "product_name": "Ghee",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "fat_100g": 2
+            }
+          },
+          {
+            "code": "1",
+            "product_name": "Whole milk again",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          {
+            "code": "3",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          {
+            "product_name": "No code",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          {
+            "code": "",
+            "product_name": "Blank",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          "text",
+          null,
+          {
+            "code": "4",
+            "product_name": "Rice",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          {
+            "code": "5",
+            "product_name": "Oats",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          {
+            "code": "6",
+            "product_name": "Tea",
+            "nutriments": {
+              "energy-kcal_100g": 0,
+              "proteins_100g": 0,
+              "carbohydrates_100g": 0,
+              "fat_100g": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "limit",
+      "limit": 2,
+      "answer": {
+        "hits": [
+          {
+            "code": "0",
+            "product_name": "Kirkland",
+            "nutriments": {
+              "energy-kcal_100g": 0,
+              "proteins_100g": 0,
+              "carbohydrates_100g": 0,
+              "fat_100g": 0
+            }
+          },
+          {
+            "code": "1",
+            "product_name": "Whole milk",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            },
+            "brands": ["A", "B"]
+          },
+          {
+            "code": "2",
+            "product_name": "Ghee",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "fat_100g": 2
+            }
+          },
+          {
+            "code": "1",
+            "product_name": "Whole milk again",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          {
+            "code": "3",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          {
+            "product_name": "No code",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          {
+            "code": "",
+            "product_name": "Blank",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          "text",
+          null,
+          {
+            "code": "4",
+            "product_name": "Rice",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          {
+            "code": "5",
+            "product_name": "Oats",
+            "nutriments": {
+              "energy-kcal_100g": 100,
+              "proteins_100g": 5,
+              "carbohydrates_100g": 10,
+              "fat_100g": 2
+            }
+          },
+          {
+            "code": "6",
+            "product_name": "Tea",
+            "nutriments": {
+              "energy-kcal_100g": 0,
+              "proteins_100g": 0,
+              "carbohydrates_100g": 0,
+              "fat_100g": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case": "none",
+      "limit": 20,
+      "answer": {
+        "hits": []
+      }
+    }
+  ],
+  "off_requests": [
+    {
+      "q": "paneer",
+      "regions": []
+    },
+    {
+      "q": "soya chunks",
+      "regions": ["in"]
+    },
+    {
+      "q": "paneer",
+      "regions": ["in", "us"]
+    },
+    {
+      "q": "milk",
+      "regions": ["gb"]
+    },
+    {
+      "q": "x",
+      "regions": ["in", "us", "gb", "fr"]
+    },
+    {
+      "q": "oats",
+      "regions": ["se"]
+    },
+    {
+      "q": "oats",
+      "regions": ["se", "in"]
+    },
+    {
+      "q": "say \"cheese\": now",
+      "regions": ["us"]
+    },
+    {
+      "q": "crème brûlée & co + 100% (it's!) ~*",
+      "regions": ["fr"]
+    },
+    {
+      "q": "日本 🍎",
+      "regions": []
+    },
+    {
+      "q": "a/b?c=d#e",
+      "regions": ["de"]
+    }
+  ],
+  "barcodes": ["3017620422003", "0 12/3?"],
+  "regions": [
+    {
+      "food_region": "in"
+    },
+    {
+      "food_region": "world"
+    },
+    {
+      "food_regions": "in,us"
+    },
+    {
+      "food_regions": "world"
+    },
+    {
+      "food_region": "gb",
+      "food_regions": "in,us"
+    },
+    {
+      "food_region": "gb",
+      "food_regions": "world"
+    },
+    {
+      "food_regions": "in,us,gb"
+    }
+  ],
+  "label_servings": [
+    ["1 bottle (500 ml)", 500],
+    ["2 biscuits (25 g)", 25],
+    ["330 ml", 330],
+    ["1 cup", null],
+    ["1 cup", 0],
+    ["1 cup", -1],
+    [null, 30],
+    ["", 30],
+    ["3 Cookies", 45],
+    ["1 glass", 200],
+    ["2 glass", 400],
+    ["1 slice 28 g", 28],
+    ["1 slice (28,5 g)", 28.5],
+    ["1,5 cups (360 ml)", 360],
+    ["1.5 cups", 360],
+    ["0 bar", 50],
+    ["1 fl oz (30 ml)", 30],
+    ["30 g (1 oz)", 30],
+    ["1 bowl (55 g) with milk", 55],
+    ["portion", 80],
+    ["PORTION  de 30 g", 30],
+    ["1 個 (20 g)", 20],
+    ["12 chips (28 g)", 28],
+    ["1 serving (10 g)", 10],
+    ["2 servings", 20],
+    ["1/2 cup (120 ml)", 120],
+    ["1 1/2 cups (360 ml)", 360],
+    ["½ cup", 120],
+    ["1½ cups", 360],
+    ["1/4 pizza (150 g)", 150],
+    ["2/3 cup (55 g)", 55],
+    ["1/2 l (500 ml)", 500],
+    ["1 1/2 oz (42 g)", 42],
+    ["1/0 cup", 100]
+  ],
+  "quantities": [
+    "1.5 L",
+    "33 cl",
+    "1 kg",
+    "500 ml",
+    "250 g",
+    "2 dl",
+    "1,5 l",
+    "0,33 L",
+    "6 x 330 ml",
+    "6x33cl",
+    "16 oz (453 g)",
+    "12 oz",
+    "1 lb",
+    "",
+    "about 5",
+    "500g",
+    "500 grams",
+    "1kg e",
+    "400 g / 800 g",
+    "1/2 l",
+    "1 1/2 kg",
+    "½ L",
+    "1,000 g",
+    "1,234.5 g"
+  ],
+  "serving_options": [
+    {
+      "base_unit": "g",
+      "named": []
+    },
+    {
+      "base_unit": "G",
+      "named": []
+    },
+    {
+      "base_unit": "ml",
+      "named": [
+        {
+          "label": "bottle",
+          "base_amount": 500
+        }
+      ]
+    },
+    {
+      "base_unit": "slice",
+      "named": []
+    },
+    {
+      "base_unit": "g",
+      "named": [
+        {
+          "label": "bar",
+          "base_amount": 42.55
+        },
+        {
+          "label": "none",
+          "base_amount": 0
+        },
+        {
+          "label": "pinch",
+          "base_amount": 0.333
+        }
+      ]
+    }
+  ],
+  "formatted_amounts": [
+    0, 1, 500, 12.5, 0.33, 0.333, 0.125, 9.999, 99.96, 10.04, 1.005, 1234.56, 0.001, 2.5, 1.1, 0.1, 1000000.0
+  ],
+  "amounts": [
+    "0.5",
+    "0,5",
+    ".5",
+    "5.",
+    "1/2",
+    "3/4",
+    "20/18",
+    "1 1/2",
+    "½",
+    "1½",
+    "1 ½",
+    "⅓",
+    "⅔ ",
+    "2",
+    "  2  ",
+    "12,5",
+    "1 / 2",
+    "1,5/2",
+    "100",
+    "",
+    "   ",
+    "1/0",
+    "abc",
+    "1/",
+    "/2",
+    "1/2/3",
+    "½½",
+    "x½",
+    "1.2.3",
+    "1 2",
+    "½ cup"
+  ],
+  "emoji": [
+    "Pure Cane Sugar Granulated White By C&h",
+    "Lowfat Cottage Cheese By Lucerne",
+    "Original Pbfit Peanut Butter Powder",
+    "Chakki Atta",
+    "Palmita Tofu Salad",
+    "Soy Panner Burji",
+    "Yogurt Chapati",
+    "Chicken rice bowl",
+    "Chicken breast, grilled",
+    "Sweet potato, baked",
+    "Butter, salted",
+    "Hamburger",
+    "Spear of asparagus",
+    "Mystery thing",
+    "Low-fat milk",
+    "Snack (nuts)",
+    "STRAWBERRIES, raw",
+    "Bell pepper",
+    "Green peas",
+    "Peanuts",
+    "Egg",
+    "Eggplant",
+    "",
+    "Olive",
+    "Éclair",
+    "Barley",
+    "Water"
+  ]
+}
