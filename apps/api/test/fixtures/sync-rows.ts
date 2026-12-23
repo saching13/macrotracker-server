@@ -56,6 +56,8 @@ export function sampleRow(
       sugar_g: 7.5,
       source: 'custom',
       is_favorite: 1,
+      archived: 0,
+      nutrients: '{"calcium":54,"iron":4.7,"vitamin_b12":0.4}',
     },
     food_servings: { id, food_id: randomUUID(), label: 'jar', base_amount: 250, sort_order: 0 },
     recipes: {
@@ -68,6 +70,7 @@ export function sampleRow(
       created_at: createdAt,
       servings: 4,
       total_weight_g: 1200.5,
+      archived: 0,
     },
     recipe_items: { id, recipe_id: randomUUID(), food_id: randomUUID(), quantity: 150 },
     log_entries: {
@@ -134,6 +137,16 @@ export function sampleRow(
     app_meta: { key: 'partial_days', value: '["2026-10-29"]' },
   };
   return { ...rows[table], ...overrides };
+}
+
+/** Columns added after the Flutter app's schema 11: it doesn't know them, and leaves them out of what it sends. */
+export const NEW_COLUMNS = ['archived', 'nutrients'] as const;
+
+/** A row as the Flutter app holds and sends it. */
+export function asOldApp(row: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(row).filter(([column]) => !(NEW_COLUMNS as readonly string[]).includes(column)),
+  );
 }
 
 export const keyOf = (table: SyncTable, row: Record<string, unknown>) =>

@@ -120,6 +120,13 @@
       "when": 1797328000292,
       "tag": "0016_fit_catalog_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797986658690,
+      "tag": "0017_food_archived_nutrients",
+      "breakpoints": true
     }
   ]
 }
