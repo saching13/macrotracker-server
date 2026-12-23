@@ -182,10 +182,11 @@ it('says a corrected search as Log Food does', async () => {
 
 it('the ingredient’s amount is inside the Add Ingredient sheet', async () => {
   await open('/recipes/new/edit');
-  await press('Add Ingredient');
   const before = sheetCount();
+  await press('Add Ingredient');
+  expect(sheetCount()).toBe(before + 1);
   await press(/^Milk/);
-  expect(sheetCount()).toBe(before);
+  expect(sheetCount()).toBe(before + 1);
 });
 
 it('uses a food made on the way', async () => {
