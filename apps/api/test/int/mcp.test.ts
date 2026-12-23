@@ -140,6 +140,51 @@ describe('MCP', () => {
     expect(pulled.changes.some((c) => c.table === 'log_entries' && c.row?.food_id === 'oats')).toBe(true);
   });
 
+  it('leaves archived foods and recipes out of what it finds, but not out of the diary', async () => {
+    const a = await account(['mcp:read', 'mcp:write']);
+    const { call } = await connect(a.token);
+    const ids = async (tool: string, key: string, args: Record<string, unknown> = {}) =>
+      ((await call(tool, args)).json()[key] as { id: string }[]).map((x) => x.id);
+    const push = async (archived: 0 | 1) => {
+      const at = new Date().toISOString();
+      const rows = [
+        ['foods', sampleRow('foods', { id: 'oats', name: 'Overnight oats', archived })],
+        ['recipes', sampleRow('recipes', { id: 'dal', archived })],
+      ] as const;
+      const res = await main.app.inject({
+        method: 'POST',
+        url: '/macro/v1/sync/push',
+        headers: bearer(a.phoneToken),
+        payload: {
+          schema_version: SYNC_SCHEMA.max,
+          client_now: at,
+          changes: rows.map(([table, row]) => ({
+            change_id: crypto.randomUUID(),
+            table,
+            id: row.id,
+            op: 'insert',
+            changed_at: at,
+            row,
+          })),
+        },
+      });
+      expect(res.statusCode, res.body).toBe(200);
+    };
+    await push(0);
+    await call('log_food', { food_id: 'oats', quantity: 100, date: '2026-11-02', time: '08:00' });
+    expect(await ids('search_foods', 'foods', { query: 'overnight oats' })).toContain('oats');
+    expect(await ids('recent_foods', 'foods')).toEqual(['oats']);
+    expect(await ids('list_recipes', 'recipes')).toEqual(['dal']);
+
+    await push(1);
+    expect(await ids('search_foods', 'foods', { query: 'overnight oats' })).not.toContain('oats');
+    expect(await ids('recent_foods', 'foods')).toEqual([]);
+    expect(await ids('list_recipes', 'recipes')).toEqual([]);
+    expect((await call('get_day', { date: '2026-11-02' })).json().entries).toMatchObject([
+      { name: 'Overnight oats' },
+    ]);
+  });
+
   it('quick adds, weighs in, totals a range', async () => {
     const a = await account(['mcp:read', 'mcp:write']);
     const { call } = await connect(a.token);

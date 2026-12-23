@@ -4,7 +4,7 @@ import { and, asc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { withContext, type Db, type Tx } from '../db/client.js';
 import * as s from '../db/schema.js';
 import { AppError } from '../errors.js';
-import { live } from './engine.js';
+import { listed, live } from './engine.js';
 import { type ServerWrite, type SyncActor, SyncService } from './sync.js';
 
 type SharedRow = typeof s.sharedRecipes.$inferSelect;
@@ -82,7 +82,7 @@ export class LibraryService {
                 inArray(s.sharedRecipeCopies.sharedRecipeId, ids),
               ),
             );
-    // A copy counts while its recipe still exists.
+    // A copy counts while its recipe is still in the caller's list: once deleted or archived, it can be added again.
     const liveRecipes = new Set(
       copies.length === 0
         ? []
@@ -93,6 +93,7 @@ export class LibraryService {
               .where(
                 and(
                   live(s.recipes, actor.userId),
+                  listed(s.recipes),
                   inArray(
                     s.recipes.id,
                     copies.map((c) => c.recipeId),
@@ -168,6 +169,7 @@ export class LibraryService {
             carb_g: f.carbG,
             fat_g: f.fatG,
             fiber_g: f.fiberG,
+            nutrients: own?.nutrients ?? null,
           },
         });
       }
@@ -284,6 +286,7 @@ export class LibraryService {
           // Came from elsewhere, like an imported food (a synced source).
           source: 'import',
           is_favorite: 0,
+          nutrients: ing.food.nutrients ?? null,
         },
       });
     }

@@ -1433,6 +1433,12 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "nutrients": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -12316,6 +12322,12 @@
                     "fiber_g": {
                       "type": [
                         "number",
+                        "null"
+                      ]
+                    },
+                    "nutrients": {
+                      "type": [
+                        "string",
                         "null"
                       ]
                     }

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { engine } from '@macrotracker/shared';
-import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { Tx } from '../db/client.js';
 import * as s from '../db/schema.js';
@@ -39,6 +39,9 @@ export interface AccountEngine {
   /** Check-in weekday, 0 = Monday. */
   checkInDow: number;
 }
+
+/** Not archived by its owner. Null, from an app that doesn't know the column, means it isn't. */
+export const listed = (t: typeof s.foods | typeof s.recipes): SQL => sql`${t.archived} is distinct from 1`;
 
 /** The account's rows that aren't tombstones. */
 export const live = (t: { userId: PgColumn; deletedAt: PgColumn }, userId: string) =>

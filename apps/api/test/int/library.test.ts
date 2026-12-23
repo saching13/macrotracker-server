@@ -136,6 +136,80 @@ describe('shared recipe library', () => {
     expect(logged.body.kcal).toBe(250);
   });
 
+  it('carries nutrients into the copy, and never says what was archived', async () => {
+    const alice = await cook();
+    const bob = await cook();
+    const nutrients = '{"iron":4.7,"magnesium":177}';
+    const push = (c: typeof alice, table: string, row: Record<string, unknown>) =>
+      c.call('POST', '/macro/v1/sync/push', {
+        schema_version: SYNC_SCHEMA.max,
+        client_now: new Date().toISOString(),
+        changes: [
+          {
+            change_id: crypto.randomUUID(),
+            table,
+            id: String(row.id),
+            op: 'update',
+            changed_at: new Date().toISOString(),
+            row,
+          },
+        ],
+      });
+    const oats = sampleRow('foods', { id: 'oats', name: 'Rolled oats', archived: 1, nutrients });
+    await push(alice, 'foods', oats);
+
+    const shared = await alice.call<SharedRecipe>('POST', '/macro/v1/library', { recipe_id: 'porridge' });
+    expect(shared.status, JSON.stringify(shared.body)).toBe(200);
+    expect(shared.body.ingredients.find((i) => i.food.id === 'oats')?.food.nutrients).toBe(nutrients);
+    expect(shared.body.ingredients.find((i) => i.food.reference)?.food.nutrients).toBeNull();
+    const { rows } = await owner.query<{ row: string }>(
+      'select to_jsonb(r)::text as row from app.shared_recipes r where id = $1',
+      [shared.body.id],
+    );
+    expect(rows[0]!.row).toContain('Rolled oats');
+    expect(rows[0]!.row).not.toContain('archived');
+    expect(JSON.stringify(shared.body)).not.toContain('archived');
+
+    const copy = async () =>
+      (await bob.call<{ recipe_id: string }>('POST', `/macro/v1/library/${shared.body.id}/copy`)).body
+        .recipe_id;
+    const recipeId = await copy();
+    const changes = (await bob.pull()).changes;
+    const food = changes.find((c) => c.table === 'foods' && c.id !== 'oats')!;
+    expect(food.row).toMatchObject({ name: 'Rolled oats', nutrients });
+    expect(food.row!.archived).not.toBe(1);
+    const recipe = changes.find((c) => c.id === recipeId)!.row!;
+    expect(recipe.archived).not.toBe(1);
+
+    // Bob deletes his copy in the app, which archives it: it can be added again.
+    await push(bob, 'recipes', { ...recipe, archived: 1 });
+    const detail = await bob.call<SharedRecipe>('GET', `/macro/v1/library/${shared.body.id}`);
+    expect(detail.body.added_as).toBeNull();
+    const again = await copy();
+    expect(again).not.toBe(recipeId);
+    const list = await bob.call<{ recipes: { id: string }[] }>('GET', '/macro/v1/recipes');
+    expect(list.body.recipes.map((r) => r.id)).toContain(again);
+  });
+
+  it('still serves and copies a recipe shared before nutrients existed', async () => {
+    const alice = await cook();
+    const bob = await cook();
+    const { id } = (await alice.call<SharedRecipe>('POST', '/macro/v1/library', { recipe_id: 'porridge' }))
+      .body;
+    await owner.query(
+      `update app.shared_recipes set ingredients =
+         (select jsonb_agg(i #- '{food,nutrients}') from jsonb_array_elements(ingredients) i)
+       where id = $1`,
+      [id],
+    );
+    const got = await bob.call<SharedRecipe>('GET', `/macro/v1/library/${id}`);
+    expect(got.status).toBe(200);
+    expect(got.body.ingredients.every((i) => !('nutrients' in i.food))).toBe(true);
+    expect((await bob.call('POST', `/macro/v1/library/${id}/copy`)).status).toBe(200);
+    const food = (await bob.pull()).changes.find((c) => c.table === 'foods' && c.id !== 'oats')!;
+    expect(food.row!.nutrients).toBeNull();
+  });
+
   it('republishing updates the shared copy; earlier copies keep theirs', async () => {
     const alice = await cook();
     const bob = await cook();
