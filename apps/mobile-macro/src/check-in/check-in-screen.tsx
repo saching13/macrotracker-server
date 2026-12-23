@@ -1,4 +1,4 @@
-import { AppButton, AppText, ErrorText, ListRow, Page, Section } from '@macrotracker/native-ui';
+import { AppText, ErrorText, ListRow, Page, Section } from '@macrotracker/native-ui';
 import { engine, type plan } from '@macrotracker/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -106,10 +106,12 @@ function CheckIn(live: Figures) {
       bar={
         <>
           <ErrorText>{error}</ErrorText>
-          <BarButtons>
-            <AppButton title="Not Now" kind="tinted" disabled={accepted !== null} onPress={notNow} />
-            <AppButton title="Accept" disabled={accepted !== null} onPress={() => void accept()} />
-          </BarButtons>
+          <BarButtons
+            buttons={[
+              { title: 'Not Now', kind: 'tinted', disabled: accepted !== null, onPress: notNow },
+              { title: 'Accept', disabled: accepted !== null, onPress: () => void accept() },
+            ]}
+          />
         </>
       }
     >
