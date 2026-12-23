@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { nutrientsProblem } from '../nutrients.js';
 
 /**
  * Rows exactly as the app's SQLite database stores them (`SELECT *`, snake_case
@@ -20,6 +21,8 @@ const num = z.number().finite();
 const qty = num.min(0);
 const flag = z.union([z.literal(0), z.literal(1)]);
 const localDate = z.iso.date();
+/** 1 hides a food or recipe from lists; what was logged with it keeps its name. Absent or null means 0. */
+const archived = flag.nullable().optional();
 /** Client-written timestamps, kept verbatim (Dart writes microseconds). */
 const stamp = z.iso.datetime({ offset: true, local: true });
 
@@ -59,6 +62,12 @@ const bodyMetricEntries = z.object({
  */
 export const USER_FOOD_SOURCES = ['custom', 'off', 'import'] as const;
 
+/** JSON text, `{ [NutrientKey]: number }` per `serving_qty`; see `nutrients.ts`. */
+const nutrients = text(4000).superRefine((json, ctx) => {
+  const problem = nutrientsProblem(json);
+  if (problem) ctx.addIssue({ code: 'custom', message: problem });
+});
+
 const foods = z.object({
   id,
   name: text(300),
@@ -78,6 +87,8 @@ const foods = z.object({
   sugar_g: qty.nullable(),
   source: z.enum(USER_FOOD_SOURCES),
   is_favorite: flag,
+  archived,
+  nutrients: nutrients.nullable().optional(),
 });
 
 const foodServings = z.object({
@@ -98,6 +109,7 @@ const recipes = z.object({
   created_at: stamp,
   servings: qty,
   total_weight_g: qty.nullable(),
+  archived,
 });
 
 const recipeItems = z.object({

@@ -6,6 +6,7 @@
 #   make backup-now   a database dump in ./backups now (daily ones happen anyway)
 #   make restore-drill   back up, wipe and restore a throwaway stack
 #   make e2e     web end-to-end tests (Playwright) against a throwaway stack
+#   make usda-foods   rebuild the USDA foods file the MacroTracker app ships, from USDA's own download
 #   make web-dev the web app with hot reload on :5173 (needs `make up`)
 #   make catalog-media   exercise pictures (free-exercise-db, ~99 MB) into the media volume
 #   make catalog-media-local   register your own exercise media (CATALOG_MEDIA_LOCAL_DIR)
@@ -28,7 +29,7 @@ TOOLS := $(TEST) run --rm node
 
 .PHONY: help env up down logs ps admin shell install lint typecheck format \
         test test-unit test-int test-reset gen-migration gen-openapi check-openapi build \
-        gen-api gen-tokens golden-fitness e2e web-dev backup-now restore-drill \
+        gen-api gen-tokens golden-fitness usda-foods e2e web-dev backup-now restore-drill \
         mobile-dev mobile-export mobile-doctor mobile-android-image mobile-apk-dev mobile-apk \
         mobile-apk-preview mobile-ios mobile-maestro-image mobile-e2e mobile-emulator \
         mobile-emulator-logs mobile-emulator-stop mobile-e2e-ios mobile-adb-pair \
@@ -111,6 +112,13 @@ gen-tokens: install
 # change to the shared fitness statistics, progression or schedule; review the diff and commit it with the change.
 golden-fitness: install
 	$(TEST) run --rm -e UPDATE_GOLDEN=1 node sh -c 'cd packages/shared && pnpm exec vitest run test/fitness-golden.test.ts test/fitness-plan-golden.test.ts'
+
+# apps/mobile-macro/assets/usda_foods.sqlite and its manifest (scripts/usda). The 13 MB download (public domain)
+# stays in the container; the build refuses any file but the one it was written for.
+USDA_URL := https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_json_2018-04.zip
+usda-foods:
+	$(TEST) run --rm --no-deps node sh -c 'wget -q -O /tmp/usda.zip $(USDA_URL) && \
+	  node scripts/usda/build.ts /tmp/usda.zip apps/mobile-macro/assets/usda_foods.sqlite'
 
 build: install
 	$(TOOLS) pnpm build

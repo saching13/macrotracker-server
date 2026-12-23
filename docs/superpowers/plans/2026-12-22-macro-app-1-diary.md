@@ -154,3 +154,9 @@ function parseAmount(text: string): { ok: true; value: number } | { ok: false; r
 - [ ] Pick the folder, copy the database and its `-wal`, compare with the account, then copy INDB foods and stars. Nothing in the folder changes; a second run adds nothing. A schema other than 11 is refused with the reason.
 - [ ] Maestro on the simulator: sign in, log by search, by barcode number and by Quick Add, edit, delete, Change Server. Screenshots of every screen in light, dark, the largest text and more contrast, each one looked at.
 - [ ] `CLAUDE.md` and `docs/mobile-install.md` cover the new app.
+
+## Found while building
+
+- Task 6: hide archived foods before calling `searchFoods` / `rankFoods`. The USDA manifest's `sha256` is the bundled file's version.
+- Task 8: Open Food Facts' search answers have the label's numbers but no minerals or vitamins. When a search result is opened, show it at once and fetch the product by its barcode for the rest; without an answer, log it as it is. Numbers from search are rounded floats (`4.80000019`): round to 2 decimals when saving. Pass the phone's decimal separator to `parseAmount`. A barcode's 404 is read with `parseOffProduct`.
+- Task 9: "Eggplant" gets an egg and "Barley" a chocolate bar in `foodEmoji`; give them their own, as a deliberate difference.

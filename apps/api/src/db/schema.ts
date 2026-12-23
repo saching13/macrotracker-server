@@ -351,6 +351,10 @@ export const foods = app
       sugarG: real('sugar_g'),
       source: text('source').notNull(),
       isFavorite: integer('is_favorite').notNull().default(0),
+      /** Null from an app that doesn't know the column; means 0. */
+      archived: integer('archived'),
+      /** JSON text, kept as the app wrote it (`packages/shared/src/nutrients.ts`). */
+      nutrients: text('nutrients'),
       ...syncColumns(),
     },
     (t) => [
@@ -389,6 +393,8 @@ export const recipes = app
       createdAt: text('created_at').notNull(),
       servings: real('servings').notNull().default(1),
       totalWeightG: real('total_weight_g'),
+      /** Null from an app that doesn't know the column; means 0. */
+      archived: integer('archived'),
       ...syncColumns(),
     },
     (t) => syncExtras('recipes', t, t.id),
@@ -947,6 +953,8 @@ export interface SharedIngredient {
     carb_g: number;
     fat_g: number;
     fiber_g: number | null;
+    /** The food's `nutrients` JSON text; absent on recipes shared before foods had it. */
+    nutrients?: string | null | undefined;
   };
 }
 

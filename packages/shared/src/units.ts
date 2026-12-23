@@ -39,8 +39,14 @@ export const ML_PER_CUP = 236.5882365;
 export const ML_PER_TABLESPOON = 14.78676478125;
 export const ML_PER_TEASPOON = 4.92892159375;
 export const ML_PER_LITER = 1000;
+export const ML_PER_DECILITER = 100;
+export const ML_PER_CENTILITER = 10;
 export const GRAMS_PER_POUND = 453.59237;
 export const GRAMS_PER_KILOGRAM = 1000;
+
+/** Nutrients: Open Food Facts gives them all in grams, labels in mg and µg. */
+export const gramsToMilligrams = (g: number) => g * 1000;
+export const gramsToMicrograms = (g: number) => g * 1_000_000;
 
 /** Units a serving's weight or volume can be given in, in picker order: [unit, base, base units per unit]. */
 export const SERVING_WEIGHT_UNITS: readonly (readonly [string, 'g' | 'ml', number])[] = [

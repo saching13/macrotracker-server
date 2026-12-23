@@ -21,6 +21,7 @@ import { AppError } from '../errors.js';
 import {
   activeProgram,
   latestWeek,
+  listed,
   live,
   replayAccount,
   targetsId,
@@ -393,7 +394,7 @@ export class DataService {
       const mine = await tx
         .select()
         .from(s.foods)
-        .where(and(live(s.foods, actor.userId), termsMatch(q, s.foods.name, s.foods.brand)))
+        .where(and(live(s.foods, actor.userId), listed(s.foods), termsMatch(q, s.foods.name, s.foods.brand)))
         .orderBy(desc(s.foods.isFavorite), asc(s.foods.name))
         .limit(limit);
       const refs =
@@ -471,7 +472,7 @@ export class DataService {
     });
   }
 
-  /** Foods from the most recent entries, newest first. */
+  /** Foods from the most recent entries, newest first, without archived ones. */
   async recentFoods(actor: SyncActor, limit: number): Promise<Food[]> {
     const ids = await this.read(actor, async (tx) => {
       const rows = await tx
@@ -480,7 +481,14 @@ export class DataService {
         .where(live(s.logEntries, actor.userId))
         .orderBy(desc(s.logEntries.localDate), desc(s.logEntries.createdAt))
         .limit(200);
-      return [...new Set(rows.map((r) => r.foodId).filter((x): x is string => x != null))].slice(0, limit);
+      const logged = [...new Set(rows.map((r) => r.foodId).filter((x): x is string => x != null))];
+      if (logged.length === 0) return [];
+      const archived = await tx
+        .select({ id: s.foods.id })
+        .from(s.foods)
+        .where(and(live(s.foods, actor.userId), eq(s.foods.archived, 1), inArray(s.foods.id, logged)));
+      const hidden = new Set(archived.map((f) => f.id));
+      return logged.filter((id) => !hidden.has(id)).slice(0, limit);
     });
     const out: Food[] = [];
     for (const id of ids) {
@@ -538,7 +546,11 @@ export class DataService {
   async recipes(actor: SyncActor) {
     return this.read(actor, async (tx) =>
       (
-        await tx.select().from(s.recipes).where(live(s.recipes, actor.userId)).orderBy(asc(s.recipes.name))
+        await tx
+          .select()
+          .from(s.recipes)
+          .where(and(live(s.recipes, actor.userId), listed(s.recipes)))
+          .orderBy(asc(s.recipes.name))
       ).map((r) => ({
         id: r.id,
         name: r.name,

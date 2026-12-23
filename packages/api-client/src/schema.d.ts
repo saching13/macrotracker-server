@@ -8610,6 +8610,7 @@ export interface components {
                     carb_g: number;
                     fat_g: number;
                     fiber_g: number | null;
+                    nutrients?: string | null;
                 };
             }[];
             version: number;
@@ -10423,6 +10424,7 @@ export interface components {
                     carb_g: number;
                     fat_g: number;
                     fiber_g: number | null;
+                    nutrients?: string | null;
                 };
             }[];
             version: number;

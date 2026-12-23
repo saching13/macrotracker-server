@@ -11,7 +11,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { fitSampleRow } from '../fixtures/fitness-rows.js';
-import { sampleRow } from '../fixtures/sync-rows.js';
+import { asOldApp, sampleRow } from '../fixtures/sync-rows.js';
 import { bearer, createUser, session, testApp } from './helpers.js';
 
 /*
@@ -27,7 +27,7 @@ import { bearer, createUser, session, testApp } from './helpers.js';
 
 let app: FastifyInstance;
 /** Across all seeds, so the run proves it hit the interesting cases. */
-const seen = { stale: 0, duplicate: 0, skippedPending: 0, undo: 0 };
+const seen = { stale: 0, duplicate: 0, skippedPending: 0, undo: 0, oldAppEdits: 0 };
 beforeAll(async () => {
   app = await testApp();
 });
@@ -71,6 +71,8 @@ class Replica {
   /** Recently deleted rows, so an undo can re-create them. */
   trash = new Map<string, { table: Table; id: string; row: Row }>();
   outbox: SyncChange<Table>[] = [];
+  /** Rows this device ever edited. */
+  edited = new Set<string>();
   cursor = 0;
 
   constructor(
@@ -79,6 +81,8 @@ class Replica {
     /** This phone's clock error (ms), after its offset correction. */
     private readonly skew: number,
     private readonly domain: Domain = MACRO,
+    /** What this app keeps of a row: an older one drops the columns it doesn't know, and sends rows without them. */
+    readonly keep: (row: Row) => Row = (row) => row,
   ) {}
 
   private now = () => new Date(Date.now() + this.skew).toISOString();
@@ -94,7 +98,8 @@ class Replica {
     });
   }
 
-  insert(table: Table, row: Row) {
+  insert(table: Table, full: Row) {
+    const row = this.keep(full);
     const id = String(row[this.domain.keyColumn(table)]);
     const op = this.rows.has(k(table, id)) ? 'update' : 'insert';
     this.rows.set(k(table, id), { table, id, row });
@@ -104,6 +109,7 @@ class Replica {
 
   update(key: string, patch: Row) {
     const r = this.rows.get(key)!;
+    this.edited.add(key);
     r.row = { ...r.row, ...patch };
     this.record(r.table, r.id, 'update', r.row);
   }
@@ -126,7 +132,7 @@ class Replica {
     }
     const key = k(state.table, state.id);
     if (state.deleted) this.rows.delete(key);
-    else this.rows.set(key, { table: state.table, id: state.id, row: state.row! });
+    else this.rows.set(key, { table: state.table, id: state.id, row: this.keep(state.row!) });
   }
 
   lastBatch: SyncChange<Table>[] | null = null;
@@ -174,18 +180,26 @@ class Replica {
   }
 }
 
-async function run(seed: number, steps: number) {
+async function run(seed: number, steps: number, opts: { oldApp?: boolean } = {}) {
   const r = rng(seed);
   const user = await createUser();
   const replicas = await Promise.all(
     ['phone', 'tablet', 'old phone'].map(async (name, i) => {
       const s = await session(app, user, name);
       // Clocks within a few seconds of each other after offset correction.
-      return new Replica(name, bearer(s.access_token), (i - 1) * r.int(3000));
+      return new Replica(
+        name,
+        bearer(s.access_token),
+        (i - 1) * r.int(3000),
+        MACRO,
+        opts.oldApp && name === 'old phone' ? asOldApp : undefined,
+      );
     }),
   );
   const created = new Set<string>();
   const everDeleted = new Set<string>();
+  /** Foods made with nutrients, which nothing in the run takes away. */
+  const nutritious = new Map<string, unknown>();
 
   for (let step = 0; step < steps; step++) {
     const d = r.pick(replicas);
@@ -196,6 +210,8 @@ async function run(seed: number, steps: number) {
       const row = sampleRow(table);
       created.add(k(table, String(row.id)));
       d.insert(table, row);
+      const { nutrients } = d.keep(row);
+      if (nutrients != null) nutritious.set(k(table, String(row.id)), nutrients);
     } else if (roll < 0.3) {
       // A per-person setting every device edits: frequent conflicts.
       d.insert('app_meta', {
@@ -231,7 +247,17 @@ async function run(seed: number, steps: number) {
   const observer = new Replica('observer', bearer((await session(app, user, 'observer')).access_token), 0);
   await observer.pull();
   const server = observer.snapshot();
-  for (const d of replicas) expect(d.snapshot(), `${d.name} (seed ${seed})`).toStrictEqual(server);
+  for (const d of replicas) {
+    const expected = Object.fromEntries(Object.entries(server).map(([key, row]) => [key, d.keep(row)]));
+    expect(d.snapshot(), `${d.name} (seed ${seed})`).toStrictEqual(expected);
+  }
+
+  // No app wiped a column, whichever one edited the food last.
+  for (const [key, nutrients] of nutritious) {
+    if (!server[key]) continue;
+    if (opts.oldApp && replicas[2]!.edited.has(key)) seen.oldAppEdits++;
+    expect(server[key], `${key} (seed ${seed})`).toMatchObject({ nutrients });
+  }
 
   // No silent wipes: every row that nobody deleted is still there.
   for (const key of created) {
@@ -249,6 +275,18 @@ describe('sync convergence', () => {
     },
     60_000,
   );
+
+  it.each([21, 22, 23, 24, 25, 26, 27, 28])(
+    'devices converge beside an app that predates archived and nutrients (seed %i)',
+    async (seed) => {
+      expect(await run(seed, 120, { oldApp: true })).toBeGreaterThan(0);
+    },
+    60_000,
+  );
+
+  it('exercised the old app editing foods that have nutrients', () => {
+    expect(seen.oldAppEdits).toBeGreaterThan(0);
+  });
 
   it('exercised conflicts, retries and undo', () => {
     expect(seen.stale).toBeGreaterThan(0);

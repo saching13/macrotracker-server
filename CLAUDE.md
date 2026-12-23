@@ -51,6 +51,9 @@ phone over USB or `ADB_CONNECT`; `make mobile-emulator` for a headless emulator 
 - **`packages/shared/src/engine` mirrors the app's Dart engine** operation for operation; never "improve" it here.
   Engine changes start in the app (`make golden-engine` there), then `scripts/sync-engine-fixtures.sh`, then the port.
   The engine stays pure: no I/O, no database, no clock (pass `today` in).
+- **`packages/shared/src/foods` mirrors the Flutter app's food rules** (search order, regions, servings, Open Food Facts
+  parsing), pure and without requests. `fixtures/foods/{search,rules}.json` are that app's own answers to `inputs.json`:
+  add cases there and rerun `scripts/gen-food-fixtures.sh`. Deliberate differences are listed in the tests.
 - **All unit conversions go through `packages/shared/src/units.ts`** (port of the app's `UnitConverter`).
 - **`fixtures/sync/wire_rows.json` is the app's real upload** (app `test/sync/wire_rows_test.dart`); `wire-rows.test.ts`
   checks every row validates with no column dropped. Refresh it with `scripts/sync-engine-fixtures.sh` whenever the

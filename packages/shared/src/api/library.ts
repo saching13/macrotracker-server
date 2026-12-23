@@ -22,6 +22,8 @@ export const sharedIngredient = z.object({
     carb_g: z.number(),
     fat_g: z.number(),
     fiber_g: z.number().nullable(),
+    /** Minerals and vitamins as the food row stores them (JSON text); absent on recipes shared before foods had them. */
+    nutrients: z.string().nullable().optional(),
   }),
 });
 

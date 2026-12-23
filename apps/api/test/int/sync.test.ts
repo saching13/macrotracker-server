@@ -11,7 +11,7 @@ import {
 } from '@macrotracker/shared';
 import type { FastifyInstance } from 'fastify';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { keyOf, sampleRow } from '../fixtures/sync-rows.js';
+import { asOldApp, keyOf, sampleRow } from '../fixtures/sync-rows.js';
 import { bearer, createUser, gotrue, owner, session, testApp } from './helpers.js';
 
 let app: FastifyInstance;
@@ -467,6 +467,85 @@ describe('bootstrap', () => {
     const rows = [{ table: 'foods' as const, row: sampleRow('foods') }];
     expect((await d.bootstrap(rows)).json()).toMatchObject({ inserted: 1, skipped: 0 });
     expect((await d.bootstrap(rows)).json()).toMatchObject({ inserted: 0, skipped: 1, rev: 1 });
+  });
+});
+
+describe('an app that predates archived and nutrients', () => {
+  const nutrients = '{"calcium":120,"iron":1.5}';
+  const setUp = async () => {
+    const phone = await device();
+    const old = await device(phone.user);
+    const food = sampleRow('foods', { archived: 1, nutrients });
+    const recipe = sampleRow('recipes', { archived: 1 });
+    const t = Date.now() - 60_000;
+    await phone.pushOk([insert('foods', food, t), insert('recipes', recipe, t)]);
+    const stored = async (id: unknown) => (await phone.pull()).changes.find((c) => c.id === id)!;
+    return { phone, old, food, recipe, t, stored };
+  };
+
+  it('is still on schema 11', () => {
+    expect(SYNC_SCHEMA).toEqual({ min: 11, max: 11 });
+  });
+
+  it.each(['insert', 'update'] as const)('keeps the stored values when it sends an %s', async (op) => {
+    const { old, food, recipe, stored } = await setUp();
+    const res = await old.pushOk([
+      { ...insert('foods', asOldApp({ ...food, name: 'Renamed', kcal_per_serving: 200 })), op },
+      { ...insert('recipes', asOldApp({ ...recipe, name: 'Renamed' })), op },
+    ]);
+    expect(res.results.map((r) => r.result)).toEqual(['applied', 'applied']);
+    expect((await stored(food.id)).row).toStrictEqual({ ...food, name: 'Renamed', kcal_per_serving: 200 });
+    expect((await stored(recipe.id)).row).toStrictEqual({ ...recipe, name: 'Renamed' });
+  });
+
+  it('keeps them when it deletes a food and then undoes it', async () => {
+    const { old, food, stored } = await setUp();
+    const t = Date.now() - 1000;
+    await old.pushOk([remove('foods', String(food.id), t)]);
+    expect((await stored(food.id)).deleted).toBe(true);
+    await old.pushOk([insert('foods', asOldApp(food), t + 1)]);
+    expect((await stored(food.id)).row).toStrictEqual(food);
+  });
+
+  it('keeps them when it uploads everything it has', async () => {
+    const { old, food, recipe, stored } = await setUp();
+    const own = asOldApp(sampleRow('foods'));
+    const res = await old.bootstrap([
+      { table: 'foods', row: asOldApp({ ...food, name: 'Renamed' }) },
+      { table: 'recipes', row: asOldApp(recipe) },
+      { table: 'foods', row: own },
+    ]);
+    expect(res.json()).toMatchObject({ inserted: 1, skipped: 2, rejected: [] });
+    expect((await stored(food.id)).row).toStrictEqual(food);
+    expect((await stored(recipe.id)).row).toStrictEqual(recipe);
+    // A food only it had: nothing is known about the new columns.
+    expect((await stored(own.id)).row).toStrictEqual({ ...own, archived: null, nutrients: null });
+  });
+
+  it('a newer app can clear them, and send back the nulls it pulled', async () => {
+    const { phone, food, stored } = await setUp();
+    const cleared = { ...food, archived: null, nutrients: null };
+    await phone.pushOk([update('foods', cleared)]);
+    expect((await stored(food.id)).row).toStrictEqual(cleared);
+  });
+
+  it('refuses nutrients it cannot read, and flags that are not 0 or 1', async () => {
+    const { phone } = await setUp();
+    const res = await phone.pushOk([
+      insert('foods', sampleRow('foods', { nutrients: '{"calcium":' })),
+      insert('foods', sampleRow('foods', { nutrients: '{"unobtainium":1}' })),
+      insert('foods', sampleRow('foods', { nutrients: { calcium: 1 } })),
+      insert('foods', sampleRow('foods', { archived: 2 })),
+      insert('recipes', sampleRow('recipes', { archived: true })),
+    ]);
+    expect(res.results.map((r) => [r.result, r.error?.code])).toEqual(
+      Array.from({ length: 5 }, () => ['rejected', 'invalid_row']),
+    );
+    expect(res.results[1]!.error!.message).toContain('unknown nutrient unobtainium');
+    const boot = await phone.bootstrap([
+      { table: 'foods', row: sampleRow('foods', { nutrients: '{"unobtainium":1}' }) },
+    ]);
+    expect(boot.json()).toMatchObject({ inserted: 0, rejected: [{ index: 0, code: 'invalid_row' }] });
   });
 });
 

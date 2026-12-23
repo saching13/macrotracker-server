@@ -1,0 +1,10 @@
+{
+  "source": {
+    "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_json_2018-04.zip",
+    "sha256": "0fe8ae486a2c8eb42cb96413f058deb51863a46c8fb8eeb4b1fb45006dd338ef"
+  },
+  "rows": 7793,
+  "bytes": 4485120,
+  "sha256": "8925be57ff0d4b4ad9216456a7d3ea1c3b510a0de18f7d14d483ca37ddf34166",
+  "sqlite": "3.54.0"
+}

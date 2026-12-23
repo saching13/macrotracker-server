@@ -254,6 +254,69 @@ describe('foods', () => {
   });
 });
 
+describe('archived foods and recipes', () => {
+  it('leave search, recents and recipes, while the diary keeps their names', async () => {
+    const a = await account();
+    const push = async (table: string, id: string, row: Record<string, unknown>) => {
+      const at = new Date().toISOString();
+      const r = await a.call<{ results: { result: string }[] }>(
+        'POST',
+        '/macro/v1/sync/push',
+        {
+          schema_version: SYNC_SCHEMA.max,
+          client_now: at,
+          changes: [{ change_id: randomUUID(), table, id, op: 'insert', changed_at: at, row }],
+        },
+        a.phone,
+      );
+      expect(r.body.results.map((x) => x.result)).toEqual(['applied']);
+    };
+    const oats = sampleRow('foods', { id: 'oats', name: 'Overnight oats', brand: 'Home' });
+    const granola = sampleRow('foods', { id: 'granola', name: 'Granola oats', archived: null });
+    const dal = sampleRow('recipes', { id: 'dal', name: 'Dal', servings: 4, total_kcal: 800 });
+    await push('foods', 'granola', granola);
+    // Oats are eaten after granola, so they'd be first among the recents.
+    for (const [i, what] of [{ food_id: 'granola' }, { food_id: 'oats' }, { recipe_id: 'dal' }].entries()) {
+      const r = await a.call('POST', '/macro/v1/entries', {
+        date: TODAY,
+        time: `0${i + 7}:00`,
+        quantity: 1,
+        ...what,
+      });
+      expect(r.status).toBe(201);
+    }
+    const lists = async () => {
+      const search = await a.call<{ foods: Food[] }>('GET', '/macro/v1/foods/search?q=oats');
+      const recent = await a.call<{ foods: Food[] }>('GET', '/macro/v1/foods/recent?limit=1');
+      const recipes = await a.call<{ recipes: { id: string }[] }>('GET', '/macro/v1/recipes');
+      return {
+        search: search.body.foods.filter((f) => !f.reference).map((f) => f.id),
+        recent: recent.body.foods.map((f) => f.id),
+        recipes: recipes.body.recipes.map((r) => r.id),
+      };
+    };
+    expect(await lists()).toEqual({ search: ['granola', 'oats'], recent: ['oats'], recipes: ['dal'] });
+
+    await push('foods', 'oats', { ...oats, archived: 1 });
+    await push('recipes', 'dal', { ...dal, archived: 1 });
+    expect(await lists()).toEqual({ search: ['granola'], recent: ['granola'], recipes: [] });
+
+    const day = await a.call<{ entries: Entry[] }>('GET', `/macro/v1/day?date=${TODAY}`);
+    expect(day.body.entries.map((e) => e.name)).toEqual(['Granola oats', 'Overnight oats', 'Dal']);
+    // The web app still opens and re-measures an entry of one.
+    expect((await a.call<Food>('GET', '/macro/v1/foods/oats')).body.name).toBe('Overnight oats');
+    const edited = await a.call<Entry>('PATCH', `/macro/v1/entries/${day.body.entries[1]!.id}`, {
+      quantity: 200,
+    });
+    expect(edited.body).toMatchObject({ name: 'Overnight oats', kcal: 305 });
+
+    // Restored.
+    await push('foods', 'oats', { ...oats, archived: 0 });
+    await push('recipes', 'dal', { ...dal, archived: 0 });
+    expect(await lists()).toMatchObject({ recent: ['oats'], recipes: ['dal'] });
+  });
+});
+
 describe('weight and profile', () => {
   it('logs, lists and deletes weigh-ins', async () => {
     const a = await account();
