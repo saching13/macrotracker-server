@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import type { NutrientKey } from '../../packages/shared/src/nutrients.ts';
 
 export interface SourceFood {
   fdcId: number;
@@ -61,7 +62,7 @@ export const NUTRIENT_SOURCES = [
   // (1177) it's left out: that isn't the same measure, and is too low for fortified foods.
   { key: 'folate', id: 1190, name: 'Folate, DFE', unit: 'µg' },
   { key: 'vitamin_b12', id: 1178, name: 'Vitamin B-12', unit: 'µg' },
-] as const satisfies readonly (Source & { key: string })[];
+] as const satisfies readonly (Source & { key: NutrientKey })[];
 
 const SOURCES = new Map<number, Source>(
   [...Object.values(MACROS), ...Object.values(LABEL), ...NUTRIENT_SOURCES].map((s) => [s.id, s]),
