@@ -8,7 +8,7 @@ import { goalTitle } from '../plan/words';
 import { DataNotice } from '../ui/data-notice';
 import { fullDate } from '../ui/format';
 import { useWeightUnit } from '../ui/weight';
-import { StillSyncing } from './still-syncing';
+import { SyncNoticePage } from '../ui/sync-notice';
 import { goalDates } from './words';
 
 /** The current goal, then every earlier one, to go back to or delete. */
@@ -21,7 +21,7 @@ export function PastGoalsScreen() {
   /** One question at a time. */
   const asking = useRef(false);
   if (!view || !goals) return <DataNotice />;
-  if (!view.synced) return <StillSyncing />;
+  if (!view.synced) return <SyncNoticePage />;
 
   const { goal: current, program, replay } = view;
   // Whatever its status says: two phones can each have left one active.

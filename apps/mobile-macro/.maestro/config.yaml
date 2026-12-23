@@ -10,6 +10,10 @@ executionOrder:
   continueOnFailure: false
   flowsOrder:
     - sign-in
+    - setup-new-account
+    - weigh-in
+    - goal-and-program
+    - check-in
     - log-search
     - log-barcode
     - quick-add

@@ -49,6 +49,8 @@ export function BirthDateRow({
       <DateTimePicker
         {...shared}
         display={wheels ? 'spinner' : 'compact'}
+        // The wheels are 320 points wide and start at the left.
+        style={wheels ? { width: 320, alignSelf: 'center' } : undefined}
         onValueChange={(_, to) => {
           // It can report the day it was just given, which nobody chose.
           if (localDate(to) !== shown) onChange(localDate(to));

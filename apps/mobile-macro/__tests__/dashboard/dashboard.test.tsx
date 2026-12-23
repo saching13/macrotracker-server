@@ -263,7 +263,7 @@ describe('before the first full sync', () => {
     await seed({ synced: false });
     await open();
     await waitFor(() => expect(screen.getByText('Try Again')).toBeTruthy());
-    expect(screen.getByText('The server can’t be reached.')).toBeTruthy();
+    expect(screen.getByText('Your server can’t be reached.')).toBeTruthy();
     const calls = jest.mocked(global.fetch).mock.calls.length;
     await press('Try Again');
     expect(jest.mocked(global.fetch).mock.calls.length).toBeGreaterThan(calls);

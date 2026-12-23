@@ -381,7 +381,7 @@ describe('sync', () => {
     await seed({ synced: false });
     await open();
     expect(screen.getByText('Your plan appears once your whole account is on this phone.')).toBeTruthy();
-    expect(screen.getByText('The server can’t be reached.')).toBeTruthy();
+    expect(screen.getByText('Your server can’t be reached.')).toBeTruthy();
     expect(screen.queryByText('Accept')).toBeNull();
     await press('Close');
     expect(screen).toHavePathname('/');

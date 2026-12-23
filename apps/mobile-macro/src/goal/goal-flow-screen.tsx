@@ -3,7 +3,7 @@ import { plan } from '@macrotracker/shared';
 import { Stack, useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { SyncNotice } from '../dashboard/sync-notice';
+import { SyncNotice } from '../ui/sync-notice';
 import type { PlanView } from '../data/plan';
 import { usePlan } from '../data/plan-hooks';
 import { useActions } from '../data/provider';

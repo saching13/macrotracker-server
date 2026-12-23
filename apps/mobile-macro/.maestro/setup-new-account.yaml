@@ -1,0 +1,49 @@
+# First-time setup from Settings, after Skip for Now: every question, then the
+# targets it gives on the Dashboard.
+appId: com.macrotracker.macro
+name: setup-new-account
+tags:
+  - smoke
+---
+- launchApp
+- tapOn: Dashboard
+- tapOn: Settings
+- tapOn: Set Up Your Plan
+- tapOn: Get Started
+- tapOn: Metric.*
+- tapOn: Continue
+- tapOn: Female
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: When were you born\?
+    timeout: 5000
+- waitForAnimationToEnd
+# Turns the year's wheel: a birth date has to be chosen.
+- swipe:
+    start: '70%,46%'
+    end: '70%,56%'
+    duration: 500
+- waitForAnimationToEnd
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: How tall are you\?
+    timeout: 5000
+- waitForAnimationToEnd
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: What do you weigh\?
+    timeout: 5000
+- waitForAnimationToEnd
+- inputText: '72'
+- tapOn: Continue
+- tapOn: Lightly Active.*
+- tapOn: Continue
+- tapOn: Lose Weight
+- tapOn: Continue
+- tapOn: 0\.5 kg a week
+- tapOn: Continue
+- tapOn: Balanced.*
+- tapOn: Start Tracking
+- extendedWaitUntil:
+    visible: '.*kcal left.*'
+    timeout: 10000

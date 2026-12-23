@@ -2,7 +2,7 @@
 
 The diary app for the server in this repo (Expo, iPhone first), beside Fitness (`apps/mobile`) and built the same way:
 `packages/native-ui` for the look, `packages/mobile-core` for sign-in and sync, `packages/shared` for the rules. Plan:
-`docs/superpowers/plans/2026-12-22-macro-app-1-diary.md`. Targets: `make macro-dev`, `macro-export`, `macro-ios`,
+`docs/superpowers/plans/2026-12-22-macro-app-1-diary.md` and `2026-12-23-macro-app-2-plan.md`. Targets: `make macro-dev`, `macro-export`, `macro-ios`,
 `macro-apk-preview`, and `macro-e2e-ios` for the flows in `.maestro/` (`docs/mobile-install.md`, "End-to-end tests").
 
 ## Where things are
@@ -21,7 +21,7 @@ The diary app for the server in this repo (Expo, iPhone first), beside Fitness (
 | `src/log/*-screen.tsx`                                 | Log Food, Picked Foods, Amount, Quick Add and Barcode                                              |
 | `src/off`                                              | Open Food Facts: requests and limits, and why there's no answer                                    |
 | `src/ui/{food-row,format}`                             | A food's row; numbers and times as the phone writes them                                           |
-| `src/ui/{today,data-notice,placeholder}`               | `useToday()`; what to show while a hook gives null; unbuilt screens                                |
+| `src/ui/{today,data-notice}`                           | `useToday()`; what to show while a hook gives null                                                 |
 | `src/ui/energy.ts`                                     | `useEnergy()`: calories shown and typed in the account's unit                                      |
 | `src/db/`                                              | Schema, migrations, and copying in the bundled USDA foods                                          |
 | `src/move/`                                            | Move From the Old App: only reads a copy of that app's database                                    |
@@ -29,6 +29,13 @@ The diary app for the server in this repo (Expo, iPhone first), beside Fitness (
 | `test/`                                                | `testData()` for the data layer, `app.ts` for the whole app                                        |
 | `src/diary/`                                           | The Diary, Diary Hours, a day's totals (`DayTotals`), and times and numbers in words (`format.ts`) |
 | `src/settings/`                                        | Settings' screens, Sign In and Change Server; `connect.ts` words errors                            |
+| `src/data/{plan,plan-hooks,plan-actions}.ts`           | The plan: what's read, the hooks over it, and every write to it                                    |
+| `src/data/plan-keeper.tsx`                             | Issues an account's first targets once it has all they need                                        |
+| `src/{dashboard,strategy,body,check-in}/`              | Those screens                                                                                      |
+| `src/{setup,goal,program}/`                            | The step-by-step flows, built from `src/plan/{flow,options}.tsx`                                   |
+| `src/plan/`                                            | Parts and words they share: `WeekTargets`, `FlowScreen`, `OptionList`                              |
+| `src/ui/sync-notice.tsx`                               | In place of anything worked out from the whole account, until it's here                            |
+| `test/plan-rows.ts`                                    | `seedPlan(data, …)`: an account with a goal, program, history and targets                          |
 | `test/network.ts`                                      | Servers at addresses, for tests of the whole app that sync                                         |
 
 ## Reading
@@ -52,6 +59,21 @@ useMeta(key): string | null | undefined       // synced settings, such as food_r
 useDiaryHours(): {from, to}
 useToday(): string
 ```
+
+The plan, from `src/data/plan-hooks.ts`:
+
+```ts
+usePlan(): PlanView | null                    // {synced, profile, goal, program, replay, checkIn, checkInDow, hasTargets}
+useGoals(): GoalRow[] | null
+useWeights(): WeightRow[] | null
+useCurrentWeek(): (DayTargets | null)[] | null // Monday first
+useCheckInPreview(): CheckInPreview | null | undefined
+useLikelyPartialDays(lookbackDays): PartialDay[] | null
+useProgramDraft(choices): WeekPlan | null     // the week those choices would give
+useSetupNeeded(): boolean
+```
+
+Nothing is worked out before the first full sync (`synced`): half an account gives wrong numbers.
 
 ## Writing
 
@@ -103,7 +125,7 @@ whatever day it is at that moment.
 
 ## Rules
 
-- Every write to a synced table goes through `src/data/actions.ts`, reading and writing with no `await` in between.
+- Every write to a synced table goes through `src/data/actions.ts` or `plan-actions.ts`, reading and writing with no `await` in between.
 - `reference_foods`, `reference_stars` and `prefs` never sync, and a reset leaves them. INDB's foods never go in this repo.
 - A new synced column is `.optional()` and nullable on the wire, and nullable here.
 - An entry's name is looked up, but its numbers are its own.

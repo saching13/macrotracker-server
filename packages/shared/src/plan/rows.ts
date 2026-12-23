@@ -176,8 +176,12 @@ export interface CheckInPreview {
   weighIns: number;
 }
 
-export function checkInPreview(rows: PlanRows, today: string): CheckInPreview | null {
-  const replay = replayRows(rows, today);
+export function checkInPreview(
+  rows: PlanRows,
+  today: string,
+  /** `replayRows` of the same rows and day, when it's already worked out. */
+  replay: engine.EngineReplay | null = replayRows(rows, today),
+): CheckInPreview | null {
   const week = replay && weekFor(rows, replay);
   if (!replay || !week) return null;
   const days = [7, 6, 5, 4, 3, 2, 1].map((n) => addDays(today, -n));

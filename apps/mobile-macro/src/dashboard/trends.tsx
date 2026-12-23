@@ -16,7 +16,7 @@ import { useEnergy } from '../ui/energy';
 import { dateLabel } from '../ui/format';
 import { useMacroColors } from '../ui/macro-colors';
 import { useWeightUnit } from '../ui/weight';
-import { SyncNotice } from './sync-notice';
+import { SyncNotice } from '../ui/sync-notice';
 
 /** The weight trend and the expenditure over the last seven days. */
 export function Trends({ plan, today }: { plan: PlanView; today: string }) {

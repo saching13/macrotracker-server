@@ -2,7 +2,7 @@ import { ErrorText, HeaderActions, ListRow, Page, PickerRow, Section } from '@ma
 import { type plan, units } from '@macrotracker/shared';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { SyncNotice } from '../dashboard/sync-notice';
+import { SyncNoticePage } from '../ui/sync-notice';
 import type { ProfileChange } from '../data/plan-actions';
 import { usePlan } from '../data/plan-hooks';
 import { useActions } from '../data/provider';
@@ -22,13 +22,7 @@ export function ProfileScreen() {
   const view = usePlan();
   if (!view) return <DataNotice />;
   if (!view.synced) {
-    return (
-      <Page>
-        <Section>
-          <SyncNotice />
-        </Section>
-      </Page>
-    );
+    return <SyncNoticePage />;
   }
   if (!view.profile) {
     return (

@@ -136,7 +136,7 @@ describe('Body', () => {
     expect(text('Your plan appears once your whole account is on this phone.')).toBe(true);
     expect(screen.queryByLabelText(/^Trend weight/)).toBeNull();
     // The test's server is offline.
-    expect(text('No connection to the server')).toBe(true);
+    expect(text('Your server can’t be reached.')).toBe(true);
     const asked = (global.fetch as jest.Mock).mock.calls.length;
     await press('Try Again');
     expect((global.fetch as jest.Mock).mock.calls.length).toBeGreaterThan(asked);

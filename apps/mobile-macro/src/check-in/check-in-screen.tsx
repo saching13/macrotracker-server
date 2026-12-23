@@ -2,7 +2,7 @@ import { AppText, ErrorText, ListRow, Page, Section } from '@macrotracker/native
 import { engine, type plan } from '@macrotracker/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { SyncNotice } from '../dashboard/sync-notice';
+import { SyncNoticePage } from '../ui/sync-notice';
 import type { PlanView } from '../data/plan';
 import { useCheckInPreview, useCurrentWeek, useLikelyPartialDays, usePlan } from '../data/plan-hooks';
 import { useActions } from '../data/provider';
@@ -38,11 +38,7 @@ export function CheckInScreen() {
   if (!plan.synced) {
     return (
       <Closable>
-        <Page>
-          <Section>
-            <SyncNotice />
-          </Section>
-        </Page>
+        <SyncNoticePage />
       </Closable>
     );
   }

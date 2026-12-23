@@ -15,7 +15,7 @@ import { useWeightUnit } from '../ui/weight';
 import { CheckInSection } from './check-in-section';
 import { ExpenditureRow } from './expenditure-row';
 import { GoalSection } from './goal-section';
-import { StillSyncing } from './still-syncing';
+import { SyncNoticePage } from '../ui/sync-notice';
 import { dayOf, windowText } from './words';
 
 /** The plan: the check-in, the goal, the week's targets, the program and the estimate under them. */
@@ -29,7 +29,7 @@ export function StrategyScreen() {
       {!view || !week ? (
         <DataNotice />
       ) : !view.synced ? (
-        <StillSyncing />
+        <SyncNoticePage />
       ) : view.profile === null ? (
         <SetUp />
       ) : (
@@ -63,8 +63,7 @@ function Plan({ view, week, today }: { view: PlanView; week: readonly DiaryWeekD
           <ListRow title="Log Weight" tone="tint" onPress={() => router.navigate('/log-weight')} />
         </Section>
       )}
-      {/* A check-in needs a program and a weight to make new targets from. */}
-      <CheckInSection status={program && replay ? view.checkIn : null} dow={view.checkInDow} />
+      <CheckInSection status={view.checkIn} dow={view.checkInDow} />
       <GoalSection goal={goal} trendKg={replay?.estimate.trendWeightKg ?? null} today={today} />
       {view.hasTargets ? (
         <Section title="This Week’s Targets">

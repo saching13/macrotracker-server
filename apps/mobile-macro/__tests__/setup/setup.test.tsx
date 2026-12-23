@@ -291,6 +291,18 @@ it('warns about a pace over 1% of body weight a week', async () => {
   expect(said).toHaveBeenCalledWith(warning);
 });
 
+it('warns differently about gaining fast: that isn’t what costs muscle', async () => {
+  await start();
+  await toActivity('80');
+  await next();
+  await press('Gain Weight');
+  await next();
+  await press('1 kg a week');
+  expect(
+    screen.getByText('That’s over 1% of your body weight a week: more of it is likely to be fat.'),
+  ).toBeTruthy();
+});
+
 it('an account with weigh-ins isn’t asked for one, and none is added; the warning goes by the last', async () => {
   await data.write(upsertAll('weight_entries', [weightRow('2026-12-01', 90), weightRow('2026-12-20', 60)]));
   await start();

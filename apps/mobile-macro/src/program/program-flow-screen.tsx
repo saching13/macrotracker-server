@@ -13,7 +13,8 @@ import { DataNotice } from '../ui/data-notice';
 import { useEnergy } from '../ui/energy';
 import { DayList, manualMissing, SharedDay, TypedDay } from './days';
 import { choicesIn, draftOf, everyDay, type ProgramDraft, readDay, withDay } from './draft';
-import { FirstDo, StillSyncing } from './not-yet';
+import { FirstDo } from './first-do';
+import { SyncNoticePage } from '../ui/sync-notice';
 import { ProgramReady } from './program-ready';
 import { ChoiceStep } from './steps';
 
@@ -43,7 +44,7 @@ export function ProgramFlowScreen() {
     </Closable>
   );
   if (view === null) return before(<DataNotice />);
-  if (!view.synced) return before(<StillSyncing />);
+  if (!view.synced) return before(<SyncNoticePage />);
   if (view.profile === null) {
     return before(
       <FirstDo text="Set up your plan first." button="Set Up" onPress={() => router.replace('/setup')} />,

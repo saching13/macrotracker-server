@@ -10,7 +10,7 @@ import { DataNotice } from '../ui/data-notice';
 import { dateLabel } from '../ui/format';
 import { useToday } from '../ui/today';
 import { useWeightUnit } from '../ui/weight';
-import { SyncNotice } from './sync-notice';
+import { SyncNotice } from '../ui/sync-notice';
 import { useDeleteWeight } from './use-delete-weight';
 import { WeightRowView } from './weight-row';
 import { byMonth, trendChart } from './weights';
@@ -36,7 +36,15 @@ export function BodyScreen() {
           <GroupedList
             sections={sections}
             keyOf={(r) => r.id}
-            header={!view.synced ? <SyncNotice /> : some ? <Trend view={view} /> : undefined}
+            header={
+              !view.synced ? (
+                <Section>
+                  <SyncNotice />
+                </Section>
+              ) : some ? (
+                <Trend view={view} />
+              ) : undefined
+            }
             empty={view.synced ? <Empty /> : null}
             renderRow={(r) => <WeightRowView row={r} today={today} w={w} onDelete={remove} />}
           />

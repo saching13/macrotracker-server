@@ -98,28 +98,31 @@ export interface PlanView {
   program: plan.ProgramRow | null;
   /** Null also without a profile or a weigh-in. */
   replay: engine.EngineReplay | null;
-  /** Null also before the first targets. */
+  /** Null also before the first targets, and without a program and a weight to make new ones from. */
   checkIn: engine.CheckInStatus | null;
   /** 0 is Monday. */
   checkInDow: number;
   hasTargets: boolean;
 }
 
+/** Three years of history take a moment, so it's worked out once for every screen. */
+const replayOf = (data: MacroData, today: string): engine.EngineReplay | null =>
+  data.cached(`replay:${today}`, REPLAY_TABLES, () => plan.replayRows(planRows(data), today));
+
 /** The plan as every screen sees it: the same object until something in it can have changed. */
 export function planView(data: MacroData, today: string): PlanView {
   const synced = isSynced(data);
   return data.cached(`plan:${today}:${synced}`, ROW_TABLES, () => {
     const rows = planRows(data);
+    const program = plan.activeProgram(rows.programs);
+    const replay = synced ? replayOf(data, today) : null;
     return {
       synced,
       profile: rows.profile,
       goal: plan.activeGoal(rows.goals),
-      program: plan.activeProgram(rows.programs),
-      // Three years of history take a moment, so it's worked out once for every screen.
-      replay: synced
-        ? data.cached(`replay:${today}`, REPLAY_TABLES, () => plan.replayRows(rows, today))
-        : null,
-      checkIn: synced ? plan.checkInStatus(rows, today) : null,
+      program,
+      replay,
+      checkIn: program && replay ? plan.checkInStatus(rows, today) : null,
       checkInDow: rows.checkInDow,
       hasTargets: rows.latestTargets !== null,
     };
@@ -140,7 +143,11 @@ export const weightList = (data: MacroData): plan.WeightRow[] =>
 
 /** What a check-in would change; null when there's nothing to go on yet. */
 export const checkInPreview = (data: MacroData, today: string): plan.CheckInPreview | null =>
-  isSynced(data) ? plan.checkInPreview(planRows(data), today) : null;
+  isSynced(data)
+    ? data.cached(`check-in:${today}`, ROW_TABLES, () =>
+        plan.checkInPreview(planRows(data), today, replayOf(data, today)),
+      )
+    : null;
 
 /**
  * The week a program with these choices would give; null when there's nothing

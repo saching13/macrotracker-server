@@ -54,6 +54,9 @@ mobile-e2e`, reaching the phone over USB or `ADB_CONNECT`; `make mobile-emulator
 - **`packages/shared/src/foods` mirrors the Flutter app's food rules** (search order, regions, servings, Open Food Facts
   parsing), pure and without requests. `fixtures/foods/{search,rules}.json` are that app's own answers to `inputs.json`:
   add cases there and rerun `scripts/gen-food-fixtures.sh`. Deliberate differences are listed in the tests.
+- **`packages/shared/src/plan` mirrors the Flutter app's goal, program, check-in and setup rules**, pure like the engine.
+  `fixtures/plan/plan_vectors.json` is that app's own answers: change `scripts/plan_fixtures_test.dart` and rerun
+  `scripts/gen-plan-fixtures.sh`. The phone app works out nothing from an account before its first full sync.
 - **All unit conversions go through `packages/shared/src/units.ts`** (port of the app's `UnitConverter`).
 - **`fixtures/sync/wire_rows.json` is the app's real upload** (app `test/sync/wire_rows_test.dart`); `wire-rows.test.ts`
   checks every row validates with no column dropped. Refresh it with `scripts/sync-engine-fixtures.sh` whenever the

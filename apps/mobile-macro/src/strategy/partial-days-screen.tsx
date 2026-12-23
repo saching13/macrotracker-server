@@ -10,7 +10,7 @@ import { useEnergy } from '../ui/energy';
 import { dateLabel } from '../ui/format';
 import { useToday } from '../ui/today';
 import { ExpenditureRow } from './expenditure-row';
-import { StillSyncing } from './still-syncing';
+import { SyncNoticePage } from '../ui/sync-notice';
 import { expenditureText } from './words';
 
 /** The listed days, and those just counted again: a switch turned off by mistake must not go away. */
@@ -36,7 +36,7 @@ export function PartialDaysScreen() {
   // The new figure is above the switch, where a screen reader isn't.
   useAnnounce(changed && estimate ? `Expenditure: ${expenditureText(estimate, energy)}` : null);
   if (!view || !days) return <DataNotice />;
-  if (!view.synced) return <StillSyncing />;
+  if (!view.synced) return <SyncNoticePage />;
 
   const leaveOut = async (day: PartialDay, out: boolean) => {
     if (!out) setSwitchedOff((all) => [...all.filter((d) => d.date !== day.date), { ...day, marked: false }]);

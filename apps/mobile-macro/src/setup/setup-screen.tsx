@@ -12,7 +12,7 @@ import {
 import { plan, units } from '@macrotracker/shared';
 import { useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { SyncNotice } from '../dashboard/sync-notice';
+import { SyncNoticePage } from '../ui/sync-notice';
 import { usePlan, useWeights } from '../data/plan-hooks';
 import { useActions } from '../data/provider';
 import { messageOf } from '../log/logging';
@@ -47,11 +47,7 @@ export function SetupScreen() {
   if (!view.synced) {
     return (
       <Closable>
-        <Page>
-          <Section>
-            <SyncNotice />
-          </Section>
-        </Page>
+        <SyncNoticePage />
       </Closable>
     );
   }
@@ -156,7 +152,7 @@ function Setup({ hasProfile, latestKg }: { hasProfile: boolean; latestKg: number
   const read = typed === null ? null : weightIn(typed.unit).parse(typed.text);
   const tooFast =
     step === 'pace' && plan.aggressive({ ...d, weightKg: latestKg ?? d.weightKg })
-      ? 'That’s over 1% of your body weight a week: hard to keep up, and more likely to cost muscle.'
+      ? `That’s over 1% of your body weight a week: ${d.goal === 'gain' ? 'more of it is likely to be fat.' : 'hard to keep up, and more likely to cost muscle.'}`
       : null;
   useAnnounce(tooFast);
 

@@ -62,6 +62,7 @@ export default tseslint.config(
         output: 'writable',
         MT_SERVER: 'readonly',
         MT_EMAIL: 'readonly',
+        PLAN: 'readonly',
         MAESTRO_MT_PASSWORD: 'readonly',
       },
     },

@@ -1,6 +1,7 @@
 import { addDays, engine, plan } from '@macrotracker/shared';
 import { diaryDay } from '../../src/data/diary';
 import {
+  checkInPreview,
   currentWeek,
   goalList,
   isSynced,
@@ -116,6 +117,34 @@ it('replays the history once, until something it uses changes', async () => {
   await data.write(upsertAll('app_meta', [{ key: 'partial_days', value: '["2026-12-22"]' }]));
   expect(planView(data, TODAY).replay!.estimate).not.toEqual(logged!.estimate);
   expect(planView(data, addDays(TODAY, 1)).replay!.days).toHaveLength(31);
+});
+
+it('has no check-in without a program, or without a weigh-in to make targets from', async () => {
+  const { data } = await open();
+  await seedPlan(data);
+  await data.write([{ table: 'programs', op: 'delete', id: 'program-1' }]);
+  expect(planView(data, TODAY)).toMatchObject({ hasTargets: true, program: null, checkIn: null });
+  const other = (await open()).data;
+  await seedPlan(other);
+  expect(planView(other, TODAY).checkIn).toMatchObject({ isDue: true });
+  await other.write(
+    [...Array(30).keys()].map((n) => ({
+      table: 'weight_entries' as const,
+      op: 'delete' as const,
+      id: `weight-${addDays(TODAY, -n)}`,
+    })),
+  );
+  expect(planView(other, TODAY)).toMatchObject({ replay: null, checkIn: null });
+});
+
+it('works out what a check-in changes once, from the history the plan already replayed', async () => {
+  const { data } = await open();
+  await seedPlan(data);
+  const preview = checkInPreview(data, TODAY);
+  expect(preview).toEqual(plan.checkInPreview(planRows(data), TODAY));
+  expect(checkInPreview(data, TODAY)).toBe(preview);
+  await data.write(upsertAll('log_entries', [intakeRow('2026-12-22', 900, { id: 'more' })]));
+  expect(checkInPreview(data, TODAY)).not.toEqual(preview);
 });
 
 it('an empty account has nothing, and doesn’t fail', async () => {

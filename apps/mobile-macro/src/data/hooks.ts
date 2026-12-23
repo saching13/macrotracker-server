@@ -39,7 +39,7 @@ import type {
 
 const none = () => () => undefined;
 
-function useLive<R>(
+export function useLive<R>(
   tables: readonly LocalTable[],
   read: (data: MacroData) => R,
   deps: DependencyList = [],

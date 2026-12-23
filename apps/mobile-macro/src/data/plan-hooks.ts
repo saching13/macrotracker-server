@@ -1,10 +1,9 @@
 import type { engine, plan } from '@macrotracker/shared';
-import { type DependencyList, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { user_profile } from '../db/schema';
 import { readPref } from '../prefs/prefs';
 import { useSession } from '../session';
 import { useToday } from '../ui/today';
-import type { LocalTable, MacroData } from './macro-data';
+import { useLive } from './hooks';
 import {
   PLAN_TABLES,
   type PlanView,
@@ -17,28 +16,12 @@ import {
   programDraft,
   weightList,
 } from './plan';
-import { useMacroData } from './provider';
 import type { DayTargets, PartialDay } from './types';
 
 /*
  * The plan, live, as hooks.ts has the diary. Null means the data isn't open
  * yet. Today is the local date, so everything moves on at midnight too.
  */
-
-const none = () => () => undefined;
-
-/** As in hooks.ts. */
-function useLive<R>(
-  tables: readonly LocalTable[],
-  read: (data: MacroData) => R,
-  deps: DependencyList = [],
-): R | null {
-  const data = useMacroData();
-  const getVersion = useCallback(() => data?.version(tables) ?? 0, [data, tables]);
-  const version = useSyncExternalStore(data?.subscribe ?? none, getVersion);
-  // `read` is new each render; `deps` is what it uses.
-  return useMemo(() => (data ? read(data) : null), [data, version, ...deps]);
-}
 
 /** The profile, goal and program in use, the estimate, and when the next check-in is. */
 export function usePlan(): PlanView | null {

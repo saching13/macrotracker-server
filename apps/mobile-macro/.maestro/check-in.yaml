@@ -1,0 +1,30 @@
+# A check-in that's due: opened from the Dashboard, accepted, then no longer due.
+appId: com.macrotracker.macro
+name: check-in
+---
+- runScript:
+    file: common/plan.js
+    env:
+      PLAN: due
+- launchApp
+- tapOn: Dashboard
+- extendedWaitUntil:
+    visible: Weekly Check-In.*
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn: Weekly Check-In.*
+- extendedWaitUntil:
+    visible: New Targets
+    timeout: 8000
+- waitForAnimationToEnd
+- tapOn: Accept
+- extendedWaitUntil:
+    notVisible: Accept
+    timeout: 8000
+- waitForAnimationToEnd
+- assertVisible: Today
+- assertNotVisible: Weekly Check-In.*
+- tapOn: Strategy
+- extendedWaitUntil:
+    visible: Next Check-In.*
+    timeout: 8000
