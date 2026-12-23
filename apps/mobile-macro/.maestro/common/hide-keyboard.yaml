@@ -1,0 +1,19 @@
+# Closes the on-screen keyboard. Maestro's hideKeyboard is a Back press on
+# Android. On iOS it finds no dismiss action in a React Native screen (and
+# number pads have no return key), so drag the page a little instead: the
+# app's scroll views close the keyboard on drag (keyboardDismissMode).
+appId: com.macrotracker.macro
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: '50%,35%'
+          end: '50%,45%'
+          duration: 400

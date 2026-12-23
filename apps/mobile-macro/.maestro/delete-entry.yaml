@@ -1,0 +1,15 @@
+# Swipes a food in the Diary to delete it, brings it back with Undo, and
+# deletes it for good.
+appId: com.macrotracker.macro
+name: delete-entry
+---
+- launchApp
+- tapOn: Diary
+- runFlow: common/swipe-delete.yaml
+- tapOn: Undo
+- runFlow: common/swipe-delete.yaml
+# Undo is offered for six seconds.
+- extendedWaitUntil:
+    notVisible: Undo
+    timeout: 15000
+- assertNotVisible: 'Bananas, raw, 200 g, .*'

@@ -1,0 +1,50 @@
+# Settings › Server › Change Server, to the same account: a wrong password
+# keeps the session, the right one takes its place without asking, and the
+# diary stays.
+appId: com.macrotracker.macro
+name: change-server
+---
+- launchApp
+- tapOn: Dashboard
+- tapOn: Settings
+- tapOn: 'Server: .*'
+- extendedWaitUntil:
+    visible: 'Status: Connected'
+    timeout: 30000
+- tapOn:
+    id: server-change
+# The email is filled in.
+- tapOn:
+    id: sign-in-server
+- inputText: ${MT_SERVER}
+- tapOn:
+    id: sign-in-password
+- inputText: not-the-password
+- runFlow: common/hide-keyboard.yaml
+- tapOn:
+    id: sign-in-submit
+- extendedWaitUntil:
+    visible: Wrong email or password\.
+    timeout: 15000
+- tapOn:
+    id: sign-in-password
+    point: '97%,50%'
+- eraseText: 30
+- inputText: ${MAESTRO_MT_PASSWORD}
+- runFlow: common/hide-keyboard.yaml
+- tapOn:
+    id: sign-in-submit
+- extendedWaitUntil:
+    visible: 'Status: Connected|Save Password.*'
+    timeout: 30000
+- tapOn:
+    text: Not Now
+    optional: true
+- extendedWaitUntil:
+    visible: 'Status: Connected'
+    timeout: 30000
+- runFlow: common/back.yaml
+- tapOn: Close
+- tapOn: Diary
+- scrollUntilVisible:
+    element: 'Maestro Oat Bar, 100 g, .*'

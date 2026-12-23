@@ -30,7 +30,8 @@ export function SignInScreen() {
 
   return (
     <Page noHeader>
-      <AppText variant="largeTitle" accessibilityRole="header">
+      {/* At the largest text it broke inside the word. */}
+      <AppText variant="largeTitle" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
         MacroTracker
       </AppText>
       {link ? (

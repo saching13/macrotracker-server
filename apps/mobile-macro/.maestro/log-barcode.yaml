@@ -1,0 +1,35 @@
+# Types a barcode's number (a simulator has no camera) and logs the food that
+# has it. The seed script gave the account that food.
+appId: com.macrotracker.macro
+name: log-barcode
+---
+- launchApp
+- tapOn: Dashboard
+- tapOn:
+    text: Log Food
+    index: 0
+- tapOn: Scan Barcode
+- tapOn: Enter Number
+- extendedWaitUntil:
+    visible: Look Up
+    timeout: 8000
+- inputText: '2000000000015'
+# On iOS, the first tap after Maestro's inputText in a system dialog may only
+# end the typing.
+- tapOn: Look Up
+- tapOn:
+    text: Look Up
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: amount
+    timeout: 10000
+- assertVisible: Maestro Oat Bar
+- tapOn: Log Food
+- extendedWaitUntil:
+    notVisible:
+      id: amount
+    timeout: 8000
+- tapOn: Diary
+- scrollUntilVisible:
+    element: 'Maestro Oat Bar, 100 g, .*'

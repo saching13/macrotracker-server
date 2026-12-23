@@ -1,0 +1,20 @@
+# Swipes the banana's row in the Diary and taps the red button it uncovers.
+appId: com.macrotracker.macro
+---
+- scrollUntilVisible:
+    element: 'Bananas, raw, 200 g, .*'
+    centerElement: true
+- waitForAnimationToEnd
+- swipe:
+    from:
+      text: 'Bananas, raw, 200 g, .*'
+    direction: LEFT
+    duration: 400
+- waitForAnimationToEnd
+# The row is one element to VoiceOver, so its button is tapped by place.
+- tapOn:
+    text: 'Bananas, raw, 200 g, .*'
+    point: '92%,50%'
+- extendedWaitUntil:
+    visible: Undo
+    timeout: 4000

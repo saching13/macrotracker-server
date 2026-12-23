@@ -1,6 +1,6 @@
 import { apple } from '@macrotracker/design-tokens';
-import { useAppTheme, useLargeText } from '@macrotracker/native-ui';
-import type { ReactNode } from 'react';
+import { AppButton, useAppTheme, useLargeText } from '@macrotracker/native-ui';
+import type { ComponentProps, ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardHeight } from '../ui/keyboard';
@@ -47,14 +47,26 @@ export function BottomBar({ children }: { children: ReactNode }) {
   );
 }
 
-/** Two buttons side by side, or the main one (the last) on top at large text sizes. */
-export function BarButtons({ children }: { children: ReactNode[] }) {
-  const stacked = useLargeText();
+/**
+ * Two buttons side by side, or the main one (the last) on top at large text
+ * sizes. With keys open above or below them they stay side by side and grow
+ * only a little: a small phone has no room left for what's typed otherwise.
+ */
+export function BarButtons({
+  buttons,
+  keypad = false,
+}: {
+  buttons: readonly ComponentProps<typeof AppButton>[];
+  /** The app's own keypad is open above them. */
+  keypad?: boolean;
+}) {
+  const typing = useKeyboardHeight() > 0 || keypad;
+  const stacked = useLargeText() && !typing;
   return (
-    <View style={stacked ? styles.stacked : styles.buttons}>
-      {children.map((b, i) => (
-        <View key={i} style={stacked ? null : styles.fill}>
-          {b}
+    <View testID="bar-buttons" style={stacked ? styles.stacked : styles.buttons}>
+      {buttons.map((b) => (
+        <View key={b.title} style={stacked ? null : styles.fill}>
+          <AppButton {...b} maxFontSizeMultiplier={typing ? 1.2 : undefined} />
         </View>
       ))}
     </View>
