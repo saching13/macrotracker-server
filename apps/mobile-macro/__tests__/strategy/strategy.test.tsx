@@ -6,6 +6,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
 import type { MacroData } from '../../src/data/macro-data';
 import { planView } from '../../src/data/plan';
+import { skipSetup } from '../../src/data/plan-actions';
 import type * as Provider from '../../src/data/provider';
 import { app_meta, goals, log_entries, programs, targets } from '../../src/db/schema';
 import { withSwitchedOff } from '../../src/strategy/partial-days-screen';
@@ -245,8 +246,9 @@ describe('the estimate', () => {
 
 describe('what’s missing', () => {
   it('a profile', async () => {
+    // Or setup would open in front of this.
+    await skipSetup(data, ACCOUNT);
     await open('/strategy', { profile: null, targets: null });
-    // An account without one is asked at the start too, in front of this.
     await press('Set Up Your Plan');
     expect(screen).toHavePathname('/setup');
   });

@@ -3,7 +3,9 @@ import { ErrorText, HeaderActions, ListRow, Page, PickerRow, Section } from '@ma
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useDiaryHours, useProfile } from '../data/hooks';
+import { usePlan } from '../data/plan-hooks';
 import { useActions, useDataState } from '../data/provider';
+import { CHECK_IN_DAYS } from '../plan/words';
 import { useSession } from '../session';
 import { useSyncStatus } from '../sync/provider';
 import { hostOf } from './connect';
@@ -76,15 +78,27 @@ function Preferences() {
   const profile = useProfile();
   const hours = useDiaryHours();
   const regions = useFoodRegions();
-  const { setUnits } = useActions();
+  const view = usePlan();
+  const { setCheckInDay, setUnits } = useActions();
   const [error, setError] = useState<string | null>(null);
-  const change = (units: Parameters<typeof setUnits>[0]) => {
+  const saved = (write: Promise<void>) => {
     setError(null);
-    setUnits(units).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    write.catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
+  const change = (units: Parameters<typeof setUnits>[0]) => saved(setUnits(units));
   return (
     <>
       <ErrorText>{error}</ErrorText>
+      {profile ? (
+        <Section>
+          <ListRow title="Profile" onPress={() => router.navigate('/profile')} />
+        </Section>
+      ) : view?.synced ? (
+        // Until the whole account is here, its profile may still be on the way.
+        <Section footer="A few questions, then you have daily calories and macros to follow.">
+          <ListRow title="Set Up Your Plan" tone="tint" onPress={() => router.navigate('/setup')} />
+        </Section>
+      ) : null}
       {/* Units are part of the profile, which a new account doesn't have yet. */}
       {profile ? (
         <Section title="Units">
@@ -103,6 +117,16 @@ function Preferences() {
         </Section>
       ) : null}
       <Section title="Tracking">
+        {profile && view ? (
+          <PickerRow
+            title="Check-In Day"
+            value={String(view.checkInDow)}
+            choices={CHECK_IN_DAYS}
+            onChange={(day) => {
+              if (day !== String(view.checkInDow)) saved(setCheckInDay(Number(day)));
+            }}
+          />
+        ) : null}
         <ListRow
           title="Diary Hours"
           value={diaryHoursText(hours)}

@@ -3,6 +3,7 @@ import type { SyncTable } from '@macrotracker/shared';
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Dimensions } from 'react-native';
+import { skipSetup } from '../../src/data/plan-actions';
 import { macroDomain } from '../../src/sync/domain';
 import { ACCOUNT, openDb, startSignedIn } from '../../test/app';
 import { doubleTap } from '../../test/kit';
@@ -202,6 +203,8 @@ describe('Trends', () => {
 
   it('with a weigh-in but no profile to estimate from, shows the weigh-in', async () => {
     await seed({ profile: null, goal: null, program: null, targets: null, weights: { [TODAY]: 80 } });
+    // Or setup would open in front of this.
+    await skipSetup(dataOver(db, store), ACCOUNT);
     await open();
     expect(screen.queryByText('Log Weight')).toBeNull();
     await press('Weight: 80.0 kg');

@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { Dimensions, Platform } from 'react-native';
 import { weight_entries } from '../../src/db/schema';
 import type { MacroData } from '../../src/data/macro-data';
+import { skipSetup } from '../../src/data/plan-actions';
 import { macroDomain } from '../../src/sync/domain';
 import type * as SyncProvider from '../../src/sync/provider';
 import { ACCOUNT, openDb } from '../../test/app';
@@ -149,6 +150,8 @@ describe('Body', () => {
 
   it('without a profile offers setup in place of the trend', async () => {
     await plan({ profile: null, goal: null, program: null, targets: null, weights: { [TODAY]: 80 } });
+    // Or setup would open in front of this.
+    await skipSetup(data, ACCOUNT);
     await openApp('/body');
     expect(screen.queryByLabelText(/^Trend weight/)).toBeNull();
     await press(/^Set Up Your Plan/);
@@ -371,6 +374,8 @@ describe('Log Weight', () => {
   });
 
   it('keeps reading what’s typed in the unit it was typed in', async () => {
+    // Or setup would open in front of this.
+    await skipSetup(data, ACCOUNT);
     await openSheet({ profile: null, goal: null, program: null, targets: null });
     await type('Weight (kg)', '80');
     // Another device's change arrives.
