@@ -346,6 +346,14 @@ describe('signing in', () => {
     });
   });
 
+  it('keeps the app’s name on one line, however large the text', async () => {
+    await start();
+    expect(screen.getByRole('header', { name: 'MacroTracker' }).props).toMatchObject({
+      numberOfLines: 1,
+      adjustsFontSizeToFit: true,
+    });
+  });
+
   it.each([
     ['not an address', 'http://', PASSWORD, /^Enter the server address/],
     ['some other website', 'http://router', PASSWORD, /no MacroTracker server at router/],
