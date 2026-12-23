@@ -42,7 +42,9 @@ phone over USB or `ADB_CONNECT`; `make mobile-emulator` for a headless emulator 
   what's stored (children to replace, ids to check) uses `SyncService.writeWith`, which runs its reads and writes in
   one transaction under the counter lock (`services/fitness-data.ts` does this for every write). Synced tables belong to
   one sync domain (`MACRO_SYNC` in `packages/shared/src/sync/domain.ts`, `SYNC_DOMAINS` in `services/sync.ts`), served
-  at `/{domain}/v1/sync/*`; each domain has its own `SYNC_SCHEMA`, and all share the account's one `rev`.
+  at `/{domain}/v1/sync/*`; each domain has its own `SYNC_SCHEMA`, and all share the account's one `rev`. The
+  nutrition API also answers at its addresses from before `/macro` (`legacyMacroRoutes` in `app.ts`), because the
+  Flutter app syncs there: never remove them while it's in use.
 - **Diary entries snapshot their macros** when logged or re-measured (`foodMacros` / `recipeMacros` in
   `packages/shared/src/diary.ts`), never recomputed later. The server doesn't know the user's timezone: data calls take
   the local date.
