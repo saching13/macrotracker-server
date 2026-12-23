@@ -62,7 +62,7 @@ describe('picking and logging', () => {
   it('+ picks the usual amount, and Log Foods logs them all at one time, once', async () => {
     await openFoods('/log-food?date=2026-12-01&time=08:00');
     expect(screen.getByText('Logging to Tue, Dec 1')).toBeTruthy();
-    expect(button('Oats, 1 cup, 304 kcal')).toBeTruthy();
+    expect(button('Oats, 1 cup (80 g), 304 kcal')).toBeTruthy();
     await press('Add Oats');
     await press('Add Oats');
     expect(button('2 foods picked, 608 kcal · 1,392 left after')).toBeTruthy();
@@ -115,7 +115,7 @@ describe('picking and logging', () => {
     await fireEvent.press(screen.getByLabelText('wheels'));
     await press('Done');
     expect(button(/^Time, 6:45/)).toBeTruthy();
-    await press('Oats, 1 cup, 304 kcal');
+    await press('Oats, 1 cup (80 g), 304 kcal');
     expect(screen).toHavePathname('/amount');
     await press('Log Food');
     await wait(500);
@@ -226,7 +226,7 @@ describe('picking and logging', () => {
       log_entries: [{ food_id: 'oats', serving_label: 'bowl', serving_amount: 2, quantity: 120 }],
     });
     await openApp('/log-food');
-    await press('Oats, 2 bowl, 456 kcal');
+    await press('Oats, 2 bowl (120 g), 456 kcal');
     expect(screen.getByTestId('amount').props.value).toBe('120');
     expect(screen.getByTestId('amount-summary')).toHaveTextContent('456 kcal');
   });
@@ -290,7 +290,7 @@ describe('searching', () => {
     answer({ 'search.openfoodfacts.org': () => new Promise((resolve) => (send = resolve)) });
     await openApp('/log-food');
     await type(SEARCH, 'oats');
-    expect(button('Oats, 1 cup, 304 kcal')).toBeTruthy();
+    expect(button('Oats, 1 cup (80 g), 304 kcal')).toBeTruthy();
     expect(screen.getByText('Searching…')).toBeTruthy();
     expect(asked).toEqual([]); // still typing, for all it knows
     await wait(700);
@@ -342,7 +342,7 @@ describe('searching', () => {
     expect(screen.queryAllByText(day)).toHaveLength(0);
     await act(async () => router.back());
     for (const [open, path] of [
-      ['Oats, 1 cup, 304 kcal', '/amount'],
+      ['Oats, 1 cup (80 g), 304 kcal', '/amount'],
       [/1 food picked/, '/picked'],
       ['Scan Barcode', '/barcode'],
     ] as const) {
@@ -379,7 +379,7 @@ describe('searching', () => {
     await type(SEARCH, 'oats');
     await wait(800);
     expect(screen.getByText(/You’re offline/)).toBeTruthy();
-    expect(button('Oats, 1 cup, 304 kcal')).toBeTruthy();
+    expect(button('Oats, 1 cup (80 g), 304 kcal')).toBeTruthy();
     answer({ 'search.openfoodfacts.org': () => Promise.resolve({ status: 429 }) });
     await press('Try Again');
     expect(screen.getByText(/too many searches/)).toBeTruthy();

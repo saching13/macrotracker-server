@@ -10,6 +10,7 @@ import {
   fullDate,
   MACROS,
   nutrientText,
+  servingWithSize,
   timeLabel,
   weekdayName,
 } from '../../src/ui/format';
@@ -99,4 +100,12 @@ it('has one way to write a time, and one list of macros', () => {
   expect(formatTime('08:05')).toBe('8:05 AM');
   expect(timeLabel('20:05')).toBe('8:05 PM');
   expect(MACROS.map((m) => m.title)).toEqual(['Protein', 'Carbs', 'Fat']);
+});
+
+it('a named serving in a list has its size, a unit doesn’t', () => {
+  const pack = { label: 'package', base_amount: 1000, named: true };
+  expect(servingWithSize(1, pack, 'g')).toBe('1 package (1000 g)');
+  expect(servingWithSize(2, { label: 'cup', base_amount: 80, named: true }, 'g')).toBe('2 cup (160 g)');
+  expect(servingWithSize(3, { label: 'oz', base_amount: 28.35, named: false }, 'g')).toBe('3 oz');
+  expect(servingWithSize(1, { label: 'serving', base_amount: 1, named: true }, 'serving')).toBe('1 serving');
 });

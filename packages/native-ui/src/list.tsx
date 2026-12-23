@@ -50,7 +50,7 @@ export function Page({
         { paddingBottom: bottom + margin * 2, paddingTop: margin + (noHeader ? top : 0) },
       ]}
       contentInsetAdjustmentBehavior="automatic"
-      automaticallyAdjustKeyboardInsets={keyboardRoom}
+      {...keyboardRoom}
       onScrollBeginDrag={closeOpenSwipe}
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"

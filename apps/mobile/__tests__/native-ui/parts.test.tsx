@@ -252,6 +252,8 @@ it('a page makes room for its own keyboard, not one in a sheet over it', async (
   const adjusts = () => {
     let node = screen.getByText('Row').parent;
     while (node && node.props.automaticallyAdjustKeyboardInsets === undefined) node = node.parent;
+    // Without this, React Native puts the page's top under the header as the keyboard shows.
+    expect(node?.props.scrollToOverflowEnabled).toBe(true);
     return node?.props.automaticallyAdjustKeyboardInsets;
   };
   await render(page);

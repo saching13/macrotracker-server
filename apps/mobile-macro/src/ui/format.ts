@@ -55,6 +55,18 @@ export const fieldText = (v: number): string => plain(v, v >= 100 ? 2 : v >= 1 ?
 export const servingText = (amount: number, unit: string | null) =>
   unit ? `${amountText(amount)} ${unit}` : amountText(amount);
 
+/** The same in a list, with a named serving's size: "1 package (1000 g)", "2 cup (160 g)". */
+export function servingWithSize(
+  amount: number,
+  option: { label: string; base_amount: number; named: boolean },
+  baseUnit: string,
+): string {
+  const text = servingText(amount, option.label);
+  return option.named && option.label !== baseUnit
+    ? `${text} (${servingText(amount * option.base_amount, baseUnit)})`
+    : text;
+}
+
 /** "200 g"; nothing for a quick add, or when the unit isn't known because the food isn't here. */
 export const entryAmount = (e: Pick<DiaryEntry, 'amount' | 'unit'>): string | null =>
   e.amount === null || !e.unit ? null : servingText(e.amount, e.unit);

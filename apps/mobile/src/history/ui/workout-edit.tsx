@@ -202,7 +202,7 @@ function Editor({ live, snap, original }: { live: LiveWorkout; snap: LiveSnapsho
       <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
-          automaticallyAdjustKeyboardInsets={keyboardRoom}
+          {...keyboardRoom}
           onScrollBeginDrag={closeOpenSwipe}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"

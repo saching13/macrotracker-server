@@ -39,7 +39,7 @@ import { useOffSearch } from '../off/hooks';
 import { DataNotice } from '../ui/data-notice';
 import { useEnergy } from '../ui/energy';
 import { FoodRow } from '../ui/food-row';
-import { formatTime, servingText } from '../ui/format';
+import { formatTime, servingWithSize } from '../ui/format';
 import { localDate } from '../time';
 import { useAnnounce } from '../ui/announce';
 import { useLogBasket } from './basket';
@@ -187,13 +187,14 @@ function useRows() {
     title: string,
     brand: string | null | undefined,
     { option, amount }: Usual,
+    baseUnit: string,
     each: number,
     onPress: () => void,
     make: () => PickedItem,
   ) => (
     <FoodRow
       title={title}
-      subtitle={[brand, servingText(amount, option.label)].filter(Boolean).join(' · ')}
+      subtitle={[brand, servingWithSize(amount, option, baseUnit)].filter(Boolean).join(' · ')}
       value={kcal(each * amount * option.base_amount)}
       unit={energy.unit}
       onPress={onPress}
@@ -207,6 +208,7 @@ function useRows() {
       f.name,
       f.brand,
       as,
+      f.serving_unit,
       f.kcal_per_serving / f.serving_qty,
       () => {
         // A serving the food no longer has can't be named: the same amount in its base unit.
@@ -235,6 +237,7 @@ function useRows() {
         p.name,
         p.brand,
         as,
+        p.serving_unit,
         p.kcal_per_serving / p.serving_qty,
         () => router.navigate(routes.amount({ product: p }, log)),
         () => pickNewFood(p, as.option, as.amount),
@@ -249,6 +252,7 @@ function useRows() {
         r.name,
         null,
         { option: { label: 'serving', base_amount: 1, named: true }, amount },
+        'serving',
         r.total_kcal / (r.servings > 0 ? r.servings : 1),
         () => router.navigate(routes.amount({ recipe: r.id, amount }, log)),
         () => pickRecipe(r, amount),
