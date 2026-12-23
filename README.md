@@ -44,6 +44,8 @@ repo.
 | `packages/shared`        | Zod schemas, units and the TDEE engine port, shared with the web app   |
 | `packages/api-client`    | Typed API client from `openapi.json` (web and mobile)                  |
 | `packages/design-tokens` | Design tokens; generates the web's `tokens.css`, styles the mobile app |
+| `packages/mobile-core`   | Sign-in, session and sync engine for the mobile apps                   |
+| `packages/native-ui`     | The mobile apps' native controls, colors and text styles               |
 | `apps/mobile`            | Expo (React Native) fitness app; see "Mobile app"                      |
 | `fixtures/engine`        | Golden vectors from the app's Dart engine (see below)                  |
 | `docker/db/roles.sql`    | First-boot database roles and grants                                   |
@@ -373,9 +375,10 @@ Dependencies are installed with a 7-day minimum release age (`pnpm-workspace.yam
 ## Mobile app
 
 `apps/mobile` is the fitness app (Expo SDK 58, React Native 0.88, Expo Router), in the same workspace: it uses
-`packages/api-client` (the typed client generated from `openapi.json`), `packages/design-tokens` and
-`packages/shared` directly. The plan is `docs/fitness-mobile-plan.md`. Lint, type-checking and Jest run with the rest
-(`make lint`, `make typecheck`, `make test-unit`).
+`packages/api-client` (the typed client generated from `openapi.json`), `packages/design-tokens`,
+`packages/native-ui`, `packages/mobile-core` (session and sync) and `packages/shared` directly. The plan is
+`docs/fitness-mobile-plan.md`. Lint, type-checking and Jest run with the rest (`make lint`, `make typecheck`,
+`make test-unit`).
 
 **Development loop.** Install a development build on the phone once, then edit and save: Metro reloads the JavaScript
 in about a second. Rebuild only when native dependencies or `app.config.ts` change.

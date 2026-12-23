@@ -81,6 +81,12 @@ phone over USB or `ADB_CONNECT`; `make mobile-emulator` for a headless emulator 
   Editors are root modals with Cancel and Save (`useUnsavedChanges`, `useEditorFields`). A scroll view that moves for the
   keyboard uses `useKeyboardRoom`, or one under a sheet moves too. Look up an exercise already in a routine or workout in
   `snap.exercises` (archived ones too); `snap.library` is only for choosing one.
+- **`packages/mobile-core` is the mobile apps' session, sign-in form and sync engine**, generic over a sync domain, with
+  no routes and nothing about one app. Each app passes in its own parts (storage prefix, name, database, `LocalDomain`,
+  held work) from thin modules like `apps/mobile/src/session.tsx` and `src/sync/*`; screens import those. Find rows by
+  `def.keyColumn(table)`, never `id` (`app_meta` is keyed by `key`). Fitness's prefix (`mt`), database (`fitness.db`)
+  and applied migrations never change, or installed phones lose their session and unsynced data. Changing a table in
+  `src/db/sync-tables.ts` is a migration in every app. Tests: `apps/mobile/__tests__/mobile-core`, on a toy domain.
 - **MCP tools (`routes/mcp.ts`, `routes/fitness-mcp.ts`) are thin wrappers over `DataService`** (fitness:
   `FitnessDataService` / `FitnessStatsService`), never their own queries or writes. A tool is registered only when the
   caller's scopes (`mcp:*` for the diary, `fitness:*` for fitness) and the `MCP_*_ENABLED` flags allow it; anything that
