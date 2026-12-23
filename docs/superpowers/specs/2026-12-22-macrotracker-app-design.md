@@ -104,10 +104,13 @@ fifth tab.
   Side by Side and Slider. Compare also keeps today's date presets, and sharing the picture.
 - **Insights:** 30 Days, 90 Days, Year or All: expenditure against eaten and target, calories within 10% or 25% of
   target, weight, average macros, and a summary per week. Touching a chart shows its values.
-- **Settings:** account and sync, units, profile, check-in day, diary hours, food regions, which measurements and photo poses to show,
+- **Settings:** account and sync, server, units, profile, check-in day, diary hours, food regions, which measurements and photo poses to show,
   Apple Health, reminders, Move From the Old App, import, backups, licenses. Every choice in the current app has a place, except as listed under
   "What changes".
-- **Sign in:** as in Fitness, plus invitation links. A new account goes through setup after it.
+- **Server** (Settings): the address, whether it's connected, the last sync, Sync Now, and Change Server. Changing it
+  opens Sign In for the new address. If the account is the same one, such as the same server at a new address, what's on
+  the phone stays, including changes that haven't synced. With another account, the app asks before replacing it, and says how many changes haven't synced. Cancel keeps the current server and session.
+- **Sign in:** as in Fitness, with the server's address first, plus invitation links. A new account goes through setup after it.
 - **Loading, empty and error states, text sizes, VoiceOver, contrast and dark mode** follow the Fitness design document.
 
 ## What changes from the current app
