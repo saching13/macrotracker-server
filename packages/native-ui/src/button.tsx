@@ -10,6 +10,7 @@ export function AppButton({
   kind = 'prominent',
   destructive = false,
   disabled = false,
+  maxFontSizeMultiplier,
   testID,
 }: {
   title: string;
@@ -17,6 +18,8 @@ export function AppButton({
   kind?: 'prominent' | 'tinted' | 'plain';
   destructive?: boolean;
   disabled?: boolean;
+  /** Caps how much the title grows, for where room is short, as above a keyboard. */
+  maxFontSizeMultiplier?: number;
   testID?: string;
 }) {
   const { colors } = useAppTheme();
@@ -44,6 +47,7 @@ export function AppButton({
       <AppText
         variant="headline"
         color={kind === 'prominent' ? 'onTint' : destructive ? 'red' : 'tintText'}
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
         style={styles.title}
       >
         {title}

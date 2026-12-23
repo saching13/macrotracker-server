@@ -189,26 +189,24 @@ function QuickNew({ picked }: { picked?: string }) {
                 })}
               />
             ) : (
-              <BarButtons>
-                {[
-                  <AppButton
-                    key="another"
-                    title="Add Another"
-                    kind="tinted"
-                    disabled={busy || used}
-                    onPress={withItem((next) => {
+              <BarButtons
+                buttons={[
+                  {
+                    title: 'Add Another',
+                    kind: 'tinted',
+                    disabled: busy || used,
+                    onPress: withItem((next) => {
                       setUsed(true);
                       leave(() => addAnother(next));
-                    })}
-                  />,
-                  <AppButton
-                    key="log"
-                    title="Log Food"
-                    disabled={busy || used}
-                    onPress={withItem((next) => void logAll([next]))}
-                  />,
+                    }),
+                  },
+                  {
+                    title: 'Log Food',
+                    disabled: busy || used,
+                    onPress: withItem((next) => void logAll([next])),
+                  },
                 ]}
-              </BarButtons>
+              />
             )}
           </>
         }
