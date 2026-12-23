@@ -39,6 +39,10 @@ const SYMBOLS = {
   open: { ios: 'chevron.down', android: 'expand_more' },
   addFolder: { ios: 'folder.badge.plus', android: 'create_new_folder' },
   folder: { ios: 'folder', android: 'folder' },
+  search: { ios: 'magnifyingglass', android: 'search' },
+  barcode: { ios: 'barcode.viewfinder', android: 'barcode_scanner' },
+  star: { ios: 'star', android: 'star' },
+  starOn: { ios: 'star.fill', android: 'star' },
 } as const satisfies Record<string, Symbols>;
 
 export type IconName = keyof typeof SYMBOLS;

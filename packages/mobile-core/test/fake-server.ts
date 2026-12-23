@@ -98,8 +98,21 @@ export class FakeServer<T extends string> {
       rev: s.rev,
       changed_at: new Date(s.changedAt).toISOString(),
       deleted: s.deleted,
-      ...(s.deleted ? {} : { row: structuredClone(s.row) }),
+      ...(s.deleted ? {} : { row: this.whole(s.table, s.row) }),
     };
+  }
+
+  /** The real server answers with every column: null for one an older app never sent. */
+  private whole(table: T, row: Record<string, unknown>): Record<string, unknown> {
+    const out = structuredClone(row);
+    for (const [column, type] of Object.entries(this.def.rows[table].shape)) {
+      if (
+        !(column in out) &&
+        (type as { safeParse(v: unknown): { success: boolean } }).safeParse(null).success
+      )
+        out[column] = null;
+    }
+    return out;
   }
 
   private parse(table: T, raw: unknown, expectedId?: string) {
@@ -169,11 +182,7 @@ export class FakeServer<T extends string> {
     }) as SyncPushResponse<T>;
   }
 
-  private apply(
-    change: SyncPushBody<T>['changes'][number],
-    clientNow: string,
-    now: number,
-  ): PushResult<T> {
+  private apply(change: SyncPushBody<T>['changes'][number], clientNow: string, now: number): PushResult<T> {
     const base = { change_id: change.change_id, duplicate: false };
     // serverTime(): onto the server's clock, never into the future.
     const changedAt = Math.min(Date.parse(change.changed_at) + (now - Date.parse(clientNow)), now);
