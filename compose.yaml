@@ -78,7 +78,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    image: macrotracker-server-api
+    image: ${API_IMAGE:-macrotracker-server-api}
     restart: unless-stopped
     depends_on:
       db:
