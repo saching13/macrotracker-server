@@ -6,6 +6,7 @@ export * from './api/data.js';
 export * from './api/library.js';
 export * from './diary.js';
 export * from './nutrients.js';
+export * from './foods/index.js';
 export * from './sync/rows.js';
 export * from './sync/domain.js';
 export * from './sync/fitness-rows.js';
