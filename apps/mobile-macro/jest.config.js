@@ -18,8 +18,10 @@ module.exports = {
     '^(\\.{1,2}/.*)\\.js$': '$1',
     // The bundled foods' file: an asset number, as Metro gives (tests that read it use test/db.ts).
     '\\.sqlite$': '<rootDir>/jest/asset.ts',
-    // System menus and segmented controls: stand-ins that render their items.
+    // System menus, segmented controls, sliders and wheels: stand-ins a test can operate.
     '^@expo/ui/community/menu$': '<rootDir>/jest/expo-ui-menu.tsx',
     '^@expo/ui/community/segmented-control$': '<rootDir>/jest/expo-ui-segmented.tsx',
+    '^@expo/ui/community/slider$': '<rootDir>/jest/expo-ui-slider.tsx',
+    '^@expo/ui/community/picker$': '<rootDir>/jest/expo-ui-picker.tsx',
   },
 };

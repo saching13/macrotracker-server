@@ -38,6 +38,38 @@ describe('BarChart', () => {
     expect(screen.getByLabelText('Nov 23: 1 h').props.accessibilityState).toMatchObject({ selected: false });
   });
 
+  const drawn = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true });
+
+  it('draws a target across its bar, inside the chart when it’s above them all', async () => {
+    const withTarget = bars.map((b) => (b.key === 'b' ? { ...b, target: 4 } : b));
+    await render(<BarChart bars={withTarget} width={300} height={100} label="Duration per week" />);
+    const line = drawn('bar-target-b')!.props;
+    expect(Number(line.y1)).toBeCloseTo(4);
+    expect(line.y2).toBe(line.y1);
+    expect(Number(line.x1)).toBeGreaterThanOrEqual(100);
+    expect(Number(line.x2)).toBeLessThanOrEqual(200);
+    // The bars share the target's scale.
+    expect(Number(drawn('bar-b')!.props.height)).toBeCloseTo(48);
+    expect(drawn('bar-target-a')).toBeNull();
+  });
+
+  it('starts with the bar it’s given, or the newest when there’s no such bar', async () => {
+    await render(<BarChart bars={bars} initialKey="a" width={300} label="Duration per week" />);
+    expect(screen.getByTestId('bar-selected')).toHaveTextContent('Nov 23 · 1 h');
+    await fireEvent.press(screen.getByLabelText('Nov 30: 2 h'));
+    expect(screen.getByTestId('bar-selected')).toHaveTextContent('Nov 30 · 2 h');
+    await screen.unmount();
+    await render(<BarChart bars={bars} initialKey="z" width={300} label="Duration per week" />);
+    expect(screen.getByTestId('bar-selected')).toHaveTextContent('Dec 7 · 0 min');
+  });
+
+  it('can leave out the line above, and keeps its name for screen readers', async () => {
+    await render(<BarChart bars={bars} showSelected={false} width={300} label="Duration per week" />);
+    expect(drawn('bar-selected')).toBeNull();
+    expect(screen.getByLabelText('Duration per week. Dec 7: 0 min')).toBeTruthy();
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+  });
+
   it('draws nothing to scale with no data', async () => {
     await render(<BarChart bars={[]} width={300} label="Reps per week" />);
     expect(screen.getByLabelText('Reps per week. No data')).toBeTruthy();

@@ -16,8 +16,10 @@ module.exports = {
   // packages/shared imports `./x.js` meaning `./x.ts` (Node ESM style).
   moduleNameMapper: {
     '^(\\.{1,2}/.*)\\.js$': '$1',
-    // System menus and segmented controls: stand-ins that render their items.
+    // System menus, segmented controls, sliders and wheels: stand-ins a test can operate.
     '^@expo/ui/community/menu$': '<rootDir>/jest/expo-ui-menu.tsx',
     '^@expo/ui/community/segmented-control$': '<rootDir>/jest/expo-ui-segmented.tsx',
+    '^@expo/ui/community/slider$': '<rootDir>/jest/expo-ui-slider.tsx',
+    '^@expo/ui/community/picker$': '<rootDir>/jest/expo-ui-picker.tsx',
   },
 };
