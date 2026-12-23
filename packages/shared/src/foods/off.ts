@@ -5,6 +5,7 @@
  * Data © Open Food Facts contributors, under the Open Database License
  * (https://openfoodfacts.org); the app credits them under Licenses.
  */
+import type { NutrientKey, Nutrients } from '../nutrients.js';
 import { displayToKcal, gramsToMicrograms, gramsToMilligrams } from '../units.js';
 import { readPrintedNumber } from './amount.js';
 import { FOOD_REGIONS, MAX_FOOD_REGIONS, isCountryCode } from './regions.js';
@@ -143,15 +144,12 @@ const NUTRIENT_FIELDS = {
   vitamin_b6: ['mg', 'vitamin-b6'],
   folate: ['µg', 'vitamin-b9', 'folates'],
   vitamin_b12: ['µg', 'vitamin-b12'],
-} as const satisfies Record<string, readonly ['mg' | 'µg', ...string[]]>;
-// Becomes `import type { NutrientKey } from '../nutrients.js'` once that file is here.
-type NutrientKey = keyof typeof NUTRIENT_FIELDS;
+} as const satisfies Record<NutrientKey, readonly ['mg' | 'µg', ...string[]]>;
 
-export type OffNutrients = Partial<Record<NutrientKey, number>>;
 export interface OffProduct {
   food: OffFood;
   /** Minerals and vitamins the product lists, per 100 g or 100 ml like the rest. */
-  nutrients: OffNutrients;
+  nutrients: Nutrients;
 }
 export type OffMissing = 'calories' | 'protein' | 'carbs' | 'fat';
 export type OffResult =
@@ -181,8 +179,8 @@ function numberOf(v: unknown): number | null {
 /** Cut to what a synced row may hold, without splitting an emoji; one long name would hold up the whole sync. */
 const clip = (s: string, max: number) => s.slice(0, max).replace(/[\ud800-\udbff]$/, '');
 
-function nutrientsOf(n: Json): OffNutrients {
-  const out: OffNutrients = {};
+function nutrientsOf(n: Json): Nutrients {
+  const out: Nutrients = {};
   for (const [key, [unit, ...fields]] of Object.entries(NUTRIENT_FIELDS)) {
     const grams = fields.map((f) => numberOf(n[`${f}_100g`])).find((v) => v !== null);
     // More than 100 g in 100 g: milligrams entered as grams.
