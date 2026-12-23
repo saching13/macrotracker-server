@@ -14,8 +14,12 @@ tags:
     visible: Calories \(kcal\)
     timeout: 8000
 - waitForAnimationToEnd
-# Calories has the keyboard already.
-- inputText: '321'
+# Calories has the keyboard already. Its keys are tapped: Maestro's inputText
+# hides the simulator's keyboard until the next tap, which then lands on a key
+# instead of the button that was there.
+- tapOn: '3'
+- tapOn: '2'
+- tapOn: '1'
 - tapOn: Log Food
 - extendedWaitUntil:
     notVisible: Calories \(kcal\)
