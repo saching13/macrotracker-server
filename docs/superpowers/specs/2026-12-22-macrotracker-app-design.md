@@ -1,6 +1,6 @@
 # MacroTracker app in React Native (step 3 of 3)
 
-Status: draft, waiting for the owner's approval. Mockups: "MacroTracker phone app" (private canvas, link in chat).
+Status: approved by the owner on 2026-12-22. Mockups: "MacroTracker phone app" (private canvas, link in chat).
 
 ## Why
 
