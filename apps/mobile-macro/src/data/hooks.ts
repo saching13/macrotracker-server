@@ -1,0 +1,105 @@
+import type { SYNCED_META_KEYS, SyncRow } from '@macrotracker/shared';
+import { eq } from 'drizzle-orm';
+import { type DependencyList, useCallback, useDeferredValue, useMemo, useSyncExternalStore } from 'react';
+import { app_meta, user_profile } from '../db/schema';
+import { DEFAULT_DIARY_HOURS, type DiaryHours, readPref, validHours } from '../prefs/prefs';
+import { DAY_TABLES, WEEK_TABLES, diaryDay, diaryWeek, targetsOn } from './diary';
+import {
+  FOOD_TABLES,
+  type FoodSearch,
+  favoriteFoods,
+  foodByBarcode,
+  foodById,
+  myFoods,
+  recentFoods,
+  searchFoods,
+} from './foods';
+import type { LocalTable, MacroData } from './macro-data';
+import { useMacroData } from './provider';
+import { listRecipes, recipeById } from './recipes';
+import type { DayTargets, DiaryDay, DiaryWeekDay, Food, Recipe, RecipeDetail, RecentFood } from './types';
+
+/*
+ * The local data, live: each hook reads again when the tables it uses change,
+ * from an edit here or from sync. Null means the data isn't open yet
+ * (`useDataState` says why), not that there's none.
+ */
+
+const none = () => () => undefined;
+
+function useLive<R>(
+  tables: readonly LocalTable[],
+  read: (data: MacroData) => R,
+  deps: DependencyList = [],
+): R | null {
+  const data = useMacroData();
+  const getVersion = useCallback(() => data?.version(tables) ?? 0, [data, tables]);
+  const version = useSyncExternalStore(data?.subscribe ?? none, getVersion);
+  // `read` is new each render; `deps` is what it uses.
+  return useMemo(() => (data ? read(data) : null), [data, version, ...deps]);
+}
+
+/** A day: its entries by time, totals and targets. */
+export const useDiaryDay = (date: string): DiaryDay | null =>
+  useLive(DAY_TABLES, (d) => diaryDay(d, date), [date]);
+
+/** Monday to Sunday of the week `date` is in. */
+export const useDiaryWeek = (date: string): DiaryWeekDay[] | null =>
+  useLive(WEEK_TABLES, (d) => diaryWeek(d, date), [date]);
+
+const TARGETS = ['targets'] as const;
+/** The day's targets; null also when there are none yet. */
+export const useTargets = (date: string): DayTargets | null =>
+  useLive(TARGETS, (d) => targetsOn(d, date), [date]);
+
+const OWN_FOODS = ['foods', 'food_servings'] as const;
+/** My Foods, by name. */
+export const useFoods = (): Food[] | null => useLive(OWN_FOODS, myFoods);
+
+/** One food, own (hidden too) or reference; `undefined` when it isn't on this phone. */
+export const useFood = (id: string): Food | null | undefined =>
+  useLive(FOOD_TABLES, (d) => foodById(d, id) ?? undefined, [id]);
+
+/** The own food with this barcode, whichever form the scanner gave; `undefined` when there's none. */
+export const useFoodByBarcode = (code: string): Food | null | undefined =>
+  useLive(OWN_FOODS, (d) => foodByBarcode(d, code) ?? undefined, [code]);
+
+/** Own and reference foods matching `q`. While typing goes on, the last results stay. */
+export function useFoodSearch(q: string): FoodSearch | null {
+  const settled = useDeferredValue(q);
+  return useLive(FOOD_TABLES, (d) => searchFoods(d, settled), [settled]);
+}
+
+const RECENT = ['log_entries', ...FOOD_TABLES] as const;
+/** Foods at the amounts they were last logged with, latest first. */
+export const useRecentFoods = (limit = 20): RecentFood[] | null =>
+  useLive(RECENT, (d) => recentFoods(d, limit), [limit]);
+
+/** Starred foods, own and reference, by name. */
+export const useFavorites = (): Food[] | null => useLive(FOOD_TABLES, favoriteFoods);
+
+const RECIPES = ['recipes'] as const;
+/** Newest first. */
+export const useRecipes = (): Recipe[] | null => useLive(RECIPES, listRecipes);
+
+const RECIPE = ['recipes', 'recipe_items', ...FOOD_TABLES] as const;
+/** A recipe (hidden too) with its ingredients; `undefined` when it isn't on this phone. */
+export const useRecipe = (id: string): RecipeDetail | null | undefined =>
+  useLive(RECIPE, (d) => recipeById(d, id) ?? undefined, [id]);
+
+const PROFILE = ['user_profile'] as const;
+/** The account's profile and units; `undefined` when it has none yet. */
+export const useProfile = (): SyncRow<'user_profile'> | null | undefined =>
+  useLive(PROFILE, (d) => d.db.select().from(user_profile).where(eq(user_profile.id, 'me')).get());
+
+const META = ['app_meta'] as const;
+/** An account setting's saved text, such as `food_regions`; `undefined` when it isn't set. */
+export const useMeta = (key: (typeof SYNCED_META_KEYS)[number]): string | null | undefined =>
+  useLive(META, (d) => d.db.select().from(app_meta).where(eq(app_meta.key, key)).get()?.value, [key]);
+
+const PREFS = ['prefs'] as const;
+/** The hours the diary always shows on this phone. */
+export function useDiaryHours(): DiaryHours {
+  const saved = useLive(PREFS, (d) => readPref(d.db, 'diary_hours'));
+  return validHours(saved) ? saved : DEFAULT_DIARY_HOURS;
+}

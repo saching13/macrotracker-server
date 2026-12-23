@@ -8,7 +8,7 @@ import {
   type LocalWrite,
 } from '@macrotracker/mobile-core/sync';
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { ManualClock } from '../../test/timers';
+import { ManualClock, settle } from '../../test/timers';
 import { ToyServer, toyDb, toyDomain, toyPhone, type ToyTable } from '../../test/toy-domain';
 
 /*
@@ -262,4 +262,41 @@ it('the transport calls the domain’s own routes', async () => {
     'POST http://h/toy/v1/sync/push {"schema_version":5,"client_now":"now","changes":[]}',
     'POST http://h/toy/v1/sync/bootstrap {"schema_version":5,"rows":[{"table":"a_prefs","row":{"key":"k","value":"v"}}]}',
   ]);
+});
+
+describe('telling screens what changed', () => {
+  it('names the tables of each committed edit, pull and reset', async () => {
+    const phone = await toyPhone(server, clock);
+    const seen: string[][] = [];
+    const stop = phone.store.onChange((tables) => seen.push([...tables].sort()));
+    await phone.store.write([{ table: 'notes', op: 'upsert', row: note('a') }]);
+    expect(seen.splice(0)).toEqual([['notes']]);
+
+    server.put('a_prefs', { key: 'theme', value: 'dark' });
+    await phone.engine.sync();
+    expect(seen.splice(0)).toEqual([['a_prefs', 'notes']]);
+    // Nothing new: a sync that changes no rows says nothing.
+    await phone.engine.sync();
+    expect(seen.splice(0)).toEqual([]);
+
+    await phone.store.reset();
+    expect(seen.splice(0)).toEqual([['a_prefs', 'notes']]);
+    stop();
+    await phone.store.write([{ table: 'notes', op: 'upsert', row: note('b') }]);
+    expect(seen).toEqual([]);
+  });
+
+  it('says nothing about an edit that was refused, and can be asked from inside', async () => {
+    const phone = await toyPhone(server, clock);
+    let rows = -1;
+    phone.store.onChange(() => void phone.store.rows('notes').then((r) => (rows = r.length)));
+    await expect(
+      phone.store.write([{ table: 'notes', op: 'upsert', row: note('a', { body: 'forbidden' }) }]),
+    ).rejects.toThrow();
+    await settle();
+    expect(rows).toBe(-1);
+    await phone.store.write([{ table: 'notes', op: 'upsert', row: note('a') }]);
+    await settle();
+    expect(rows).toBe(1);
+  });
 });

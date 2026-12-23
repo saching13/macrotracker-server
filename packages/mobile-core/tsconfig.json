@@ -11,5 +11,5 @@
     // @macrotracker/shared's TypeScript sources, as the apps load them.
     "customConditions": ["development"]
   },
-  "include": ["src"]
+  "include": ["src", "test"]
 }

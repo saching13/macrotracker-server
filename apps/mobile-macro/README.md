@@ -1,0 +1,95 @@
+# MacroTracker app
+
+The diary app for the server in this repo (Expo, iPhone first), beside Fitness (`apps/mobile`) and built the same way:
+`packages/native-ui` for the look, `packages/mobile-core` for sign-in and sync, `packages/shared` for the rules. Plan:
+`docs/superpowers/plans/2026-12-22-macro-app-1-diary.md`. Targets: `make macro-dev`, `macro-export`, `macro-ios`,
+`macro-apk-preview`.
+
+## Where things are
+
+| Path                                                   | What                                                                   |
+| ------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `app/`                                                 | Routes only. Tabs in `(tabs)/`, Settings' sheet in `(settings)/`       |
+| `src/navigation/routes.ts`                             | Every address with params: `routes.…` to push, hooks to read them back |
+| `src/navigation/log-tab.ts`                            | The search button beside the tabs                                      |
+| `src/data/hooks.ts`                                    | Live reads, for screens                                                |
+| `src/data/provider.tsx`                                | `useActions()` (every write), `useDataState()`, `useReferenceFoods()`  |
+| `src/data/pick.ts`                                     | What's picked in Log Food, with its macros                             |
+| `src/data/types.ts`                                    | `Food`, `Recipe`, `DiaryEntry`, `DiaryDay`, `PickedItem`, …            |
+| `src/data/{macro-data,foods,diary,recipes,actions}.ts` | The same without React, tested on sql.js                               |
+| `src/log/{diary-date,basket}.tsx`                      | The Diary's day; the foods picked and not logged yet                   |
+| `src/ui/{today,data-notice,placeholder}`               | `useToday()`; what to show while a hook gives null; unbuilt screens    |
+| `src/db/`                                              | Schema, migrations, and copying in the bundled USDA foods              |
+| `src/prefs/prefs.ts`                                   | This phone's settings (`Prefs`)                                        |
+| `test/`                                                | `testData()` for the data layer, `app.ts` for the whole app            |
+
+## Reading
+
+Null means the data isn't open: show `<DataNotice />`. `undefined` means there's no such thing.
+
+```ts
+useDiaryDay(date): DiaryDay | null            // {date, entries, totals, targets, partial}
+useDiaryWeek(date): DiaryWeekDay[] | null     // Monday to Sunday
+useTargets(date): DayTargets | null
+useFoods(): Food[] | null                     // My Foods
+useFood(id): Food | null | undefined
+useFoodByBarcode(code): Food | null | undefined
+useFoodSearch(q): {foods: Food[], corrected: string | null} | null
+useRecentFoods(limit?): {key, food, option, amount}[] | null
+useFavorites(): Food[] | null
+useRecipes(): Recipe[] | null
+useRecipe(id): RecipeDetail | null | undefined
+useProfile(): SyncRow<'user_profile'> | null | undefined
+useMeta(key): string | null | undefined       // synced settings, such as food_regions
+useDiaryHours(): {from, to}
+useToday(): string
+```
+
+## Writing
+
+`useActions()` gives these. Each is one transaction and rejects with a sentence to show.
+
+```ts
+logFoods(items: PickedItem[], when?: {date?, time?}): Promise<string[]>
+updateEntry(id, {time?, date?, amount?, macros?}): Promise<boolean>   // false: the entry is gone
+deleteEntry(id): Promise<DeletedEntry | null>                         // for restoreEntry (Undo)
+restoreEntry(entry: DeletedEntry): Promise<void>
+saveFood(food: FoodInput, id?): Promise<string>
+archiveFood(id, archived = true): Promise<void>                       // "Delete" in the app
+toggleFavorite(foodId): Promise<boolean>
+saveRecipe({name, servings, items?}, id?): Promise<string>
+archiveRecipe(id, archived = true): Promise<void>
+setMeta(key, value): Promise<void>
+setDiaryHours({from, to}): Promise<void>
+```
+
+Pick with `pickFood(food, option, amount)`, `pickNewFood(foodInput, option, amount)` (Open Food Facts; logging saves it),
+`pickRecipe(recipe, servings)` or `pickQuick(macros)`; they throw `AmountError` for 0 or less. Options come from the
+shared `servingOptions(food.serving_unit, food.servings)`.
+
+```ts
+useLogBasket(): {items, totals, logging, add(item), replace(key, item), remove(key), clear(),
+                 log(when?, extra?): Promise<string[]>}
+useDiaryDate(): {date, isToday, setDate(date), goToToday(), logParams(time?)}
+```
+
+## Going places
+
+```ts
+router.push(routes.logFood(logParams('08:00'))); // also quickAdd(log?, entry?), barcode(log?)
+router.push(routes.amount(of, log)); // {food, serving?, amount?} | {recipe, amount?} | {product} | {picked} | {entry}
+router.push(routes.newFood({ barcode, name })); // editFood(id), newRecipe(), editRecipe(id)
+useLogParams();
+useAmountOf();
+useEditedId(); // read them back
+```
+
+Pass `useLogParams()` along to the screens Log Food opens, and to `basket.log(…)` as it is: without a date it logs to
+whatever day it is at that moment.
+
+## Rules
+
+- Every write to a synced table goes through `src/data/actions.ts`, reading and writing with no `await` in between.
+- `reference_foods`, `reference_stars` and `prefs` never sync, and a reset leaves them. INDB's foods never go in this repo.
+- A new synced column is `.optional()` and nullable on the wire, and nullable here.
+- An entry's name is looked up, but its numbers are its own.

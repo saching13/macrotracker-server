@@ -22,6 +22,12 @@
 #   make mobile-emulator a headless Android emulator in Docker (KVM) for mobile-e2e
 #   make mobile-adb-pair PAIR=ip:port  pair a phone's wireless debugging for mobile-e2e
 #   make mobile-e2e-ios  on the Mac only: Maestro flows on the iOS simulator
+#
+# MacroTracker app (apps/mobile-macro, Expo), the same way:
+#   make macro-dev       Metro on :8082 (Fitness's is on :8081, so both can run)
+#   make macro-export    bundle the JavaScript for Android and iOS
+#   make macro-ios       on the Mac only: a Release build onto a connected iPhone
+#   make macro-apk-preview  a release APK signed with the debug key
 
 DC    := docker compose
 TEST  := docker compose -p mt-test --env-file .env.test
@@ -33,7 +39,8 @@ TOOLS := $(TEST) run --rm node
         mobile-dev mobile-export mobile-doctor mobile-android-image mobile-apk-dev mobile-apk \
         mobile-apk-preview mobile-ios mobile-maestro-image mobile-e2e mobile-emulator \
         mobile-emulator-logs mobile-emulator-stop mobile-e2e-ios mobile-adb-pair \
-        catalog-media catalog-media-local catalog-media-manifest
+        catalog-media catalog-media-local catalog-media-manifest \
+        macro-dev macro-export macro-ios macro-apk-preview
 
 help:
 	@grep -E '^#' Makefile | sed 's/^# \{0,1\}//'
@@ -369,3 +376,28 @@ mobile-e2e-ios:
 	    maestro test --platform ios --include-tags="$$tag" \
 	      -e MT_SERVER="$$MT_E2E_SERVER" -e MT_EMAIL="$$MT_E2E_EMAIL" .maestro || exit 1; \
 	  done
+
+# ── MacroTracker app (apps/mobile-macro) ──
+# The same steps as Fitness's targets above, whose comments explain them. Both
+# apps can be on one phone, and both Metros can run at once.
+
+macro-dev: install
+	host="$(MOBILE_HOST)"; host="$${host:-$$(tailscale ip -4 2>/dev/null | head -1)}"; \
+	host="$${host:-$$(hostname -I | awk '{print $$1}')}"; echo "Metro at http://$$host:8082"; \
+	$(TEST) run --rm -p "$$host:8082:8082" -e REACT_NATIVE_PACKAGER_HOSTNAME="$$host" -e EXPO_NO_TELEMETRY=1 \
+	  node sh -c 'cd apps/mobile-macro && pnpm exec expo start --dev-client --host lan --port 8082'
+
+macro-export: install
+	$(TOOLS) sh -c 'cd apps/mobile-macro && export EXPO_NO_TELEMETRY=1 && pnpm export:android && pnpm export:ios'
+
+macro-apk-preview: install mobile-android-image
+	$(ANDROID_RUN) -w /work/apps/mobile-macro $(RELEASE_ENV) $(ANDROID_IMAGE) sh -c \
+	  'node_modules/.bin/expo prebuild --platform android --no-install --clean && cd android && \
+	    ./gradlew --no-daemon assembleRelease'
+	@echo "APK: apps/mobile-macro/android/app/build/outputs/apk/release/app-release.apk (debug-signed, build $(MT_BUILD_NUMBER))"
+
+macro-ios:
+	cd apps/mobile-macro && MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) MT_GIT_COMMIT=$(MT_GIT_COMMIT) \
+	  npx expo prebuild --platform ios --no-install --clean && \
+	  MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) MT_GIT_COMMIT=$(MT_GIT_COMMIT) \
+	  npx expo run:ios --configuration Release --device

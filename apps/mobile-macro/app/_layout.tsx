@@ -1,0 +1,78 @@
+import { NavigationTheme, useAppTheme, useStackOptions } from '@macrotracker/native-ui';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MacroDataProvider } from '../src/data/provider';
+import { LogBasketProvider } from '../src/log/basket';
+import { DiaryDateProvider } from '../src/log/diary-date';
+import { Orb } from '../src/orb';
+import { SessionProvider, useSession } from '../src/session';
+import { SyncProvider } from '../src/sync/provider';
+
+/** A link to a screen over the tabs opens with the tabs under it. */
+export const unstable_settings = { anchor: '(tabs)' };
+
+const sheet = (title: string) => ({ headerShown: true, title, presentation: 'modal' }) as const;
+
+function Root() {
+  const { ready, signedIn } = useSession();
+  const { colors } = useAppTheme();
+  const stack = useStackOptions();
+  if (!ready) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.groupedBackground,
+        }}
+      >
+        <Orb />
+      </View>
+    );
+  }
+  return (
+    <Stack screenOptions={{ ...stack, headerShown: false }}>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="(settings)" options={{ presentation: 'modal' }} />
+        <Stack.Screen
+          name="log-food"
+          options={{ headerShown: true, title: 'Log Food', presentation: 'fullScreenModal' }}
+        />
+        <Stack.Screen name="amount" options={sheet('Amount')} />
+        <Stack.Screen name="quick-add" options={sheet('Quick Add')} />
+        <Stack.Screen name="barcode" options={sheet('Scan Barcode')} />
+        <Stack.Screen name="library" options={sheet('Shared Library')} />
+        <Stack.Screen name="foods/[id]/edit" options={sheet('Food')} />
+        <Stack.Screen name="recipes/[id]/edit" options={sheet('Recipe')} />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="sign-in" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <SessionProvider>
+        <SyncProvider>
+          <MacroDataProvider>
+            <DiaryDateProvider>
+              <LogBasketProvider>
+                <StatusBar style="auto" />
+                <NavigationTheme>
+                  <Root />
+                </NavigationTheme>
+              </LogBasketProvider>
+            </DiaryDateProvider>
+          </MacroDataProvider>
+        </SyncProvider>
+      </SessionProvider>
+    </SafeAreaProvider>
+  );
+}

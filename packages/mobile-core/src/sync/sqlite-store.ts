@@ -70,6 +70,9 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
   private readonly data: Record<T, DataTable>;
   /** In the order bootstrap offers them. */
   private readonly sortedTables: T[];
+  private readonly listeners = new Set<(tables: ReadonlySet<T>) => void>();
+  /** Tables the running transaction has written to. */
+  private touched = new Set<T>();
   /** Rows a pull or push result didn't overwrite because of a pending change (for tests). */
   readonly stats = { skippedPending: 0 };
 
@@ -91,6 +94,25 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
         return [name, { table: domain.tables[name], key, keyName, columns: Object.keys(columns) }];
       }),
     ) as Record<T, DataTable>;
+  }
+
+  /**
+   * Calls `fn` with the synced tables whose rows changed, after each edit,
+   * pull or reset is committed (never for one rolled back). For screens that
+   * show local rows live. Returns how to stop.
+   */
+  onChange(fn: (tables: ReadonlySet<T>) => void): () => void {
+    this.listeners.add(fn);
+    return () => void this.listeners.delete(fn);
+  }
+
+  /** A transaction that reports the tables it changed. */
+  private transaction<R>(run: (tx: Tx) => R): R {
+    this.touched = new Set();
+    const result = this.db.transaction(run);
+    const { touched } = this;
+    if (touched.size > 0) for (const fn of [...this.listeners]) fn(touched);
+    return result;
   }
 
   /** The table's known columns of a row; unknown (newer) columns are dropped, absent ones left out. */
@@ -150,7 +172,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
       if (refused) throw new InvalidRowError(w.table, refused);
       return { ...w, row };
     });
-    this.db.transaction((tx) => {
+    this.transaction((tx) => {
       const meta = this.readMeta(tx);
       if (meta.accountId === null && options.accountId) this.writeMeta(tx, { accountId: options.accountId });
       const stamp = Math.max(Math.round(this.now() + meta.clockOffsetMs), meta.lastChangeMs + 1);
@@ -164,6 +186,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
           this.putRow(tx, w.table, w.row);
           this.enqueue(tx, w.table, id, exists ? 'update' : 'insert', changedAt, w.row);
         } else {
+          this.touched.add(w.table);
           const gone = tx.delete(table).where(eq(key, w.id)).returning({ id: key }).all();
           if (gone.length > 0 || this.pendingFor(tx, w.table, w.id)) {
             this.enqueue(tx, w.table, w.id, 'delete', changedAt, null);
@@ -174,7 +197,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
   }
 
   async claim(accountId: string): Promise<'ok' | 'mismatch'> {
-    return this.db.transaction((tx) => {
+    return this.transaction((tx) => {
       const meta = this.readMeta(tx);
       if (meta.accountId === accountId) return 'ok';
       if (meta.accountId !== null) {
@@ -191,6 +214,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
   private putRow(tx: Tx, table: T, row: WireRow): void {
     const t = this.data[table];
     const values = this.pick(table, row);
+    this.touched.add(table);
     tx.insert(t.table)
       .values(values as never)
       .onConflictDoUpdate({ target: t.key, set: values as never })
@@ -270,6 +294,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
     }
     if (!(s.table in this.data)) return;
     const t = this.data[s.table];
+    this.touched.add(s.table);
     if (s.deleted) tx.delete(t.table).where(eq(t.key, s.id)).run();
     else if (s.row) this.putRow(tx, s.table, s.row);
     this.setRev(tx, s.table, s.id, s.rev, s.changed_at);
@@ -290,6 +315,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
     if (this.pendingFor(tx, e.table, e.id)) return; // edited again meanwhile: that edit goes next
     if (e.op === 'insert') {
       const t = this.data[e.table];
+      this.touched.add(e.table);
       tx.delete(t.table).where(eq(t.key, e.id)).run();
       // A new row the server never had: nothing to bring back.
       if (e.base_rev === null) return;
@@ -303,7 +329,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
 
   async settlePush(sent: OutboxEntry<T>[], results: PushResult<T>[]): Promise<void> {
     const byId = new Map(sent.map((e) => [e.change_id, e]));
-    this.db.transaction((tx) => {
+    this.transaction((tx) => {
       const answered = results.map((r) => r.change_id).filter((id) => byId.has(id));
       if (answered.length > 0) tx.delete(sync_outbox).where(inArray(sync_outbox.change_id, answered)).run();
       const at = new Date(this.now()).toISOString();
@@ -337,7 +363,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
   async recordRejected(items: { table: T; id: string; code: string; message: string }[]): Promise<void> {
     if (items.length === 0) return;
     const at = new Date(this.now()).toISOString();
-    this.db.transaction((tx) => {
+    this.transaction((tx) => {
       for (const it of items) {
         // One record per row, however many bootstraps refuse it.
         const values = {
@@ -357,7 +383,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
   }
 
   async requeueNewer(serverRev: number): Promise<number> {
-    return this.db.transaction((tx) => {
+    return this.transaction((tx) => {
       const newer = tx.select().from(sync_row_revs).where(gt(sync_row_revs.rev, serverRev)).all();
       const meta = this.readMeta(tx);
       let queued = 0;
@@ -390,7 +416,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
   }
 
   async applyPull(changes: RowState<T>[], next: number): Promise<void> {
-    this.db.transaction((tx) => {
+    this.transaction((tx) => {
       for (const c of changes) this.applyState(tx, c);
       this.writeMeta(tx, { cursor: next });
     });
@@ -419,11 +445,14 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
   }
 
   async reset(): Promise<void> {
-    this.db.transaction((tx) => this.clear(tx));
+    this.transaction((tx) => this.clear(tx));
   }
 
   private clear(tx: Tx): void {
-    for (const table of this.domain.def.tables) tx.delete(this.data[table].table).run();
+    for (const table of this.domain.def.tables) {
+      this.touched.add(table);
+      tx.delete(this.data[table].table).run();
+    }
     tx.delete(sync_outbox).run();
     tx.delete(sync_row_revs).run();
     tx.delete(sync_rejected).run();

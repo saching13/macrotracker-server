@@ -17,7 +17,7 @@ jest.mock('expo-router', () => jest.requireActual<object>('../../jest/expo-route
 jest.mock('expo-router/native-tabs', () => {
   const { View } = jest.requireActual<{ View: typeof ViewType }>('react-native');
   const pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
-  const Trigger = Object.assign(() => null, { Label: () => null, Icon: () => null });
+  const Trigger = Object.assign((p: object) => <View {...p} />, { Label: () => null, Icon: () => null });
   return {
     NativeTabs: Object.assign(pass, {
       Trigger,
@@ -180,6 +180,29 @@ describe('only one row stays swiped open', () => {
     expect(closeOpenSwipe()).toBe(true); // b
     expect(closeOpenSwipe()).toBe(false); // a was closed already
   });
+});
+
+it('a tab that opens a screen over the others is disabled, and says it was tapped', async () => {
+  const open = jest.fn();
+  const icon = { sf: { default: 'house', selected: 'house' }, md: 'home' } as const;
+  await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <AppTabs
+        tabs={[
+          { ...icon, name: '(home)', title: 'Home', testID: 'tab-home' },
+          { ...icon, name: 'add', title: 'Add', testID: 'tab-add', role: 'search', onPress: open },
+        ]}
+      />
+    </SafeAreaProvider>,
+  );
+  const props = (id: string) => screen.getByTestId(id).props as Record<string, unknown>;
+  expect(props('tab-add')).toMatchObject({ role: 'search', disabled: true, accessibilityLabel: 'Add' });
+  (props('tab-add').listeners as { tabPress: () => void }).tabPress();
+  expect(open).toHaveBeenCalledTimes(1);
+  // An ordinary tab is left as the system has it.
+  for (const p of ['role', 'disabled', 'listeners', 'accessibilityLabel']) {
+    expect(props('tab-home')).not.toHaveProperty(p);
+  }
 });
 
 describe('the bar above the tabs', () => {

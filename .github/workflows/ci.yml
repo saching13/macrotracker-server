@@ -37,6 +37,8 @@ jobs:
           git diff --exit-code openapi.json packages/api-client/src/schema.d.ts
       - name: Mobile app bundles (Android)
         run: cd apps/mobile && EXPO_NO_TELEMETRY=1 pnpm exec expo export --platform android --output-dir dist
+      - name: MacroTracker app bundles (Android and iOS)
+        run: cd apps/mobile-macro && EXPO_NO_TELEMETRY=1 pnpm export:android && EXPO_NO_TELEMETRY=1 pnpm export:ios
       - name: Migrations match the schema
         run: |
           cd apps/api && pnpm exec drizzle-kit check

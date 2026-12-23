@@ -1,0 +1,18 @@
+import { useStackOptions } from '@macrotracker/native-ui';
+import { Stack } from 'expo-router';
+
+/** A link to a screen inside Settings opens with Settings under it. */
+export const unstable_settings = { anchor: 'settings' };
+
+/** Settings and everything under it, as one sheet over the tabs. */
+export default function SettingsLayout() {
+  return (
+    <Stack screenOptions={useStackOptions()}>
+      <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+      <Stack.Screen name="server" options={{ title: 'Server' }} />
+      <Stack.Screen name="change-server" options={{ title: 'Change Server' }} />
+      <Stack.Screen name="diary-hours" options={{ title: 'Diary Hours' }} />
+      <Stack.Screen name="move-from-old-app" options={{ title: 'Move From the Old App' }} />
+    </Stack>
+  );
+}
