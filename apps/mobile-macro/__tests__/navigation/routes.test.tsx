@@ -2,8 +2,7 @@ import type * as NativeUi from '@macrotracker/native-ui';
 import type { TabSpec } from '@macrotracker/native-ui';
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import type { ReactNode } from 'react';
-import type { Pressable as PressableType, Text as TextType } from 'react-native';
+import type { Pressable as PressableType } from 'react-native';
 import type { DiaryDate, LogParams } from '../../src/log/diary-date';
 import type * as Routes from '../../src/navigation/routes';
 import { type AmountOf, routes } from '../../src/navigation/routes';
@@ -28,14 +27,20 @@ jest.mock('../../src/db/bundled-foods', () => ({
 }));
 
 let mockTabs: readonly TabSpec[] = [];
+let mockDay: DiaryDate;
 jest.mock('@macrotracker/native-ui', () => {
   const real = jest.requireActual<typeof NativeUi>('@macrotracker/native-ui');
   const { Pressable } = jest.requireActual<{ Pressable: typeof PressableType }>('react-native');
   return {
     ...real,
     // The system's toolbar draws its own buttons, out of a test's reach.
-    HeaderActions: ({ actions }: Parameters<typeof real.HeaderActions>[0]) =>
-      actions.map((a) => <Pressable key={a.label} accessibilityLabel={a.label} onPress={a.onPress} />),
+    // Every tab has some, so this is also where the Diary's day is read.
+    HeaderActions: function Buttons({ actions }: Parameters<typeof real.HeaderActions>[0]) {
+      mockDay = jest
+        .requireActual<{ useDiaryDate: () => DiaryDate }>('../../src/log/diary-date')
+        .useDiaryDate();
+      return actions.map((a) => <Pressable key={a.label} accessibilityLabel={a.label} onPress={a.onPress} />);
+    },
     AppTabs: (p: Parameters<typeof real.AppTabs>[0]) => {
       mockTabs = p.tabs;
       return real.AppTabs(p);
@@ -43,14 +48,15 @@ jest.mock('@macrotracker/native-ui', () => {
   };
 });
 
-let mockDay: DiaryDate;
 let mockLog: LogParams;
 let mockAmount: AmountOf | null;
 let mockId: string | null;
+let mockMode: Routes.FlowMode;
 jest.mock('../../src/navigation/routes', () => {
   const real = jest.requireActual<typeof Routes>('../../src/navigation/routes');
   return {
     ...real,
+    useFlowMode: () => (mockMode = real.useFlowMode()),
     useEditedId: () => (mockId = real.useEditedId()),
     // Log Food reads the day it logs to; Amount, what it's for.
     useLogParams: () => (mockLog = real.useLogParams()),
@@ -60,17 +66,6 @@ jest.mock('../../src/navigation/routes', () => {
     },
   };
 });
-jest.mock('../../src/ui/placeholder', () => {
-  const { Text } = jest.requireActual<{ Text: typeof TextType }>('react-native');
-  const { useDiaryDate } = jest.requireActual<{ useDiaryDate: () => DiaryDate }>('../../src/log/diary-date');
-  return {
-    Placeholder: ({ children }: { children?: ReactNode }) => {
-      mockDay = useDiaryDate();
-      return <Text>{children ?? 'placeholder'}</Text>;
-    },
-  };
-});
-
 beforeEach(() => {
   global.fetch = jest.fn(() => Promise.reject(new TypeError('offline')));
   startSignedIn(true);
@@ -92,6 +87,14 @@ it.each([
   '/diary',
   '/strategy',
   '/body',
+  '/log-weight',
+  '/past-goals',
+  '/partial-days',
+  '/check-in',
+  '/goal',
+  '/program',
+  '/setup',
+  '/profile',
   '/log-food',
   '/amount',
   '/quick-add',
@@ -115,25 +118,33 @@ it.each([
   expect(screen.queryByText('Unmatched Route')).toBeNull();
 });
 
-it('Strategy and Body say where they are for now', async () => {
-  await open('/strategy');
-  expect(screen.getAllByText(/in the old app for now/)).toHaveLength(2);
+it.each([
+  '/settings',
+  '/log-food',
+  '/amount',
+  '/foods/new/edit',
+  '/log-weight',
+  '/check-in',
+  '/goal?mode=edit',
+  '/program?mode=new',
+  '/setup',
+])('a link to %s has the tabs under it', async (url) => {
+  await open(url);
+  expect(router.canGoBack()).toBe(true);
+  await act(async () => router.back());
+  expect(screen).toHavePathname('/');
 });
 
-it.each(['/settings', '/log-food', '/amount', '/foods/new/edit'])(
-  'a link to %s has the tabs under it',
-  async (url) => {
-    await open(url);
-    expect(router.canGoBack()).toBe(true);
-    await act(async () => router.back());
-    expect(screen).toHavePathname('/');
-  },
-);
-
-it('a link into Settings has Settings under it', async () => {
-  await open('/diary-hours');
+it.each(['/diary-hours', '/profile'])('a link to %s has Settings under it', async (url) => {
+  await open(url);
   await act(async () => router.back());
   expect(screen).toHavePathname('/settings');
+});
+
+it.each(['/past-goals', '/partial-days'])('a link to %s has Strategy under it', async (url) => {
+  await open(url);
+  await act(async () => router.back());
+  expect(screen).toHavePathname('/strategy');
 });
 
 it.each(['/library/share', '/library/00000000-0000-4000-8000-0000000000b1'])(
@@ -250,6 +261,23 @@ describe('addresses with params', () => {
       expect(mockLog).toEqual(log);
       await act(async () => router.back());
     }
+  });
+
+  it('say whether a goal or program is new or being edited', async () => {
+    await open('/strategy');
+    for (const mode of ['new', 'edit'] as const) {
+      await act(async () => router.push(routes.goal(mode)));
+      expect(screen).toHavePathname('/goal');
+      expect(mockMode).toBe(mode);
+      await act(async () => router.back());
+      await act(async () => router.push(routes.program(mode)));
+      expect(screen).toHavePathname('/program');
+      expect(mockMode).toBe(mode);
+      await act(async () => router.back());
+    }
+    // A link that doesn't say.
+    await act(async () => router.push('/goal'));
+    expect(mockMode).toBe('new');
   });
 
   it('tell a new food from one being edited', async () => {

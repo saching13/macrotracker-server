@@ -3,6 +3,7 @@ import { useSegments } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { useDiaryDate } from '../../src/log/diary-date';
 import { useLogTab } from '../../src/navigation/log-tab';
+import { SetupGate } from '../../src/setup/setup-gate';
 
 const TABS: readonly TabSpec[] = [
   {
@@ -51,5 +52,10 @@ export default function TabsLayout() {
     if (elsewhere) goToToday();
   }, [elsewhere, goToToday]);
 
-  return <AppTabs tabs={tabs} />;
+  return (
+    <>
+      <AppTabs tabs={tabs} />
+      <SetupGate />
+    </>
+  );
 }

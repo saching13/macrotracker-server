@@ -1,11 +1,1 @@
-import { SettingsButton } from '../../../src/navigation/settings-button';
-import { Placeholder } from '../../../src/ui/placeholder';
-
-export default function Body() {
-  return (
-    <>
-      <SettingsButton />
-      <Placeholder>Your weight, measurements and photos are in the old app for now.</Placeholder>
-    </>
-  );
-}
+export { BodyScreen as default } from '../../../src/body/body-screen';
