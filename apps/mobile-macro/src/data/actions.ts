@@ -1,0 +1,393 @@
+import type { LocalWrite } from '@macrotracker/mobile-core/sync';
+import {
+  barcodeForms,
+  engine,
+  foodMacros,
+  HM,
+  mealForTime,
+  recipeMacros,
+  sumMacros,
+  type NamedServing,
+  type SYNCED_META_KEYS,
+  type SyncRow,
+  type SyncTable,
+} from '@macrotracker/shared';
+import { asc, eq } from 'drizzle-orm';
+import { food_servings, log_entries, reference_stars } from '../db/schema';
+import { type DiaryHours, validHours, writePref } from '../prefs/prefs';
+import { defaultTime, entryTime, localDate } from '../time';
+import { foodByBarcode, foodById, foodsById, nutrientsText, ownFoodRow } from './foods';
+import type { MacroData } from './macro-data';
+import { checkAmount, checkMacros } from './pick';
+import { recipeItemRows, recipeRow, recipesById } from './recipes';
+import type { DeletedEntry, EntryChange, FoodInput, PickedItem, RecipeInput } from './types';
+
+/*
+ * Every change to the local data. Each is one transaction: all of it is saved,
+ * or none. Reading and writing happen without waiting in between, so a pull
+ * can't slip in. Each reads the whole row and writes the whole row back, so a
+ * column this screen doesn't show is never lost.
+ */
+
+type Write = LocalWrite<SyncTable>;
+const upsert = <T extends SyncTable>(table: T, row: SyncRow<T>): Write => ({ table, op: 'upsert', row });
+const remove = (table: SyncTable, id: string): Write => ({ table, op: 'delete', id });
+
+/** Cut to what a synced row may hold, without splitting an emoji: the server would refuse the row. */
+const clip = (s: string, max: number) => s.slice(0, max).replace(/[\ud800-\udbff]$/, '');
+const textOrNull = (s: string | null | undefined, max: number) => clip((s ?? '').trim(), max) || null;
+
+function checkTime(time: string): void {
+  if (!HM.test(time)) throw new Error(`Not a time: ${time}`);
+}
+/** Throws unless it's a date on the calendar. */
+function checkDate(date: string): void {
+  if (engine.fromDay(engine.toDay(date)) !== date) throw new Error(`Not a date: ${date}`);
+}
+
+export interface LogWhen {
+  /** `YYYY-MM-DD`; left out, the local date at this moment. */
+  date?: string;
+  /** `HH:mm`; left out, now when the date is today, else midday. */
+  time?: string;
+}
+
+// ── diary ──
+
+/**
+ * Logs everything picked, at one time, in one transaction. Returns the new
+ * entries' ids. Foods from Open Food Facts are saved with them; one already
+ * saved under the same barcode is used instead.
+ */
+export async function logFoods(
+  data: MacroData,
+  items: readonly PickedItem[],
+  when: LogWhen = {},
+): Promise<string[]> {
+  if (items.length === 0) return [];
+  const now = data.now();
+  const date = when.date ?? localDate(now);
+  const time = when.time ?? defaultTime(date, now);
+  checkDate(date);
+  checkTime(time);
+  const writes: Write[] = [];
+  const ids: string[] = [];
+  const saved = new Map<string, string>(); // barcode → id, for the same product picked twice
+  items.forEach((item, i) => {
+    if (item.kind === 'quick') checkMacros(item);
+    else checkAmount(item.quantity);
+    let foodId = item.food_id;
+    if (item.save) {
+      const code = item.save.barcode ?? null;
+      const known = code === null ? '' : barcodeForms(code).sort().join();
+      foodId = code === null ? null : (saved.get(known) ?? foodByBarcode(data, code)?.id ?? null);
+      if (foodId === null) {
+        foodId = data.uuid();
+        writes.push(...foodWrites(data, foodId, { source: 'off', ...item.save }));
+        if (code !== null) saved.set(known, foodId);
+      }
+    }
+    const id = data.uuid();
+    ids.push(id);
+    writes.push(
+      upsert('log_entries', {
+        id,
+        local_date: date,
+        meal: mealForTime(time),
+        food_id: foodId,
+        recipe_id: item.recipe_id,
+        quantity: item.quantity,
+        kcal: item.kcal,
+        protein_g: item.protein_g,
+        carb_g: item.carb_g,
+        fat_g: item.fat_g,
+        health_uuid: null,
+        // A millisecond apart, so they stay in the order they were picked.
+        created_at: new Date(now.getTime() + i).toISOString(),
+        logged_time: time,
+        serving_label: item.serving_label === null ? null : clip(item.serving_label, 100),
+        serving_amount: item.serving_amount,
+      }),
+    );
+  });
+  await data.write(writes);
+  return ids;
+}
+
+const entryRow = (data: MacroData, id: string) =>
+  data.db.select().from(log_entries).where(eq(log_entries.id, id)).get();
+
+/**
+ * Changes a diary entry. Its time or day alone never touches the amount or the
+ * macros. A new amount scales the entry's own saved macros, so it doesn't
+ * matter if the food has changed since or isn't on this phone. False when the
+ * entry is gone (deleted on another device).
+ */
+export async function updateEntry(data: MacroData, id: string, change: EntryChange): Promise<boolean> {
+  const row = entryRow(data, id);
+  if (!row) return false;
+  const next = { ...row };
+  if (change.date !== undefined) {
+    checkDate(change.date);
+    next.local_date = change.date;
+    // An old entry's time came from the day it was made on: keep it on the new day.
+    if (change.date !== row.local_date) next.logged_time = entryTime(row);
+  }
+  if (change.time !== undefined) {
+    checkTime(change.time);
+    next.logged_time = change.time;
+    next.meal = mealForTime(change.time);
+  }
+  const quick = row.food_id === null && row.recipe_id === null;
+  if (change.amount !== undefined) {
+    if (quick) throw new Error('A quick add has no amount.');
+    checkAmount(change.amount);
+    const before = row.serving_amount ?? row.quantity;
+    if (change.amount !== before) Object.assign(next, scaled(data, row, change.amount));
+  }
+  if (change.macros !== undefined) {
+    if (!quick) throw new Error('Only a quick add’s macros can be typed.');
+    checkMacros(change.macros);
+    const { kcal, protein_g, carb_g, fat_g } = change.macros;
+    Object.assign(next, { kcal, protein_g, carb_g, fat_g });
+  }
+  if ((Object.keys(row) as (keyof typeof row)[]).every((k) => row[k] === next[k])) return true;
+  // What Apple Health has is out of date now: it's to be written again.
+  await data.write([upsert('log_entries', { ...next, health_uuid: null })]);
+  return true;
+}
+
+function scaled(
+  data: MacroData,
+  row: SyncRow<'log_entries'>,
+  amount: number,
+): Partial<SyncRow<'log_entries'>> {
+  const before = row.serving_amount ?? row.quantity;
+  const kept = row.serving_amount === null ? {} : { serving_amount: amount };
+  if (before > 0 && row.quantity > 0) {
+    const f = amount / before;
+    return {
+      ...kept,
+      quantity: row.quantity * f,
+      kcal: row.kcal * f,
+      protein_g: row.protein_g * f,
+      carb_g: row.carb_g * f,
+      fat_g: row.fat_g * f,
+    };
+  }
+  // Logged as 0 of something, so there's nothing to scale: only the food or recipe itself can say.
+  const recipe = row.recipe_id === null ? undefined : recipesById(data).get(row.recipe_id);
+  if (recipe) return { ...kept, quantity: amount, ...recipeMacros(recipe, amount) };
+  const food = row.food_id === null ? null : foodById(data, row.food_id);
+  if (!food || !(food.serving_qty > 0)) {
+    throw new Error('This entry was logged as 0, and its food isn’t on this phone.');
+  }
+  const size = food.servings.find((s) => s.label === row.serving_label)?.base_amount ?? 1;
+  return { ...kept, quantity: amount * size, ...foodMacros(food, amount * size) };
+}
+
+/** Deletes an entry and returns it for `restoreEntry`; null when it was already gone. */
+export async function deleteEntry(data: MacroData, id: string): Promise<DeletedEntry | null> {
+  const row = entryRow(data, id);
+  if (!row) return null;
+  await data.write([remove('log_entries', id)]);
+  return row;
+}
+
+/** Undo: the entry again, exactly as it was. */
+export async function restoreEntry(data: MacroData, entry: DeletedEntry): Promise<void> {
+  await data.write([upsert('log_entries', entry)]);
+}
+
+// ── foods ──
+
+function foodWrites(data: MacroData, id: string, f: FoodInput): Write[] {
+  const before = ownFoodRow(data, id);
+  const name = clip(f.name.trim(), 300);
+  if (name === '') throw new Error('Enter a name.');
+  if (!(f.serving_qty > 0)) throw new Error('The serving size must be more than 0.');
+  const row: SyncRow<'foods'> = {
+    id,
+    name,
+    brand: textOrNull(f.brand, 200),
+    barcode: textOrNull(f.barcode, 64),
+    serving_qty: f.serving_qty,
+    serving_unit: clip(f.serving_unit.trim(), 32) || 'g',
+    kcal_per_serving: f.kcal_per_serving,
+    protein_g: f.protein_g,
+    carb_g: f.carb_g,
+    fat_g: f.fat_g,
+    fiber_g: f.fiber_g ?? null,
+    saturated_fat_g: f.saturated_fat_g ?? null,
+    trans_fat_g: f.trans_fat_g ?? null,
+    cholesterol_mg: f.cholesterol_mg ?? null,
+    sodium_mg: f.sodium_mg ?? null,
+    sugar_g: f.sugar_g ?? null,
+    source: before?.source ?? f.source ?? 'custom',
+    is_favorite: before?.is_favorite ?? 0,
+    archived: before?.archived ?? 0,
+    nutrients: nutrientsText(f.nutrients),
+  };
+  return [upsert('foods', row), ...servingWrites(data, id, f.servings ?? [])];
+}
+
+/** The food's named servings, replaced: one whose name stays keeps its row. */
+function servingWrites(data: MacroData, foodId: string, servings: readonly NamedServing[]): Write[] {
+  const before = data.db
+    .select()
+    .from(food_servings)
+    .where(eq(food_servings.food_id, foodId))
+    .orderBy(asc(food_servings.sort_order))
+    .all();
+  const writes: Write[] = [];
+  servings.forEach(({ label, base_amount }, sort_order) => {
+    const name = clip(label.trim(), 100);
+    if (name === '') throw new Error('Enter a name for the serving.');
+    if (!(base_amount > 0)) throw new Error('A serving’s amount must be more than 0.');
+    const at = before.findIndex((s) => s.label === name);
+    const old = at === -1 ? undefined : before.splice(at, 1)[0];
+    if (old && old.base_amount === base_amount && old.sort_order === sort_order) return;
+    const id = old?.id ?? data.uuid();
+    writes.push(upsert('food_servings', { id, food_id: foodId, label: name, base_amount, sort_order }));
+  });
+  return [...writes, ...before.map((s) => remove('food_servings', s.id))];
+}
+
+/** Makes a food, or with `id` replaces what an own one says. Returns its id. */
+export async function saveFood(data: MacroData, food: FoodInput, id?: string): Promise<string> {
+  if (id !== undefined && !ownFoodRow(data, id)) throw new Error('This food can’t be edited.');
+  const foodId = id ?? data.uuid();
+  await data.write(foodWrites(data, foodId, food));
+  return foodId;
+}
+
+/** Hides an own food from every list (past entries keep its name), or brings it back. */
+export async function archiveFood(data: MacroData, id: string, archived = true): Promise<void> {
+  const row = ownFoodRow(data, id);
+  if (!row) throw new Error('This food can’t be deleted.');
+  await data.write([upsert('foods', { ...row, archived: archived ? 1 : 0 })]);
+}
+
+/** Stars a food or takes its star away; a reference food's star stays on this phone. Returns whether it's starred now. */
+export async function toggleFavorite(data: MacroData, id: string): Promise<boolean> {
+  const row = ownFoodRow(data, id);
+  if (row) {
+    const on = row.is_favorite === 0;
+    await data.write([upsert('foods', { ...row, is_favorite: on ? 1 : 0 })]);
+    return on;
+  }
+  const gone = data.db
+    .delete(reference_stars)
+    .where(eq(reference_stars.food_id, id))
+    .returning({ id: reference_stars.food_id })
+    .all();
+  if (gone.length === 0) data.db.insert(reference_stars).values({ food_id: id }).run();
+  data.changed(['reference_stars']);
+  return gone.length === 0;
+}
+
+// ── recipes ──
+
+/**
+ * Makes a recipe, or with `id` changes one. Its totals are its ingredients'
+ * added up now, as the current app does; without `items` they stay as they
+ * are. Returns its id.
+ */
+export async function saveRecipe(data: MacroData, input: RecipeInput, id?: string): Promise<string> {
+  const before = id === undefined ? undefined : recipeRow(data, id);
+  if (id !== undefined && !before) throw new Error('This recipe was deleted.');
+  const name = clip(input.name.trim(), 300);
+  if (name === '') throw new Error('Enter a name.');
+  if (!Number.isFinite(input.servings) || input.servings <= 0) {
+    throw new Error('Servings must be more than 0.');
+  }
+  if (!before && !input.items?.length) throw new Error('Add an ingredient.');
+  if (input.items?.length === 0) throw new Error('Add an ingredient.');
+  const recipeId = id ?? data.uuid();
+  const row: SyncRow<'recipes'> = {
+    ...(before ?? { created_at: data.now().toISOString(), archived: 0 }),
+    id: recipeId,
+    name,
+    servings: input.servings,
+    ...(input.items ? recipeTotals(data, input.items) : totalsOf(before!)),
+  };
+  await data.write([upsert('recipes', row), ...(input.items ? itemWrites(data, recipeId, input.items) : [])]);
+  return recipeId;
+}
+
+type Totals = Pick<
+  SyncRow<'recipes'>,
+  'total_kcal' | 'total_protein_g' | 'total_carb_g' | 'total_fat_g' | 'total_weight_g'
+>;
+const totalsOf = (r: Totals): Totals => ({
+  total_kcal: r.total_kcal,
+  total_protein_g: r.total_protein_g,
+  total_carb_g: r.total_carb_g,
+  total_fat_g: r.total_fat_g,
+  total_weight_g: r.total_weight_g,
+});
+
+/** The ingredients' macros added up, and the weight of those measured in grams. */
+export function recipeTotals(data: MacroData, items: NonNullable<RecipeInput['items']>): Totals {
+  const foods = new Map(
+    foodsById(
+      data,
+      items.map((i) => i.food_id),
+    ).map((f) => [f.id, f]),
+  );
+  let grams = 0;
+  const sum = sumMacros(
+    items.map(({ food_id, quantity }) => {
+      checkAmount(quantity);
+      const food = foods.get(food_id);
+      if (!food) throw new Error('One of the ingredients isn’t on this phone.');
+      if (!(food.serving_qty > 0)) throw new Error(`${food.name} has no serving size.`);
+      if (food.serving_unit.toLowerCase() === 'g') grams += quantity;
+      return foodMacros(food, quantity);
+    }),
+  );
+  return {
+    total_kcal: sum.kcal,
+    total_protein_g: sum.protein_g,
+    total_carb_g: sum.carb_g,
+    total_fat_g: sum.fat_g,
+    total_weight_g: grams > 0 ? grams : null,
+  };
+}
+
+/** The recipe's ingredients, replaced: rows of foods that stay are kept. A food may be in it twice. */
+function itemWrites(data: MacroData, recipeId: string, items: NonNullable<RecipeInput['items']>): Write[] {
+  const before = recipeItemRows(data, recipeId);
+  const writes = items.flatMap(({ food_id, quantity }) => {
+    const at = before.findIndex((r) => r.food_id === food_id);
+    const old = at === -1 ? undefined : before.splice(at, 1)[0];
+    if (old?.quantity === quantity) return [];
+    return [upsert('recipe_items', { id: old?.id ?? data.uuid(), recipe_id: recipeId, food_id, quantity })];
+  });
+  return [...writes, ...before.map((r) => remove('recipe_items', r.id))];
+}
+
+/** Hides a recipe (past entries keep its name), or brings it back. */
+export async function archiveRecipe(data: MacroData, id: string, archived = true): Promise<void> {
+  const row = recipeRow(data, id);
+  if (!row) throw new Error('This recipe was deleted.');
+  await data.write([upsert('recipes', { ...row, archived: archived ? 1 : 0 })]);
+}
+
+// ── settings ──
+
+/** An account setting that syncs (`SYNCED_META_KEYS`). */
+export async function setMeta(
+  data: MacroData,
+  key: (typeof SYNCED_META_KEYS)[number],
+  value: string,
+): Promise<void> {
+  await data.write([upsert('app_meta', { key, value })]);
+}
+
+/** Which hours the diary always shows, on this phone. */
+export async function setDiaryHours(data: MacroData, hours: DiaryHours): Promise<void> {
+  if (!validHours(hours)) throw new Error('The last hour must be after the first.');
+  writePref(data.db, 'diary_hours', hours);
+  data.changed(['prefs']);
+}

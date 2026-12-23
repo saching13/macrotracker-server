@@ -1,0 +1,273 @@
+import type { SyncRow } from '@macrotracker/shared';
+import {
+  archiveFood,
+  archiveRecipe,
+  saveFood,
+  saveRecipe,
+  setDiaryHours,
+  toggleFavorite,
+} from '../../src/data/actions';
+import { favoriteFoods, foodByBarcode, foodById, myFoods, searchFoods } from '../../src/data/foods';
+import { listRecipes, recipeById } from '../../src/data/recipes';
+import type { FoodInput } from '../../src/data/types';
+import { copyReferenceFoods } from '../../src/db/reference-foods';
+import { reference_foods, reference_stars } from '../../src/db/schema';
+import { readPref } from '../../src/prefs/prefs';
+import { testData, usdaFile } from '../../test/db';
+
+const food = (name: string, over: Partial<FoodInput> = {}): FoodInput => ({
+  name,
+  serving_qty: 100,
+  serving_unit: 'g',
+  kcal_per_serving: 200,
+  protein_g: 10,
+  carb_g: 20,
+  fat_g: 5,
+  ...over,
+});
+type T = Awaited<ReturnType<typeof testData>>;
+const reference = (t: T, id: string, name: string) => {
+  t.db
+    .insert(reference_foods)
+    .values({ ...food(name), id, source: 'usda', nutrients: null } as typeof reference_foods.$inferInsert)
+    .run();
+  t.data.changed(['reference_foods']);
+};
+const names = (list: { name: string }[]) => list.map((f) => f.name);
+
+describe('own foods', () => {
+  it('saves what was typed, with what’s unknown left unknown', async () => {
+    const t = await testData();
+    const id = await saveFood(t.data, food('  Granola ', { brand: ' ', barcode: '123', nutrients: {} }));
+    expect(await t.store.rows('foods')).toEqual([
+      {
+        id,
+        name: 'Granola',
+        brand: null,
+        barcode: '123',
+        serving_qty: 100,
+        serving_unit: 'g',
+        kcal_per_serving: 200,
+        protein_g: 10,
+        carb_g: 20,
+        fat_g: 5,
+        fiber_g: null,
+        saturated_fat_g: null,
+        trans_fat_g: null,
+        cholesterol_mg: null,
+        sodium_mg: null,
+        sugar_g: null,
+        source: 'custom',
+        is_favorite: 0,
+        archived: 0,
+        nutrients: null,
+      },
+    ]);
+    await expect(saveFood(t.data, food(' '))).rejects.toThrow('Enter a name.');
+    await expect(saveFood(t.data, food('X', { serving_qty: 0 }))).rejects.toThrow('more than 0');
+  });
+
+  it('editing keeps its star, source and the servings that stay', async () => {
+    const t = await testData();
+    const id = await saveFood(
+      t.data,
+      food('Bar', {
+        source: 'off',
+        servings: [
+          { label: 'bar', base_amount: 40 },
+          { label: 'box', base_amount: 240 },
+        ],
+      }),
+    );
+    await toggleFavorite(t.data, id);
+    const [bar] = foodById(t.data, id)!.servings;
+    await saveFood(
+      t.data,
+      food('Bar 2', {
+        servings: [
+          { label: 'half', base_amount: 20 },
+          { label: 'bar', base_amount: 42 },
+        ],
+      }),
+      id,
+    );
+    const saved = foodById(t.data, id)!;
+    expect(saved).toMatchObject({ name: 'Bar 2', source: 'off', is_favorite: true, reference: false });
+    expect(saved.servings).toEqual([
+      { id: expect.any(String) as string, label: 'half', base_amount: 20 },
+      { ...bar, base_amount: 42 },
+    ]);
+    expect(await t.store.rows('food_servings')).toHaveLength(2);
+  });
+
+  it('a deleted one leaves every list but still has its name, and can come back', async () => {
+    const t = await testData();
+    const id = await saveFood(t.data, food('Secret Sauce', { barcode: '4006381333931' }));
+    await toggleFavorite(t.data, id);
+    const lists = () => [
+      names(myFoods(t.data)),
+      names(favoriteFoods(t.data)),
+      names(searchFoods(t.data, 'sauce').foods),
+      names([foodByBarcode(t.data, '4006381333931') ?? []].flat()),
+    ];
+    expect(lists()).toEqual(Array(4).fill(['Secret Sauce']));
+    await archiveFood(t.data, id);
+    expect(lists()).toEqual([[], [], [], []]);
+    expect(foodById(t.data, id)).toMatchObject({ name: 'Secret Sauce', archived: true });
+    await archiveFood(t.data, id, false);
+    expect(lists()).toEqual(Array(4).fill(['Secret Sauce']));
+  });
+
+  it('finds a US product by either form of its number', async () => {
+    const t = await testData();
+    await saveFood(t.data, food('Tissues', { barcode: '036000291452' }));
+    expect(foodByBarcode(t.data, '0036000291452')?.name).toBe('Tissues');
+    expect(foodByBarcode(t.data, '036000291452')?.name).toBe('Tissues');
+    expect(foodByBarcode(t.data, '36000291452')).toBeNull();
+  });
+});
+
+describe('reference foods', () => {
+  it('a star stays on this phone, and shows in Favorites and search', async () => {
+    const t = await testData();
+    reference(t, 'u1', 'Apples, raw');
+    reference(t, 'u2', 'Apple');
+    await saveFood(t.data, food('Zucchini Bread'));
+    expect(names(searchFoods(t.data, 'apple').foods)).toEqual(['Apple', 'Apples, raw']);
+    t.writes.length = 0;
+    expect(await toggleFavorite(t.data, 'u1')).toBe(true);
+    expect(names(searchFoods(t.data, 'apple').foods)).toEqual(['Apples, raw', 'Apple']);
+    expect(favoriteFoods(t.data)).toMatchObject([{ id: 'u1', is_favorite: true, reference: true }]);
+    expect(t.writes).toEqual([]);
+    expect(await toggleFavorite(t.data, 'u1')).toBe(false);
+    expect(t.db.select().from(reference_stars).all()).toEqual([]);
+  });
+
+  it('can’t be edited or deleted', async () => {
+    const t = await testData();
+    reference(t, 'u1', 'Apple');
+    await expect(saveFood(t.data, food('Mine'), 'u1')).rejects.toThrow('can’t be edited');
+    await expect(archiveFood(t.data, 'u1')).rejects.toThrow('can’t be deleted');
+    expect(await t.store.rows('foods')).toEqual([]);
+  });
+});
+
+it('searching over every USDA food stays quick', async () => {
+  const t = await testData();
+  await copyReferenceFoods(t.db, await usdaFile(), () => Promise.resolve());
+  t.data.changed(['reference_foods']);
+  await saveFood(t.data, food('My Banana Bread'));
+  const time = <R>(run: () => R): [R, number] => {
+    const start = performance.now();
+    const r = run();
+    return [r, performance.now() - start];
+  };
+  const [first, cold] = time(() => searchFoods(t.data, 'b'));
+  const warm = ['ba', 'ban', 'banana', 'banana bread', 'whole milk', 'chicken breast'].map(
+    (q) => time(() => searchFoods(t.data, q))[1],
+  );
+  const [typo, corrected] = time(() => searchFoods(t.data, 'bananna'));
+  const [, starred] = time(() => {
+    t.db.insert(reference_stars).values({ food_id: first.foods[0]!.id }).run();
+    t.data.changed(['reference_stars']);
+    return searchFoods(t.data, 'b');
+  });
+  // On the build machine: 54 ms the first time, then 8 at most; 46 for a typo; 14 after a star.
+  expect(Math.max(cold, corrected, starred)).toBeLessThan(1500);
+  expect(names(searchFoods(t.data, 'banana').foods)).toEqual(
+    expect.arrayContaining(['Bananas, raw', 'My Banana Bread']),
+  );
+  expect(typo.corrected).toBe('banana');
+  // Generous, for a busy machine: it's to catch reading the whole table for each letter.
+  expect(Math.max(...warm)).toBeLessThan(250);
+});
+
+describe('recipes', () => {
+  const kitchen = async () => {
+    const t = await testData(() => new Date('2026-12-01T10:00:00Z'));
+    const oats = await saveFood(t.data, food('Oats'));
+    const milk = await saveFood(t.data, food('Milk', { serving_unit: 'ml', kcal_per_serving: 60 }));
+    return { ...t, oats, milk };
+  };
+
+  it('adds up its ingredients, the same food twice too', async () => {
+    const t = await kitchen();
+    const items = [
+      { food_id: t.oats, quantity: 50 },
+      { food_id: t.milk, quantity: 200 },
+      { food_id: t.oats, quantity: 30 },
+    ];
+    const id = await saveRecipe(t.data, { name: 'Porridge', servings: 2, items });
+    const saved = recipeById(t.data, id)!;
+    expect(saved).toMatchObject({ total_kcal: 280, servings: 2, total_weight_g: 80, archived: false });
+    expect(saved.items.map((i) => [i.food?.name, i.quantity])).toEqual([
+      ['Oats', 50],
+      ['Milk', 200],
+      ['Oats', 30],
+    ]);
+  });
+
+  it('renaming leaves the totals alone, even with an ingredient that isn’t here', async () => {
+    const t = await kitchen();
+    const items = [{ food_id: t.oats, quantity: 100 }];
+    const id = await saveRecipe(t.data, { name: 'Oats', servings: 1, items });
+    await t.store.write([{ table: 'foods', op: 'delete', id: t.oats }]);
+    await saveRecipe(t.data, { name: 'Overnight Oats', servings: 4 }, id);
+    expect(recipeById(t.data, id)).toMatchObject({
+      name: 'Overnight Oats',
+      servings: 4,
+      total_kcal: 200,
+      items: [{ food: null, quantity: 100 }],
+    });
+    await expect(saveRecipe(t.data, { name: 'X', servings: 1, items }, id)).rejects.toThrow(
+      'isn’t on this phone',
+    );
+  });
+
+  it('changing the ingredients keeps the rows that stay', async () => {
+    const t = await kitchen();
+    const id = await saveRecipe(t.data, {
+      name: 'P',
+      servings: 1,
+      items: [
+        { food_id: t.oats, quantity: 50 },
+        { food_id: t.milk, quantity: 100 },
+      ],
+    });
+    const before = (await t.store.rows('recipe_items')) as SyncRow<'recipe_items'>[];
+    await saveRecipe(t.data, { name: 'P', servings: 1, items: [{ food_id: t.oats, quantity: 60 }] }, id);
+    expect(await t.store.rows('recipe_items')).toEqual([
+      { ...before.find((i) => i.food_id === t.oats)!, quantity: 60 },
+    ]);
+  });
+
+  it('refuses one without a name, servings or ingredients', async () => {
+    const t = await kitchen();
+    const items = [{ food_id: t.oats, quantity: 1 }];
+    await expect(saveRecipe(t.data, { name: ' ', servings: 1, items })).rejects.toThrow('name');
+    await expect(saveRecipe(t.data, { name: 'P', servings: 0, items })).rejects.toThrow('Servings');
+    await expect(saveRecipe(t.data, { name: 'P', servings: 1, items: [] })).rejects.toThrow('ingredient');
+    await expect(
+      saveRecipe(t.data, { name: 'P', servings: 1, items: [{ food_id: t.oats, quantity: 0 }] }),
+    ).rejects.toThrow('more than 0');
+    expect(await t.store.rows('recipes')).toEqual([]);
+  });
+
+  it('a deleted one leaves the list and keeps its name', async () => {
+    const t = await kitchen();
+    const items = [{ food_id: t.oats, quantity: 1 }];
+    const id = await saveRecipe(t.data, { name: 'P', servings: 1, items });
+    expect(names(listRecipes(t.data))).toEqual(['P']);
+    await archiveRecipe(t.data, id);
+    expect(listRecipes(t.data)).toEqual([]);
+    expect(recipeById(t.data, id)?.name).toBe('P');
+  });
+});
+
+it('Diary Hours stay on the phone', async () => {
+  const t = await testData();
+  await setDiaryHours(t.data, { from: 5, to: 24 });
+  expect(readPref(t.db, 'diary_hours')).toEqual({ from: 5, to: 24 });
+  await expect(setDiaryHours(t.data, { from: 9, to: 9 })).rejects.toThrow('after the first');
+  expect(t.writes).toEqual([]);
+});
