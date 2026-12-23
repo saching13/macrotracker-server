@@ -25,6 +25,9 @@ jest.mock('../../src/db/bundled-foods', () => ({
   bundledFoods: jest.requireActual<{ bundledFoods: object }>('../../test/app').bundledFoods,
 }));
 jest.mock('@macrotracker/native-ui', () => jest.requireActual<{ kit: object }>('../../test/kit').kit);
+// Every tab is drawn from the start: these would show some of the same rows.
+jest.mock('../../src/body/body-screen', () => ({ BodyScreen: () => null }));
+jest.mock('../../src/strategy/strategy-screen', () => ({ StrategyScreen: () => null }));
 
 const TODAY = '2026-12-24';
 let store: SqliteStore<SyncTable>;
