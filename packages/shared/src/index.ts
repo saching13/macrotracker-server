@@ -14,4 +14,5 @@ export * from './sync/fitness-rules.js';
 export * from './fitness/index.js';
 export * from './api/webhooks.js';
 export * as engine from './engine/index.js';
+export * as plan from './plan/index.js';
 export * as units from './units.js';
