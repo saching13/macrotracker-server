@@ -1,1 +1,1 @@
-export { Placeholder as default } from '../src/ui/placeholder';
+export { BarcodeScreen as default } from '../src/log/barcode-screen';

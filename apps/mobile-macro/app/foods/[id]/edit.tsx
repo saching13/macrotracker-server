@@ -1,1 +1,1 @@
-export { Placeholder as default } from '../../../src/ui/placeholder';
+export { FoodEditor as default } from '../../../src/foods/food-editor';

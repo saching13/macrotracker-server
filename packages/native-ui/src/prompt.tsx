@@ -12,6 +12,8 @@ export interface TextPrompt {
   initial?: string;
   /** The button that accepts what's typed. */
   action: string;
+  /** `number-pad` for digits only. */
+  keyboardType?: 'number-pad';
   /** Saving nothing is an answer, '' (to clear a note). Otherwise it counts as canceling. */
   allowBlank?: boolean;
 }
@@ -45,6 +47,7 @@ export function useTextPrompt(): {
           ],
           'plain-text',
           ask.initial,
+          ask.keyboardType,
         );
       }),
     [],
@@ -83,6 +86,7 @@ function PromptDialog({ ask, onDone }: { ask: TextPrompt; onDone: (text: string 
             placeholder={ask.placeholder}
             placeholderTextColor={colors.tertiaryLabel}
             keyboardAppearance={scheme}
+            keyboardType={ask.keyboardType}
             style={[apple.text.body, styles.field, { color: colors.label, borderColor: colors.separator }]}
           />
           <View style={styles.buttons}>

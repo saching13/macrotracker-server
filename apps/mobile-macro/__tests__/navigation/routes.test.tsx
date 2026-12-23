@@ -8,6 +8,7 @@ import type { DiaryDate, LogParams } from '../../src/log/diary-date';
 import type * as Routes from '../../src/navigation/routes';
 import { type AmountOf, routes } from '../../src/navigation/routes';
 import { startSignedIn } from '../../test/app';
+import { doubleTap } from '../../test/kit';
 
 /*
  * The real `app` directory with its real providers, over a database in
@@ -46,17 +47,25 @@ let mockDay: DiaryDate;
 let mockLog: LogParams;
 let mockAmount: AmountOf | null;
 let mockId: string | null;
+jest.mock('../../src/navigation/routes', () => {
+  const real = jest.requireActual<typeof Routes>('../../src/navigation/routes');
+  return {
+    ...real,
+    useEditedId: () => (mockId = real.useEditedId()),
+    // Log Food reads the day it logs to; Amount, what it's for.
+    useLogParams: () => (mockLog = real.useLogParams()),
+    useAmountOf: () => {
+      mockLog = real.useLogParams();
+      return (mockAmount = real.useAmountOf());
+    },
+  };
+});
 jest.mock('../../src/ui/placeholder', () => {
   const { Text } = jest.requireActual<{ Text: typeof TextType }>('react-native');
   const { useDiaryDate } = jest.requireActual<{ useDiaryDate: () => DiaryDate }>('../../src/log/diary-date');
   return {
     Placeholder: ({ children }: { children?: ReactNode }) => {
       mockDay = useDiaryDate();
-      // What the next screens will read from their addresses.
-      const params = jest.requireActual<typeof Routes>('../../src/navigation/routes');
-      mockLog = params.useLogParams();
-      mockAmount = params.useAmountOf();
-      mockId = params.useEditedId();
       return <Text>{children ?? 'placeholder'}</Text>;
     },
   };
@@ -88,12 +97,17 @@ it.each([
   '/quick-add',
   '/barcode',
   '/library',
+  '/library/00000000-0000-4000-8000-0000000000b1',
+  '/library/share',
   '/foods/new/edit',
   '/recipes/r1/edit',
   '/settings',
+  '/account',
   '/server',
   '/change-server',
   '/diary-hours',
+  '/food-regions',
+  '/about',
   '/move-from-old-app',
 ])('%s opens', async (url) => {
   await open(url);
@@ -103,7 +117,7 @@ it.each([
 
 it('Strategy and Body say where they are for now', async () => {
   await open('/strategy');
-  expect(screen.getAllByText(/in the current app for now/)).toHaveLength(2);
+  expect(screen.getAllByText(/in the old app for now/)).toHaveLength(2);
 });
 
 it.each(['/settings', '/log-food', '/amount', '/foods/new/edit'])(
@@ -122,6 +136,15 @@ it('a link into Settings has Settings under it', async () => {
   expect(screen).toHavePathname('/settings');
 });
 
+it.each(['/library/share', '/library/00000000-0000-4000-8000-0000000000b1'])(
+  'a link to %s has the Shared Library under it',
+  async (url) => {
+    await open(url);
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/library');
+  },
+);
+
 it('a link to the search button’s own route goes to the Diary', async () => {
   await open('/log');
   expect(screen).toHavePathname('/diary');
@@ -136,6 +159,34 @@ it('the person button is on all four tabs, and opens Settings', async () => {
   expect(screen.getByLabelText(/me@example.com/)).toBeTruthy();
   await press('Close');
   expect(screen).toHavePathname('/diary');
+});
+
+it.each(['/', '/diary', '/strategy', '/body'])(
+  'a double tap on Settings from %s opens it once',
+  async (url) => {
+    await open(url);
+    const buttons = screen.getAllByLabelText('Settings');
+    await act(async () => doubleTap(buttons[['/', '/diary', '/strategy', '/body'].indexOf(url)]!));
+    expect(screen).toHavePathname('/settings');
+    await act(async () => router.back());
+    expect(screen).toHavePathname(url);
+  },
+);
+
+it.each([
+  ['/settings', /^me@example.com/, '/account'],
+  ['/settings', /^Server/, '/server'],
+  ['/settings', 'Move From the Old App', '/move-from-old-app'],
+  ['/settings', 'About and Licenses', '/about'],
+  ['/settings', /^Diary Hours/, '/diary-hours'],
+  ['/settings', /^Food Regions/, '/food-regions'],
+  ['/server', 'Change Server', '/change-server'],
+])('from %s a double tap on %s opens %s once', async (from, row, to) => {
+  await open(from);
+  await act(async () => doubleTap(screen.getByLabelText(row)));
+  expect(screen).toHavePathname(to);
+  await act(async () => router.back());
+  expect(screen).toHavePathname(from);
 });
 
 describe('the search button', () => {
@@ -222,6 +273,7 @@ describe('signing in and out', () => {
 
   it('Sign Out goes back to the form', async () => {
     await open('/settings');
+    await fireEvent.press(screen.getByTestId('settings-account'));
     await press('Sign Out');
     await act(async () => void (await jest.advanceTimersByTimeAsync(100)));
     expect(screen).toHavePathname('/sign-in');

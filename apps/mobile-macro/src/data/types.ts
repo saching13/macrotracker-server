@@ -38,7 +38,8 @@ export interface FoodInput {
   sodium_mg?: number | null;
   sugar_g?: number | null;
   nutrients?: Nutrients;
-  servings?: readonly NamedServing[];
+  /** `id` for one that's stored, so a form's change to it is told from a new one. */
+  servings?: readonly (NamedServing & { id?: string })[];
   /** `off` for one from Open Food Facts. A saved food keeps the one it has. */
   source?: 'custom' | 'off';
 }
@@ -130,6 +131,8 @@ export interface PickedItem extends Macros {
   kind: 'food' | 'recipe' | 'quick';
   name: string;
   food_id: string | null;
+  /** One of the phone's USDA or INDB foods, which can't be deleted. */
+  reference?: boolean;
   recipe_id: string | null;
   quantity: number;
   serving_label: string | null;

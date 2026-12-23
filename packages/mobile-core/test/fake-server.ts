@@ -19,6 +19,8 @@ import {
   type SyncTransport,
 } from '../src/sync/types.ts';
 
+export * from './fake-http.ts';
+
 /*
  * An in-memory /{domain}/v1/sync, for any domain, with the server's semantics
  * (apps/api/src/services/sync.ts), for the apps' sync tests: one account-wide

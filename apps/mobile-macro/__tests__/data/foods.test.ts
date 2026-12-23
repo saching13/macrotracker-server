@@ -5,15 +5,25 @@ import {
   saveFood,
   saveRecipe,
   setDiaryHours,
+  setUnits,
   toggleFavorite,
 } from '../../src/data/actions';
-import { favoriteFoods, foodByBarcode, foodById, myFoods, searchFoods } from '../../src/data/foods';
+import { pickFood, pickNewFood, pickQuick, pickRecipe } from '../../src/data/pick';
+import {
+  deletedPicks,
+  favoriteFoods,
+  foodByBarcode,
+  foodById,
+  myFoods,
+  searchFoods,
+} from '../../src/data/foods';
 import { listRecipes, recipeById } from '../../src/data/recipes';
-import type { FoodInput } from '../../src/data/types';
+import type { Food, FoodInput } from '../../src/data/types';
 import { copyReferenceFoods } from '../../src/db/reference-foods';
 import { reference_foods, reference_stars } from '../../src/db/schema';
 import { readPref } from '../../src/prefs/prefs';
 import { testData, usdaFile } from '../../test/db';
+import { sampleRow } from '../../test/rows';
 
 const food = (name: string, over: Partial<FoodInput> = {}): FoodInput => ({
   name,
@@ -98,6 +108,106 @@ describe('own foods', () => {
       { ...bar, base_amount: 42 },
     ]);
     expect(await t.store.rows('food_servings')).toHaveLength(2);
+  });
+
+  it('keeps its unit, which past entries and recipes are counted in; its serving size can change', async () => {
+    const t = await testData();
+    const id = await saveFood(t.data, food('Bar'));
+    const change = saveFood(t.data, food('Bar', { serving_qty: 1, serving_unit: 'bar' }), id);
+    await expect(change).rejects.toThrow('unit can’t change');
+    await saveFood(t.data, food('Bar', { serving_qty: 50 }), id);
+    expect(foodById(t.data, id)).toMatchObject({ serving_qty: 50, serving_unit: 'g' });
+  });
+
+  describe('saved from a form', () => {
+    /** A saved food keeps its own source, so an input needn't say it. */
+    const asSaved = (f: Food) => ({ ...f, source: 'custom' as const });
+    /** A bar of 200 kcal in 100 g, opened in a form; then `there` happens on another device, and `here` is saved. */
+    const both = async (
+      there: Partial<FoodInput>,
+      here: Partial<FoodInput> | ((opened: Food) => Partial<FoodInput>),
+    ) => {
+      const t = await testData();
+      const servings = [
+        { label: 'bar', base_amount: 40 },
+        { label: 'box', base_amount: 240 },
+      ];
+      const id = await saveFood(t.data, food('Bar', { servings, nutrients: { iron: 1, zinc: 2 } }));
+      const opened = asSaved(foodById(t.data, id)!);
+      await saveFood(t.data, { ...opened, ...there }, id);
+      await saveFood(
+        t.data,
+        { ...opened, ...(typeof here === 'function' ? here(opened) : here) },
+        id,
+        opened,
+      );
+      return foodById(t.data, id)!;
+    };
+    const sizes = (f: { servings?: FoodInput['servings'] }) =>
+      Object.fromEntries(f.servings!.map((s) => [s.label, s.base_amount]));
+
+    it('only what changed in it is written over what synced meanwhile', async () => {
+      const saved = await both(
+        {
+          kcal_per_serving: 250,
+          brand: 'Mill',
+          nutrients: { iron: 5, zinc: 2, calcium: 9 },
+          servings: [
+            { label: 'bar', base_amount: 42 },
+            { label: 'bite', base_amount: 10 },
+          ],
+        },
+        { name: 'Oat Bar', fat_g: 6, nutrients: { iron: 1, magnesium: 3 } },
+      );
+      expect(saved).toMatchObject({ name: 'Oat Bar', brand: 'Mill', kcal_per_serving: 250, fat_g: 6 });
+      expect(saved.nutrients).toEqual({ iron: 5, calcium: 9, magnesium: 3 });
+      expect(sizes(saved)).toEqual({ bar: 42, bite: 10 });
+    });
+
+    it('only servings it showed are removed; a renamed one keeps the size it has now', async () => {
+      const saved = await both(
+        {
+          servings: [
+            { label: 'bar', base_amount: 40 },
+            { label: 'box', base_amount: 250 },
+            { label: 'bite', base_amount: 10 },
+          ],
+        },
+        // Loses its bar, and calls its box a crate.
+        ({ servings }) => ({ servings: [{ ...servings[1]!, label: 'crate' }] }),
+      );
+      expect(sizes(saved)).toEqual({ crate: 250, bite: 10 });
+    });
+
+    it('a serving changed here stays, though another device removed it', async () => {
+      const saved = await both({ servings: [] }, ({ servings }) => ({
+        servings: [{ ...servings[0]!, base_amount: 45 }, servings[1]!],
+      }));
+      expect(sizes(saved)).toEqual({ bar: 45 });
+    });
+
+    it('a number typed for 100 g is still for 100 g when the serving became 50 g', async () => {
+      const saved = await both({ serving_qty: 50, kcal_per_serving: 100, fat_g: 2.5 }, { protein_g: 12 });
+      expect(saved).toMatchObject({ serving_qty: 50, kcal_per_serving: 100, fat_g: 2.5, protein_g: 6 });
+    });
+
+    it('with two new serving sizes, the form’s label is saved whole', async () => {
+      const saved = await both({ serving_qty: 50, kcal_per_serving: 100 }, { serving_qty: 30 });
+      expect(saved).toMatchObject({ serving_qty: 30, kcal_per_serving: 200, protein_g: 10 });
+    });
+
+    it('when sync brought another unit, only the name and the like can be saved', async () => {
+      const t = await testData();
+      const id = await saveFood(t.data, food('Bar'));
+      const opened = asSaved(foodById(t.data, id)!);
+      const [row] = await t.store.rows('foods');
+      const web = { ...(row as SyncRow<'foods'>), serving_unit: 'bar', serving_qty: 1 };
+      await t.data.write([{ table: 'foods', op: 'upsert', row: web }]);
+      await saveFood(t.data, { ...opened, name: 'Oat Bar' }, id, opened);
+      expect(foodById(t.data, id)).toMatchObject({ name: 'Oat Bar', serving_unit: 'bar', serving_qty: 1 });
+      const typed = saveFood(t.data, { ...opened, kcal_per_serving: 5 }, id, opened);
+      await expect(typed).rejects.toThrow('changed on another device');
+    });
   });
 
   it('a deleted one leaves every list but still has its name, and can come back', async () => {
@@ -270,4 +380,47 @@ it('Diary Hours stay on the phone', async () => {
   expect(readPref(t.db, 'diary_hours')).toEqual({ from: 5, to: 24 });
   await expect(setDiaryHours(t.data, { from: 9, to: 9 })).rejects.toThrow('after the first');
   expect(t.writes).toEqual([]);
+});
+
+it('Units change only their columns of the profile, and need one', async () => {
+  const t = await testData();
+  await expect(setUnits(t.data, { energy: 'kj' })).rejects.toThrow('no profile');
+  const row = sampleRow('user_profile', { unit_mass: 'lb' });
+  await t.store.write([{ table: 'user_profile', op: 'upsert', row }]);
+  await setUnits(t.data, { energy: 'kj' });
+  expect(await t.store.rows('user_profile')).toEqual([{ ...row, unit_energy: 'kj' }]);
+  await setUnits(t.data, { mass: 'kg' });
+  expect(await t.store.rows('user_profile')).toEqual([{ ...row, unit_energy: 'kj', unit_mass: 'kg' }]);
+});
+
+it('knows which picked things were deleted since, and never takes a reference food for one', async () => {
+  const t = await testData();
+  const gram = { label: 'g', base_amount: 1, named: false };
+  const own = async (name: string) => {
+    const id = await saveFood(t.data, food(name));
+    return { id, item: pickFood(foodById(t.data, id)!, gram, 50) };
+  };
+  const [kept, hidden, gone] = [await own('Kept'), await own('Hidden'), await own('Gone')];
+  reference(t, 'ref', 'Banana');
+  const banana = pickFood(foodById(t.data, 'ref')!, gram, 50);
+  const recipe = await saveRecipe(t.data, {
+    name: 'Bowl',
+    servings: 1,
+    items: [{ food_id: kept.id, quantity: 50 }],
+  });
+  const bowl = pickRecipe(recipeById(t.data, recipe)!, 1);
+  const rest = [
+    pickNewFood(food('Online'), gram, 50),
+    pickQuick({ kcal: 1, protein_g: 0, carb_g: 0, fat_g: 0 }),
+  ];
+  const all = [kept.item, hidden.item, gone.item, banana, bowl, ...rest];
+  expect([...deletedPicks(t.data, all)]).toEqual([]);
+
+  await archiveFood(t.data, hidden.id);
+  await archiveRecipe(t.data, recipe);
+  await t.data.write([{ table: 'foods', op: 'delete', id: gone.id }]);
+  // While the USDA foods are copied in again after an update, they're all missing for a moment.
+  t.db.delete(reference_foods).run();
+  t.data.changed(['reference_foods']);
+  expect([...deletedPicks(t.data, all)]).toEqual([hidden.item, gone.item, bowl]);
 });

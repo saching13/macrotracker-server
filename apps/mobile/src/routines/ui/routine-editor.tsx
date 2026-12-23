@@ -251,7 +251,7 @@ function Editor({
       <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
-          automaticallyAdjustKeyboardInsets={keyboardRoom}
+          {...keyboardRoom}
           onScrollBeginDrag={closeOpenSwipe}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"

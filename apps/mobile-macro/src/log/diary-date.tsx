@@ -9,7 +9,7 @@ import { useToday } from '../ui/today';
 
 /** The params of `/log-food`, and of the screens it opens. */
 export interface LogParams {
-  /** `YYYY-MM-DD`. Left out: today, whatever day that is when it's logged. */
+  /** `YYYY-MM-DD`. Left out: today, whatever day that is when it's logged. Always there with a `time`. */
   date?: string;
   /** `HH:mm`. Left out: the time when it's logged, or midday on another day. */
   time?: string;
@@ -41,7 +41,8 @@ export function DiaryDateProvider({ children }: { children: ReactNode }) {
       setDate,
       goToToday,
       logParams: (time) => ({
-        ...(chosen !== null && chosen !== today ? { date: chosen } : {}),
+        // A time belongs to the day it was chosen on, also when it's logged past midnight.
+        ...(time !== undefined || (chosen !== null && chosen !== today) ? { date: chosen ?? today } : {}),
         ...(time !== undefined ? { time } : {}),
       }),
     }),

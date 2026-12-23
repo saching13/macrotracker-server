@@ -3,21 +3,33 @@ import { eq } from 'drizzle-orm';
 import { type DependencyList, useCallback, useDeferredValue, useMemo, useSyncExternalStore } from 'react';
 import { app_meta, user_profile } from '../db/schema';
 import { DEFAULT_DIARY_HOURS, type DiaryHours, readPref, validHours } from '../prefs/prefs';
-import { DAY_TABLES, WEEK_TABLES, diaryDay, diaryWeek, targetsOn } from './diary';
+import { DAY_TABLES, WEEK_TABLES, diaryDay, diaryWeek, entryById, targetsOn } from './diary';
 import {
   FOOD_TABLES,
   type FoodSearch,
+  deletedPicks,
   favoriteFoods,
   foodByBarcode,
   foodById,
   myFoods,
+  ownBarcodes,
   recentFoods,
   searchFoods,
 } from './foods';
 import type { LocalTable, MacroData } from './macro-data';
 import { useMacroData } from './provider';
-import { listRecipes, recipeById } from './recipes';
-import type { DayTargets, DiaryDay, DiaryWeekDay, Food, Recipe, RecipeDetail, RecentFood } from './types';
+import { lastServings, listRecipes, recipeById } from './recipes';
+import type {
+  DayTargets,
+  DiaryDay,
+  DiaryEntry,
+  DiaryWeekDay,
+  Food,
+  PickedItem,
+  Recipe,
+  RecipeDetail,
+  RecentFood,
+} from './types';
 
 /*
  * The local data, live: each hook reads again when the tables it uses change,
@@ -47,6 +59,10 @@ export const useDiaryDay = (date: string): DiaryDay | null =>
 export const useDiaryWeek = (date: string): DiaryWeekDay[] | null =>
   useLive(WEEK_TABLES, (d) => diaryWeek(d, date), [date]);
 
+/** One diary entry; `undefined` when it's gone. */
+export const useDiaryEntry = (id: string): DiaryEntry | null | undefined =>
+  useLive(DAY_TABLES, (d) => entryById(d, id) ?? undefined, [id]);
+
 const TARGETS = ['targets'] as const;
 /** The day's targets; null also when there are none yet. */
 export const useTargets = (date: string): DayTargets | null =>
@@ -63,6 +79,9 @@ export const useFood = (id: string): Food | null | undefined =>
 /** The own food with this barcode, whichever form the scanner gave; `undefined` when there's none. */
 export const useFoodByBarcode = (code: string): Food | null | undefined =>
   useLive(OWN_FOODS, (d) => foodByBarcode(d, code) ?? undefined, [code]);
+
+/** The barcodes own foods have, in every form; not hidden ones'. */
+export const useOwnBarcodes = (): ReadonlySet<string> | null => useLive(OWN_FOODS, ownBarcodes);
 
 /** Own and reference foods matching `q`. While typing goes on, the last results stay. */
 export function useFoodSearch(q: string): FoodSearch | null {
@@ -81,6 +100,15 @@ export const useFavorites = (): Food[] | null => useLive(FOOD_TABLES, favoriteFo
 const RECIPES = ['recipes'] as const;
 /** Newest first. */
 export const useRecipes = (): Recipe[] | null => useLive(RECIPES, listRecipes);
+
+const PICKED = ['foods', 'recipes'] as const;
+/** Those of the picked things whose food or recipe has been deleted since. */
+export const useDeletedPicks = (items: readonly PickedItem[]): ReadonlySet<PickedItem> | null =>
+  useLive(PICKED, (d) => deletedPicks(d, items), [items]);
+
+const LOGGED = ['log_entries'] as const;
+/** By recipe, how many servings it was last logged with. */
+export const useLastServings = (): ReadonlyMap<string, number> | null => useLive(LOGGED, lastServings);
 
 const RECIPE = ['recipes', 'recipe_items', ...FOOD_TABLES] as const;
 /** A recipe (hidden too) with its ingredients; `undefined` when it isn't on this phone. */

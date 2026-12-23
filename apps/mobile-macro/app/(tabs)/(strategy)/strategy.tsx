@@ -5,7 +5,7 @@ export default function Strategy() {
   return (
     <>
       <SettingsButton />
-      <Placeholder>Your goal, program and check-ins are in the current app for now.</Placeholder>
+      <Placeholder>Your goal, program and check-ins are in the old app for now.</Placeholder>
     </>
   );
 }

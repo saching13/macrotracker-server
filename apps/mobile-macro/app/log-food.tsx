@@ -1,1 +1,1 @@
-export { Placeholder as default } from '../src/ui/placeholder';
+export { LogFoodScreen as default } from '../src/log/log-food-screen';

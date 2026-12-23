@@ -448,6 +448,24 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
     this.transaction((tx) => this.clear(tx));
   }
 
+  /** Unsynced changes, with the app's held work: what replacing the data would lose. */
+  async unsyncedCount(): Promise<number> {
+    const pending = await this.pendingCount();
+    return pending + (this.held ? this.db.transaction((tx) => this.held!.count(tx)) : 0);
+  }
+
+  /**
+   * Forgets all local data, unsynced changes too, and makes the empty copy
+   * this account's on this server, in one transaction: whose the data is says
+   * whether it happened (session.tsx, changing servers).
+   */
+  async replaceAccount({ accountId, serverId }: { accountId: string; serverId: string }): Promise<void> {
+    this.transaction((tx) => {
+      this.clear(tx);
+      this.writeMeta(tx, { accountId, serverId });
+    });
+  }
+
   private clear(tx: Tx): void {
     for (const table of this.domain.def.tables) {
       this.touched.add(table);

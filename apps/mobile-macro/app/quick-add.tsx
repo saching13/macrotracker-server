@@ -1,1 +1,1 @@
-export { Placeholder as default } from '../src/ui/placeholder';
+export { QuickAddScreen as default } from '../src/log/quick-add-screen';

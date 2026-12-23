@@ -83,12 +83,15 @@ function termsMatch(q: string, ...cols: PgColumn[]): SQL | undefined {
  * it takes a rev and reaches the phones like any other change.
  */
 /** The weight_entries row an imported weigh-in becomes (the importer validates it before writing). */
-export const importWeightRow = (e: { id: string; date: string; weight_kg: number }) => ({
+export const importWeightRow = (
+  e: { id: string; date: string; weight_kg: number },
+  healthUuid: string | null = null,
+) => ({
   id: e.id,
   local_date: e.date,
   weight_kg: e.weight_kg,
   source: 'manual',
-  health_uuid: null,
+  health_uuid: healthUuid,
   created_at: `${e.date}T12:00:00.000Z`,
 });
 
@@ -326,14 +329,14 @@ export class DataService {
         .from(s.logEntries)
         .where(and(live(s.logEntries, actor.userId), eq(s.logEntries.id, id)));
       if (!current) throw missing('No such entry', 'entry_not_found');
+      // `health_uuid` stays as it is: the app removes its old Apple Health record only for edits made
+      // in it, so without the marker it would send the meal a second time.
       const wire = wireRow('log_entries', current);
       const quick = current.foodId == null && current.recipeId == null;
       if (b.date) wire.local_date = b.date;
       if (b.time) {
         wire.logged_time = b.time;
         wire.meal = mealForTime(b.time);
-        // The phone rewrites Health with the new time.
-        wire.health_uuid = null;
       }
       if (quick) {
         if (b.quantity !== undefined || b.serving_amount !== undefined) {
@@ -342,7 +345,6 @@ export class DataService {
         for (const k of ['kcal', 'protein_g', 'carb_g', 'fat_g'] as const) {
           if (b[k] !== undefined) {
             wire[k] = b[k];
-            wire.health_uuid = null;
           }
         }
       } else {
@@ -370,7 +372,6 @@ export class DataService {
             }),
           );
           wire.quantity = quantity;
-          wire.health_uuid = null;
           if (current.servingAmount != null) {
             wire.serving_amount = b.serving_amount ?? (quantity * current.servingAmount) / current.quantity;
           }
@@ -618,14 +619,20 @@ export class DataService {
     return this.sync.writeImported(actor, async (tx) => {
       const w = s.weightEntries;
       const have = await tx
-        .select({ id: w.id, date: w.localDate })
+        .select({ id: w.id, date: w.localDate, healthUuid: w.healthUuid })
         .from(w)
         .where(
           and(
             live(w, actor.userId),
-            inArray(
-              w.localDate,
-              entries.map((e) => e.date),
+            or(
+              inArray(
+                w.localDate,
+                entries.map((e) => e.date),
+              ),
+              inArray(
+                w.id,
+                entries.map((e) => e.id),
+              ),
             ),
           ),
         );
@@ -636,7 +643,9 @@ export class DataService {
           kept++;
           continue;
         }
-        writes.push({ table: 'weight_entries', id: e.id, op: 'insert', row: importWeightRow(e) });
+        // One the app has sent to Apple Health already stays marked, or it would send it again.
+        const sent = have.find((h) => h.id === e.id)?.healthUuid ?? null;
+        writes.push({ table: 'weight_entries', id: e.id, op: 'insert', row: importWeightRow(e, sent) });
       }
       return { writes, result: { written: writes.length, kept } };
     });

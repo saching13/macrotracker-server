@@ -97,6 +97,12 @@ export function AppTabs({ tabs, accessory }: { tabs: readonly TabSpec[]; accesso
   );
 }
 
+/** How far above a tab screen's bottom edge a floating part must sit: iOS draws the tab bar over the screen. */
+export function useTabBarRoom(): number {
+  const { bottom } = useSafeAreaInsets();
+  return Platform.OS === 'ios' ? bottom + TAB_BAR.ios : 0;
+}
+
 /** Around the root navigator: without it, navigation bars keep their light look in dark mode. */
 export function NavigationTheme({ children }: { children: ReactNode }) {
   const { scheme } = useAppTheme();
@@ -127,6 +133,8 @@ export interface HeaderAction {
   icon?: IconName;
   /** What a screen reader says, and the text of a button with no icon. */
   label: string;
+  /** What a button with no icon shows, when that alone wouldn't say what it's for ("12:40"). */
+  text?: string;
   /** The screen's main action, such as Save. */
   prominent?: boolean;
   disabled?: boolean;
@@ -189,7 +197,7 @@ export function HeaderActions({
               disabled={a.disabled}
               onPress={a.onPress}
             >
-              {a.icon ? undefined : a.label}
+              {a.icon ? undefined : (a.text ?? a.label)}
             </Stack.Toolbar.Button>
           ),
         )}
@@ -219,7 +227,7 @@ export function HeaderActions({
               <Icon name={a.icon} size={24} />
             ) : (
               <AppText variant="headline" color="tintText">
-                {a.label}
+                {a.text ?? a.label}
               </AppText>
             )}
           </Pressable>

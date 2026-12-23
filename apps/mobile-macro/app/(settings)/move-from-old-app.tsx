@@ -1,1 +1,1 @@
-export { Placeholder as default } from '../../src/ui/placeholder';
+export { MoveScreen as default } from '../../src/move/move-screen';

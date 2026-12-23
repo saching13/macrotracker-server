@@ -4,7 +4,10 @@ import { prefs } from '../db/schema';
 
 /* This phone's settings: never synced, and kept through a reset or another sign-in. */
 
-/** The hours the diary always shows, `from` up to but not including `to`. */
+/**
+ * The first and the last hour the diary always shows a row for: 7 and 22 are
+ * 7 AM to 10 PM, with a row for 10 PM. 24 means the same as 23.
+ */
 export interface DiaryHours {
   from: number;
   to: number;
@@ -14,6 +17,8 @@ export interface Prefs {
   diary_hours: DiaryHours;
   /** The bundled USDA file `reference_foods` was copied from (its manifest's sha256). */
   usda_version: string;
+  /** Reference foods whose stars were copied from the old app (src/move/phone-only.ts). */
+  moved_stars: string[];
 }
 
 type Db = Pick<SyncDb, 'select' | 'insert'>;

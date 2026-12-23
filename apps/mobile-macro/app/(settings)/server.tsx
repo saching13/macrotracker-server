@@ -1,1 +1,1 @@
-export { Placeholder as default } from '../../src/ui/placeholder';
+export { ServerScreen as default } from '../../src/settings/server-screen';

@@ -1,1 +1,1 @@
-export { Placeholder as default } from '../src/ui/placeholder';
+export { AmountScreen as default } from '../src/log/amount-screen';

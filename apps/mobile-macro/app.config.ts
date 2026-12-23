@@ -61,6 +61,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       supportsTablet: false,
       infoPlist: {
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
+        // iOS asks when the server is on the home network. Without this, the
+        // question talks about Expo's developer tools.
+        NSLocalNetworkUsageDescription: 'To reach your MacroTracker server when it’s on your home network.',
       },
     },
     android: {
@@ -81,7 +84,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     },
     plugins: [
       'expo-router',
-      'expo-secure-store',
+      ['expo-secure-store', { faceIDPermission: false }],
       [
         'expo-camera',
         {

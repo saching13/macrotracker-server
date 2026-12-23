@@ -19,8 +19,13 @@ export function useNoHeaderTopInset(): number {
 }
 
 /**
- * For a scroll view's `automaticallyAdjustKeyboardInsets`: only the screen in
- * front makes room for the keyboard. React Native moves every scroll view that
- * has it on, so one under a sheet would be left scrolled away.
+ * For a scroll view with text fields, to spread on it. Only the screen in front
+ * makes room for the keyboard: React Native moves every scroll view that does,
+ * so one under a sheet would be left scrolled away. As it makes room, React
+ * Native also keeps the page within its insets, but forgets the header's, which
+ * put the top of the page under the header; allowing overflow turns that off.
  */
-export const useKeyboardRoom = (): boolean => useIsFocused();
+export const useKeyboardRoom = () => ({
+  automaticallyAdjustKeyboardInsets: useIsFocused(),
+  scrollToOverflowEnabled: true,
+});

@@ -10,6 +10,7 @@ import {
 } from '@macrotracker/shared';
 import type { FastifyInstance } from 'fastify';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { DataService } from '../../src/services/data.js';
 import { targetsId } from '../../src/services/engine.js';
 import { sampleRow } from '../fixtures/sync-rows.js';
 import { bearer, createUser, session, testApp } from './helpers.js';
@@ -88,6 +89,27 @@ async function account() {
 
 const rowOf = (changes: SyncRowState[], table: string, id: string) =>
   changes.find((c) => c.table === table && c.id === id);
+
+/** A change made on the phone. */
+async function push(
+  a: Awaited<ReturnType<typeof account>>,
+  table: string,
+  op: 'insert' | 'update',
+  row: Record<string, unknown>,
+) {
+  const at = new Date().toISOString();
+  const r = await a.call<{ results: { result: string }[] }>(
+    'POST',
+    '/macro/v1/sync/push',
+    {
+      schema_version: SYNC_SCHEMA.max,
+      client_now: at,
+      changes: [{ change_id: randomUUID(), table, id: row.id, op, changed_at: at, row }],
+    },
+    a.phone,
+  );
+  expect(r.body.results.map((x) => x.result)).toEqual(['applied']);
+}
 
 describe('diary', () => {
   it('logs a USDA food with its macros snapshotted, and the phone pulls it', async () => {
@@ -188,6 +210,29 @@ describe('diary', () => {
     expect((await a.call('DELETE', `/macro/v1/entries/${e.id}`)).status).toBe(204);
     expect(rowOf((await a.pull(before)).changes, 'log_entries', e.id)?.deleted).toBe(true);
     expect((await a.call('DELETE', `/macro/v1/entries/${e.id}`)).status).toBe(404);
+  });
+
+  // The app removes its old Apple Health record only for edits made in it: clearing the
+  // marker from here would make it send the meal again, beside the old one.
+  it('edits keep the mark that the phone sent the entry to Health', async () => {
+    const a = await account();
+    const sent = async (over: Record<string, unknown>) => {
+      const row = sampleRow('log_entries', { local_date: TODAY, health_uuid: 'mt:sent', ...over });
+      await push(a, 'log_entries', 'insert', row);
+      return row.id as string;
+    };
+    const food = await sent({ food_id: 'oats' });
+    const quick = await sent({ food_id: null, recipe_id: null, serving_label: null, serving_amount: null });
+    for (const [id, change] of [
+      [food, { time: '07:00' }],
+      [food, { quantity: 500 }],
+      [quick, { kcal: 321 }],
+    ] as const) {
+      const before = (await a.pull()).next;
+      expect((await a.call('PATCH', `/macro/v1/entries/${id}`, change)).status).toBe(200);
+      const row = rowOf((await a.pull(before)).changes, 'log_entries', id)!.row;
+      expect(row).toMatchObject({ health_uuid: 'mt:sent' });
+    }
   });
 
   it('keeps accounts apart', async () => {
@@ -318,6 +363,21 @@ describe('archived foods and recipes', () => {
 });
 
 describe('weight and profile', () => {
+  it('importing weigh-ins again keeps the mark that the phone sent them to Health', async () => {
+    const a = await account();
+    const data = new DataService(app.deps.db);
+    const actor = { userId: a.user.id, deviceId: null };
+    const weighIn = { id: randomUUID(), date: '2020-01-01', weight_kg: 90 };
+    await data.importWeights(actor, [weighIn]);
+    const row = rowOf((await a.pull()).changes, 'weight_entries', weighIn.id)!.row!;
+    await push(a, 'weight_entries', 'update', { ...row, health_uuid: 'mt:sent' });
+    await data.importWeights(actor, [{ ...weighIn, weight_kg: 91 }]);
+    expect(rowOf((await a.pull()).changes, 'weight_entries', weighIn.id)!.row).toMatchObject({
+      weight_kg: 91,
+      health_uuid: 'mt:sent',
+    });
+  });
+
   it('logs, lists and deletes weigh-ins', async () => {
     const a = await account();
     const w = await a.call<{ id: string }>('POST', '/macro/v1/weights', { date: TODAY, weight_kg: 70.4 });

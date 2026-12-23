@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState, type AppStateStatus, Text } from 'react-native';
 import { DiaryDateProvider, useDiaryDate, type DiaryDate } from '../../src/log/diary-date';
-import { useToday } from '../../src/ui/today';
+import { useHour, useToday } from '../../src/ui/today';
 
 let onState: ((s: AppStateStatus) => void) | null = null;
 beforeEach(() => {
@@ -43,6 +43,20 @@ it('follows a changed clock or time zone within a minute, and at once when the a
   expect(clear).toHaveBeenLastCalledWith(set.mock.results.at(-1)!.value);
 });
 
+it('gives the hour, and moves on with the clock', async () => {
+  const Hour = () => <Text testID="hour">{String(useHour())}</Text>;
+  await render(<Hour />);
+  const hour = () => screen.getByTestId('hour').props.children as string;
+  expect(hour()).toBe('23');
+  await act(async () => jest.advanceTimersByTime(120_100));
+  expect(hour()).toBe('0');
+  jest.setSystemTime(new Date(2026, 11, 2, 9, 59, 30));
+  await act(async () => onState?.('active'));
+  expect(hour()).toBe('9');
+  await act(async () => jest.advanceTimersByTime(30_100));
+  expect(hour()).toBe('10');
+});
+
 describe('the Diary’s day', () => {
   let day: DiaryDate;
   const Probe = () => {
@@ -61,9 +75,10 @@ describe('the Diary’s day', () => {
     expect(day.date).toBe('2026-12-02');
   });
 
-  it('gives Log Food the chosen day, and no day for today', async () => {
+  it('gives Log Food the chosen day, and for today a day only with a time', async () => {
     expect(day.logParams()).toEqual({});
-    expect(day.logParams('08:00')).toEqual({ time: '08:00' });
+    // 8 AM belongs to the day it was chosen on, also when it's logged past midnight.
+    expect(day.logParams('08:00')).toEqual({ date: '2026-12-01', time: '08:00' });
     await act(async () => day.setDate('2026-11-30'));
     expect(day.logParams('08:00')).toEqual({ date: '2026-11-30', time: '08:00' });
     // Choosing today by its date follows midnight again.

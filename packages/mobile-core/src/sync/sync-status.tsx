@@ -62,7 +62,6 @@ export interface SyncSectionsProps {
  */
 export function SyncSections({ s, data, alsoDeletes }: SyncSectionsProps) {
   const now = useNow(s.retryAt !== null);
-  const [resetting, setResetting] = useState(false);
   if (s.dbError) {
     return (
       <Section title="Sync" footer={`The local database couldn’t be opened: ${s.dbError}`}>
@@ -71,7 +70,29 @@ export function SyncSections({ s, data, alsoDeletes }: SyncSectionsProps) {
     );
   }
   const { status, detail } = describeSync(s, now);
-  const mismatch = s.phase === 'blocked' && s.error?.code === 'account_mismatch';
+  return (
+    <>
+      <Section title="Sync" footer={detail ?? undefined}>
+        <ListRow title="Status" value={status} testID="settings-sync" />
+        <ListRow title="Last Synced" value={lastSynced(s.lastSyncedAt)} />
+        <ListRow title="Waiting to Send" value={String(s.pending)} />
+        {s.rejected > 0 ? <ListRow title="Refused by the Server" value={String(s.rejected)} /> : null}
+        <ListRow
+          title="Sync Now"
+          tone="tint"
+          disabled={!s.available || s.phase === 'syncing'}
+          onPress={s.syncNow}
+        />
+      </Section>
+      <OtherAccountSection s={s} data={data} alsoDeletes={alsoDeletes} />
+    </>
+  );
+}
+
+/** When another account's unsynced changes block sync, a way to forget them; nothing otherwise. */
+export function OtherAccountSection({ s, data, alsoDeletes }: SyncSectionsProps) {
+  const [resetting, setResetting] = useState(false);
+  if (s.phase !== 'blocked' || s.error?.code !== 'account_mismatch') return null;
   const reset = async () => {
     const ok = await confirm({
       title: 'Reset This Phone’s Sync Data?',
@@ -92,29 +113,13 @@ export function SyncSections({ s, data, alsoDeletes }: SyncSectionsProps) {
     }
   };
   return (
-    <>
-      <Section title="Sync" footer={detail ?? undefined}>
-        <ListRow title="Status" value={status} testID="settings-sync" />
-        <ListRow title="Last Synced" value={lastSynced(s.lastSyncedAt)} />
-        <ListRow title="Waiting to Send" value={String(s.pending)} />
-        {s.rejected > 0 ? <ListRow title="Refused by the Server" value={String(s.rejected)} /> : null}
-        <ListRow
-          title="Sync Now"
-          tone="tint"
-          disabled={!s.available || s.phase === 'syncing'}
-          onPress={s.syncNow}
-        />
-      </Section>
-      {mismatch ? (
-        <Section>
-          <ListRow
-            title="Reset This Phone’s Sync Data"
-            tone="destructive"
-            disabled={resetting}
-            onPress={() => void reset()}
-          />
-        </Section>
-      ) : null}
-    </>
+    <Section>
+      <ListRow
+        title="Reset This Phone’s Sync Data"
+        tone="destructive"
+        disabled={resetting}
+        onPress={() => void reset()}
+      />
+    </Section>
   );
 }

@@ -1,11 +1,13 @@
 import { NavigationTheme, useAppTheme, useStackOptions } from '@macrotracker/native-ui';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MacroDataProvider } from '../src/data/provider';
 import { LogBasketProvider } from '../src/log/basket';
 import { DiaryDateProvider } from '../src/log/diary-date';
+import { deleteOldCopies } from '../src/move/old-files';
 import { Orb } from '../src/orb';
 import { SessionProvider, useSession } from '../src/session';
 import { SyncProvider } from '../src/sync/provider';
@@ -45,9 +47,11 @@ function Root() {
         <Stack.Screen name="amount" options={sheet('Amount')} />
         <Stack.Screen name="quick-add" options={sheet('Quick Add')} />
         <Stack.Screen name="barcode" options={sheet('Scan Barcode')} />
-        <Stack.Screen name="library" options={sheet('Shared Library')} />
+        <Stack.Screen name="picked" options={sheet('Picked Foods')} />
+        <Stack.Screen name="(library)" options={{ presentation: 'modal' }} />
         <Stack.Screen name="foods/[id]/edit" options={sheet('Food')} />
         <Stack.Screen name="recipes/[id]/edit" options={sheet('Recipe')} />
+        <Stack.Screen name="(ingredient)" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
@@ -57,6 +61,8 @@ function Root() {
 }
 
 export default function RootLayout() {
+  // A copy of the old app's data is left only when the app was killed while reading it.
+  useEffect(deleteOldCopies, []);
   return (
     <SafeAreaProvider>
       <SessionProvider>

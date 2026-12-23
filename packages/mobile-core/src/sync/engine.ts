@@ -110,6 +110,16 @@ class Blocked extends Error {
   }
 }
 
+/** Throws when an app at this schema version can't sync with a server that takes these. */
+export function checkSchema(version: number, server: { min: number; max: number }): void {
+  if (version < server.min) {
+    throw new Blocked('app_update_required', 'Update the app to sync with this server');
+  }
+  if (version > server.max) {
+    throw new Blocked('server_update_required', 'This server is older than the app; update the server');
+  }
+}
+
 const ACCOUNT_MISMATCH =
   "This phone has unsynced changes from another account; sign in to that account to send them, or reset this phone's sync data";
 
@@ -382,13 +392,7 @@ export class SyncEngine<T extends string> {
     const status = await this.call((o) => this.transport.status(o));
     // The server read its clock somewhere between sending and receiving: assume halfway.
     const offset = Date.parse(status.server_now) - (sentAt + this.now()) / 2;
-    const v = this.schemaVersion;
-    if (v < status.schema.min) {
-      throw new Blocked('app_update_required', 'Update the app to sync with this server');
-    }
-    if (v > status.schema.max) {
-      throw new Blocked('server_update_required', 'This server is older than the app; update the server');
-    }
+    checkSchema(this.schemaVersion, status.schema);
     if (this.accountId !== null && status.account_id !== this.accountId) {
       throw new Blocked('account_mismatch', 'The server answered for another account; sign in again');
     }
