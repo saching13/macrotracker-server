@@ -1,0 +1,24 @@
+# Opens the banana log-search logged and changes its amount.
+appId: com.macrotracker.macro
+name: edit-entry
+---
+- launchApp
+- tapOn: Diary
+- scrollUntilVisible:
+    element: 'Bananas, raw, 150 g, .*'
+    centerElement: true
+- tapOn: 'Bananas, raw, 150 g, .*'
+- tapOn:
+    id: amount
+- tapOn: '2'
+- tapOn: '0'
+- tapOn: '0'
+- tapOn: Done
+- tapOn: Save
+- extendedWaitUntil:
+    notVisible:
+      id: amount
+    timeout: 8000
+- scrollUntilVisible:
+    element: 'Bananas, raw, 200 g, .*178 kcal'
+- assertNotVisible: 'Bananas, raw, 150 g, .*'

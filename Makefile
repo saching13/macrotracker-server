@@ -28,6 +28,7 @@
 #   make macro-export    bundle the JavaScript for Android and iOS
 #   make macro-ios       on the Mac only: a Release build onto a connected iPhone
 #   make macro-apk-preview  a release APK signed with the debug key
+#   make macro-e2e-ios   on the Mac only: Maestro flows on the iOS simulator (MT_E2E_* …)
 
 DC    := docker compose
 TEST  := docker compose -p mt-test --env-file .env.test
@@ -40,7 +41,7 @@ TOOLS := $(TEST) run --rm node
         mobile-apk-preview mobile-ios mobile-maestro-image mobile-e2e mobile-emulator \
         mobile-emulator-logs mobile-emulator-stop mobile-e2e-ios mobile-adb-pair \
         catalog-media catalog-media-local catalog-media-manifest \
-        macro-dev macro-export macro-ios macro-apk-preview
+        macro-dev macro-export macro-ios macro-apk-preview macro-e2e-ios
 
 help:
 	@grep -E '^#' Makefile | sed 's/^# \{0,1\}//'
@@ -401,3 +402,15 @@ macro-ios:
 	  npx expo prebuild --platform ios --no-install --clean && \
 	  MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) MT_GIT_COMMIT=$(MT_GIT_COMMIT) \
 	  npx expo run:ios --configuration Release --device
+
+# apps/mobile-macro/.maestro against a Release build on the booted simulator,
+# on the Mac (see mobile-e2e-ios). With several simulators booted, pick one
+# with MT_E2E_DEVICE=<udid>.
+macro-e2e-ios:
+	@test "$$(uname -s)" = Darwin || \
+	  (echo "macro-e2e-ios needs a Mac with Xcode (the iOS simulator)" && exit 2)
+	@command -v maestro >/dev/null || (echo "install Maestro first: docs/mobile-install.md#end-to-end-tests" && exit 2)
+	$(E2E_CHECK)
+	cd apps/mobile-macro && export MAESTRO_MT_PASSWORD="$$MT_E2E_PASSWORD" && \
+	  maestro $(if $(MT_E2E_DEVICE),--device "$(MT_E2E_DEVICE)") test --platform ios \
+	    -e MT_SERVER="$$MT_E2E_SERVER" -e MT_EMAIL="$$MT_E2E_EMAIL" .maestro

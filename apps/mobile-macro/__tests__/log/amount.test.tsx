@@ -1,5 +1,6 @@
 import type { SyncRow } from '@macrotracker/shared';
-import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { act, fireEvent, screen, within } from 'expo-router/testing-library';
+import { Dimensions } from 'react-native';
 import { router } from 'expo-router';
 import { foods, reference_foods } from '../../src/db/schema';
 import { routes } from '../../src/navigation/routes';
@@ -141,6 +142,25 @@ describe('a food to log', () => {
         expect.objectContaining({ serving_label: 'container', serving_amount: 1.5, quantity: 255 }),
       ]),
     );
+  });
+
+  it('at the largest text the keypad leaves room for the number: the buttons shrink while it’s open', async () => {
+    const before = Dimensions.get('window');
+    Dimensions.set({ window: { width: 375, height: 667, scale: 2, fontScale: 3.1 } });
+    try {
+      await open();
+      const bar = () => screen.getAllByTestId('bar-buttons').at(-1)!;
+      const text = () => within(bar()).getByText('Log Food').props.maxFontSizeMultiplier as unknown;
+      expect(bar()).toHaveStyle({ flexDirection: 'column-reverse' });
+      expect(text()).toBeUndefined();
+      await fireEvent(amount(), 'focus');
+      expect(bar()).toHaveStyle({ flexDirection: 'row' });
+      expect(text()).toBeLessThan(1.5);
+      await press('Done');
+      expect(bar()).toHaveStyle({ flexDirection: 'column-reverse' });
+    } finally {
+      Dimensions.set({ window: before });
+    }
   });
 
   it.each([

@@ -3,7 +3,7 @@
 The diary app for the server in this repo (Expo, iPhone first), beside Fitness (`apps/mobile`) and built the same way:
 `packages/native-ui` for the look, `packages/mobile-core` for sign-in and sync, `packages/shared` for the rules. Plan:
 `docs/superpowers/plans/2026-12-22-macro-app-1-diary.md`. Targets: `make macro-dev`, `macro-export`, `macro-ios`,
-`macro-apk-preview`.
+`macro-apk-preview`, and `macro-e2e-ios` for the flows in `.maestro/` (`docs/mobile-install.md`, "End-to-end tests").
 
 ## Where things are
 

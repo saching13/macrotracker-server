@@ -1,5 +1,5 @@
 import { apple } from '@macrotracker/design-tokens';
-import { AppButton, AppText, ErrorText, Icon, useAppTheme } from '@macrotracker/native-ui';
+import { AppText, ErrorText, Icon, useAppTheme } from '@macrotracker/native-ui';
 import { type Amount, parseAmount, type ServingOption } from '@macrotracker/shared';
 import { type ReactNode, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
@@ -139,20 +139,17 @@ export function AmountPage({
         <Keypad label={amountLabel(unit)} onKey={(k) => edit(() => field.press(k))} onDone={done} />
       ) : null}
       <ErrorText>{error}</ErrorText>
-      <BarButtons>
-        {buttons.map((b) => (
-          <AppButton
-            key={b.title}
-            title={b.title}
-            kind={b.kind}
-            disabled={busy}
-            onPress={() => {
-              setTried(true);
-              if (field.amount.ok) b.onPress();
-            }}
-          />
-        ))}
-      </BarButtons>
+      <BarButtons
+        keypad={open}
+        buttons={buttons.map((b) => ({
+          ...b,
+          disabled: busy,
+          onPress: () => {
+            setTried(true);
+            if (field.amount.ok) b.onPress();
+          },
+        }))}
+      />
     </>
   );
   return (

@@ -1,0 +1,29 @@
+# Quick Add: calories alone, without a food.
+appId: com.macrotracker.macro
+name: quick-add
+tags:
+  - smoke
+---
+- launchApp
+- tapOn: Dashboard
+- tapOn:
+    text: Log Food
+    index: 0
+- tapOn: Quick Add.*
+- extendedWaitUntil:
+    visible: Calories \(kcal\)
+    timeout: 8000
+- waitForAnimationToEnd
+# Calories has the keyboard already. Its keys are tapped: Maestro's inputText
+# hides the simulator's keyboard until the next tap, which then lands on a key
+# instead of the button that was there.
+- tapOn: '3'
+- tapOn: '2'
+- tapOn: '1'
+- tapOn: Log Food
+- extendedWaitUntil:
+    notVisible: Calories \(kcal\)
+    timeout: 8000
+- tapOn: Diary
+- scrollUntilVisible:
+    element: 'Quick Add, .*321 kcal'

@@ -52,8 +52,8 @@ export default tseslint.config(
   },
   {
     // Maestro runScript files: plain scripts with Maestro's globals, the -e variables and
-    // MAESTRO_-prefixed environment variables (the password: make mobile-e2e).
-    files: ['apps/mobile/.maestro/**/*.js'],
+    // MAESTRO_-prefixed environment variables (the password: make mobile-e2e, macro-e2e-ios).
+    files: ['apps/mobile/.maestro/**/*.js', 'apps/mobile-macro/.maestro/**/*.js'],
     languageOptions: {
       sourceType: 'script',
       globals: {
