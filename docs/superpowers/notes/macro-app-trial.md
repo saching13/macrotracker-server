@@ -1,19 +1,19 @@
 # Trial on the simulator (Task 5)
 
-2026-12-22, iPhone 18 Pro simulator, iOS 27.0, Xcode 27.1, a **Release** build (`__DEV__` false). Screenshots:
-`/tmp/claude-1000/-home-sags-macrotracker-server/3501b402-7bb8-48eb-b787-770dd7afa22f/scratchpad/trial/`.
+2026-12-22, iPhone 18 Pro simulator, iOS 27.0, Xcode 27.1, a **Release** build (`__DEV__` false). Screenshots were
+not kept.
 
 Versions: expo 58.1.1, react-native 0.88.1, react 19.3.0, expo-router 58.0.34, react-native-screens 4.30.1,
 expo-file-system 58.0.16, expo-sqlite 58.0.18 (all as in `apps/mobile`), plus **expo-camera 58.0.15** (published
 2026-12-12, past the 7-day minimum age) and expo-document-picker 58.0.5 (not needed, see 3).
 
-| Question | Answer |
-| --- | --- |
-| Search tab opens a full-screen Log Food, focused, and returns to the same tab | **Yes**, system parts only |
-| expo-camera builds in Release | **Yes** |
-| expo-camera reads EAN-13 / UPC-A | **Not proven.** Its image scan reads only QR on iOS; needs the owner's iPhone |
-| Folder picker reads another app's database, `-wal` and photo folder | **Yes**, with `Directory.pickDirectoryAsync()` |
-| Old app's database | `Documents/macro_tracker.sqlite`, from source; its folder is shown in Files |
+| Question                                                                      | Answer                                                                        |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Search tab opens a full-screen Log Food, focused, and returns to the same tab | **Yes**, system parts only                                                    |
+| expo-camera builds in Release                                                 | **Yes**                                                                       |
+| expo-camera reads EAN-13 / UPC-A                                              | **Not proven.** Its image scan reads only QR on iOS; needs the owner's iPhone |
+| Folder picker reads another app's database, `-wal` and photo folder           | **Yes**, with `Directory.pickDirectoryAsync()`                                |
+| Old app's database                                                            | `Documents/macro_tracker.sqlite`, from source; its folder is shown in Files   |
 
 ## 1. Search tab
 
@@ -81,23 +81,28 @@ A second app with file sharing on played the old app: database open in WAL mode,
 the `-wal`, and `progress_photos/` with 3 images.
 
 ```ts
-const src = await Directory.pickDirectoryAsync();          // cancel rejects: code ERR_FILE_PICKING_CANCELLED
-const into = new Directory(Paths.cache, 'import'); into.create({ intermediates: true });
-for (const s of ['', '-wal']) {                             // same names, side by side
+const src = await Directory.pickDirectoryAsync(); // cancel rejects: code ERR_FILE_PICKING_CANCELLED
+const into = new Directory(Paths.cache, 'import');
+into.create({ intermediates: true });
+for (const s of ['', '-wal']) {
+  // same names, side by side
   const f = new File(src, 'macro_tracker.sqlite' + s);
   if (f.exists) await f.copy(new File(into, f.name));
 }
-const db = await SQLite.openDatabaseAsync('macro_tracker.sqlite', { useNewConnection: true },
-  into.uri.replace('file://', '').replace(/\/$/, ''));      // a path, not a URI
+const db = await SQLite.openDatabaseAsync(
+  'macro_tracker.sqlite',
+  { useNewConnection: true },
+  into.uri.replace('file://', '').replace(/\/$/, ''),
+); // a path, not a URI
 const photos = new Directory(src, 'progress_photos').list();
 ```
 
-| Copied | Rows |
-| --- | --- |
-| db, `-wal`, `-shm` | 5, newest present |
-| db, `-wal` | 5, newest present |
-| db only | **2: the newest are silently missing** |
-| db only, source not in WAL mode | 5 |
+| Copied                          | Rows                                   |
+| ------------------------------- | -------------------------------------- |
+| db, `-wal`, `-shm`              | 5, newest present                      |
+| db, `-wal`                      | 5, newest present                      |
+| db only                         | **2: the newest are silently missing** |
+| db only, source not in WAL mode | 5                                      |
 
 `PRAGMA user_version` read 11, and a photo copied and displayed (`f0` to `f4`, `g1-delete-mode`). Checksums of the
 source files were the same afterwards.
