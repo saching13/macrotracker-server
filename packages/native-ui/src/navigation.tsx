@@ -26,6 +26,18 @@ export interface TabSpec {
   /** The Material Symbol, for Android. */
   md: MaterialSymbol;
   testID: string;
+  /**
+   * `search`: the system's search tab, apart from the others on iOS 26 and
+   * later. Don't also set `disableAutomaticSearchActivation`: on iOS 27 that
+   * moves it in with the others.
+   */
+  role?: 'search';
+  /**
+   * Tapping it runs this and leaves the current tab showing, for a tab that
+   * opens a screen over all of them. Its route must still exist, and send a
+   * link to it somewhere else: only taps are stopped.
+   */
+  onPress?: () => void;
 }
 
 const PLAIN_ACCESSORY = { height: 56, gap: 8 };
@@ -45,7 +57,15 @@ export function AppTabs({ tabs, accessory }: { tabs: readonly TabSpec[]; accesso
     <NativeTabs minimizeBehavior="onScrollDown" tintColor={colors.tint}>
       {accessory && system ? <NativeTabs.BottomAccessory>{accessory}</NativeTabs.BottomAccessory> : null}
       {tabs.map((t) => (
-        <NativeTabs.Trigger key={t.name} name={t.name} testID={t.testID}>
+        <NativeTabs.Trigger
+          key={t.name}
+          name={t.name}
+          testID={t.testID}
+          {...(t.role ? { role: t.role } : {})}
+          {...(t.onPress
+            ? { disabled: true, accessibilityLabel: t.title, listeners: { tabPress: t.onPress } }
+            : {})}
+        >
           <NativeTabs.Trigger.Label>{t.title}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={t.sf} md={t.md} />
         </NativeTabs.Trigger>

@@ -6,7 +6,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./sync": "./src/sync/index.ts",
-    "./sync-tables": "./src/db/sync-tables.ts"
+    "./sync-tables": "./src/db/sync-tables.ts",
+    "./test/fake-server": "./test/fake-server.ts",
+    "./test/timers": "./test/timers.ts",
+    "./test/rng": "./test/rng.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
