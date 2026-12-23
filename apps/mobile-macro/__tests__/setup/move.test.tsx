@@ -87,12 +87,15 @@ it('leaving while the profile is still on its way waits for the sync', async () 
   expect(sheetCount()).toBe(1);
 });
 
-it('a move that didn’t get the account leaves setup for after Settings closes', async () => {
+it('a move that didn’t get the account leaves setup for when the server is back', async () => {
   await openMove();
   n.net.at.delete(HOME);
   await choose();
   expect(screen.getByText('Your Account Couldn’t Be Reached')).toBeTruthy();
   expect(screen).toHavePathname('/move-from-old-app');
   await leaveSettings();
+  expect(screen).toHavePathname('/');
+  n.net.at.set(HOME, n.home);
+  await act(async () => void (await jest.advanceTimersByTimeAsync(120_000)));
   expect(screen).toHavePathname('/setup');
 });

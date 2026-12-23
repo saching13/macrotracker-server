@@ -18,6 +18,7 @@ import type * as SyncProvider from '../../src/sync/provider';
 import { ACCOUNT, openDb } from '../../test/app';
 import { sheetCount } from '../../test/kit';
 import { answerAlerts, button, doublePress, openApp, press, seed, type, wait } from '../../test/log-kit';
+import { HOME, startNetwork } from '../../test/network';
 import { dataOver, markSynced, profileRow, seedPlan, upsertAll, weightRow } from '../../test/plan-rows';
 
 /*
@@ -80,12 +81,15 @@ jest.mock('../../src/sync/provider', () => {
 const TODAY = '2026-12-22';
 let data: MacroData;
 let db: Awaited<ReturnType<typeof openDb>>;
+let n: Awaited<ReturnType<typeof startNetwork>>;
 
 beforeEach(async () => {
   jest.useFakeTimers({ now: new Date(2026, 11, 22, 16, 20) });
   mockBeforeWrite = null;
   mockWrites = [];
   await seed();
+  // Setup opens by itself only after a sync, so there's a server until it has.
+  n = await startNetwork();
   db = await openDb();
   db.delete(prefs).run();
   const store = new SqliteStore<SyncTable>(db as SyncDb, macroDomain, { uuid: () => crypto.randomUUID() });
@@ -142,6 +146,7 @@ const start = async () => {
   markSynced(data);
   await openApp('/');
   expect(screen).toHavePathname('/setup');
+  n.net.at.clear();
 };
 const birthday = async (d = new Date(1988, 11, 15, 12)) => {
   await act(async () => mockPicker.pick(d));
@@ -440,6 +445,7 @@ describe('leaving', () => {
     await toActivity();
     await screen.unmount();
     nothingSaved();
+    n.net.at.set(HOME, n.home);
     await openApp('/');
     expect(screen).toHavePathname('/setup');
     title('Set up your daily targets');
@@ -451,7 +457,9 @@ describe('leaving', () => {
     expect(screen).toHavePathname('/');
     nothingSaved();
     await screen.unmount();
+    n.net.at.set(HOME, n.home);
     await openApp('/');
+    await wait(5000);
     expect(screen).toHavePathname('/');
   });
 });
@@ -526,6 +534,7 @@ describe('Start Tracking', () => {
 
 describe('opened by a link', () => {
   it('before the first sync says so instead of asking', async () => {
+    n.net.at.clear();
     await openApp('/setup');
     expect(screen.getByText('Your plan appears once your whole account is on this phone.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Get Started' })).toBeNull();

@@ -136,7 +136,10 @@ async function run(seed: number, steps: number) {
     const { goals, programs } = planRows(data);
     if (goals.filter((g) => g.status === 'active').length > 1) seen.twoGoals++;
     if (programs.filter((p) => p.active === 1).length > 1) seen.twoPrograms++;
-    if (view.program && !goals.some((g) => g.id === view.program!.goal_id)) seen.goalGone++;
+    // As it's stored; what's in use follows a goal that's there, if any is.
+    const stored = plan.activeProgram(programs);
+    if (stored && !goals.some((g) => g.id === stored.goal_id)) seen.goalGone++;
+    if (view.goal && view.program) expect(view.program.goal_id).toBe(view.goal.id);
   }
 
   for (let step = 0; step < steps; step++) {
