@@ -57,7 +57,7 @@ export function BirthDateRow({
         }}
       />
     );
-    if (!wheels) return <RowContent title="Birth Date" accessory={picker} />;
+    if (!wheels) return <RowContent title="Birth Date" control={picker} />;
     return (
       <View>
         <View accessible accessibilityLabel={rowLabel('Birth Date', value)}>

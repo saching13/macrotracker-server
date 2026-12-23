@@ -108,6 +108,7 @@ export function RowContent({
   subtitle,
   value,
   tone = 'default',
+  control,
   accessory,
   testID,
 }: {
@@ -115,6 +116,8 @@ export function RowContent({
   subtitle?: string;
   value?: string;
   tone?: 'default' | 'tint' | 'destructive';
+  /** Something wide to change the value with, such as a date button: beside the title, or under it at large text sizes. */
+  control?: ReactNode;
   accessory?: ReactNode;
   testID?: string;
 }) {
@@ -136,6 +139,7 @@ export function RowContent({
             {value}
           </AppText>
         ) : null}
+        {control ? <View style={stacked ? styles.stackedControl : styles.control}>{control}</View> : null}
       </View>
       {accessory}
     </View>
@@ -288,6 +292,8 @@ const styles = StyleSheet.create({
   // A long value wraps, not the title.
   titleWithValue: { flexShrink: 0, maxWidth: '65%' },
   value: { flex: 1, textAlign: 'right' },
+  control: { alignSelf: 'center' },
+  stackedControl: { alignSelf: 'flex-start', marginTop: 4 },
   // The field itself is a full tap area high.
   fieldRow: { paddingVertical: 4 },
   stackedField: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },

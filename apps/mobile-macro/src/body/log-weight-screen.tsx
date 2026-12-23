@@ -157,7 +157,7 @@ function DateRow({
     return (
       <RowContent
         title="Date"
-        accessory={
+        control={
           <DateTimePicker {...shared} display="compact" onValueChange={(_, to) => onChange(localDate(to))} />
         }
       />
