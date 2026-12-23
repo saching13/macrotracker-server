@@ -6,6 +6,7 @@ import {
   offBarcodeRequest,
   offFailure,
   offFallbackSearchRequests,
+  offFoundSoFar,
   offSearchRequest,
   offSearchWait,
   parseOffProduct,
@@ -242,4 +243,44 @@ it('finds a barcode with and without its leading 0', () => {
   expect(barcodeForms('0012345678905')).toEqual(['0012345678905', '012345678905']);
   expect(barcodeForms('3017620422003')).toEqual(['3017620422003']);
   expect(barcodeForms('96385074')).toEqual(['96385074']);
+});
+
+describe('an incomplete label', () => {
+  const partly = {
+    code: '42',
+    product: {
+      product_name: 'Oat Bar',
+      brands: 'Mill',
+      serving_size: '1 bar (40 g)',
+      serving_quantity: 40,
+      nutriments: { proteins_100g: 9, carbohydrates_100g: 60, fiber_100g: 8, calcium_100g: 0.1 },
+    },
+  };
+
+  it('gives what it does say, and leaves out what it doesn’t', () => {
+    expect(parseOffProduct(partly, '42')).toMatchObject({ ok: false, missing: ['calories', 'fat'] });
+    const found = offFoundSoFar(partly, '42')!;
+    expect(found).toMatchObject({
+      name: 'Oat Bar',
+      brand: 'Mill',
+      barcode: '42',
+      serving_qty: 100,
+      protein_g: 9,
+      carb_g: 60,
+      fiber_g: 8,
+      servings: [{ label: 'bar', base_amount: 40 }],
+      nutrients: { calcium: 100 },
+    });
+    expect(found).not.toHaveProperty('kcal_per_serving');
+    expect(found).not.toHaveProperty('fat_g');
+  });
+
+  it('doesn’t invent a name', () => {
+    expect(offFoundSoFar({ product: { nutriments: {} } }, '42')).not.toHaveProperty('name');
+  });
+
+  it('is nothing when there’s no product', () => {
+    expect(offFoundSoFar({ status: 'failure' }, '42')).toBeNull();
+    expect(offFoundSoFar('no', '42')).toBeNull();
+  });
 });

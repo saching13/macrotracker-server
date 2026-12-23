@@ -164,8 +164,23 @@ describe('parseAmount', () => {
 });
 
 describe('foodEmoji', () => {
-  it.each(rules.emoji)('%s', (name, emoji) => {
+  // The Flutter app sees "egg" in one and "bar" in the other. Its own pictures here, on purpose.
+  const better: Record<string, string> = { Eggplant: '🍆', Barley: '🌾' };
+  it.each(rules.emoji)('%s', (name, theirs) => {
+    const emoji = better[name] ?? theirs;
     expect(foodEmoji(name)).toBe(emoji);
     expect(foodEmojiOrPlate(name)).toBe(emoji ?? '🍽️');
+  });
+
+  it('eggs and bars keep theirs', () => {
+    expect(foodEmoji('Eggs, scrambled')).toBe('🥚');
+    expect(foodEmoji('Bar, oats and nuts')).toBe('🍫');
+    expect(foodEmoji('Eggplant, raw')).toBe('🍆');
+    expect(foodEmoji('Pearled barley, cooked')).toBe('🌾');
+  });
+
+  it('has only differences that the fixture covers', () => {
+    const names = new Set(rules.emoji.map(([name]) => name));
+    expect(Object.keys(better).filter((n) => !names.has(n))).toEqual([]);
   });
 });

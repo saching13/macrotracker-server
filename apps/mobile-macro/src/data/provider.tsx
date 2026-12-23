@@ -141,6 +141,7 @@ export interface Actions {
   saveRecipe: Bound<typeof actions.saveRecipe>;
   archiveRecipe: Bound<typeof actions.archiveRecipe>;
   setMeta: Bound<typeof actions.setMeta>;
+  setUnits: Bound<typeof actions.setUnits>;
   setDiaryHours: Bound<typeof actions.setDiaryHours>;
 }
 
@@ -165,6 +166,7 @@ export function useActions(): Actions {
       saveRecipe: bind(actions.saveRecipe),
       archiveRecipe: bind(actions.archiveRecipe),
       setMeta: bind(actions.setMeta),
+      setUnits: bind(actions.setUnits),
       setDiaryHours: bind(actions.setDiaryHours),
     };
   }, [data]);

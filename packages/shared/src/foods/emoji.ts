@@ -5,6 +5,9 @@
 
 /** Words and their emoji, most specific first: the first match wins, so "peanut butter" beats "butter". */
 const TABLE: readonly (readonly [words: readonly string[], emoji: string])[] = [
+  // Before "egg" and "bar", which start the same. The Flutter app gives them an egg and a chocolate bar.
+  [['eggplant'], '🍆'],
+  [['barley'], '🌾'],
   // Dishes and specific foods first.
   [['sweet potato', 'yam'], '🍠'],
   [['peanut butter', 'pbfit', 'pb2'], '🥜'],

@@ -215,6 +215,14 @@ function servingsOf(product: Json): Pick<OffFood, 'serving_unit' | 'servings'> {
   return { serving_unit: unit, servings };
 }
 
+/** What a label must have: Open Food Facts' field and our column. */
+const REQUIRED = {
+  calories: { off: 'energy-kcal', column: 'kcal_per_serving' },
+  protein: { off: 'proteins', column: 'protein_g' },
+  carbs: { off: 'carbohydrates', column: 'carb_g' },
+  fat: { off: 'fat', column: 'fat_g' },
+} as const satisfies Record<OffMissing, { off: string; column: keyof OffFood }>;
+
 const nameOf = (product: Json) =>
   [product.product_name, product.product_name_en, product.generic_name].map(textOf).find(Boolean);
 
@@ -271,6 +279,27 @@ export function parseOffProduct(json: unknown, barcode?: string): OffResult {
     return { ok: false, reason: 'not_found', missing: [] };
   }
   return readProduct(json.product, barcode ?? (textOf(json.code) || null));
+}
+
+export type OffFoundSoFar = Partial<OffFood> & { nutrients?: Nutrients };
+
+/**
+ * What a product with an incomplete label does say, to start a new food from:
+ * per 100 g or 100 ml, without what's missing. Null when there's no product.
+ */
+export function offFoundSoFar(json: unknown, barcode?: string): OffFoundSoFar | null {
+  if (!isObject(json) || json.status === 'failure' || !isObject(json.product)) return null;
+  const given = isObject(json.product.nutriments) ? json.product.nutriments : {};
+  // Read it as if the missing ones were 0, then take those out again.
+  const first = readProduct(json.product, null);
+  const fields = first.ok ? [] : first.missing.map((m) => REQUIRED[m]);
+  const nutriments = { ...given, ...Object.fromEntries(fields.map((f) => [`${f.off}_100g`, 0])) };
+  const read = readProduct({ ...json.product, nutriments }, barcode ?? null);
+  if (!read.ok) return null;
+  const food: OffFoundSoFar = { ...read.food, nutrients: read.nutrients };
+  for (const f of fields) delete food[f.column];
+  if (!nameOf(json.product)) delete food.name;
+  return food;
 }
 
 /**

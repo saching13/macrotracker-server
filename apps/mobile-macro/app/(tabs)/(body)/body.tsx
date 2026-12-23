@@ -5,7 +5,7 @@ export default function Body() {
   return (
     <>
       <SettingsButton />
-      <Placeholder>Your weight, measurements and photos are in the current app for now.</Placeholder>
+      <Placeholder>Your weight, measurements and photos are in the old app for now.</Placeholder>
     </>
   );
 }

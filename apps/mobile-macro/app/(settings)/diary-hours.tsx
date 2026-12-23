@@ -1,1 +1,1 @@
-export { Placeholder as default } from '../../src/ui/placeholder';
+export { DiaryHoursScreen as default } from '../../src/diary/diary-hours-screen';

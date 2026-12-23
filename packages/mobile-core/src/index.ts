@@ -7,8 +7,29 @@
  * `./sync-tables` has only Drizzle definitions, which drizzle-kit loads.
  */
 export * from './sync';
-export { createSync, type CreateSyncOptions, type SyncStatusInfo } from './sync/provider';
-export { SyncSections, describeSync, lastSynced, type SyncSectionsProps } from './sync/sync-status';
-export { SessionProvider, useSession, type SessionProviderProps, type SessionState } from './session';
+export {
+  createSync,
+  type CreateSyncOptions,
+  type FoundAccount,
+  type ServerChange,
+  type SyncStatusInfo,
+} from './sync/provider';
+export {
+  OtherAccountSection,
+  SyncSections,
+  describeSync,
+  lastSynced,
+  type SyncSectionsProps,
+} from './sync/sync-status';
+export {
+  SessionProvider,
+  useSession,
+  type Credentials,
+  type NextSession,
+  type SessionProviderProps,
+  type SessionState,
+} from './session';
+export { appInfo, type AppInfo, type EmbeddedConfig } from './about';
+export { parseAccountLink, type AccountLink } from './account-link';
 export { SignInForm, type SignInFormProps, type SignInValues } from './sign-in-form';
 export { normalizeServerUrl } from './server-url';

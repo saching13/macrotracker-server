@@ -10,9 +10,9 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { AppState } from 'react-native';
-import { useSession } from '../session';
+import { type NextSession, useSession } from '../session';
 import type { LocalDomain } from './domain';
-import { SyncEngine, type SyncSnapshot } from './engine';
+import { SyncEngine, checkSchema, type SyncSnapshot } from './engine';
 import { SqliteStore, type HeldWork, type SyncDb } from './sqlite-store';
 import { apiTransport } from './transport';
 import type { LocalWrite } from './types';
@@ -29,6 +29,28 @@ import type { LocalWrite } from './types';
  * a token once that session ends.
  */
 
+/** The account a new sign-in leads to, beside what's on the phone. */
+export interface FoundAccount {
+  accountId: string;
+  serverId: string;
+  /** What's on the phone is this account's on this server: it stays. */
+  same: boolean;
+  /** Changes on the phone that haven't synced: lost if another account replaces them. */
+  unsynced: number;
+}
+
+/** Changing servers: open a session with `useSession().openSession`, `look`, ask if it isn't the same, `adopt`. */
+export interface ServerChange {
+  /** Changes nothing. Rejects (SyncHttpError, SyncNetworkError) when the new server can't sync with this app. */
+  look: (next: NextSession) => Promise<FoundAccount>;
+  /**
+   * Makes `next` the app's session: the same account keeps the phone's data
+   * and unsynced changes, another one replaces them. If it rejects, the
+   * session, the server and the data are as they were.
+   */
+  adopt: (next: NextSession, found: FoundAccount) => Promise<void>;
+}
+
 interface SyncContext<T extends string> {
   store: SqliteStore<T> | null;
   /** The local database the store is on (device-only state lives there too). */
@@ -38,6 +60,8 @@ interface SyncContext<T extends string> {
   accountId: string | null;
   /** The local database couldn't be opened (e.g. a development build without expo-sqlite). */
   dbError: string | null;
+  /** Makes a new engine for the same session, after the last one was stopped for nothing. */
+  restart: () => void;
 }
 
 /** The engine's state and what the user can do about it. */
@@ -78,14 +102,17 @@ export function createSync<T extends string>({ open, domain, held }: CreateSyncO
     engine: null,
     accountId: null,
     dbError: null,
+    restart: () => undefined,
   });
 
   function SyncProvider({ children }: { children: ReactNode }) {
-    const { signedIn, api, userId } = useSession();
+    const { signedIn, api, userId, unfinished } = useSession();
     const [store, setStore] = useState<SqliteStore<T> | null>(null);
     const [db, setDb] = useState<SyncDb | null>(null);
     const [dbError, setDbError] = useState<string | null>(null);
     const [engine, setEngine] = useState<SyncEngine<T> | null>(null);
+    const [round, setRound] = useState(0);
+    const restart = useCallback(() => setRound((n) => n + 1), []);
 
     useEffect(() => {
       let live = true;
@@ -102,8 +129,18 @@ export function createSync<T extends string>({ open, domain, held }: CreateSyncO
       };
     }, []);
 
+    // The app was stopped while changing servers: whose data this is says which session goes on.
     useEffect(() => {
-      if (!store || !signedIn || !api) return;
+      if (!store || !unfinished) return;
+      const { userId: accountId, serverId, finish, discard } = unfinished;
+      store
+        .meta()
+        .then((m) => (m.accountId === accountId && m.serverId === serverId ? finish() : discard()))
+        .catch((e: unknown) => console.warn('change server:', e instanceof Error ? e.message : e));
+    }, [store, unfinished]);
+
+    useEffect(() => {
+      if (!store || !signedIn || !api || unfinished) return;
       const onError = (err: unknown) => console.warn('sync:', err instanceof Error ? err.message : err);
       const e = new SyncEngine({
         store,
@@ -125,12 +162,12 @@ export function createSync<T extends string>({ open, domain, held }: CreateSyncO
         e.stop();
         setEngine(null);
       };
-    }, [store, signedIn, api, userId]);
+    }, [store, signedIn, api, userId, unfinished, round]);
 
     const accountId = signedIn ? userId : null;
     const value = useMemo(
-      () => ({ store, db, engine, accountId, dbError }),
-      [store, db, engine, accountId, dbError],
+      () => ({ store, db, engine, accountId, dbError, restart }),
+      [store, db, engine, accountId, dbError, restart],
     );
     return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
   }
@@ -173,5 +210,51 @@ export function createSync<T extends string>({ open, domain, held }: CreateSyncO
     return { store, db };
   }
 
-  return { SyncProvider, useSyncStatus, useLocalWrite, useLocalData };
+  /** For the Change Server screen. Null until the database is open. */
+  function useServerChange(): ServerChange | null {
+    const { store, engine, restart } = useContext(Ctx);
+    const { userId } = useSession();
+    return useMemo(() => {
+      if (!store) return null;
+      const compare = async (accountId: string, serverId: string): Promise<FoundAccount> => {
+        const meta = await store.meta();
+        // Never synced: there's no server to compare, and the changes are this account's all the same.
+        const sameServer = meta.serverId === null || meta.serverId === serverId;
+        const same = (meta.accountId ?? userId) === accountId && sameServer;
+        return { accountId, serverId, same, unsynced: await store.unsyncedCount() };
+      };
+      return {
+        async look(next) {
+          const status = await apiTransport<T>(next.api, domain.def.name).status();
+          checkSchema(domain.schemaVersion, status.schema);
+          return compare(status.account_id, status.server_id);
+        },
+        async adopt(next, found) {
+          const { accountId, serverId } = found;
+          const now = await compare(accountId, serverId);
+          if (now.same !== found.same || (!now.same && now.unsynced > found.unsynced)) {
+            throw new Error('Something changed on this phone meanwhile. Try again.');
+          }
+          if (now.same) return next.accept({ sameServer: true });
+          await next.accept({
+            replace: {
+              serverId,
+              data: async () => {
+                // Nothing the old session was still syncing may land in the new account's data.
+                engine?.stop();
+                try {
+                  await store.replaceAccount({ accountId, serverId });
+                } catch (e) {
+                  restart();
+                  throw e;
+                }
+              },
+            },
+          });
+        },
+      };
+    }, [store, engine, userId, restart]);
+  }
+
+  return { SyncProvider, useSyncStatus, useLocalWrite, useLocalData, useServerChange };
 }

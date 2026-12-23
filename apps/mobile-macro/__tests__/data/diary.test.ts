@@ -8,7 +8,7 @@ import {
   updateEntry,
 } from '../../src/data/actions';
 import { diaryDay, diaryWeek, targetsOn } from '../../src/data/diary';
-import { foodById, recentFoods } from '../../src/data/foods';
+import { foodById, recentFoods, servingOf } from '../../src/data/foods';
 import { pickFood, pickNewFood, pickQuick, pickRecipe } from '../../src/data/pick';
 import { listRecipes } from '../../src/data/recipes';
 import type { FoodInput } from '../../src/data/types';
@@ -91,6 +91,31 @@ describe('logging', () => {
     expect(() => pickNewFood({ ...food, serving_qty: 0 }, cup, 1)).toThrow('no serving size');
   });
 
+  it('uses an own food with the product’s barcode only when it counts in the same unit', async () => {
+    const t = await at(NOON);
+    const barcode = '036000291452';
+    const bar = await saveFood(t.data, {
+      ...OATS,
+      name: 'My snack',
+      barcode,
+      serving_qty: 1,
+      serving_unit: 'bar',
+      kcal_per_serving: 160,
+      servings: [],
+    });
+    const product: FoodInput = { ...OATS, name: 'Bar', barcode, kcal_per_serving: 400, servings: [] };
+    const grams = { label: 'g', base_amount: 1, named: false };
+    await logFoods(t.data, [pickNewFood(product, grams, 40)]);
+    await logFoods(t.data, [pickNewFood(product, grams, 40)]);
+    const [a, b] = await entries(t);
+    expect(a!.food_id).not.toBe(bar);
+    expect(b!.food_id).toBe(a!.food_id); // the one saved the first time
+    expect(foodById(t.data, a!.food_id!)).toMatchObject({ name: 'Bar', serving_unit: 'g', source: 'off' });
+    const [recent] = recentFoods(t.data);
+    expect((recent!.food.kcal_per_serving / recent!.food.serving_qty) * recent!.amount).toBe(160);
+    expect(foodById(t.data, bar)).toMatchObject({ serving_unit: 'bar', kcal_per_serving: 160 });
+  });
+
   it('without a day, logs to the local date at that moment, not when Log Food was opened', async () => {
     let now = new Date(2026, 11, 1, 23, 59, 50);
     const t = await testData(() => now);
@@ -170,7 +195,9 @@ describe('changing an entry', () => {
     expect((await t.row()).kcal).toBe(912);
   });
 
-  it('writes nothing when nothing changed, and asks Health for a new copy when something did', async () => {
+  // The current app removes its old Apple Health record only for edits made in it. An edit from here
+  // that cleared the marker would make it send the meal a second time.
+  it('writes nothing when nothing changed, and never clears that the current app sent it to Health', async () => {
     const t = await logged();
     await t.store.write([
       { table: 'log_entries', op: 'upsert', row: { ...(await t.row()), health_uuid: 'h1' } },
@@ -180,7 +207,8 @@ describe('changing an entry', () => {
     expect(t.writes).toEqual([]);
     expect((await t.row()).health_uuid).toBe('h1');
     await updateEntry(t.data, t.entry, { amount: 1 });
-    expect((await t.row()).health_uuid).toBeNull();
+    await updateEntry(t.data, t.entry, { time: '19:00', date: '2026-11-30' });
+    expect(await t.row()).toMatchObject({ health_uuid: 'h1', serving_amount: 1, logged_time: '19:00' });
   });
 
   it('an entry without a saved time or serving keeps its place, and its quantity is its amount', async () => {
@@ -256,6 +284,18 @@ describe('reading a day', () => {
       ['lunch', '12:30'],
       ['late', '21:00'],
     ]);
+  });
+
+  it('names an entry without a food by its label, as imported days have', async () => {
+    const t = await at(NOON);
+    const none = { food_id: null, recipe_id: null, serving_amount: null };
+    await put(t, 'log_entries', { id: 'i', ...none, serving_label: 'Imported from MacroFactor' });
+    await put(t, 'log_entries', { id: 'q', ...none, serving_label: null });
+    await put(t, 'log_entries', { id: 'b', ...none, serving_label: ' ' });
+    const named = Object.fromEntries(diaryDay(t.data, TODAY).entries.map((e) => [e.id, e]));
+    expect(named.i).toMatchObject({ name: 'Imported from MacroFactor', kind: 'quick', unit: null });
+    expect(named.q!.name).toBe('Quick Add');
+    expect(named.b!.name).toBe('Quick Add');
   });
 
   it('names a hidden food, a reference food, and says so when one is still being copied in', async () => {
@@ -355,4 +395,39 @@ it('Recent has each food at each amount once, latest first, without hidden or un
     ['Oats', 2, cup],
   ]);
   expect(recentFoods(t.data, 1)).toHaveLength(1);
+});
+
+it('Recent leaves out amounts in a unit the food no longer has', async () => {
+  const t = await at(NOON);
+  const id = await saveFood(t.data, { ...OATS, servings: [] });
+  const log = (i: number, over: object) =>
+    put(t, 'log_entries', { created_at: `2026-12-01T0${i}:00:00Z`, food_id: id, ...over });
+  await log(1, { serving_label: 'g', serving_amount: 40, quantity: 40 });
+  await log(2, { serving_label: 'oz', serving_amount: 2, quantity: 2 * 28.349523125 });
+  const shown = () => recentFoods(t.data).map((r) => [r.amount, r.option.label]);
+  expect(shown()).toEqual([
+    [2, 'oz'],
+    [40, 'g'],
+  ]);
+  // Another serving size alone changes no amount.
+  await saveFood(t.data, { ...OATS, serving_qty: 50, servings: [] }, id);
+  expect(shown()).toHaveLength(2);
+  // Sync could still bring it as 1 bar.
+  const [row] = await t.store.rows('foods');
+  await put(t, 'foods', { ...row, serving_qty: 1, serving_unit: 'bar' });
+  expect(shown()).toEqual([]);
+  await log(3, { serving_label: 'bar', serving_amount: 2, quantity: 2 });
+  expect(shown()).toEqual([[2, 'bar']]);
+  // A picked one that no longer fits starts over at the food's default.
+  const entry = { quantity: 40, serving_label: 'g', serving_amount: 40 };
+  expect(servingOf(foodById(t.data, id)!, entry)).toEqual({
+    option: { label: 'bar', base_amount: 1, named: false },
+    amount: 1,
+  });
+  // And back: 2 bars aren't 2 g.
+  await put(t, 'foods', { ...row, serving_qty: 100, serving_unit: 'g' });
+  expect(shown()).toEqual([
+    [2, 'oz'],
+    [40, 'g'],
+  ]);
 });

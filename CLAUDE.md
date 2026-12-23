@@ -90,6 +90,8 @@ phone over USB or `ADB_CONNECT`; `make mobile-emulator` for a headless emulator 
   `def.keyColumn(table)`, never `id` (`app_meta` is keyed by `key`). Fitness's prefix (`mt`), database (`fitness.db`)
   and applied migrations never change, or installed phones lose their session and unsynced data. Changing a table in
   `src/db/sync-tables.ts` is a migration in every app. Tests: `apps/mobile/__tests__/mobile-core`, on a toy domain.
+  Changing servers is all or nothing, also when the app is killed: only `openSession`, then `useServerChange()`'s `look`
+  and `adopt`; every change to the stored session runs through `inTurn` (`session.tsx`).
 - **MCP tools (`routes/mcp.ts`, `routes/fitness-mcp.ts`) are thin wrappers over `DataService`** (fitness:
   `FitnessDataService` / `FitnessStatsService`), never their own queries or writes. A tool is registered only when the
   caller's scopes (`mcp:*` for the diary, `fitness:*` for fitness) and the `MCP_*_ENABLED` flags allow it; anything that

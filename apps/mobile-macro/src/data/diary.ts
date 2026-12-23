@@ -75,7 +75,8 @@ export function entriesOn(data: MacroData, date: string): DiaryEntry[] {
           food?.name ??
           recipe?.name ??
           (kind === 'quick'
-            ? 'Quick Add'
+            ? // An import's days say where they came from.
+              r.serving_label?.trim() || 'Quick Add'
             : kind === 'recipe'
               ? 'Unknown Recipe'
               : data.loadingFoods
@@ -96,6 +97,16 @@ export function entriesOn(data: MacroData, date: string): DiaryEntry[] {
 }
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** One entry; null when it's gone. */
+export function entryById(data: MacroData, id: string): DiaryEntry | null {
+  const row = data.db
+    .select({ date: log_entries.local_date })
+    .from(log_entries)
+    .where(eq(log_entries.id, id))
+    .get();
+  return (row && entriesOn(data, row.date).find((e) => e.id === id)) ?? null;
+}
 
 export function diaryDay(data: MacroData, date: string): DiaryDay {
   const entries = entriesOn(data, date);

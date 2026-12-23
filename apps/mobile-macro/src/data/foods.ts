@@ -1,6 +1,7 @@
 import { type FoodServing, type FoodSource, type Food, type RecentFood } from './types';
 import {
   barcodeForms,
+  defaultAmount,
   foodVocabulary,
   parseNutrients,
   searchFoods as search,
@@ -126,12 +127,29 @@ export function favoriteFoods(data: MacroData): Food[] {
   return [...own, ...foodsById(data, [...stars(data)]).filter((f) => f.reference)].sort(byName);
 }
 
-/** The own food with this barcode, in any of the forms scanners give it; not a hidden one. */
-export function foodByBarcode(data: MacroData, code: string): Food | null {
+/**
+ * The own food with this barcode, in any of the forms scanners give it; not a
+ * hidden one. With `unit`, only one that counts in it.
+ */
+export function foodByBarcode(data: MacroData, code: string, unit?: string): Food | null {
   const forms = barcodeForms(code);
   const found = [...ownFoods(data).values()].filter((f) => f.barcode !== null && forms.includes(f.barcode));
-  return found.find((f) => !f.archived) ?? null;
+  return found.find((f) => !f.archived && (unit === undefined || sameUnit(f.serving_unit, unit))) ?? null;
 }
+const sameUnit = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Every form of the barcodes of own foods, without hidden ones. */
+export const ownBarcodes = (data: MacroData): ReadonlySet<string> =>
+  data.cached(
+    'own-barcodes',
+    ['foods', 'food_servings'],
+    () =>
+      new Set(
+        [...ownFoods(data).values()].flatMap((f) =>
+          f.barcode && !f.archived ? barcodeForms(f.barcode) : [],
+        ),
+      ),
+  );
 
 // ── search ──
 
@@ -189,11 +207,33 @@ export function searchFoods(data: MacroData, q: string): FoodSearch {
 
 const same = (a: number, b: number) => Math.abs(a - b) < 0.001 * Math.max(1, Math.abs(a));
 
-/** The serving and amount an entry was logged with, to start from again. */
-export function servingOf(
-  food: { serving_unit: string; servings: readonly NamedServing[] },
-  entry: { quantity: number; serving_label: string | null; serving_amount: number | null },
-): { option: ServingOption; amount: number } {
+interface Measured {
+  option: ServingOption;
+  amount: number;
+}
+interface Logged {
+  quantity: number;
+  serving_label: string | null;
+  serving_amount: number | null;
+}
+interface Measurable {
+  serving_qty: number;
+  serving_unit: string;
+  servings: readonly NamedServing[];
+}
+
+/** g, oz, ml, cup… at the size it always has. */
+const isStandard = (label: string, size: number) =>
+  ['g', 'ml'].some((base) =>
+    servingOptions(base, []).some((o) => o.label === label && same(o.base_amount, size)),
+  );
+
+/**
+ * The serving and amount an entry was logged with. Null when it was a unit the
+ * food doesn't have: sync takes a food with a changed unit, and 40 g of what is
+ * now counted in bars would read as 40 bars.
+ */
+function loggedServing(food: Measurable, entry: Logged): Measured | null {
   const { quantity, serving_label: label, serving_amount: amount } = entry;
   const options = servingOptions(food.serving_unit, food.servings);
   if (label === null || amount === null || !(amount > 0)) {
@@ -202,15 +242,20 @@ export function servingOf(
     return { option: base, amount: quantity };
   }
   const base_amount = quantity / amount;
-  return {
-    // A serving that has changed since keeps the size it was logged at.
-    option: options.find((o) => o.label === label && same(o.base_amount, base_amount)) ?? {
-      label,
-      base_amount,
-      named: true,
-    },
-    amount,
-  };
+  const known = options.find((o) => o.label === label && same(o.base_amount, base_amount));
+  if (known) return { option: known, amount };
+  // One of the base unit itself is how an old unit of the food's own ("bar") was logged.
+  if (same(base_amount, 1) || isStandard(label, base_amount)) return null;
+  // A serving that has changed since keeps the size it was logged at.
+  return { option: { label, base_amount, named: true }, amount };
+}
+
+/** What to start from again: as it was logged, or the food's default when that no longer fits it. */
+export function servingOf(food: Measurable, entry: Logged): Measured {
+  const logged = loggedServing(food, entry);
+  if (logged) return logged;
+  const option = servingOptions(food.serving_unit, food.servings)[0]!;
+  return { option, amount: defaultAmount(option, food.serving_qty) };
 }
 
 /** Foods with the amounts they were last logged at, latest first: one row for each food and amount. */
@@ -251,7 +296,9 @@ export function recentFoods(data: MacroData, limit = 20): RecentFood[] {
   return rows.flatMap((r) => {
     const food = found.get(r.food_id!);
     if (!food || food.archived) return [];
-    const { option, amount } = servingOf(food, r);
+    const logged = loggedServing(food, r);
+    if (!logged) return [];
+    const { option, amount } = logged;
     return [{ key: `${food.id}/${option.label}/${amount}/${r.quantity}`, food, option, amount }];
   });
 }

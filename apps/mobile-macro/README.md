@@ -7,21 +7,29 @@ The diary app for the server in this repo (Expo, iPhone first), beside Fitness (
 
 ## Where things are
 
-| Path                                                   | What                                                                   |
-| ------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `app/`                                                 | Routes only. Tabs in `(tabs)/`, Settings' sheet in `(settings)/`       |
-| `src/navigation/routes.ts`                             | Every address with params: `routes.…` to push, hooks to read them back |
-| `src/navigation/log-tab.ts`                            | The search button beside the tabs                                      |
-| `src/data/hooks.ts`                                    | Live reads, for screens                                                |
-| `src/data/provider.tsx`                                | `useActions()` (every write), `useDataState()`, `useReferenceFoods()`  |
-| `src/data/pick.ts`                                     | What's picked in Log Food, with its macros                             |
-| `src/data/types.ts`                                    | `Food`, `Recipe`, `DiaryEntry`, `DiaryDay`, `PickedItem`, …            |
-| `src/data/{macro-data,foods,diary,recipes,actions}.ts` | The same without React, tested on sql.js                               |
-| `src/log/{diary-date,basket}.tsx`                      | The Diary's day; the foods picked and not logged yet                   |
-| `src/ui/{today,data-notice,placeholder}`               | `useToday()`; what to show while a hook gives null; unbuilt screens    |
-| `src/db/`                                              | Schema, migrations, and copying in the bundled USDA foods              |
-| `src/prefs/prefs.ts`                                   | This phone's settings (`Prefs`)                                        |
-| `test/`                                                | `testData()` for the data layer, `app.ts` for the whole app            |
+| Path                                                   | What                                                                                               |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `app/`                                                 | Routes only. Tabs in `(tabs)/`, Settings' sheet in `(settings)/`                                   |
+| `src/navigation/routes.ts`                             | Every address with params: `routes.…` to push, hooks to read them back                             |
+| `src/navigation/log-tab.ts`                            | The search button beside the tabs                                                                  |
+| `src/data/hooks.ts`                                    | Live reads, for screens                                                                            |
+| `src/data/provider.tsx`                                | `useActions()` (every write), `useDataState()`, `useReferenceFoods()`                              |
+| `src/data/pick.ts`                                     | What's picked in Log Food, with its macros                                                         |
+| `src/data/types.ts`                                    | `Food`, `Recipe`, `DiaryEntry`, `DiaryDay`, `PickedItem`, …                                        |
+| `src/data/{macro-data,foods,diary,recipes,actions}.ts` | The same without React, tested on sql.js                                                           |
+| `src/log/{diary-date,basket}.tsx`                      | The Diary's day; the foods picked and not logged yet                                               |
+| `src/log/*-screen.tsx`                                 | Log Food, Picked Foods, Amount, Quick Add and Barcode                                              |
+| `src/off`                                              | Open Food Facts: requests and limits, and why there's no answer                                    |
+| `src/ui/{food-row,format}`                             | A food's row; numbers and times as the phone writes them                                           |
+| `src/ui/{today,data-notice,placeholder}`               | `useToday()`; what to show while a hook gives null; unbuilt screens                                |
+| `src/ui/energy.ts`                                     | `useEnergy()`: calories shown and typed in the account's unit                                      |
+| `src/db/`                                              | Schema, migrations, and copying in the bundled USDA foods                                          |
+| `src/move/`                                            | Move From the Old App: only reads a copy of that app's database                                    |
+| `src/prefs/prefs.ts`                                   | This phone's settings (`Prefs`)                                                                    |
+| `test/`                                                | `testData()` for the data layer, `app.ts` for the whole app                                        |
+| `src/diary/`                                           | The Diary, Diary Hours, a day's totals (`DayTotals`), and times and numbers in words (`format.ts`) |
+| `src/settings/`                                        | Settings' screens, Sign In and Change Server; `connect.ts` words errors                            |
+| `test/network.ts`                                      | Servers at addresses, for tests of the whole app that sync                                         |
 
 ## Reading
 
@@ -60,6 +68,7 @@ toggleFavorite(foodId): Promise<boolean>
 saveRecipe({name, servings, items?}, id?): Promise<string>
 archiveRecipe(id, archived = true): Promise<void>
 setMeta(key, value): Promise<void>
+setUnits({mass?, energy?}): Promise<void>                             // 'kg' | 'lb', 'kcal' | 'kj'
 setDiaryHours({from, to}): Promise<void>
 ```
 
@@ -73,15 +82,20 @@ useLogBasket(): {items, totals, logging, add(item), replace(key, item), remove(k
 useDiaryDate(): {date, isToday, setDate(date), goToToday(), logParams(time?)}
 ```
 
+```ts
+useEnergy(): {unit: 'kcal' | 'kJ', format(kcal): string, parse(text): Amount}  // format gives the number only
+```
+
 ## Going places
 
 ```ts
-router.push(routes.logFood(logParams('08:00'))); // also quickAdd(log?, entry?), barcode(log?)
+router.push(routes.logFood(logParams('08:00'))); // also quickAdd(log?, entry?, picked?), barcode(log?), picked(log?)
 router.push(routes.amount(of, log)); // {food, serving?, amount?} | {recipe, amount?} | {product} | {picked} | {entry}
-router.push(routes.newFood({ barcode, name })); // editFood(id), newRecipe(), editRecipe(id)
+router.push(routes.newFood({ barcode, name, found })); // editFood(id), newRecipe(), editRecipe(id)
 useLogParams();
 useAmountOf();
 useEditedId(); // read them back
+useNewFood()({ barcode, name }, (id) => …); // New Food, and the id once it's saved (src/foods/new-food.ts)
 ```
 
 Pass `useLogParams()` along to the screens Log Food opens, and to `basket.log(…)` as it is: without a date it logs to

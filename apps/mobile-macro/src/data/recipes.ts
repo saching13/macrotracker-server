@@ -1,6 +1,6 @@
 import type { SyncRow } from '@macrotracker/shared';
-import { asc, desc, eq, sql } from 'drizzle-orm';
-import { recipe_items, recipes } from '../db/schema';
+import { and, asc, desc, eq, gt, isNotNull, sql } from 'drizzle-orm';
+import { log_entries, recipe_items, recipes } from '../db/schema';
 import { foodsById } from './foods';
 import type { MacroData } from './macro-data';
 import type { Recipe, RecipeDetail } from './types';
@@ -17,6 +17,18 @@ export const recipesById = (data: MacroData): Map<string, Recipe> =>
 /** The recipes to choose from, newest first. */
 export const listRecipes = (data: MacroData): Recipe[] =>
   data.cached('recipe-list', ['recipes'], () => [...recipesById(data).values()].filter((r) => !r.archived));
+
+/** By recipe, how many servings it was last logged with. */
+export const lastServings = (data: MacroData): ReadonlyMap<string, number> =>
+  data.cached('last-servings', ['log_entries'], () => {
+    const rows = data.db
+      .select({ id: log_entries.recipe_id, servings: log_entries.quantity })
+      .from(log_entries)
+      .where(and(isNotNull(log_entries.recipe_id), gt(log_entries.quantity, 0)))
+      .orderBy(asc(log_entries.created_at))
+      .all();
+    return new Map(rows.map((r) => [r.id!, r.servings])); // the latest wins
+  });
 
 export const recipeRow = (data: MacroData, id: string): SyncRow<'recipes'> | undefined =>
   data.db.select().from(recipes).where(eq(recipes.id, id)).get();

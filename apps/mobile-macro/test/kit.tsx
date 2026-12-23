@@ -1,0 +1,46 @@
+import type * as NativeUi from '@macrotracker/native-ui';
+import { type renderRouter, screen } from 'expo-router/testing-library';
+import { Pressable, TextInput } from 'react-native';
+
+/*
+ * The kit for tests of whole screens. The system draws the navigation bar's
+ * buttons and search field, out of a test's reach, so they're plain here:
+ *
+ *   jest.mock('@macrotracker/native-ui', () => jest.requireActual('../../test/kit').kit);
+ */
+
+const real = jest.requireActual<typeof NativeUi>('@macrotracker/native-ui');
+
+export const kit: typeof NativeUi = {
+  ...real,
+  HeaderActions: ({ actions }) => (
+    <>
+      {actions.map((a) => (
+        <Pressable
+          key={a.label}
+          accessibilityRole="button"
+          accessibilityLabel={a.label}
+          accessibilityState={{ disabled: a.disabled ?? false }}
+          disabled={a.disabled}
+          onPress={a.onPress}
+        />
+      ))}
+    </>
+  ),
+  SearchField: ({ placeholder, onChange }) => (
+    <TextInput accessibilityLabel={placeholder} onChangeText={onChange} />
+  ),
+};
+
+/** Two taps before the screen has drawn again, as a quick double tap is. For inside `act`. */
+export function doubleTap(button: { props: Record<string, unknown> }): void {
+  const tap = button.props.onClick as (e: object) => void;
+  const event = { stopPropagation: () => undefined };
+  tap(event);
+  tap(event);
+}
+
+/** How many screens and sheets are stacked at the top level: one pushed inside a sheet doesn't count. */
+export const sheetCount = (): number =>
+  // `renderRouter` adds it to `screen`, but the types don't say so.
+  (screen as unknown as Awaited<ReturnType<typeof renderRouter>>).getRouterState()!.routes.length;

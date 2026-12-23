@@ -11,16 +11,18 @@ import {
   type SYNCED_META_KEYS,
   type SyncRow,
   type SyncTable,
+  type units,
 } from '@macrotracker/shared';
 import { asc, eq } from 'drizzle-orm';
-import { food_servings, log_entries, reference_stars } from '../db/schema';
+import { food_servings, log_entries, reference_stars, user_profile } from '../db/schema';
 import { type DiaryHours, validHours, writePref } from '../prefs/prefs';
 import { defaultTime, entryTime, localDate } from '../time';
+import { editedFood, sameUnit } from './food-edits';
 import { foodByBarcode, foodById, foodsById, nutrientsText, ownFoodRow } from './foods';
 import type { MacroData } from './macro-data';
 import { checkAmount, checkMacros } from './pick';
 import { recipeItemRows, recipeRow, recipesById } from './recipes';
-import type { DeletedEntry, EntryChange, FoodInput, PickedItem, RecipeInput } from './types';
+import type { DeletedEntry, EntryChange, Food, FoodInput, PickedItem, RecipeInput } from './types';
 
 /*
  * Every change to the local data. Each is one transaction: all of it is saved,
@@ -57,7 +59,8 @@ export interface LogWhen {
 /**
  * Logs everything picked, at one time, in one transaction. Returns the new
  * entries' ids. Foods from Open Food Facts are saved with them; one already
- * saved under the same barcode is used instead.
+ * saved under the same barcode is used instead, if it counts in the same unit:
+ * 40 g of one that counts in bars would be 40 bars.
  */
 export async function logFoods(
   data: MacroData,
@@ -72,15 +75,16 @@ export async function logFoods(
   checkTime(time);
   const writes: Write[] = [];
   const ids: string[] = [];
-  const saved = new Map<string, string>(); // barcode → id, for the same product picked twice
+  const saved = new Map<string, string>(); // barcode and unit → id, for the same product picked twice
   items.forEach((item, i) => {
     if (item.kind === 'quick') checkMacros(item);
     else checkAmount(item.quantity);
     let foodId = item.food_id;
     if (item.save) {
       const code = item.save.barcode ?? null;
-      const known = code === null ? '' : barcodeForms(code).sort().join();
-      foodId = code === null ? null : (saved.get(known) ?? foodByBarcode(data, code)?.id ?? null);
+      const unit = item.save.serving_unit;
+      const known = code === null ? '' : [...barcodeForms(code).sort(), unit].join();
+      foodId = code === null ? null : (saved.get(known) ?? foodByBarcode(data, code, unit)?.id ?? null);
       if (foodId === null) {
         foodId = data.uuid();
         writes.push(...foodWrites(data, foodId, { source: 'off', ...item.save }));
@@ -152,8 +156,9 @@ export async function updateEntry(data: MacroData, id: string, change: EntryChan
     Object.assign(next, { kcal, protein_g, carb_g, fat_g });
   }
   if ((Object.keys(row) as (keyof typeof row)[]).every((k) => row[k] === next[k])) return true;
-  // What Apple Health has is out of date now: it's to be written again.
-  await data.write([upsert('log_entries', { ...next, health_uuid: null })]);
+  // `health_uuid` stays: the current app removes its old Apple Health record only for edits made
+  // in it, so without the marker it would send this meal a second time.
+  await data.write([upsert('log_entries', next)]);
   return true;
 }
 
@@ -206,6 +211,10 @@ function foodWrites(data: MacroData, id: string, f: FoodInput): Write[] {
   const name = clip(f.name.trim(), 300);
   if (name === '') throw new Error('Enter a name.');
   if (!(f.serving_qty > 0)) throw new Error('The serving size must be more than 0.');
+  // Diary entries, recipes and named servings hold amounts in it: 40 g would become 40 bars.
+  if (before && !sameUnit(before.serving_unit, f.serving_unit)) {
+    throw new Error('A saved food’s unit can’t change. Make a new food for another unit.');
+  }
   const row: SyncRow<'foods'> = {
     id,
     name,
@@ -253,11 +262,21 @@ function servingWrites(data: MacroData, foodId: string, servings: readonly Named
   return [...writes, ...before.map((s) => remove('food_servings', s.id))];
 }
 
-/** Makes a food, or with `id` replaces what an own one says. Returns its id. */
-export async function saveFood(data: MacroData, food: FoodInput, id?: string): Promise<string> {
+/**
+ * Makes a food, or with `id` replaces what an own one says. With `opened`, the
+ * food as its form opened, only what differs from that is changed, so what
+ * synced meanwhile stays. Returns its id.
+ */
+export async function saveFood(
+  data: MacroData,
+  food: FoodInput,
+  id?: string,
+  opened?: Food,
+): Promise<string> {
   if (id !== undefined && !ownFoodRow(data, id)) throw new Error('This food can’t be edited.');
   const foodId = id ?? data.uuid();
-  await data.write(foodWrites(data, foodId, food));
+  const now = id !== undefined && opened ? foodById(data, id) : null;
+  await data.write(foodWrites(data, foodId, now ? editedFood(opened!, food, now) : food));
   return foodId;
 }
 
@@ -383,6 +402,17 @@ export async function setMeta(
   value: string,
 ): Promise<void> {
   await data.write([upsert('app_meta', { key, value })]);
+}
+
+/** The units the account sees, which are part of its profile; it needs one first. */
+export async function setUnits(
+  data: MacroData,
+  { mass, energy }: { mass?: units.UnitMass; energy?: units.UnitEnergy },
+): Promise<void> {
+  const row = data.db.select().from(user_profile).where(eq(user_profile.id, 'me')).get();
+  if (!row) throw new Error('This account has no profile yet.');
+  const next = { ...row, unit_mass: mass ?? row.unit_mass, unit_energy: energy ?? row.unit_energy };
+  await data.write([upsert('user_profile', next)]);
 }
 
 /** Which hours the diary always shows, on this phone. */
