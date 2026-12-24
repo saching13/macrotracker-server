@@ -28,6 +28,9 @@ export type AmountOf =
   /** A diary entry. */
   | { entry: string };
 
+/** Whether the goal or program flow makes a new one or changes the one in progress. */
+export type FlowMode = 'new' | 'edit';
+
 export const routes = {
   /** `useDiaryDate().logParams()` gives the params. */
   logFood: (log: LogParams = {}) => ({ pathname: '/log-food' as const, params: params(log) }),
@@ -62,6 +65,8 @@ export const routes = {
   editRecipe: (id: string) => ({ pathname: '/recipes/[id]/edit' as const, params: { id } }),
   /** A recipe in the server's shared library, by its id there. */
   sharedRecipe: (id: string) => ({ pathname: '/library/[id]' as const, params: { id } }),
+  goal: (mode: FlowMode) => ({ pathname: '/goal' as const, params: { mode } }),
+  program: (mode: FlowMode) => ({ pathname: '/program' as const, params: { mode } }),
 };
 
 /** The day and time the screen logs to, as `logFoods` and `basket.log` take them. */
@@ -111,4 +116,9 @@ export function useQuickAddOf(): { entry?: string; picked?: string } {
 export function useEditedId(): string | null {
   const { id } = useLocalSearchParams<{ id: string }>();
   return !id || id === 'new' ? null : id;
+}
+
+/** What `routes.goal` or `routes.program` was given; an address that doesn't say is for a new one. */
+export function useFlowMode(): FlowMode {
+  return useLocalSearchParams<{ mode?: string }>().mode === 'edit' ? 'edit' : 'new';
 }

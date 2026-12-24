@@ -8,7 +8,11 @@ const metrics = {
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
 
-const show = (sections: { key: string; title: string; data: readonly string[] }[], header?: ReactNode) =>
+const show = (
+  sections: { key: string; title: string; data: readonly string[] }[],
+  header?: ReactNode,
+  room?: number,
+) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
       <GroupedList
@@ -17,6 +21,7 @@ const show = (sections: { key: string; title: string; data: readonly string[] }[
         renderRow={(x) => <AppText>{x}</AppText>}
         empty={<AppText>Nothing yet</AppText>}
         header={header}
+        bottomRoom={room}
       />
     </SafeAreaProvider>,
   );
@@ -42,6 +47,18 @@ it('shows each section’s title and rows, on a card with separators between the
     [0, 26],
     [26, 26],
   ]);
+});
+
+it('leaves room under the last row for what floats over the list', async () => {
+  const padding = () => {
+    const list = screen.getByTestId('grouped-list');
+    return (list.props.contentContainerStyle as { paddingBottom: number }).paddingBottom;
+  };
+  await show([{ key: 'a', title: 'A', data: ['one'] }]);
+  const usual = padding();
+  await screen.unmount();
+  await show([{ key: 'a', title: 'A', data: ['one'] }], undefined, 64);
+  expect(padding()).toBe(usual + 64);
 });
 
 it('says so when it’s empty, under the header', async () => {

@@ -1,6 +1,9 @@
 import { AppText, useAppTheme, useTabBarRoom } from '@macrotracker/native-ui';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+/** What a list leaves under its last row while the bar is over it. */
+export const UNDO_ROOM = 64;
+
 /** What was just deleted, with Undo, floating above the tab bar. */
 export function UndoBar({ message, onUndo }: { message: string; onUndo: () => void }) {
   const { colors } = useAppTheme();

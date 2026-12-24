@@ -281,7 +281,7 @@ describe('going places', () => {
     // Today by its date, so 8 AM stays on this day past midnight.
     expect(at()).toBe('/log-food?date=2026-12-22&time=08%3A00');
     await act(async () => router.back());
-    await press(/^Mon, Dec 21/);
+    await press(/^Mon, Dec 21,/);
     await press('Add food at 9 PM');
     expect(at()).toBe('/log-food?date=2026-12-21&time=21%3A00');
   });
@@ -299,7 +299,7 @@ describe('going places', () => {
   it('another tab returns it to today; Log Food, Amount and a sheet don’t', async () => {
     await save(YOGURT, entry('e1', '08:10', { local_date: '2026-12-21' }));
     await open('/diary');
-    await press(/^Mon, Dec 21/);
+    await press(/^Mon, Dec 21,/);
     const still = () => expect(screen.getByTestId('entry-e1')).toBeTruthy();
     still();
     await press('Add food at 8 AM');
@@ -504,7 +504,7 @@ describe('the clock', () => {
   it('a day picked from the past stays past midnight', async () => {
     jest.setSystemTime(new Date(2026, 11, 22, 23, 58));
     await open('/diary');
-    await press(/^Mon, Dec 21/);
+    await press(/^Mon, Dec 21,/);
     await wait(125_000);
     expect(screen.getByTestId('day-2026-12-21').props.accessibilityState).toEqual({ selected: true });
   });
@@ -514,7 +514,7 @@ describe('the clock', () => {
     await open('/diary');
     expect(hours().at(-1)).toBe('11 PM, now');
     expect(screen.getByTestId('now')).toBeTruthy();
-    await press(/^Mon, Dec 21/);
+    await press(/^Mon, Dec 21,/);
     expect(hours().at(-1)).toBe('10 PM');
   });
 
@@ -615,12 +615,12 @@ describe('the current hour', () => {
 
   it('picking days in the strip doesn’t move the page, and Today in the menu does', async () => {
     await open('/diary');
-    await press(/^Mon, Dec 21/);
+    await press(/^Mon, Dec 21,/);
     await layOut();
-    await press(/^Tue, Dec 22/);
+    await press(/^Tue, Dec 22,/);
     await layOut();
     expect(pageTo).toEqual([]);
-    await press(/^Mon, Dec 21/);
+    await press(/^Mon, Dec 21,/);
     await choose('Today');
     await layOut();
     expect(pageTo).toHaveLength(1);
@@ -703,7 +703,7 @@ describe('the Dashboard', () => {
 
 it('the search button logs to the day the Diary shows', async () => {
   await open('/diary');
-  await press(/^Mon, Dec 21/);
+  await press(/^Mon, Dec 21,/);
   await act(async () => mockTabs.find((t) => t.name === 'log')!.onPress!());
   expect(at()).toBe('/log-food?date=2026-12-21');
 });

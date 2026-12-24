@@ -1,0 +1,64 @@
+# A goal's target and pace, then a new program with every answer as offered.
+appId: com.macrotracker.macro
+name: goal-and-program
+---
+- launchApp
+- tapOn: Strategy
+- tapOn:
+    id: goal
+- tapOn: Edit Goal
+- extendedWaitUntil:
+    visible: What weight do you want to reach\?
+    timeout: 8000
+- waitForAnimationToEnd
+# Turns the kilograms.
+- swipe:
+    start: '28%,48%'
+    end: '28%,58%'
+    duration: 500
+- waitForAnimationToEnd
+- tapOn: Next
+- extendedWaitUntil:
+    visible: How fast do you want to lose weight\?
+    timeout: 5000
+- waitForAnimationToEnd
+- tapOn: Next
+- extendedWaitUntil:
+    visible: Your goal
+    timeout: 5000
+- waitForAnimationToEnd
+- tapOn: Save
+- extendedWaitUntil:
+    notVisible: Your goal
+    timeout: 8000
+- waitForAnimationToEnd
+- assertVisible: Lose to .*
+- scrollUntilVisible:
+    element:
+      id: program
+    centerElement: true
+- waitForAnimationToEnd
+- tapOn:
+    id: program
+- tapOn: Edit Program
+- extendedWaitUntil:
+    visible: How do you like to eat\?
+    timeout: 8000
+- waitForAnimationToEnd
+- tapOn: Low-Carb.*
+- repeat:
+    while:
+      visible: Next
+    times: 8
+    commands:
+      - tapOn: Next
+      - waitForAnimationToEnd
+- tapOn: Save
+- extendedWaitUntil:
+    visible: Your Program Is Ready
+    timeout: 8000
+- waitForAnimationToEnd
+- tapOn: Done
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: .*Low-Carb.*

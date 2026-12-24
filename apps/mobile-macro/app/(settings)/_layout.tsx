@@ -10,6 +10,7 @@ export default function SettingsLayout() {
     <Stack screenOptions={useStackOptions()}>
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       <Stack.Screen name="account" options={{ title: 'Account' }} />
+      <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       <Stack.Screen name="server" options={{ title: 'Server' }} />
       <Stack.Screen name="change-server" options={{ title: 'Change Server' }} />
       <Stack.Screen name="diary-hours" options={{ title: 'Diary Hours' }} />

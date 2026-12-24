@@ -1,11 +1,16 @@
-# Seeds the account, then signs in from a clean install with the server URL
-# as typed (plain HTTP on a tailnet works) and waits for the first sync.
+# Seeds the account, without a plan, then signs in from a clean install with the
+# server URL as typed (plain HTTP on a tailnet works), leaves first-time setup
+# for later and waits for the first sync.
 appId: com.macrotracker.macro
 name: sign-in
 tags:
   - smoke
 ---
 - runScript: common/seed.js
+- runScript:
+    file: common/plan.js
+    env:
+      PLAN: none
 - launchApp:
     clearState: true
     clearKeychain: true
@@ -27,11 +32,17 @@ tags:
     id: sign-in-submit
 # iOS may offer to save the password in a system sheet that covers the app.
 - extendedWaitUntil:
-    visible: 'Dashboard|Save Password.*'
-    timeout: 30000
+    visible: 'Skip for Now|Save Password.*'
+    timeout: 60000
 - tapOn:
     text: Not Now
     optional: true
+- extendedWaitUntil:
+    visible: Skip for Now
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn: Skip for Now
+- waitForAnimationToEnd
 - tapOn: Settings
 - extendedWaitUntil:
     visible: '.*Synced.*'

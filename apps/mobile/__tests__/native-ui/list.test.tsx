@@ -1,6 +1,6 @@
-import { FieldRow, ListRow, Section, SwitchRow } from '@macrotracker/native-ui';
+import { FieldRow, ListRow, RowContent, Section, SwitchRow } from '@macrotracker/native-ui';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, View } from 'react-native';
 
 const original = Dimensions.get('window');
 const setFontScale = (fontScale: number) =>
@@ -19,6 +19,16 @@ it('puts the value under the title at accessibility text sizes', async () => {
   expect(screen.getByTestId('row-content')).toHaveStyle({ flexDirection: 'row' });
   await setFontScale(2);
   expect(screen.getByTestId('row-content')).toHaveStyle({ flexDirection: 'column' });
+});
+
+it('puts a control under the title at accessibility text sizes, so neither squeezes the other', async () => {
+  await setFontScale(1);
+  await render(<RowContent testID="date" title="Date" control={<View testID="picker" />} />);
+  expect(screen.getByTestId('date')).toHaveStyle({ flexDirection: 'row' });
+  expect(screen.getByTestId('date')).toContainElement(screen.getByTestId('picker'));
+  await setFontScale(2);
+  expect(screen.getByTestId('date')).toHaveStyle({ flexDirection: 'column' });
+  expect(screen.getByTestId('picker').parent).toHaveStyle({ alignSelf: 'flex-start' });
 });
 
 it('does nothing when a disabled row is pressed', async () => {

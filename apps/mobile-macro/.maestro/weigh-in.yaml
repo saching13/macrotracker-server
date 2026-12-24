@@ -1,0 +1,34 @@
+# Logs a weight from Body, then deletes it and takes that back.
+appId: com.macrotracker.macro
+name: weigh-in
+tags:
+  - smoke
+---
+- launchApp
+- tapOn: Body
+- tapOn: Log Weight
+- extendedWaitUntil:
+    visible: Weight \(kg\)
+    timeout: 8000
+- waitForAnimationToEnd
+# The field has the keyboard already.
+- tapOn: '7'
+- tapOn: '1'
+- tapOn: Save
+- extendedWaitUntil:
+    notVisible: Weight \(kg\)
+    timeout: 8000
+- waitForAnimationToEnd
+- assertVisible: '.*71\.0 kg.*'
+- swipe:
+    from:
+      text: '.*: 71\.0 kg'
+    direction: LEFT
+    duration: 400
+- waitForAnimationToEnd
+- tapOn:
+    text: '.*: 71\.0 kg'
+    point: '92%,50%'
+- tapOn: Undo
+- waitForAnimationToEnd
+- assertVisible: '.*71\.0 kg.*'

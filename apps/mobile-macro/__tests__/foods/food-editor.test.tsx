@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import { Alert } from 'react-native';
+import { Alert, Dimensions } from 'react-native';
 import type * as Provider from '../../src/data/provider';
 import type { MacroData } from '../../src/data/macro-data';
 import { food_servings, foods, log_entries, recipe_items, recipes, user_profile } from '../../src/db/schema';
@@ -26,8 +26,8 @@ jest.mock('@macrotracker/native-ui', () => jest.requireActual<{ kit: object }>('
 
 let ask: ReturnType<typeof useNewFood>;
 let data: MacroData | null;
-jest.mock('../../src/ui/placeholder', () => ({
-  Placeholder: function Probe() {
+jest.mock('../../src/navigation/settings-button', () => ({
+  SettingsButton: function Probe() {
     ask = jest.requireActual<{ useNewFood: typeof useNewFood }>('../../src/foods/new-food').useNewFood();
     data = jest.requireActual<typeof Provider>('../../src/data/provider').useMacroData();
     return null;
@@ -375,3 +375,19 @@ describe('a reference food', () => {
     expect(all[0]!.id).not.toBe('u1');
   });
 });
+
+it.each(['/foods/new/edit', '/recipes/new/edit'])(
+  '%s: at accessibility text sizes, why it can’t be saved is under the first fields, not pushing them down',
+  async (url) => {
+    const window = Dimensions.get('window');
+    const order = () =>
+      screen
+        .getAllByText(/^(Name|Can’t save yet\..*)$/)
+        .map((t) => (t.props.children === 'Name' ? 'field' : 'reason'));
+    await open(url);
+    expect(order()).toEqual(['reason', 'field']);
+    await act(async () => Dimensions.set({ window: { ...window, fontScale: 3 } }));
+    expect(order()).toEqual(['field', 'reason']);
+    await act(async () => Dimensions.set({ window }));
+  },
+);

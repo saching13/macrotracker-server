@@ -41,6 +41,11 @@ export function doubleTap(button: { props: Record<string, unknown> }): void {
 }
 
 /** How many screens and sheets are stacked at the top level: one pushed inside a sheet doesn't count. */
-export const sheetCount = (): number =>
-  // `renderRouter` adds it to `screen`, but the types don't say so.
-  (screen as unknown as Awaited<ReturnType<typeof renderRouter>>).getRouterState()!.routes.length;
+export function sheetCount(): number {
+  // `renderRouter` adds it to `screen`, but the types don't say so. The outermost state only ever holds
+  // the router's own `__root`; the app's stack is inside it.
+  const root = (screen as unknown as Awaited<ReturnType<typeof renderRouter>>).getRouterState()!.routes[0]!;
+  const stack = root.state?.routes;
+  if (!stack) throw new Error('No screens are open yet');
+  return stack.length;
+}

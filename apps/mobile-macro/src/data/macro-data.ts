@@ -8,7 +8,7 @@ import type { SyncTable } from '@macrotracker/shared';
  * Plain TypeScript, so its tests run on sql.js without React.
  */
 
-export type LocalTable = SyncTable | 'reference_foods' | 'reference_stars' | 'prefs';
+export type LocalTable = SyncTable | 'reference_foods' | 'reference_stars' | 'prefs' | 'sync_state';
 
 export interface MacroDataOptions {
   db: SyncDb;

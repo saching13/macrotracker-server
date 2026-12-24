@@ -19,6 +19,8 @@ export interface Prefs {
   usda_version: string;
   /** Reference foods whose stars were copied from the old app (src/move/phone-only.ts). */
   moved_stars: string[];
+  /** The accounts that skipped setup on this phone. */
+  setup_skipped: string[];
 }
 
 type Db = Pick<SyncDb, 'select' | 'insert'>;
