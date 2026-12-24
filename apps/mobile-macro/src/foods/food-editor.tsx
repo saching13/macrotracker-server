@@ -9,6 +9,7 @@ import {
   Section,
   confirm,
   useAppTheme,
+  useLargeText,
 } from '@macrotracker/native-ui';
 import { NUTRIENTS } from '@macrotracker/shared';
 import { Stack, useRouter } from 'expo-router';
@@ -122,6 +123,7 @@ function Form({
   gone?: boolean;
 }) {
   const { scheme } = useAppTheme();
+  const largeText = useLargeText();
   const router = useRouter();
   const { saveFood, archiveFood } = useActions();
   // As it was when the form opened: the numbers typed are in it.
@@ -209,6 +211,12 @@ function Form({
   const known = NUTRIENTS.filter((n) => draft.numbers[n.key]?.trim()).length;
   const why = gone ? null : check.ok ? null : check.reason;
 
+  const whyNot = why ? (
+    <AppText variant="footnote" color="secondaryLabel" testID="save-why" style={styles.note}>
+      {`Can’t save yet. ${why}`}
+    </AppText>
+  ) : null;
+
   return (
     <Page>
       <HeaderActions
@@ -224,11 +232,7 @@ function Form({
         </AppText>
       ) : null}
       {gone || error ? <ErrorText>{gone ? 'This food was deleted.' : error}</ErrorText> : null}
-      {why ? (
-        <AppText variant="footnote" color="secondaryLabel" testID="save-why" style={styles.note}>
-          {`Can’t save yet. ${why}`}
-        </AppText>
-      ) : null}
+      {largeText ? null : whyNot}
 
       <View style={styles.part}>
         <Section>
@@ -261,6 +265,8 @@ function Form({
             onChangeText={(barcode) => change({ barcode })}
           />
         </Section>
+        {/* At large text it would push the field being typed in under the keyboard. */}
+        {largeText ? whyNot : null}
         {problemIn('about')}
         {twin ? (
           <AppText variant="footnote" color="secondaryLabel" style={styles.note}>

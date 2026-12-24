@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { usePlan, useWeights } from '../data/plan-hooks';
 import type { PlanView } from '../data/plan';
-import { UndoBar } from '../diary/undo-bar';
+import { UNDO_ROOM, UndoBar } from '../diary/undo-bar';
 import { SettingsButton } from '../navigation/settings-button';
 import { DataNotice } from '../ui/data-notice';
 import { dateLabel } from '../ui/format';
@@ -36,6 +36,7 @@ export function BodyScreen() {
           <GroupedList
             sections={sections}
             keyOf={(r) => r.id}
+            bottomRoom={message ? UNDO_ROOM : 0}
             header={
               !view.synced ? (
                 <Section>

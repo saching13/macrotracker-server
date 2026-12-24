@@ -23,7 +23,7 @@ import { dayTitle, diaryHoursText, uses24Hours } from '../ui/format';
 import { HourRows } from './hour-rows';
 import { TargetsRow } from './targets-row';
 import { timeline } from './timeline';
-import { UndoBar } from './undo-bar';
+import { UNDO_ROOM, UndoBar } from './undo-bar';
 import { useDeleteEntry } from './use-delete-entry';
 import { WeekStrip } from './week-strip';
 
@@ -89,7 +89,10 @@ export function DiaryScreen() {
             {...follow.scrollProps}
             testID="diary"
             style={{ backgroundColor: colors.groupedBackground }}
-            contentContainerStyle={[styles.content, { paddingBottom: bottom + (message ? 96 : 32) }]}
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: bottom + 32 + (message ? UNDO_ROOM : 0) },
+            ]}
             contentInsetAdjustmentBehavior="automatic"
           >
             <WeekStrip date={date} today={today} energy={energy} onSelect={setDate} />

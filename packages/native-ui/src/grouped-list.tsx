@@ -27,6 +27,7 @@ export function GroupedList<T>({
   renderRow,
   empty,
   header,
+  bottomRoom = 0,
 }: {
   sections: readonly GroupedSection<T>[];
   keyOf: (item: T) => string;
@@ -35,13 +36,16 @@ export function GroupedList<T>({
   empty: ReactNode;
   /** Above the first section, scrolling with it. */
   header?: ReactNode;
+  /** Extra room under the last row, for something that floats over the list. */
+  bottomRoom?: number;
 }) {
   const { colors } = useAppTheme();
   const bottom = usePageBottomInset();
   return (
     <SectionList<T, GroupedSection<T>>
+      testID="grouped-list"
       style={{ backgroundColor: colors.groupedBackground }}
-      contentContainerStyle={{ padding: margin, paddingBottom: bottom + margin * 2 }}
+      contentContainerStyle={{ padding: margin, paddingBottom: bottom + margin * 2 + bottomRoom }}
       contentInsetAdjustmentBehavior="automatic"
       onScrollBeginDrag={closeOpenSwipe}
       keyboardDismissMode="on-drag"

@@ -8,6 +8,7 @@ import {
   Section,
   confirm,
   useAppTheme,
+  useLargeText,
 } from '@macrotracker/native-ui';
 import { recipeMacros } from '@macrotracker/shared';
 import { randomUUID } from 'expo-crypto';
@@ -123,6 +124,7 @@ function Form({
   gone: boolean;
 }) {
   const { scheme } = useAppTheme();
+  const largeText = useLargeText();
   const router = useRouter();
   const { saveRecipe, archiveRecipe } = useActions();
   const ask = useAskIngredient();
@@ -238,6 +240,13 @@ function Form({
         : nutrition.macros
       : null;
 
+  const whyNot =
+    why && !gone ? (
+      <AppText variant="footnote" color="secondaryLabel" testID="save-why" style={styles.note}>
+        {`Can’t save yet. ${why}`}
+      </AppText>
+    ) : null;
+
   return (
     <Page>
       <HeaderActions
@@ -250,11 +259,7 @@ function Form({
         ]}
       />
       {gone || error ? <ErrorText>{gone ? 'This recipe was deleted.' : error}</ErrorText> : null}
-      {why && !gone ? (
-        <AppText variant="footnote" color="secondaryLabel" testID="save-why" style={styles.note}>
-          {`Can’t save yet. ${why}`}
-        </AppText>
-      ) : null}
+      {largeText ? null : whyNot}
       <View style={styles.part}>
         <Section>
           <FieldRow
@@ -277,6 +282,8 @@ function Form({
             onChangeText={setServings}
           />
         </Section>
+        {/* At large text it would push the field being typed in under the keyboard. */}
+        {largeText ? whyNot : null}
         {servings.ok || !servingsText.trim() ? null : <ErrorText>{`Servings: ${servings.reason}`}</ErrorText>}
       </View>
       <Section title="Ingredients">
