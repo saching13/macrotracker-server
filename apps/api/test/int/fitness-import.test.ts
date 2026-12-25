@@ -317,11 +317,15 @@ describe('Hevy import (API)', () => {
     const { user, headers } = await signedIn();
     const job = await stageCsv(headers, 'fitnotes', { csv: fixture('fitnotes.csv'), timezone: 'UTC' });
     await commit(headers, job.id);
-    const { rows } = await owner.query<{ event: string; details: { job: string; source: string } }>(
-      "select event, details from app.audit_events where user_id = $1 and event like 'fitness.import%' order by id",
-      [user.id],
-    );
-    expect(rows.map((r) => [r.event, r.details.job, r.details.source])).toEqual([
+    const audited = async () => {
+      const { rows } = await owner.query<{ event: string; details: { job: string; source: string } }>(
+        "select event, details from app.audit_events where user_id = $1 and event like 'fitness.import%' order by id",
+        [user.id],
+      );
+      return rows.map((r) => [r.event, r.details.job, r.details.source]);
+    };
+    // The commit is audited just after the job says it's committed.
+    await expect.poll(audited, { timeout: 5000 }).toEqual([
       ['fitness.import.stage', job.id, 'fitnotes'],
       ['fitness.import.commit', job.id, 'fitnotes'],
     ]);
