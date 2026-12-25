@@ -20,6 +20,8 @@ export interface Prefs {
   usda_version: string;
   /** Reference foods whose stars were copied from the old app (src/move/phone-only.ts). */
   moved_stars: string[];
+  /** Photos copied from the old app (src/move/photos.ts), so that one deleted here since stays deleted. */
+  moved_photos: string[];
   /** The accounts that skipped setup on this phone. */
   setup_skipped: string[];
   /** The poses new photos are offered; all of them until someone chooses. */

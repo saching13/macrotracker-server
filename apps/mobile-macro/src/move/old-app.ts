@@ -1,5 +1,5 @@
 import type { SyncDb, WireRow } from '@macrotracker/mobile-core/sync';
-import { USER_FOOD_SOURCES } from '@macrotracker/shared';
+import { PHOTO_POSES, type PhotoPose, USER_FOOD_SOURCES } from '@macrotracker/shared';
 import { sql } from 'drizzle-orm';
 import type { reference_foods } from '../db/schema';
 import { type ComparedTable, COMPARED_TABLES, type OldSyncState, rowKey } from './compare';
@@ -45,6 +45,16 @@ export interface PhoneOnly {
   indbLeftOut: number;
 }
 
+/** A progress photo: its image is a file in `progress_photos/`, and it never syncs. */
+export interface OldPhoto {
+  id: string;
+  date: string;
+  /** Its `view`; `other` for one this app doesn't know. */
+  pose: PhotoPose;
+  /** From the database: only to be looked up among the folder's files. */
+  fileName: string;
+}
+
 export interface OldApp {
   account: OldAccount;
   sync: OldSyncState;
@@ -52,9 +62,13 @@ export interface OldApp {
   /** Names of the foods its diary uses, reference foods too. */
   foodNames: Map<string, string>;
   phoneOnly: PhoneOnly;
+  /** Newest first. */
+  photos: OldPhoto[];
+  /** The poses it takes; null when nobody chose. */
+  poses: PhotoPose[] | null;
 }
 
-const NEEDED = [...COMPARED_TABLES, 'app_meta', 'sync_control', 'sync_outbox'];
+const NEEDED = [...COMPARED_TABLES, 'progress_photos', 'app_meta', 'sync_control', 'sync_outbox'];
 
 /** Throws a MoveProblem unless this is the old app's database, whole, at the schema this app knows. */
 export function checkOldDatabase(db: SyncDb): void {
@@ -164,7 +178,34 @@ function read(db: SyncDb): OldApp {
         .map((f) => [f.id, f.name]),
     ),
     phoneOnly: readPhoneOnly(db),
+    photos: readPhotos(db),
+    poses: readPoses(db),
   };
+}
+
+const isPose = (v: unknown): v is PhotoPose => PHOTO_POSES.includes(v as PhotoPose);
+
+const readPhotos = (db: SyncDb): OldPhoto[] =>
+  db
+    .all<{ id: string; local_date: string; view: string; file_name: string }>(
+      sql`select id, local_date, view, file_name from progress_photos order by local_date desc, view, id`,
+    )
+    .map((p) => ({
+      id: p.id,
+      date: p.local_date,
+      pose: isPose(p.view) ? p.view : 'other',
+      fileName: p.file_name,
+    }));
+
+function readPoses(db: SyncDb): PhotoPose[] | null {
+  const raw = db.all<{ value: string }>(sql`select value from app_meta where key = 'body_photo_views'`)[0]
+    ?.value;
+  try {
+    const views: unknown = JSON.parse(raw ?? 'null');
+    return Array.isArray(views) ? views.filter(isPose) : null;
+  } catch {
+    return null;
+  }
 }
 
 function readPhoneOnly(db: SyncDb): PhoneOnly {
