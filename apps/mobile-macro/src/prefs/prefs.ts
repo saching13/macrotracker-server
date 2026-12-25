@@ -28,6 +28,8 @@ export interface Prefs {
   photo_poses: PhotoPose[];
   /** Which reminders are on, and when the daily one comes (`HH:mm`). */
   reminders: { daily: boolean; time: string; checkIn: boolean };
+  /** Weigh-ins in Apple Health that the old app was told to leave out, by their ids there (src/move/last-steps.tsx). */
+  health_ignored_imports: string[];
   /** The photos are to be cleared, since the diary was (src/photos/stores.ts). */
   photos_clearing: true;
 }

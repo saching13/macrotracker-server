@@ -81,3 +81,46 @@ describe('what only that phone has', () => {
     });
   });
 });
+
+describe('its reminders and Apple Health', () => {
+  const read = async (meta: Record<string, string>) => {
+    const old = await oldApp();
+    for (const [key, value] of Object.entries(meta)) old.put('app_meta', { key, value });
+    const { reminders, health } = readOldApp(old.db);
+    return { reminders, health };
+  };
+
+  it('are read from its settings', async () => {
+    expect(
+      await read({
+        reminder_daily_enabled: 'true',
+        reminder_daily_time: '07:30',
+        reminder_targets_enabled: 'true',
+        health_enabled: 'true',
+        health_ignored_imports: '["a","b"]',
+      }),
+    ).toEqual({
+      reminders: { daily: true, time: '07:30', checkIn: true },
+      health: { on: true, ignoredImports: ['a', 'b'] },
+    });
+  });
+
+  const nothing = {
+    reminders: { daily: false, time: '20:00', checkIn: false },
+    health: { on: false, ignoredImports: [] },
+  };
+  it('are off when nobody chose', async () => expect(await read({})).toEqual(nothing));
+
+  it.each(['', '8', '25:00', '7:5', 'soon'])('a time of “%s” is 8 PM', async (time) => {
+    const { reminders } = await read({ reminder_daily_enabled: 'true', reminder_daily_time: time });
+    expect(reminders).toEqual({ daily: true, time: '20:00', checkIn: false });
+  });
+
+  it.each(['', '{', '{"a":1}', 'null', '7'])('ignored weigh-ins saved as “%s” are none', async (raw) => {
+    expect(await read({ health_ignored_imports: raw, health_enabled: 'maybe' })).toEqual(nothing);
+  });
+
+  it('only ids are taken', async () => {
+    expect((await read({ health_ignored_imports: '["a",1,null]' })).health.ignoredImports).toEqual(['a']);
+  });
+});
