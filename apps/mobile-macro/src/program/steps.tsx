@@ -67,7 +67,10 @@ function Diet({ choices: c, onChange, from }: ChoiceStepProps) {
     });
   }
   return (
-    <Question title="How do you like to eat?">
+    <Question
+      title="How do you like to eat?"
+      detail={plan.hasShapedDays(c) ? 'Choosing another diet resets the days you’ve changed.' : undefined}
+    >
       <OptionList
         name="Diet"
         options={options}

@@ -244,18 +244,18 @@ describe('the questions', () => {
 
 describe('the owner’s table', () => {
   it.each([
-    ['Low-Fat', 'high_carb'],
-    ['Low-Carb', 'low_carb'],
-    ['Keto', 'keto'],
-  ])('case 1: a new collaborative program keeps the current app’s numbers with %s', async (diet, code) => {
+    ['Low-Fat', 'high_carb', 240, 57],
+    ['Low-Carb', 'low_carb', 111, 115],
+    ['Keto', 'keto', 30, 150],
+  ])('case 1: a new collaborative program follows %s', async (diet, code, carbs, fat) => {
     await open('new');
     await press(/^Collaborative/);
     await next(STYLE);
     await press(new RegExp(`^${diet}`));
     await next(DIET, TRAINING, PROTEIN);
-    expect(button('Monday: 2,050 kcal, 144 g protein · 184 g carbs · 82 g fat')).toBeTruthy();
+    expect(button(`Monday: 2,050 kcal, 144 g protein · ${carbs} g carbs · ${fat} g fat`)).toBeTruthy();
     await press('Start Program');
-    expect(await issued()).toEqual(Array(7).fill([2050, 144, 184, 82]));
+    expect(await issued()).toEqual(Array(7).fill([2050, 144, carbs, fat]));
     expect((await active())[0]!.macro_style).toBe(code);
   });
 
@@ -345,6 +345,30 @@ describe('collaborative days', () => {
       { share: 0.9, carb: 0.6 },
       ...stored.slice(1),
     ]);
+  });
+});
+
+describe('another diet after shaping days', () => {
+  const RESETS = 'Choosing another diet resets the days you’ve changed.';
+  const shaped = (carb: number) => JSON.stringify(Array(7).fill({ share: 1, carb }));
+
+  it('says that it resets them, and does', async () => {
+    await open('edit', table({ program: { ...COLLABORATIVE, day_plan: shaped(0.3) } }));
+    expect(screen.getByText(RESETS)).toBeTruthy();
+    await press(/^Keto/);
+    expect(screen.queryByText(RESETS)).toBeNull();
+    await next(DIET, TRAINING, PROTEIN);
+    await press('Save');
+    expect(await issued()).toEqual(Array(7).fill([2050, 144, 30, 150]));
+  });
+
+  it('says nothing in a program whose days weren’t changed, or with another style', async () => {
+    await open('edit', table({ program: COLLABORATIVE }));
+    expect(question(DIET)).toBeTruthy();
+    expect(screen.queryByText(RESETS)).toBeNull();
+    await open('edit');
+    expect(question(DIET)).toBeTruthy();
+    expect(screen.queryByText(RESETS)).toBeNull();
   });
 });
 

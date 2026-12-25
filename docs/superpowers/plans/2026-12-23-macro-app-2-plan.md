@@ -22,7 +22,7 @@ The spec wants old and new results shown to the owner before a fix changes targe
 | 2. Coached, Low-Carb, High protein, Lifting; then height corrected in the profile     | 144 / 184 / 82 g (program reset)   | 192 / 96 / 100 g (unchanged)  |
 | 3. Coached with a custom 30/40/30 split; then Training set to Lifting in Edit Program | 160 / 176 / 78 g (split dropped)   | 154 / 205 / 68 g (split kept) |
 
-**Question: should 1 be fixed?** Until the answer is yes it gives the current app's result: Task 1 puts it behind one constant, `DIET_SETS_COLLABORATIVE_CARBS`, which stays `false`. Nothing waits for the answer. Saved programs keep their targets either way, until someone changes the diet in them.
+**Question: should 1 be fixed?** Yes (the owner, 2026-12-24): the diet counts in new collaborative programs. Saved programs keep their targets until someone changes the diet in them, which also resets the days shaped by hand; the diet question says so.
 
 Cases 2 and 3 are built fixed: they only stop a program changing without being asked. Show the table before Tasks 10 and 11 merge.
 

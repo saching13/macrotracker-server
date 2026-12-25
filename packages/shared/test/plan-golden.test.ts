@@ -104,7 +104,16 @@ const readable = (t: Tables) => ({
   programs: t.programs.map((p) => ({ ...p, day_plan: p.day_plan && (JSON.parse(p.day_plan) as unknown) })),
 });
 
-/** `false`: the app ignores a collaborative program's diet, whatever this app is set to do. */
+/**
+ * The app always stores a collaborative program's seven days, even ones when
+ * none was changed, so its diet never counts there (owner case 1). Here it
+ * does, so the app's days are given.
+ */
+function asTheApp(c: ProgramChoices): ProgramChoices {
+  if (c.style !== 'collaborative' || c.days) return c;
+  return { ...c, days: Array(7).fill({ calorieShare: 1, carbShare: 0.5, fixed: null }) };
+}
+
 function run(c: Case): Change {
   const rows = rowsOf(c);
   const at: At = { today: c.today, now: 'now' };
@@ -118,9 +127,13 @@ function run(c: Case): Change {
     case 'reopenGoal':
       return reopenGoal(rows, (c.args as { goalId: string }).goalId, IDS, at);
     case 'startProgram':
-      return startProgram(rows, c.args as ProgramChoices, IDS, at, false);
+      return startProgram(rows, asTheApp(c.args as ProgramChoices), IDS, at);
     case 'editProgram':
-      return editProgram(rows, { ...choicesOf(rows.programs[0]!), ...(c.args as ProgramChoices) }, at, false);
+      return editProgram(
+        rows,
+        asTheApp({ ...choicesOf(rows.programs[0]!), ...(c.args as ProgramChoices) }),
+        at,
+      );
     case 'completeCheckIn':
       return { goals: [], programs: [], targets: issueTargets(rows, at, 'check_in') };
     default:

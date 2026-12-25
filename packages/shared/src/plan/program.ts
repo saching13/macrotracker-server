@@ -37,13 +37,6 @@ export const CARB_SHARE = { min: 0.05, max: 0.95, step: 0.05 };
 /** The most a manual day takes. */
 export const FIXED_MAX = { kcal: 10_000, grams: 1_000 };
 
-/**
- * Whether a collaborative program whose days weren't changed follows its diet.
- * The Flutter app ignores the diet there, and both apps share the targets, so
- * this stays off until the owner has said yes.
- */
-export const DIET_SETS_COLLABORATIVE_CARBS: boolean = false;
-
 const DIET_CODES: Record<engine.MacroStyle, string> = {
   balanced: 'balanced',
   highCarb: 'high_carb',
@@ -116,13 +109,9 @@ export function stepReady(step: ProgramStep, c: ProgramChoices): boolean {
   return true;
 }
 
-/** Another diet. Where it sets the carbs, days that were changed would hide it, so they go. */
-export function withDiet(
-  c: ProgramChoices,
-  diet: engine.MacroStyle,
-  dietSetsCarbs = DIET_SETS_COLLABORATIVE_CARBS,
-): ProgramChoices {
-  const clear = dietSetsCarbs && c.style === 'collaborative' && diet !== c.diet;
+/** Another diet. A collaborative program's changed days have their own carbs and would hide it, so they go. */
+export function withDiet(c: ProgramChoices, diet: engine.MacroStyle): ProgramChoices {
+  const clear = c.style === 'collaborative' && diet !== c.diet;
   return { ...c, diet, days: clear ? null : c.days };
 }
 
@@ -143,17 +132,21 @@ export function carbShareOf(t: Pick<engine.EngineTargets, 'kcal' | 'proteinG' | 
   return rest > 0 ? Math.min(1, Math.max(0, (t.carbG * 4) / rest)) : 0;
 }
 
-function dayPlans(c: ProgramChoices, dietSetsCarbs: boolean): readonly engine.DayPlan[] | null {
+/** Whether any of a collaborative program's days was changed. Programs from the Flutter app always store seven. */
+export const hasShapedDays = (c: ProgramChoices): boolean =>
+  c.style === 'collaborative' && (c.days ?? []).some((d) => d.calorieShare !== 1 || d.carbShare !== 0.5);
+
+/** A collaborative program without changed days stores none, so that it follows its diet (the Flutter app ignores it). */
+function dayPlans(c: ProgramChoices): readonly engine.DayPlan[] | null {
   if (c.style === 'coached')
     return c.extraDays?.length ? weekOf((i) => (c.extraDays!.includes(i) ? EXTRA_DAY_SHARE : 1)) : null;
-  if (c.style === 'collaborative' && c.days === null && !dietSetsCarbs) return weekOf(() => 1);
   return c.days;
 }
 
 /** The choices as columns. `from` is the program whose split a custom diet keeps. */
-function programColumns(c: ProgramChoices, from: ProgramRow | null, dietSetsCarbs: boolean) {
+function programColumns(c: ProgramChoices, from: ProgramRow | null) {
   const split = c.style === 'coached' && c.diet === 'custom' ? customSplit(from) : null;
-  const days = dayPlans(c, dietSetsCarbs);
+  const days = dayPlans(c);
   return {
     program_style: c.style,
     macro_style: c.diet === 'custom' && split === null ? 'balanced' : DIET_CODES[c.diet],
@@ -168,13 +161,7 @@ function programColumns(c: ProgramChoices, from: ProgramRow | null, dietSetsCarb
 }
 
 /** A new program with these choices, for the active program's goal or else the active goal. */
-function newProgram(
-  rows: PlanRows,
-  c: ProgramChoices,
-  id: string,
-  now: string,
-  dietSetsCarbs: boolean,
-): ProgramRow | null {
+function newProgram(rows: PlanRows, c: ProgramChoices, id: string, now: string): ProgramRow | null {
   const { goal, program: from } = currentPlan(rows);
   const base =
     from ??
@@ -186,18 +173,13 @@ function newProgram(
       diet_style: 'balanced',
       protein_policy: 'g_per_kg_bodyweight',
     });
-  return base && { ...base, ...programColumns(c, from, dietSetsCarbs), id, started_at: now, active: 1 };
+  return base && { ...base, ...programColumns(c, from), id, started_at: now, active: 1 };
 }
 
 /** The week these choices would give. Writes nothing; null when there's nothing to go on. */
-export function draftWeek(
-  rows: PlanRows,
-  choices: ProgramChoices,
-  today: string,
-  dietSetsCarbs = DIET_SETS_COLLABORATIVE_CARBS,
-): engine.WeekPlan | null {
+export function draftWeek(rows: PlanRows, choices: ProgramChoices, today: string): engine.WeekPlan | null {
   const replay = replayRows(rows, today);
-  const program = newProgram(rows, choices, 'draft', today, dietSetsCarbs);
+  const program = newProgram(rows, choices, 'draft', today);
   return replay && program && engine.computeWeekPlan(replay.state, engineProgram(rows, program));
 }
 
@@ -212,21 +194,15 @@ export function startProgram(
   choices: ProgramChoices,
   ids: { program: string },
   at: At,
-  dietSetsCarbs = DIET_SETS_COLLABORATIVE_CARBS,
 ): PlanChange {
-  const program = newProgram(rows, choices, ids.program, at.now, dietSetsCarbs);
+  const program = newProgram(rows, choices, ids.program, at.now);
   if (program === null) throw new Error('Set a goal first.');
   return applyProgram(rows, program, at);
 }
 
 /** Changes the active program where it is: the same goal and start. */
-export function editProgram(
-  rows: PlanRows,
-  choices: ProgramChoices,
-  at: At,
-  dietSetsCarbs = DIET_SETS_COLLABORATIVE_CARBS,
-): PlanChange {
+export function editProgram(rows: PlanRows, choices: ProgramChoices, at: At): PlanChange {
   const { program } = currentPlan(rows);
   if (program === null) throw new Error('Set a program first.');
-  return applyProgram(rows, { ...program, ...programColumns(choices, program, dietSetsCarbs) }, at);
+  return applyProgram(rows, { ...program, ...programColumns(choices, program) }, at);
 }
