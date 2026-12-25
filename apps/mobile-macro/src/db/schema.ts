@@ -1,5 +1,5 @@
 import type { SyncRow, SyncTable } from '@macrotracker/shared';
-import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /*
  * The phone's local database (expo-sqlite, Drizzle). The screens read only
@@ -258,3 +258,24 @@ export const prefs = sqliteTable('prefs', {
   key: text().primaryKey(),
   value: text({ mode: 'json' }).$type<unknown>().notNull(),
 });
+
+/**
+ * What this app keeps in Apple Health or Health Connect, for each account
+ * (src/health/sync.ts), and which weigh-ins it has read there (`imported`,
+ * by their ids in Health), so that one deleted here stays deleted.
+ */
+export const health_records = sqliteTable(
+  'health_records',
+  {
+    account_id: text().notNull(),
+    kind: text().$type<'weight' | 'meal' | 'imported'>().notNull(),
+    row_id: text().notNull(),
+    /**
+     * What it says there. Empty: it was being changed, so it may or may not
+     * be there. Null: it was there and was removed.
+     */
+    fingerprint: text(),
+    at: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.account_id, t.kind, t.row_id] })],
+);

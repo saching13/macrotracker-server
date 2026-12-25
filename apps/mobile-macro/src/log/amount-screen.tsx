@@ -20,6 +20,7 @@ import type { DiaryEntry, Food, FoodInput, PickedItem, Recipe, RecipeDetail } fr
 import { OFF_CREDIT } from '../off/food';
 import { useOffNutrients } from '../off/hooks';
 import { useNewFood } from '../foods/new-food';
+import { OldHealthNote } from '../health/old-health';
 import { routes, useAmountOf, useLogParams } from '../navigation/routes';
 import { useUnsavedChanges } from '../navigation/unsaved';
 import { useEnergy } from '../ui/energy';
@@ -501,6 +502,7 @@ function EntryForm({ entry }: { entry: DiaryEntry }) {
           <ListRow title="Time" value={formatTime(time)} onPress={pick} />
           <ListRow title="Day" value={formatDay(entry.date)} />
         </Section>
+        {field.changed || picked !== undefined ? <OldHealthNote entryId={entry.id} /> : null}
         <MacroShares macros={facts} targets={targets} />
         <NutritionFacts
           facts={facts}

@@ -26,7 +26,7 @@
 # MacroTracker app (apps/mobile-macro, Expo), the same way:
 #   make macro-dev       Metro on :8082 (Fitness's is on :8081, so both can run)
 #   make macro-export    bundle the JavaScript for Android and iOS
-#   make macro-ios       on the Mac only: a Release build onto a connected iPhone
+#   make macro-ios       on the Mac only: a Release build with Apple Health onto a connected iPhone
 #   make macro-apk-preview  a release APK signed with the debug key
 #   make macro-e2e-ios   on the Mac only: Maestro flows on the iOS simulator (MT_E2E_* …)
 
@@ -397,10 +397,10 @@ macro-apk-preview: install mobile-android-image
 	    ./gradlew --no-daemon assembleRelease'
 	@echo "APK: apps/mobile-macro/android/app/build/outputs/apk/release/app-release.apk (debug-signed, build $(MT_BUILD_NUMBER))"
 
+# With Apple Health (MT_HEALTH=1), which only an app signed by Xcode can have.
 macro-ios:
-	cd apps/mobile-macro && MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) MT_GIT_COMMIT=$(MT_GIT_COMMIT) \
+	cd apps/mobile-macro && export MT_HEALTH=1 MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) MT_GIT_COMMIT=$(MT_GIT_COMMIT) && \
 	  npx expo prebuild --platform ios --no-install --clean && \
-	  MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) MT_GIT_COMMIT=$(MT_GIT_COMMIT) \
 	  npx expo run:ios --configuration Release --device
 
 # apps/mobile-macro/.maestro against a Release build on the booted simulator,

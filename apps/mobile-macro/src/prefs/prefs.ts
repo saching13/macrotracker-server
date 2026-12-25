@@ -14,6 +14,24 @@ export interface DiaryHours {
   to: number;
 }
 
+export interface HealthChoices {
+  on: boolean;
+  /** When it was turned on (ISO): only what's made from then on is sent. */
+  since: string;
+  /** When Send Again was chosen (ISO): what the old app had sent by then is sent too. */
+  again: string | null;
+  readWeight: boolean;
+  writeWeight: boolean;
+  writeMeals: boolean;
+}
+
+export interface HealthDone {
+  /** When a sync last finished (ISO). */
+  at: string | null;
+  /** Up to when weigh-ins were read (ISO). Null until one has arrived: iOS doesn't say if reading isn't allowed. */
+  read: string | null;
+}
+
 export interface Prefs {
   diary_hours: DiaryHours;
   /** The bundled USDA file `reference_foods` was copied from (its manifest's sha256). */
@@ -28,8 +46,11 @@ export interface Prefs {
   photo_poses: PhotoPose[];
   /** Which reminders are on, and when the daily one comes (`HH:mm`). */
   reminders: { daily: boolean; time: string; checkIn: boolean };
-  /** Weigh-ins in Apple Health that the old app was told to leave out, by their ids there (src/move/last-steps.tsx). */
+  /** Weigh-ins in Apple Health that the old app was told to leave out, by their ids there, or that were deleted here (src/health/ignored.ts). */
   health_ignored_imports: string[];
+  /** Apple Health or Health Connect, by account: another person's food never goes in (src/health/settings.ts). */
+  health: Record<string, HealthChoices>;
+  health_done: Record<string, HealthDone>;
   /** The photos are to be cleared, since the diary was (src/photos/stores.ts). */
   photos_clearing: true;
   /** The account as it was before the last import (src/backups/undo.ts). It goes when the account's data does. */
