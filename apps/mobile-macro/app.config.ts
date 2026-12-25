@@ -107,7 +107,10 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       'expo-router',
       ['expo-secure-store', { faceIDPermission: false }],
       // Reminders are made on the phone. With push, a free Apple account couldn't sign the app.
-      ['expo-notifications', { enableRemoteNotifications: false }],
+      [
+        'expo-notifications',
+        { enableRemoteNotifications: false, icon: './assets/adaptive-icon.png', color: '#3f82f0' },
+      ],
       [
         'expo-camera',
         {
