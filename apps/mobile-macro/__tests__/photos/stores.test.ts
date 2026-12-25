@@ -12,6 +12,7 @@ import {
   photoStanding,
   photosDb,
   photosHeld,
+  photoUploads,
 } from '../../src/photos/stores';
 import { macroDomain } from '../../src/sync/domain';
 import { sampleRow } from '../../test/rows';
@@ -107,6 +108,44 @@ describe('what would be lost', () => {
     expect(kit.photoRows(raw)).toHaveLength(2);
     expect(photoStanding(B)).toBe('other-account');
     expect(photoStanding(A)).toBe('ready');
+  });
+});
+
+describe('images the server may not have', () => {
+  const items = () =>
+    (raw.select().from(device_kv).all()[0]?.value as { items: UploadItem[] } | undefined)?.items ?? [];
+  const uploading = () => new SqliteStore(photosDb(), photoDomain, { uuid: randomUUID, held: photoUploads });
+  beforeEach(async () => {
+    kit.photoFiles.map.clear();
+    await owned(A);
+    await add(1);
+    await add(2);
+    await kit.photoFiles.write(kit.hashOf(1), kit.image(1));
+    raw.run(sql`delete from sync_outbox`);
+    await photos().setMeta({ accountId: A, serverId: S1, cursor: 9 });
+  });
+
+  it('a server restored from a backup gets this phone’s again, and until then they aren’t lost', async () => {
+    expect(await count()).toBe(0);
+    await uploading().requeueNewer(3);
+    // Not the one whose image another phone has.
+    expect(items().map((i) => i.sha256)).toEqual([kit.hashOf(1)]);
+    expect(await count()).toBe(1);
+    expect(await diary().claim(B)).toBe('mismatch');
+  });
+
+  it('so does one made anew; what waits already waits once', async () => {
+    queue([1, { code: 'invalid_image', message: 'no' }]);
+    await uploading().setMeta({ serverId: S2 });
+    expect(items()).toHaveLength(1);
+  });
+
+  it('one added as the app was killed, before its upload was queued, is queued at the next start', async () => {
+    const row = kit.photoRow(3);
+    await kit.photoFiles.write(kit.hashOf(3), kit.image(3));
+    await photos().write([{ table: 'fit_progress_photos', op: 'upsert', row }]);
+    await openStores();
+    expect(items().map((i) => i.sha256)).toEqual([kit.hashOf(3)]);
   });
 });
 

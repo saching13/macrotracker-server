@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { PhotoFiles } from './files';
 import type { KeyValue } from './kv';
 import type { KvTable } from './tables';
+import type { PhotoRow } from './types';
 import { PhotoHttpError, PhotoNetworkError, type PhotoTransport } from './transport';
 
 /*
@@ -387,10 +388,30 @@ export class PhotoUploads {
 
 // ── the queue as unsynced work, for the sync store ──
 
-function savedItems(tx: Tx, kvTable: KvTable): number {
+function saved(tx: Tx, kvTable: KvTable): Persisted {
   const row = tx.select().from(kvTable).where(eq(kvTable.key, UPLOADS_KEY)).get();
-  const items = (row?.value as Partial<Persisted> | undefined)?.items;
-  return Array.isArray(items) ? items.length : 0;
+  const { items, paused } = (row?.value ?? {}) as Partial<Persisted>;
+  return { items: Array.isArray(items) ? items : [], paused: !!paused };
+}
+
+type NamedImage = Pick<PhotoRow, 'blob_sha256' | 'content_type'>;
+
+/** Queues the images that aren't queued yet. The queue in memory follows at its next run. */
+export function queueImages(tx: Tx, kvTable: KvTable, images: readonly NamedImage[]): void {
+  const { items, paused } = saved(tx, kvTable);
+  const queued = new Set(items.map((i) => i.sha256));
+  const next = [...items];
+  for (const { blob_sha256: sha256, content_type } of images) {
+    if (queued.has(sha256)) continue;
+    queued.add(sha256);
+    next.push({ sha256, content_type, attempts: 0, next_at: 0, error: null });
+  }
+  if (next.length === items.length) return;
+  const value = { items: next, paused };
+  tx.insert(kvTable)
+    .values({ key: UPLOADS_KEY, value })
+    .onConflictDoUpdate({ target: kvTable.key, set: { value } })
+    .run();
 }
 
 /**
@@ -398,9 +419,12 @@ function savedItems(tx: Tx, kvTable: KvTable): number {
  * local data belongs to: another account's sign-in must not forget the rows
  * that name them (`SqliteStore.claim`), and a reset of the local data
  * forgets them with the rows. `kvTable` is `device_kv` in the app's schema.
+ * `here` reads the photo rows whose image is on this phone: a server that may
+ * have lost them is sent them again (it takes an image twice).
  */
-export const photoUploadsHeld = (kvTable: KvTable): HeldWork => ({
-  count: (tx) => savedItems(tx, kvTable),
+export const photoUploadsHeld = (kvTable: KvTable, here: (tx: Tx) => readonly NamedImage[]): HeldWork => ({
+  count: (tx) => saved(tx, kvTable).items.length,
+  serverLost: (tx) => queueImages(tx, kvTable, here(tx)),
   clear: (tx) => {
     tx.delete(kvTable).where(eq(kvTable.key, UPLOADS_KEY)).run();
   },

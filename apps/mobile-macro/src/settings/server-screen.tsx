@@ -2,7 +2,7 @@ import { OtherAccountSection, describeSync } from '@macrotracker/mobile-core';
 import { AppButton, ListRow, Page, Section } from '@macrotracker/native-ui';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { usePhotoSync, useSyncNow, useUnsyncedPhotos } from '../photos/provider';
+import { usePhotoSync, usePhotoSyncRun, useSyncNow, useUnsyncedPhotos } from '../photos/provider';
 import { PHOTOS_STAY } from '../photos/words';
 import { useSession } from '../session';
 import { useSyncStatus } from '../sync/provider';
@@ -16,6 +16,7 @@ export function ServerScreen() {
   const s = useSyncStatus();
   const { pending } = useAllSync();
   const photos = usePhotoSync();
+  const rejected = s.rejected + (usePhotoSyncRun()?.rejected ?? 0);
   const theirPhotos = useUnsyncedPhotos();
   const syncAll = useSyncNow();
   const now = useNow(s.lastSyncedAt);
@@ -35,9 +36,9 @@ export function ServerScreen() {
         <ListRow title="Last Sync" value={capital(syncedAgo(s.lastSyncedAt, now) ?? 'never')} />
         <ListRow title="Not Synced" value={pending === 0 ? 'None' : changes(pending)} />
       </Section>
-      {s.rejected > 0 ? (
+      {rejected > 0 ? (
         <Section footer="The server didn’t accept these changes. This phone shows what the server has instead.">
-          <ListRow title="Refused by the Server" value={changes(s.rejected)} />
+          <ListRow title="Refused by the Server" value={changes(rejected)} />
         </Section>
       ) : null}
       {photos.served ? null : (

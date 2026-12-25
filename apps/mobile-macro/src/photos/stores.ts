@@ -1,5 +1,11 @@
-import { type HeldWork, SqliteStore, type SyncDb } from '@macrotracker/mobile-core/sync';
-import { photoUploadsHeld, UPLOADS_KEY, type UploadItem } from '@macrotracker/mobile-photos/core';
+import { type HeldWork, SqliteStore, type SyncDb, type Tx } from '@macrotracker/mobile-core/sync';
+import {
+  photoUploadsHeld,
+  queueImages,
+  UPLOADS_KEY,
+  type UploadItem,
+} from '@macrotracker/mobile-photos/core';
+import { deviceFiles } from '@macrotracker/mobile-photos/files.device';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 import { openMacroDb } from '../db/client';
@@ -51,10 +57,46 @@ export async function openStores(): Promise<SyncDb> {
   try {
     photos = await openPhotosDb();
     if (clearing()) await clearPhotos();
+    else queueUnsent(photos);
   } catch (e) {
     console.warn('photos:', messageOf(e));
   }
   return diary;
+}
+
+/** The photos whose image is on this phone. */
+const here = (tx: Tx | SyncDb) =>
+  tx
+    .select({
+      id: fit_progress_photos.id,
+      blob_sha256: fit_progress_photos.blob_sha256,
+      content_type: fit_progress_photos.content_type,
+    })
+    .from(fit_progress_photos)
+    .all()
+    .filter((r) => deviceFiles.has(r.blob_sha256));
+
+/** The upload queue, for the photos' sync. */
+export const photoUploads: HeldWork = photoUploadsHeld(device_kv, here);
+
+/** A photo's image is queued after its row is written: the app may have been killed in between. */
+function queueUnsent(db: SyncDb): void {
+  db.transaction((tx) => {
+    const unsent = new Set(
+      tx
+        .select({ id: sync_outbox.row_id })
+        .from(sync_outbox)
+        .all()
+        .map((r) => r.id),
+    );
+    if (unsent.size > 0) {
+      queueImages(
+        tx,
+        device_kv,
+        here(tx).filter((r) => unsent.has(r.id)),
+      );
+    }
+  });
 }
 
 /** The photos' database. Throws when it couldn't be opened. */
@@ -156,6 +198,6 @@ export async function clearPhotos(): Promise<void> {
   // Photos whose account can't be read are never cleared.
   photosOwner();
   forgetMoved(db);
-  await new SqliteStore(db, photoDomain, { uuid: randomUUID, held: photoUploadsHeld(device_kv) }).reset();
+  await new SqliteStore(db, photoDomain, { uuid: randomUUID, held: photoUploads }).reset();
   if (macro) deletePref(macro, 'photos_clearing');
 }

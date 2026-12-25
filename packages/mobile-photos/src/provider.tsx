@@ -95,6 +95,14 @@ export function PhotosProvider({
   });
   // Images being added: not pruned until their row and upload are in.
   const [adding] = useState(() => new Map<string, number>());
+  // Once, before anything is added.
+  useState(() => {
+    try {
+      files.sweep?.();
+    } catch {
+      console.warn('photos: what’s left of unfinished images couldn’t be removed');
+    }
+  });
   const [parts, setParts] = useState<{
     uploads: PhotoUploads;
     cache: PhotoCache;

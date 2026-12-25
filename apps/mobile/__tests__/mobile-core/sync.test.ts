@@ -219,6 +219,24 @@ describe('accounts', () => {
     expect(await store.rows('notes')).toEqual([]);
   });
 
+  it('held work hears when the server may have lost what it had, and only then', async () => {
+    let lost = 0;
+    const held = { count: () => 0, clear: () => undefined, serverLost: () => void lost++ };
+    const { store, engine } = await toyPhone(server, clock, { held });
+    await store.write([upsert('notes', note('n1'))], { accountId: A });
+    await engine.sync();
+    await engine.sync();
+    expect(lost).toBe(0);
+    // Restored from a backup.
+    await store.requeueNewer(0);
+    expect(lost).toBe(1);
+    // Another server, or the same one made anew.
+    await store.setMeta({ serverId: 'another', cursor: 0 });
+    expect(lost).toBe(2);
+    await store.setMeta({ serverId: 'another', cursor: 5 });
+    expect(lost).toBe(2);
+  });
+
   it('reset forgets every table, the queue, the revs, the state and held work', async () => {
     const held = { n: 2, count: () => held.n, clear: () => void (held.n = 0) };
     const { db, store, engine } = await toyPhone(server, clock, { held });

@@ -339,6 +339,9 @@ the simulator's whole keychain, which signs Fitness out on it.
 | `sign-in`       | Seeds the account through the API (`common/seed.js`), signs in from a clean install, syncs |
 | `log-search`    | Finds a USDA food by searching and logs 150 g of it with the keypad                        |
 | `log-barcode`   | Logs a food by typing its barcode number                                                   |
+| `measurements`  | Logs a waist and opens its chart                                                           |
+| `insights`      | Opens Insights and goes through its ranges                                                 |
+| `photo-compare` | Adds two photos from the library, sees them upload, and compares them                      |
 | `quick-add`     | Logs calories without a food                                                               |
 | `edit-entry`    | Changes the amount of a food in the Diary                                                  |
 | `delete-entry`  | Swipes to delete, Undo, and deletes again                                                  |

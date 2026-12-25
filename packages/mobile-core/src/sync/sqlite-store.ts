@@ -35,6 +35,8 @@ export type Tx = Parameters<Parameters<SyncDb['transaction']>[0]>[0];
 export interface HeldWork {
   count(tx: Tx): number;
   clear(tx: Tx): void;
+  /** The server was restored from a backup or made anew: what it was sent before may be gone. */
+  serverLost?(tx: Tx): void;
 }
 
 /** A synced table: its Drizzle table, its key column (`id` or `key`) and its columns' wire names. */
@@ -158,7 +160,13 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
   }
 
   async setMeta(patch: Partial<SyncMeta>): Promise<void> {
-    this.db.transaction((tx) => this.writeMeta(tx, patch));
+    this.db.transaction((tx) => {
+      const { serverId } = this.readMeta(tx);
+      this.writeMeta(tx, patch);
+      if (serverId !== null && patch.serverId !== undefined && patch.serverId !== serverId) {
+        this.held?.serverLost?.(tx);
+      }
+    });
   }
 
   // ── local edits ──
@@ -411,6 +419,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
         queued++;
       }
       this.writeMeta(tx, { cursor: 0, bootstrapped: false });
+      this.held?.serverLost?.(tx);
       return queued;
     });
   }

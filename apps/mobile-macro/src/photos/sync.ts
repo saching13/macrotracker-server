@@ -1,8 +1,6 @@
 import { createSync } from '@macrotracker/mobile-core';
-import { photoUploadsHeld } from '@macrotracker/mobile-photos/core';
-import { device_kv } from './db/schema';
 import { photoDomain } from './domain';
-import { photosDb } from './stores';
+import { photosDb, photoUploads } from './stores';
 
 /**
  * Sync for the photo rows, beside the diary's. A server may not have them. Only
@@ -16,6 +14,6 @@ export const {
 } = createSync({
   open: async () => photosDb(),
   domain: photoDomain,
-  held: photoUploadsHeld(device_kv),
+  held: photoUploads,
   optional: true,
 });

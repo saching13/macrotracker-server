@@ -10,6 +10,8 @@ import { type PhotoFiles, type Sha256, hex, isSha256 } from './files';
 
 const dir = () => new Directory(Paths.document, 'photos');
 
+const PART = '.part';
+
 function file(sha256: string): File {
   // The name is always a hash: nothing else can reach the path.
   if (!isSha256(sha256)) throw new Error('not a photo hash');
@@ -27,7 +29,7 @@ export const deviceFiles: PhotoFiles = {
     if (!d.exists) d.create({ intermediates: true });
     const f = file(sha);
     // Written under a temporary name and moved, so a half-written file never has the hash's name.
-    const part = new File(d, `${sha}.part`);
+    const part = new File(d, sha + PART);
     if (part.exists) part.delete();
     part.create();
     await part.write(bytes);
@@ -45,6 +47,11 @@ export const deviceFiles: PhotoFiles = {
       .list()
       .map((e) => e.name)
       .filter(isSha256);
+  },
+  sweep: () => {
+    const d = dir();
+    if (!d.exists) return;
+    for (const f of d.list()) if (f.name.endsWith(PART)) f.delete();
   },
   uri: (sha) => {
     const f = file(sha);

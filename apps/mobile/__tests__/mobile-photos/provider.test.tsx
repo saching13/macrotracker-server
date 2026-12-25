@@ -98,7 +98,7 @@ it('keeps the queue in the source’s database, where it counts as unsynced work
   expect(mockServer.calls).toEqual([]);
   expect(queued()).toEqual([sha]);
   expect(waiting).toBe(1);
-  const held = photoUploadsHeld(device_kv);
+  const held = photoUploadsHeld(device_kv, () => []);
   expect(app.db.transaction((tx) => held.count(tx))).toBe(1);
 
   app.enabled = true;
@@ -113,7 +113,7 @@ it('forgets the queue when it’s cleared', async () => {
   await render(ui());
   await flush();
   await add();
-  const held = photoUploadsHeld(device_kv);
+  const held = photoUploadsHeld(device_kv, () => []);
   app.db.transaction((tx) => held.clear(tx));
   expect(queued()).toEqual([]);
 });

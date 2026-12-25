@@ -128,7 +128,13 @@ function Picture({
         ))}
       </View>
       {lines.map((line) => (
-        <Text key={line} allowFontScaling={false} style={styles.lineText}>
+        <Text
+          key={line}
+          allowFontScaling={false}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={styles.lineText}
+        >
           {line}
         </Text>
       ))}
@@ -149,8 +155,9 @@ const styles = StyleSheet.create({
   },
   sides: { flexDirection: 'row', gap: 4 },
   side: { width: SIDE },
-  // Whole line heights: a picture that ends partway through a pixel gets a black line there as a JPEG.
+  // Heights of whole points, which text alone doesn't have: a picture that ends partway through a pixel gets a black line there as a JPEG.
   date: {
+    height: 38,
     padding: 8,
     textAlign: 'center',
     fontSize: 17,
@@ -160,8 +167,8 @@ const styles = StyleSheet.create({
   },
   lineText: {
     width: SIDE * 2 + 4,
+    height: 28,
     paddingHorizontal: 8,
-    paddingBottom: 8,
     textAlign: 'center',
     fontSize: 15,
     lineHeight: 20,

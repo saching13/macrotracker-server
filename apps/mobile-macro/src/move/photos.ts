@@ -239,7 +239,8 @@ async function copyOne(
   }
   const saved = rowOf(photo.id);
   if (saved?.blob_sha256 !== sha256) throw new Error('not stored');
-  if (row) await photos.uploads.enqueue(sha256, saved.content_type);
+  // Adding it only logs a failure to queue its upload: without one it doesn't count as copied.
+  await queue(photos, saved);
   remember(data, [photo.id]);
   return 'copied';
 }

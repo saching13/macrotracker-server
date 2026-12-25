@@ -1,0 +1,53 @@
+# Adds two photos from the library, sees them upload and compares them, then
+# deletes the newer one. The system's photo picker can't be read, so the
+# pictures are tapped by position.
+appId: com.macrotracker.macro
+name: photo-compare
+tags:
+  - smoke
+---
+- addMedia:
+    - ../assets/icon.png
+- launchApp:
+    permissions:
+      all: allow
+- tapOn: Body
+- repeat:
+    times: 2
+    commands:
+      - scrollUntilVisible:
+          element: Add Photo
+          centerElement: true
+      - tapOn: Add Photo
+      - tapOn: Choose Photo
+      - extendedWaitUntil:
+          visible: Collections
+          timeout: 15000
+      - waitForAnimationToEnd
+      - tapOn:
+          point: 17%,23%
+      - extendedWaitUntil:
+          visible: Save
+          timeout: 15000
+      - waitForAnimationToEnd
+      - takeScreenshot: photo-1-editor
+      - tapOn: Save
+      - extendedWaitUntil:
+          notVisible: Save
+          timeout: 15000
+      - waitForAnimationToEnd
+- scrollUntilVisible:
+    element: All Photos
+    centerElement: true
+- tapOn: All Photos
+- extendedWaitUntil:
+    notVisible: .*waiting to upload.*
+    timeout: 60000
+- takeScreenshot: photo-2-grid
+- tapOn: Compare
+- extendedWaitUntil:
+    visible: Slider
+    timeout: 8000
+- tapOn: Slider
+- waitForAnimationToEnd
+- takeScreenshot: photo-3-slider

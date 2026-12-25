@@ -8,8 +8,11 @@ export const changes = (n: number) => (n === 1 ? '1 change' : `${n} changes`);
 /** "1 photo", "3 photos". */
 const photoCount = (n: number) => (n === 1 ? '1 photo' : `${n} photos`);
 
-/** For a reset: "2 photos not uploaded yet"; nothing when there are none. */
-export const notUploaded = (n: number) => (n === 0 ? undefined : `${photoCount(n)} not uploaded yet`);
+/** For a reset: "2 photos not uploaded yet"; nothing when there are none. Null: it can't be told. */
+export function notUploaded(n: number | null): string | undefined {
+  if (n === null) return 'any photos not uploaded yet, which couldn’t be counted';
+  return n === 0 ? undefined : `${photoCount(n)} not uploaded yet`;
+}
 
 /** What another account would lose: "3 changes on this phone, 2 of them photos, haven’t synced and will be lost." */
 export function wouldLose(all: number, photos: number): string {

@@ -5,6 +5,9 @@ import { Alert } from 'react-native';
 import { photoDomain } from '../../src/photos/domain';
 import * as schema from '../../src/photos/db/schema';
 import { sync_state } from '../../src/db/schema';
+import { macroDomain } from '../../src/sync/domain';
+import { sampleRow } from '../../test/rows';
+import { sql } from 'drizzle-orm';
 import { SqliteStore } from '@macrotracker/mobile-core/sync';
 import { ACCOUNT } from '../../test/app';
 import { AWAY, HOME, ME, OTHER, PASSWORD, YOU, startNetwork } from '../../test/network';
@@ -118,6 +121,38 @@ describe('another account’s photos', () => {
     expect(photoRows(raw)).toEqual([]);
     expect(screen.queryByText('This phone still has another account’s diary.')).toBeNull();
   });
+});
+
+it('Reset doesn’t claim to know when the photos can’t be read', async () => {
+  const store = new SqliteStore(n.db, macroDomain, { uuid: () => '00000000-0000-4000-9000-000000000001' });
+  await store.write([{ table: 'foods', op: 'upsert', row: sampleRow('foods') }], { accountId: OTHER });
+  raw.run(sql`alter table device_kv rename to gone`);
+  try {
+    await open('/settings');
+    await press('Reset This Phone’s Sync Data');
+    expect(alert.mock.calls[0]![1]).toMatch(
+      /including 1 unsynced change \(and any photos not uploaded yet, which couldn’t be counted\) from the other account/,
+    );
+  } finally {
+    raw.run(sql`alter table gone rename to device_kv`);
+  }
+});
+
+it('photos the server refused count beside the diary’s changes', async () => {
+  await keep(0);
+  raw
+    .insert(schema.sync_rejected)
+    .values({
+      change_id: 'c',
+      tbl: 'fit_progress_photos',
+      row_id: 'x',
+      code: 'invalid',
+      message: 'no',
+      at: '2026-12-01T00:00:00.000Z',
+    } as never)
+    .run();
+  await open('/server');
+  expect(screen.getByLabelText('Refused by the Server: 1 change')).toBeTruthy();
 });
 
 describe('Change Server', () => {

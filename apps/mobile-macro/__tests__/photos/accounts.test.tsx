@@ -55,7 +55,7 @@ let photos: Photos | null;
 let rows: ReturnType<typeof usePhotoRows>;
 let sync: ReturnType<typeof usePhotoSync>;
 let state: ReturnType<typeof usePhotoState>;
-let unsynced: number;
+let unsynced: number | null;
 let syncNow: () => void;
 function Probe() {
   session = useSession();

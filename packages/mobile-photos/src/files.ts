@@ -12,6 +12,8 @@ export interface PhotoFiles {
   remove(sha256: string): void;
   /** The hashes of every stored image. */
   list(): string[];
+  /** Removes what's left of images whose writing was cut short. Only before anything is written. */
+  sweep?(): void;
   /** A `file://` URI for <Image>, or null when there's no such file. */
   uri(sha256: string): string | null;
 }

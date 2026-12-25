@@ -160,7 +160,8 @@ The app keeps its own database and syncs row by row (`/macro/v1/sync/*`, signed-
 - **Bootstrap** uploads an app's existing data when it first connects: rows the server lacks are added, and the server
   keeps its version of the rest.
 - What syncs: profile, weights, body measurements, your own foods (not the built-in USDA/INDB ones), servings, recipes,
-  diary, goals, programs, targets and a few per-person settings. Progress photos and device settings stay on the phone.
+  diary, goals, programs, targets and a few per-person settings. Device settings stay on the phone, and so do
+  the Flutter app's progress photos; the new app (`apps/mobile-macro`) keeps photos in the account, shared with Fitness.
 
 ### Data
 
