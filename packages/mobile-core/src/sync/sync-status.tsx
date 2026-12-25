@@ -93,12 +93,12 @@ export function SyncSections({ s, data, alsoDeletes }: SyncSectionsProps) {
 export function OtherAccountSection({ s, data, alsoDeletes }: SyncSectionsProps) {
   const [resetting, setResetting] = useState(false);
   if (s.phase !== 'blocked' || s.error?.code !== 'account_mismatch') return null;
+  const changes = `${s.pending} unsynced ${s.pending === 1 ? 'change' : 'changes'}`;
+  const lost = !alsoDeletes ? changes : s.pending === 0 ? alsoDeletes : `${changes} (and ${alsoDeletes})`;
   const reset = async () => {
     const ok = await confirm({
       title: 'Reset This Phone’s Sync Data?',
-      message: `This deletes the ${data} on this phone, including ${s.pending} unsynced ${
-        s.pending === 1 ? 'change' : 'changes'
-      }${alsoDeletes ? ` (and ${alsoDeletes})` : ''} from the other account, then syncs this account.`,
+      message: `This deletes the ${data} on this phone, including ${lost} from the other account, then syncs this account.`,
       action: 'Delete and Reset',
       destructive: true,
     });

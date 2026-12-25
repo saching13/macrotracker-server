@@ -109,7 +109,7 @@ describe('another account’s photos', () => {
     expect(screen.getByText('This phone still has another account’s diary.')).toBeTruthy();
     await press('Reset This Phone’s Sync Data');
     expect(alert.mock.calls[0]![1]).toBe(
-      'This deletes the diary, foods, recipes and photos on this phone, including 0 unsynced changes (and 2 photos not uploaded yet) from the other account, then syncs this account.',
+      'This deletes the diary, foods, recipes and photos on this phone, including 2 photos not uploaded yet from the other account, then syncs this account.',
     );
     expect(photoRows(raw)).toHaveLength(2);
     expect(raw.select().from(schema.sync_outbox).all()).toHaveLength(2);
