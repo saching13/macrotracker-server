@@ -18,6 +18,8 @@ import { planRows } from '../data/plan';
 import { usePlan } from '../data/plan-hooks';
 import { useActions } from '../data/provider';
 import { FileError, pickFile } from '../files/pick';
+import { HEALTH } from '../health/device';
+import { useHealthChoices } from '../health/settings';
 import { messageOf } from '../log/logging';
 import { ExpenditureRow } from '../strategy/expenditure-row';
 import { nextCheckInText } from '../strategy/words';
@@ -156,6 +158,7 @@ export function ImportHistoryScreen() {
 }
 
 function Sources() {
+  const healthOn = useHealthChoices()?.on ?? false;
   return (
     <>
       <AppText color="secondaryLabel" style={{ paddingHorizontal: 16 }}>
@@ -164,7 +167,9 @@ function Sources() {
       </AppText>
       <Section
         title="Where to Get the File"
-        footer="The file is read on this phone and isn’t sent anywhere. What you import is added to your account."
+        footer={`The file is read on this phone and isn’t sent anywhere. What you import is added to your account.${
+          healthOn ? ` None of it goes to ${HEALTH}.` : ''
+        }`}
       >
         <ListRow title="MacroFactor" subtitle="More › Data Management › Export › Granular (.xlsx)" />
         <ListRow title="MyFitnessPal" subtitle="Settings › Export Data (.zip)" />

@@ -18,6 +18,7 @@ import { useDiaryEntry } from '../data/hooks';
 import { pickQuick } from '../data/pick';
 import { useActions, useMacroData } from '../data/provider';
 import type { DiaryEntry, PickedItem } from '../data/types';
+import { OldHealthNote } from '../health/old-health';
 import { useLogParams, useQuickAddOf } from '../navigation/routes';
 import { useUnsavedChanges } from '../navigation/unsaved';
 import { DataNotice } from '../ui/data-notice';
@@ -299,6 +300,7 @@ function QuickEntryForm({ entry }: { entry: DiaryEntry }) {
           <ListRow title="Time" value={formatTime(time)} onPress={pick} />
           <ListRow title="Day" value={formatDay(entry.date)} />
         </Section>
+        {form.changed || picked !== undefined ? <OldHealthNote entryId={entry.id} /> : null}
         <Section>
           <ListRow
             title="Delete From Diary"

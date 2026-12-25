@@ -137,6 +137,7 @@ it.each([
   '/import-history',
   '/backups',
   '/reminders',
+  '/health',
 ])('%s opens', async (url) => {
   await open(url);
   expect(screen).toHavePathname(url);
@@ -162,7 +163,7 @@ it.each([
   expect(screen).toHavePathname('/');
 });
 
-it.each(['/diary-hours', '/profile', '/import-history', '/backups', '/reminders'])(
+it.each(['/diary-hours', '/profile', '/import-history', '/backups', '/reminders', '/health'])(
   'a link to %s has Settings under it',
   async (url) => {
     await open(url);
@@ -236,6 +237,7 @@ it.each([
   ['/settings', 'Import History', '/import-history'],
   ['/settings', 'Backups', '/backups'],
   ['/settings', 'Reminders', '/reminders'],
+  ['/settings', /^Apple Health/, '/health'],
   ['/settings', 'About and Licenses', '/about'],
   ['/settings', /^Diary Hours/, '/diary-hours'],
   ['/settings', /^Food Regions/, '/food-regions'],

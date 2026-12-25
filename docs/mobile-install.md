@@ -149,6 +149,27 @@ Management.
 
 Run `make mobile-ios` again with the phone connected. The data stays.
 
+### The MacroTracker app, with Apple Health
+
+Apple gives Health only to an app signed by Xcode, which a free Apple ID can do. The copy from SideStore can't have it;
+everything else works there.
+
+With the Mac set up as above and the iPhone connected:
+
+```bash
+make macro-ios
+```
+
+It is `make mobile-ios` for `apps/mobile-macro`, with `MT_HEALTH=1`, which adds the Health permission to the build.
+Signing works as above, in `apps/mobile-macro/ios`.
+
+- **It is a second app.** SideStore adds to the id of what it installs, so the iPhone keeps both, each with its own data.
+  It also counts toward a free account's three apps, and stops opening after 7 days until it's installed again.
+- **Its data comes from your server.** Before you sign in to it, open the copy from SideStore, wait until Settings says
+  "Synced just now", and check under Body that all photos have uploaded. Delete that copy only after you've seen
+  everything in the new one.
+- **Turn Health off in the old app first**, or your food is in Health twice. Then: Settings › Apple Health.
+
 ## First run
 
 1. Open the app. The sign-in screen asks for the **server URL**, your **email** and **password** (the same account as

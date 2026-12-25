@@ -6,6 +6,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 import { readPref, readReminders, writePref } from '../../src/prefs/prefs';
 import * as app from '../../test/app';
 import { type OldAppDb, oldApp } from '../../test/old-app';
+import { phoneHealth } from '../../test/health-device';
 import * as files from '../../test/phone-files';
 import { phone as notifications } from '../../test/reminder-device';
 import { sampleRow } from '../../test/rows';
@@ -88,6 +89,7 @@ const text = () =>
 
 beforeEach(async () => {
   notifications.reset();
+  phoneHealth.reset();
   server = new FakeServer<SyncTable>({ def: MACRO_SYNC, now: Date.now, accountId: app.ACCOUNT });
   offline = false;
   hang = null;
@@ -279,18 +281,28 @@ describe('the last steps', () => {
     expect(screen.queryByRole('header', { name: 'Apple Health' })).toBeNull();
   });
 
-  it('Apple Health stays on there, and its left-out weigh-ins are kept: the latest 1,000, once each', async () => {
+  it('Apple Health: says to turn it off there first, and its left-out weigh-ins are kept: the latest 1,000, once each', async () => {
     const ids = Array.from({ length: 1000 }, (_, i) => `w${i}`);
     put({ health_enabled: 'true', health_ignored_imports: JSON.stringify(ids) });
     writePref(await app.openDb(), 'health_ignored_imports', ['before', 'w5']);
     await open();
     await choose(folderOf(old));
     await choose(folderOf(old));
-    expect(screen.getByText(/^Leave it on there for now/)).toBeTruthy();
+    expect(screen.getByText(/^Turn it off there first/)).toBeTruthy();
     const kept = readPref(await app.openDb(), 'health_ignored_imports')!;
     expect(kept).toHaveLength(1000);
     expect(new Set(kept).size).toBe(1000);
     expect(kept.at(-1)).toBe('w999');
     expect(text()).not.toMatch(/delete the old app|remove the old app/i);
+    await fireEvent.press(screen.getByTestId('move-health'));
+    expect(screen).toHavePathname('/health');
+  });
+
+  it('in a build without Apple Health, it stays on there', async () => {
+    phoneHealth.state = 'none';
+    put({ health_enabled: 'true' });
+    await open();
+    await choose(folderOf(old));
+    expect(screen.getByText(/^Leave it on there\. This app can’t use it/)).toBeTruthy();
   });
 });
