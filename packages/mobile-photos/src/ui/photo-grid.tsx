@@ -2,9 +2,9 @@ import { apple } from '@macrotracker/design-tokens';
 import { AppText, useAppTheme, useLargeText, usePageBottomInset } from '@macrotracker/native-ui';
 import type { ReactNode } from 'react';
 import { SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { dayLabel } from '../../history/feed';
-import type { ProgressPhotoRow } from '../../workout/types';
+import { dayLabel } from '../dates';
 import type { PhotoDay } from '../photos';
+import type { PhotoRow } from '../types';
 import { PhotoThumb } from './photo-image';
 
 const { margin } = apple.metrics;
@@ -44,7 +44,7 @@ export function PhotoGrid({
     ),
   }));
   return (
-    <SectionList<ProgressPhotoRow[], (typeof sections)[number]>
+    <SectionList<PhotoRow[], (typeof sections)[number]>
       style={{ backgroundColor: colors.groupedBackground }}
       contentContainerStyle={{ padding: margin, paddingBottom: bottom + margin * 2 }}
       contentInsetAdjustmentBehavior="automatic"

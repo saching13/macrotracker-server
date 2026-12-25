@@ -1,4 +1,4 @@
-import { PhotoCache } from '../../src/photos/cache';
+import { PhotoCache } from '@macrotracker/mobile-photos/core';
 import { FakePhotoServer, MemoryFiles, jpeg, sha256, sha256Sync } from '../../test/photos';
 
 /* Photos from other devices: downloaded once, checked against their hash, kept by hash; re-upload on 404. */

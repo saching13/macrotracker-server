@@ -1,8 +1,7 @@
 import { PhotoFormatError, stripPhotoMetadata } from '@macrotracker/shared';
-import type { LocalWrite } from '../sync/types';
-import type { ProgressPhotoRow } from '../workout/types';
 import type { PhotoFiles, Sha256 } from './files';
 import { type PhotoInput, checkInput, photoRow } from './photos';
+import type { PhotoRow, PhotoWrite } from './types';
 
 /*
  * Adding a progress photo, in this order:
@@ -29,8 +28,8 @@ export interface PipelineDeps {
   resize: (uri: string) => Promise<Uint8Array>;
   sha256: Sha256;
   files: PhotoFiles;
-  write: (writes: LocalWrite[]) => Promise<void>;
-  enqueue: (sha256: string, contentType: ProgressPhotoRow['content_type']) => Promise<void>;
+  write: (writes: PhotoWrite[]) => Promise<void>;
+  enqueue: (sha256: string, contentType: PhotoRow['content_type']) => Promise<void>;
   uuid: () => string;
   /**
    * Whether the photo row is stored (asked after `write` threw: it may have
@@ -54,11 +53,7 @@ export interface Picked {
   height: number;
 }
 
-export async function addPhoto(
-  deps: PipelineDeps,
-  picked: Picked,
-  input: PhotoInput,
-): Promise<ProgressPhotoRow> {
+export async function addPhoto(deps: PipelineDeps, picked: Picked, input: PhotoInput): Promise<PhotoRow> {
   checkInput(input);
   const encoded = await deps.resize(picked.uri);
   let clean;
@@ -83,10 +78,10 @@ async function store(
   sha256: string,
   clean: ReturnType<typeof stripPhotoMetadata>,
   input: PhotoInput,
-): Promise<ProgressPhotoRow> {
+): Promise<PhotoRow> {
   const isNew = !deps.files.has(sha256);
   if (isNew) await deps.files.write(sha256, clean.bytes);
-  let row: ProgressPhotoRow;
+  let row: PhotoRow;
   try {
     row = photoRow(deps.uuid(), input, {
       sha256,

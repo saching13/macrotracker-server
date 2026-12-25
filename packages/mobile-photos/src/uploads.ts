@@ -1,11 +1,9 @@
+import { type HeldWork, type Timers, type Tx, backoffDelay } from '@macrotracker/mobile-core/sync';
 import type { PhotoContentType } from '@macrotracker/shared';
 import { eq } from 'drizzle-orm';
-import { device_kv } from '../db/schema';
-import { backoffDelay } from '../sync/backoff';
-import type { Timers } from '../sync/engine';
-import type { HeldWork, Tx } from '../sync/sqlite-store';
-import type { KeyValue } from '../workout/kv';
 import type { PhotoFiles } from './files';
+import type { KeyValue } from './kv';
+import type { KvTable } from './tables';
 import { PhotoHttpError, PhotoNetworkError, type PhotoTransport } from './transport';
 
 /*
@@ -15,7 +13,7 @@ import { PhotoHttpError, PhotoNetworkError, type PhotoTransport } from './transp
  * with a row whose image arrives later).
  *
  * - Uploads run only with a transport (signed in with a password session) and
- *   with the `photos` module on.
+ *   with photos switched on in the app (`setEnabled`).
  * - 200 and 201 both mean the server has it: the item goes.
  * - 422 (`photo_metadata`, `hash_mismatch`, `invalid_image`) and 413 can't get
  *   better by retrying: the item stays, marked failed, for the user to see.
@@ -246,7 +244,7 @@ export class PhotoUploads {
     this.kick();
   }
 
-  /** The `photos` module: off holds uploads. */
+  /** Photos switched off in the app hold uploads. */
   setEnabled(on: boolean): void {
     this.enabled = on;
     this.kick();
@@ -389,8 +387,8 @@ export class PhotoUploads {
 
 // ── the queue as unsynced work, for the sync store ──
 
-function savedItems(tx: Tx): number {
-  const row = tx.select().from(device_kv).where(eq(device_kv.key, UPLOADS_KEY)).get();
+function savedItems(tx: Tx, kvTable: KvTable): number {
+  const row = tx.select().from(kvTable).where(eq(kvTable.key, UPLOADS_KEY)).get();
   const items = (row?.value as Partial<Persisted> | undefined)?.items;
   return Array.isArray(items) ? items.length : 0;
 }
@@ -399,11 +397,11 @@ function savedItems(tx: Tx): number {
  * Queued images (waiting or failed) are unsynced work of the account the
  * local data belongs to: another account's sign-in must not forget the rows
  * that name them (`SqliteStore.claim`), and a reset of the local data
- * forgets them with the rows.
+ * forgets them with the rows. `kvTable` is `device_kv` in the app's schema.
  */
-export const photoUploadsHeld: HeldWork = {
-  count: savedItems,
+export const photoUploadsHeld = (kvTable: KvTable): HeldWork => ({
+  count: (tx) => savedItems(tx, kvTable),
   clear: (tx) => {
-    tx.delete(device_kv).where(eq(device_kv.key, UPLOADS_KEY)).run();
+    tx.delete(kvTable).where(eq(kvTable.key, UPLOADS_KEY)).run();
   },
-};
+});

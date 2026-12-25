@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sync_outbox } from '../../src/db/schema';
-import { PhotoUploads, UPLOADS_KEY, photoUploadsHeld } from '../../src/photos/uploads';
+import { PhotoUploads, UPLOADS_KEY } from '@macrotracker/mobile-photos/core';
+import { photoUploadsHeld } from '../../src/photos/held';
 import { SqliteStore } from '../../src/sync/sqlite-store';
 import type { LocalWrite } from '../../src/sync/types';
 import { DeviceKv } from '../../src/workout/kv';

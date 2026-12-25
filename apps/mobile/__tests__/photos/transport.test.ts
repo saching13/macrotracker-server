@@ -1,5 +1,5 @@
 import { createApiClient } from '@macrotracker/api-client';
-import { PhotoHttpError, PhotoNetworkError, apiPhotoTransport } from '../../src/photos/transport';
+import { PhotoHttpError, PhotoNetworkError, apiPhotoTransport } from '@macrotracker/mobile-photos/core';
 import { jpeg, sha256Sync } from '../../test/photos';
 
 /* The photo routes over the API client: raw bytes both ways, the session's token, errors without URLs. */
