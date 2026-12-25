@@ -11,6 +11,8 @@ module.exports = {
     // @macrotracker/shared's TypeScript sources (see metro.config.js).
     customExportConditions: [...(preset.testEnvironmentOptions?.customExportConditions ?? []), 'development'],
   },
+  // The preset leaves packages as they are; these are ES modules only, which Jest can't load.
+  transformIgnorePatterns: preset.transformIgnorePatterns.map((p) => p.replace('(.pnpm|', '(.pnpm|@noble|')),
   // packages/native-ui, mobile-core and mobile-photos use the app's copies of native packages.
   resolver: './jest.resolver.js',
   // packages/shared imports `./x.js` meaning `./x.ts` (Node ESM style).

@@ -26,6 +26,8 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any schema, any run result
 export type SyncDb = BaseSQLiteDatabase<'sync', any, any>;
 export type Tx = Parameters<Parameters<SyncDb['transaction']>[0]>[0];
+/** Changes to the app's own tables that belong with an edit: in its transaction, so if this throws, nothing is written. */
+export type Also = (tx: Tx) => void;
 
 /**
  * Unsynced work kept outside the synced tables, in the same database (such
@@ -45,6 +47,18 @@ interface DataTable {
   key: SQLiteColumn;
   keyName: string;
   columns: string[];
+}
+
+/** A place for each column's value, for `stored`'s to fill. */
+const placeholders = (columns: readonly string[]) =>
+  Object.fromEntries(columns.map((c) => [c, sql`${sql.placeholder(c)}`]));
+
+/** The values as SQLite stores them (Drizzle would turn a null into JSON or 0 in a prepared query). */
+function stored(table: SQLiteTable, columns: readonly string[], row: WireRow): WireRow {
+  const all = getTableColumns(table) as Record<string, SQLiteColumn>;
+  return Object.fromEntries(
+    columns.map((c) => [c, row[c] == null ? null : (all[c]!.mapToDriverValue(row[c]) as unknown)]),
+  );
 }
 
 const EMPTY_META: SyncMeta = {
@@ -75,6 +89,11 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
   private readonly listeners = new Set<(tables: ReadonlySet<T>) => void>();
   /** Tables the running transaction has written to. */
   private touched = new Set<T>();
+  /**
+   * This store's queries for one row, built once: Drizzle takes longer to build
+   * one than SQLite to run it, and a large edit runs each for every row.
+   */
+  private readonly queries = new Map<string, unknown>();
   /** Rows a pull or push result didn't overwrite because of a pending change (for tests). */
   readonly stats = { skippedPending: 0 };
 
@@ -117,11 +136,10 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
     return result;
   }
 
-  /** The table's known columns of a row; unknown (newer) columns are dropped, absent ones left out. */
-  private pick(table: T, row: WireRow): WireRow {
-    const out: WireRow = {};
-    for (const c of this.data[table].columns) if (c in row) out[c] = row[c];
-    return out;
+  /** The query `build` makes, from the first time it was asked for by this name. */
+  private query<Q>(name: string, build: () => Q): Q {
+    if (!this.queries.has(name)) this.queries.set(name, build());
+    return this.queries.get(name) as Q;
   }
 
   // ── sync state ──
@@ -171,7 +189,10 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
 
   // ── local edits ──
 
-  async write(writes: LocalWrite<T>[], options: { accountId?: string | null } = {}): Promise<void> {
+  async write(
+    writes: LocalWrite<T>[],
+    options: { accountId?: string | null; also?: Also } = {},
+  ): Promise<void> {
     // Validate everything before touching the database, as the server will.
     const parsed = writes.map((w) => {
       if (w.op === 'delete') return w;
@@ -190,17 +211,30 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
         const { table, key, keyName } = this.data[w.table];
         if (w.op === 'upsert') {
           const id = String(w.row[keyName]);
-          const exists = tx.select({ id: key }).from(table).where(eq(key, id)).get() !== undefined;
-          this.putRow(tx, w.table, w.row);
+          const exists = this.query(`exists ${w.table}`, () =>
+            this.db
+              .select({ id: key })
+              .from(table)
+              .where(eq(key, sql.placeholder('id')))
+              .prepare(),
+          ).get({ id });
+          this.putRow(w.table, w.row);
           this.enqueue(tx, w.table, id, exists ? 'update' : 'insert', changedAt, w.row);
         } else {
           this.touched.add(w.table);
-          const gone = tx.delete(table).where(eq(key, w.id)).returning({ id: key }).all();
-          if (gone.length > 0 || this.pendingFor(tx, w.table, w.id)) {
+          const gone = this.query(`delete ${w.table}`, () =>
+            this.db
+              .delete(table)
+              .where(eq(key, sql.placeholder('id')))
+              .returning({ id: key })
+              .prepare(),
+          ).all({ id: w.id });
+          if (gone.length > 0 || this.pendingFor(w.table, w.id)) {
             this.enqueue(tx, w.table, w.id, 'delete', changedAt, null);
           }
         }
       }
+      options.also?.(tx);
     });
   }
 
@@ -219,22 +253,31 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
     });
   }
 
-  private putRow(tx: Tx, table: T, row: WireRow): void {
+  /** Stores a row's known columns: unknown (newer) ones are dropped, absent ones left as they are. */
+  private putRow(table: T, row: WireRow): void {
     const t = this.data[table];
-    const values = this.pick(table, row);
+    const columns = t.columns.filter((c) => row[c] !== undefined);
     this.touched.add(table);
-    tx.insert(t.table)
-      .values(values as never)
-      .onConflictDoUpdate({ target: t.key, set: values as never })
-      .run();
+    this.query(`put ${table} ${columns.join()}`, () => {
+      const values = placeholders(columns) as never;
+      return this.db
+        .insert(t.table)
+        .values(values)
+        .onConflictDoUpdate({ target: t.key, set: values })
+        .prepare();
+    }).run(stored(t.table, columns, row));
   }
 
-  private pendingFor(tx: Tx, table: T, id: string) {
-    return tx
-      .select()
-      .from(sync_outbox)
-      .where(and(eq(sync_outbox.tbl, table), eq(sync_outbox.row_id, id)))
-      .get();
+  private pendingFor(table: T, id: string) {
+    return this.query('pending', () =>
+      this.db
+        .select()
+        .from(sync_outbox)
+        .where(
+          and(eq(sync_outbox.tbl, sql.placeholder('table')), eq(sync_outbox.row_id, sql.placeholder('id'))),
+        )
+        .prepare(),
+    ).get({ table, id });
   }
 
   /**
@@ -243,30 +286,42 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
    * so re-creating a deleted row (undo) still brings it back on the server.
    */
   private enqueue(tx: Tx, table: T, id: string, op: Op, changedAt: string, row: WireRow | null) {
-    const prev = this.pendingFor(tx, table, id);
+    const prev = this.pendingFor(table, id);
     let baseRev: number | null;
     if (prev) {
       tx.delete(sync_outbox).where(eq(sync_outbox.seq, prev.seq)).run();
       baseRev = prev.base_rev;
     } else {
       baseRev =
-        tx
-          .select({ rev: sync_row_revs.rev })
-          .from(sync_row_revs)
-          .where(and(eq(sync_row_revs.tbl, table), eq(sync_row_revs.row_id, id)))
-          .get()?.rev ?? null;
+        this.query('rev', () =>
+          this.db
+            .select({ rev: sync_row_revs.rev })
+            .from(sync_row_revs)
+            .where(
+              and(
+                eq(sync_row_revs.tbl, sql.placeholder('table')),
+                eq(sync_row_revs.row_id, sql.placeholder('id')),
+              ),
+            )
+            .prepare(),
+        ).get({ table, id })?.rev ?? null;
     }
-    tx.insert(sync_outbox)
-      .values({
-        change_id: this.uuid(),
-        tbl: table,
-        row_id: id,
-        op: prev?.op === 'insert' && op === 'update' ? 'insert' : op,
-        changed_at: changedAt,
-        row,
-        base_rev: baseRev,
-      })
-      .run();
+    const change = {
+      change_id: this.uuid(),
+      tbl: table,
+      row_id: id,
+      op: prev?.op === 'insert' && op === 'update' ? 'insert' : op,
+      changed_at: changedAt,
+      row,
+      base_rev: baseRev,
+    };
+    const columns = Object.keys(change);
+    this.query('enqueue', () =>
+      this.db
+        .insert(sync_outbox)
+        .values(placeholders(columns) as never)
+        .prepare(),
+    ).run(stored(sync_outbox, columns, change));
   }
 
   // ── outbox ──
@@ -296,7 +351,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
 
   /** Applies the server's version of a row unless the row has a pending change. */
   private applyState(tx: Tx, s: RowState<T>): void {
-    if (this.pendingFor(tx, s.table, s.id)) {
+    if (this.pendingFor(s.table, s.id)) {
       this.stats.skippedPending++;
       return;
     }
@@ -304,7 +359,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
     const t = this.data[s.table];
     this.touched.add(s.table);
     if (s.deleted) tx.delete(t.table).where(eq(t.key, s.id)).run();
-    else if (s.row) this.putRow(tx, s.table, s.row);
+    else if (s.row) this.putRow(s.table, s.row);
     this.setRev(tx, s.table, s.id, s.rev, s.changed_at);
   }
 
@@ -320,7 +375,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
 
   /** Puts the server's version back after it refused a change (see LocalStore.settlePush). */
   private undoRefused(tx: Tx, e: OutboxEntry<T>): void {
-    if (this.pendingFor(tx, e.table, e.id)) return; // edited again meanwhile: that edit goes next
+    if (this.pendingFor(e.table, e.id)) return; // edited again meanwhile: that edit goes next
     if (e.op === 'insert') {
       const t = this.data[e.table];
       this.touched.add(e.table);
@@ -361,7 +416,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
           continue;
         }
         if (r.current) this.applyState(tx, r.current);
-        else if (r.result === 'applied' && r.rev != null && !this.pendingFor(tx, e.table, e.id)) {
+        else if (r.result === 'applied' && r.rev != null && !this.pendingFor(e.table, e.id)) {
           this.setRev(tx, e.table, e.id, r.rev, e.changed_at);
         }
       }
@@ -396,7 +451,7 @@ export class SqliteStore<T extends string> implements LocalStore<T> {
       const meta = this.readMeta(tx);
       let queued = 0;
       for (const r of newer) {
-        if (this.pendingFor(tx, r.tbl as T, r.row_id)) continue;
+        if (this.pendingFor(r.tbl as T, r.row_id)) continue;
         const t = this.data[r.tbl as T];
         const row = tx.select().from(t.table).where(eq(t.key, r.row_id)).get() as WireRow | undefined;
         // At the version's own time, so a newer edit from another phone still wins;

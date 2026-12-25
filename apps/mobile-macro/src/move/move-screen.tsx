@@ -17,6 +17,7 @@ import { type Photos, usePhotos } from '@macrotracker/mobile-photos';
 import { useMacroData } from '../data/provider';
 import { useSession } from '../session';
 import { useLocalData } from '../sync/provider';
+import { useFinishedSync } from '../sync/use-finished-sync';
 import { DataNotice } from '../ui/data-notice';
 import { checkAgainstAccount, type Checked, checkSameAccount } from './check';
 import { type Kind, KINDS } from './compare';
@@ -25,8 +26,7 @@ import { canReadOldApp, pickOldFolder, readOldCopy } from './old-files';
 import { copyPhoneOnly, type CopyPlan, planCopy } from './phone-only';
 import { copyPoses, planPhotos } from './photos';
 import { type FoundPhotos, PhotosSection } from './photos-section';
-import { MoveProblem } from './problem';
-import { useFinishedSync } from './use-finished-sync';
+import { MoveProblem, syncProblem } from './problem';
 import { useSyncedPhotos } from './use-synced-photos';
 import { count, countOf, list } from './words';
 
@@ -74,7 +74,7 @@ function Move() {
   const data = useMacroData();
   const { store } = useLocalData();
   const { userId, email, serverUrl } = useSession();
-  const finishSync = useFinishedSync();
+  const finishSync = useFinishedSync(syncProblem);
   const syncPhotos = useSyncedPhotos();
   const photos = usePhotos();
   const latestPhotos = useRef<Photos | null>(null);

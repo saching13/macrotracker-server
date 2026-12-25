@@ -19,6 +19,9 @@ export default function SettingsLayout() {
       <Stack.Screen name="photo-poses" options={{ title: 'Photo Poses' }} />
       <Stack.Screen name="about" options={{ title: 'About and Licenses' }} />
       <Stack.Screen name="move-from-old-app" options={{ title: 'Move From the Old App' }} />
+      <Stack.Screen name="import-history" options={{ title: 'Import History' }} />
+      <Stack.Screen name="backups" options={{ title: 'Backups' }} />
+      <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
     </Stack>
   );
 }
