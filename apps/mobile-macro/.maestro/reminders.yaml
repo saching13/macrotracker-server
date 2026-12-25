@@ -1,0 +1,32 @@
+# Settings › Reminders: turns the daily one on, which asks for permission the
+# first time, sees its time, and turns it off again. The switches are tapped by
+# position: iOS reads a row and its switch as one element.
+appId: com.macrotracker.macro
+name: reminders
+tags:
+  - smoke
+---
+- launchApp:
+    permissions:
+      notifications: allow
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Reminders
+    centerElement: true
+- tapOn: Reminders
+- extendedWaitUntil:
+    visible: Comes every day at the time you choose.
+    timeout: 8000
+- waitForAnimationToEnd
+- assertNotVisible: Time.*
+- tapOn:
+    point: 84%,19%
+- extendedWaitUntil:
+    visible: Time.*
+    timeout: 8000
+- takeScreenshot: reminders-on
+- tapOn:
+    point: 84%,19%
+- extendedWaitUntil:
+    notVisible: Time.*
+    timeout: 8000
