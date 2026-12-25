@@ -122,13 +122,26 @@ describe('saving a day’s measurements', () => {
   });
 });
 
-it('deletes one and brings it back as it was', async () => {
-  await seed(metric('a'), metric('b', { source: 'mcp' }));
-  const row = await deleteMeasurement(t.data, 'b');
-  expect(rows().map((r) => r.id)).toEqual(['a']);
-  expect(await deleteMeasurement(t.data, 'b')).toBeNull();
-  await restoreMeasurement(t.data, row!);
-  expect(rows()).toEqual([metric('a'), metric('b', { source: 'mcp' })]);
+it('deletes a day’s value with its older duplicates, and brings back exactly those', async () => {
+  await seed(
+    metric('old', { value: 80, created_at: `${TODAY}T06:00:00.000Z` }),
+    metric('new', { source: 'mcp' }),
+    metric('hips', { metric: 'hips' }),
+    metric('yesterday', { local_date: '2026-12-22' }),
+  );
+  const before = rows();
+  const deleted = await deleteMeasurement(t.data, 'new');
+  expect(deleted.map((r) => r.id).sort()).toEqual(['new', 'old']);
+  expect(rows().map((r) => r.id)).toEqual(['hips', 'yesterday']);
+  expect(t.writes).toHaveLength(1);
+  expect(await deleteMeasurement(t.data, 'new')).toEqual([]);
+  expect(t.writes).toHaveLength(1);
+  await restoreMeasurement(t.data, deleted);
+  expect(t.writes).toHaveLength(2);
+  const byId = (a: Row, b: Row) => a.id.localeCompare(b.id);
+  expect(rows().sort(byId)).toEqual(before.sort(byId));
+  await restoreMeasurement(t.data, []);
+  expect(t.writes).toHaveLength(2);
 });
 
 describe('the measurements shown', () => {

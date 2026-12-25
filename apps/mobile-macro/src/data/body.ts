@@ -54,15 +54,19 @@ const UNIT: Record<body.MetricKind, string> = { circumference: 'cm', percent: '%
 
 const remove = (id: string): Write => ({ table: 'body_metric_entries', op: 'delete', id });
 
-/** What saving one metric's value for a day takes; nothing when it's what is stored. */
-function measurementWrites(data: MacroData, date: string, key: string, value: number | null): Write[] {
-  const metric = body.metricByKey(key);
-  if (metric === null || metric.kind === 'ratio') throw new Error(`This can’t be measured: ${key}`);
-  const stored = data.db
+/** Every row of a metric on a day: only one, unless two apps wrote. */
+const dayRows = (data: MacroData, date: string, key: string): body.BodyMetricRow[] =>
+  data.db
     .select()
     .from(body_metric_entries)
     .where(and(eq(body_metric_entries.local_date, date), eq(body_metric_entries.metric, key)))
     .all();
+
+/** What saving one metric's value for a day takes; nothing when it's what is stored. */
+function measurementWrites(data: MacroData, date: string, key: string, value: number | null): Write[] {
+  const metric = body.metricByKey(key);
+  if (metric === null || metric.kind === 'ratio') throw new Error(`This can’t be measured: ${key}`);
+  const stored = dayRows(data, date, key);
   if (value === null) return stored.map((r) => remove(r.id));
   const counted = body.allSeries(stored, null)[key]![0];
   // Not even checked: another app may have saved it.
@@ -101,19 +105,25 @@ export async function saveMeasurements(
 }
 
 /**
- * Deletes a measurement and returns it for `restoreMeasurement`; null when it
- * was already gone. If the day has another of the metric, that one counts then.
+ * Deletes a day's value of a metric, by its row: any older duplicates of that
+ * day go too, or one of them would show in its place. Returns all of them for
+ * `restoreMeasurement`; none when it was already gone.
  */
-export async function deleteMeasurement(data: MacroData, id: string): Promise<body.BodyMetricRow | null> {
+export async function deleteMeasurement(data: MacroData, id: string): Promise<body.BodyMetricRow[]> {
   const row = data.db.select().from(body_metric_entries).where(eq(body_metric_entries.id, id)).get();
-  if (!row) return null;
-  await data.write([remove(id)]);
-  return row;
+  if (!row) return [];
+  const rows = dayRows(data, row.local_date, row.metric);
+  await data.write(rows.map((r) => remove(r.id)));
+  return rows;
 }
 
-/** Undo: the measurement again, exactly as it was. */
-export async function restoreMeasurement(data: MacroData, row: body.BodyMetricRow): Promise<void> {
-  await data.write([{ table: 'body_metric_entries', op: 'upsert', row }]);
+/** Undo: exactly the rows `deleteMeasurement` returned. */
+export async function restoreMeasurement(
+  data: MacroData,
+  rows: readonly body.BodyMetricRow[],
+): Promise<void> {
+  if (rows.length === 0) return;
+  await data.write(rows.map((row): Write => ({ table: 'body_metric_entries', op: 'upsert', row })));
 }
 
 // ── settings ──

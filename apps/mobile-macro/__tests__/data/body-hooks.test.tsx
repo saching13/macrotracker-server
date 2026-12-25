@@ -56,10 +56,10 @@ it('measurements, their settings and the range are live', async () => {
   await act(() => actions.saveMeasurements(today, { waist: 84 }));
   const [point] = metrics!.series.waist!;
   expect(point).toMatchObject({ date: today, value: 84 });
-  let row: Awaited<ReturnType<Actions['deleteMeasurement']>>;
-  await act(async () => void (row = await actions.deleteMeasurement(point!.id!)));
+  let deleted: Awaited<ReturnType<Actions['deleteMeasurement']>>;
+  await act(async () => void (deleted = await actions.deleteMeasurement(point!.id!)));
   expect(metrics!.series.waist).toEqual([]);
-  await act(() => actions.restoreMeasurement(row!));
+  await act(() => actions.restoreMeasurement(deleted));
   expect(metrics!.series.waist).toEqual([point]);
   await act(() => actions.setMetricVisible('waist', false));
   expect([metrics!.visible, metrics!.pinned]).toEqual([['body_fat'], ['body_fat']]);

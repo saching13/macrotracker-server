@@ -61,9 +61,9 @@ async function run(seed: number, steps: number) {
     } else if (roll < 0.75) {
       const points = metricsView(data).series.waist!;
       if (points.length === 0) return;
-      const row = await deleteMeasurement(data, r.pick(points).id!);
+      const deleted = await deleteMeasurement(data, r.pick(points).id!);
       if (r.next() < 0.5) {
-        await restoreMeasurement(data, row!);
+        await restoreMeasurement(data, deleted);
         seen.undone++;
       }
     } else if (roll < 0.85) await setMetricVisible(data, r.pick(KEYS), r.next() < 0.6);

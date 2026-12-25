@@ -1,29 +1,43 @@
 import type * as NativeUi from '@macrotracker/native-ui';
 import { type renderRouter, screen } from 'expo-router/testing-library';
+import { Fragment } from 'react';
 import { Pressable, TextInput } from 'react-native';
 
 /*
  * The kit for tests of whole screens. The system draws the navigation bar's
- * buttons and search field, out of a test's reach, so they're plain here:
+ * buttons, menus and search field, out of a test's reach, so they're plain here,
+ * the menus always open:
  *
  *   jest.mock('@macrotracker/native-ui', () => jest.requireActual('../../test/kit').kit);
  */
 
 const real = jest.requireActual<typeof NativeUi>('@macrotracker/native-ui');
 
+const leaves = (i: NativeUi.MenuItem): readonly NativeUi.MenuItem[] => i.submenu?.flatMap(leaves) ?? [i];
+
 export const kit: typeof NativeUi = {
   ...real,
   HeaderActions: ({ actions }) => (
     <>
       {actions.map((a) => (
-        <Pressable
-          key={a.label}
-          accessibilityRole="button"
-          accessibilityLabel={a.label}
-          accessibilityState={{ disabled: a.disabled ?? false }}
-          disabled={a.disabled}
-          onPress={a.onPress}
-        />
+        <Fragment key={a.label}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={a.label}
+            accessibilityState={{ disabled: a.disabled ?? false }}
+            disabled={a.disabled}
+            onPress={a.onPress}
+          />
+          {(a.menu ?? []).flatMap(leaves).map((i) => (
+            <Pressable
+              key={i.key}
+              accessibilityRole="menuitem"
+              accessibilityLabel={i.title}
+              disabled={i.disabled}
+              onPress={i.onPress}
+            />
+          ))}
+        </Fragment>
       ))}
     </>
   ),
