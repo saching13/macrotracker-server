@@ -38,13 +38,14 @@ export function draftOf(program: plan.ProgramRow | null): ProgramDraft {
  * program has.
  */
 export function choicesIn({ choices, manual }: ProgramDraft, energy: Energy): plan.ProgramChoices {
-  if (choices.style === 'coached') return { ...choices, days: null };
+  if (choices.style === 'coached')
+    return { ...choices, split: choices.diet === 'custom' ? choices.split : null, days: null };
   const diet = choices.diet === 'custom' ? 'balanced' : choices.diet;
   const days =
     choices.style === 'collaborative'
       ? choices.days
       : manual.map((d) => ({ ...(d.start ?? EVEN), fixed: readDay(d, energy).targets }));
-  return { ...choices, diet, days, extraDays: null };
+  return { ...choices, diet, split: null, days, extraDays: null };
 }
 
 // ── manual days ──

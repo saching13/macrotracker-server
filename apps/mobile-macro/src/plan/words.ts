@@ -29,6 +29,9 @@ export const DIETS: readonly Option<Exclude<engine.MacroStyle, 'custom'>>[] = [
   { value: 'keto', title: 'Keto', detail: 'Very few carbs, mostly fat' },
 ];
 
+/** For the diet with one's own split. */
+export const CUSTOM_DETAIL = 'You choose the shares of protein, carbs and fat';
+
 export const PROTEINS: readonly Option<engine.ProteinLevel>[] = [
   { value: 'low', title: 'Low' },
   { value: 'moderate', title: 'Moderate' },

@@ -100,7 +100,8 @@ export async function deleteGoal(data: MacroData, id: string): Promise<void> {
 // ── programs ──
 
 function checkChoices(c: plan.ProgramChoices): void {
-  const open = plan.programSteps(c.style, false).find((step) => !plan.stepReady(step, c));
+  const open = plan.programSteps(c, false).find((step) => !plan.stepReady(step, c));
+  if (open === 'split') throw new Error('Set your custom split first.');
   if (open === 'extra-days') throw new Error('Choose at least one day.');
   if (open !== undefined) throw new Error('Set the targets of all seven days first.');
   if (c.style !== 'manual') return;

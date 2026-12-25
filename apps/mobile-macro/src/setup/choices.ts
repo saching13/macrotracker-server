@@ -1,6 +1,6 @@
 import type { plan } from '@macrotracker/shared';
 import type { Option } from '../plan/options';
-import { DIETS } from '../plan/words';
+import { CUSTOM_DETAIL, DIETS } from '../plan/words';
 import type { WeightUnit } from '../ui/weight';
 
 /* The answers setup offers, in order. Settings › Profile offers the first two as well. */
@@ -43,5 +43,5 @@ export const SETUP_DIETS: readonly Option<plan.SetupDraft['diet']>[] = [
   diet('balanced'),
   { value: 'high_protein', title: 'High Protein', detail: 'More protein, with carbs and fat in equal parts' },
   diet('keto'),
-  { value: 'custom', title: 'Custom Split', detail: 'You choose the shares of protein, carbs and fat' },
+  { value: 'custom', title: 'Custom Split', detail: CUSTOM_DETAIL },
 ];

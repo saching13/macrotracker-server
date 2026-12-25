@@ -282,7 +282,8 @@ describe('programs', () => {
             for (const training of ['none', 'cardio', 'lifting', 'both'] as const) {
               if (diet === 'custom' && style !== 'coached') continue;
               const r = rows({ programs: [program(SPLIT)] });
-              const base = { style, diet, floor, protein, training };
+              const split = diet === 'custom' ? { protein: 45, fat: 20 } : null;
+              const base = { style, diet, split, floor, protein, training };
               const variants: plan.ProgramChoices[] =
                 style === 'coached'
                   ? [null, [0], [2, 5, 6]].map((extraDays) => ({ ...base, extraDays, days: null }))
@@ -362,6 +363,32 @@ describe('programs', () => {
     });
   });
 
+  it('a custom split chosen later: targets from today and at each check-in, and off again', () => {
+    const r = rows();
+    const c = plan.withDiet(plan.choicesOf(r.programs[0]!), 'custom');
+    expect(c.split).toEqual({ protein: 30, fat: 30 });
+    const made = plan.editProgram(r, { ...c, split: { protein: 40, fat: 25 } }, at);
+    const own = { ...SPLIT, custom_protein_pct: 40, custom_carb_pct: 35, custom_fat_pct: 25 };
+    expect(made.programs).toEqual([program(own)]);
+    const week = Array(7).fill([2050, 205, 179, 57]);
+    expect(made.targets.map(macros)).toEqual(week);
+    expect(made.targets.every((t) => t.effective_date === TODAY)).toBe(true);
+    const after = rows({ programs: made.programs });
+    expect(plan.issueTargets(after, at, 'check_in').map(macros)).toEqual(week);
+
+    const changed = plan.choicesOf(made.programs[0]!);
+    expect(changed.split).toEqual({ protein: 40, fat: 25 });
+    // Turned off, its numbers wait in the choices, not in the program.
+    const off = plan.withDiet(changed, 'balanced');
+    expect(plan.withDiet(off, 'custom').split).toEqual({ protein: 40, fat: 25 });
+    expect(plan.editProgram(after, off, at).programs[0]).toMatchObject({
+      macro_style: 'balanced',
+      custom_protein_pct: null,
+      custom_carb_pct: null,
+      custom_fat_pct: null,
+    });
+  });
+
   it('a split that isn’t used or doesn’t add up is none', () => {
     expect(plan.customSplit(null)).toBeNull();
     expect(plan.customSplit(program({ ...SPLIT, macro_style: 'keto' }))).toBeNull();
@@ -386,7 +413,7 @@ describe('programs', () => {
   });
 
   it('asks the steps of each style', () => {
-    expect(plan.programSteps('coached', false)).toEqual([
+    expect(plan.programSteps(choices(), false)).toEqual([
       'style',
       'diet',
       'floor',
@@ -394,15 +421,19 @@ describe('programs', () => {
       'extra-days',
       'protein',
     ]);
-    expect(plan.programSteps('collaborative', false)).toEqual([
+    const custom = choices({ diet: 'custom', split: { protein: 30, fat: 30 } });
+    expect(plan.programSteps(custom, true).slice(0, 3)).toEqual(['diet', 'split', 'floor']);
+    expect(plan.programSteps({ ...custom, style: 'collaborative' }, true)).not.toContain('split');
+    expect(plan.stepReady('split', choices({ diet: 'custom' }))).toBe(false);
+    expect(plan.programSteps(choices({ style: 'collaborative' }), false)).toEqual([
       'style',
       'diet',
       'training',
       'protein',
       'days',
     ]);
-    expect(plan.programSteps('manual', false)).toEqual(['style', 'days']);
-    expect(plan.programSteps('manual', true)).toEqual(['days']);
+    expect(plan.programSteps(choices({ style: 'manual' }), false)).toEqual(['style', 'days']);
+    expect(plan.programSteps(choices({ style: 'manual' }), true)).toEqual(['days']);
     expect(plan.stepReady('extra-days', choices({ extraDays: [] }))).toBe(false);
     expect(plan.stepReady('extra-days', choices({ extraDays: [3] }))).toBe(true);
     expect(plan.stepReady('days', choices({ style: 'collaborative' }))).toBe(true);

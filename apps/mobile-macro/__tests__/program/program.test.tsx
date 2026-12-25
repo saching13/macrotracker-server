@@ -1,4 +1,4 @@
-import { engine, plan } from '@macrotracker/shared';
+import { addDays, engine, plan } from '@macrotracker/shared';
 import { eq } from 'drizzle-orm';
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
@@ -114,6 +114,8 @@ const issued = async () => {
     .sort((a, b) => a.weekday! - b.weekday!)
     .map((t) => [t.kcal, t.protein_g, t.carb_g, t.fat_g]);
 };
+const targetsFrom = async (date: string) =>
+  (await openDb()).select().from(targets).where(eq(targets.effective_date, date)).all();
 const everything = async () => {
   const db = await openDb();
   return JSON.stringify([goals, programs, targets].map((t) => db.select().from(t).all()));
@@ -121,6 +123,7 @@ const everything = async () => {
 
 const STYLE = 'Who decides your targets?';
 const DIET = 'How do you like to eat?';
+const SPLIT = 'How should your calories be split?';
 const FLOOR = 'How low can your calories go?';
 const TRAINING = 'What training do you do?';
 const EXTRA = 'Do some days need more?';
@@ -272,7 +275,7 @@ describe('the owner’s table', () => {
     expect(button('Custom, 30% protein, 40% carbs, 30% fat').props.accessibilityState).toMatchObject({
       selected: true,
     });
-    await next(DIET, FLOOR);
+    await next(DIET, SPLIT, FLOOR);
     await press('Lifting');
     await next(TRAINING, EXTRA);
     // The split decides the protein, so no grams that wouldn't be true.
@@ -292,9 +295,71 @@ describe('the owner’s table', () => {
     await press(/^Coached/);
     await next(STYLE);
     expect(button(/^Custom/).props.accessibilityState).toMatchObject({ selected: true });
-    await next(DIET, FLOOR, TRAINING, EXTRA);
+    await next(DIET, SPLIT, FLOOR, TRAINING, EXTRA);
     await press('Start Program');
     expect((await active())[0]).toMatchObject(CUSTOM);
+  });
+
+  it('a custom split is made while editing: new targets from today, and the days before keep theirs', async () => {
+    const from = addDays(today(), -7);
+    await open('edit', table({ weights: { [from]: 80, [today()]: 80 }, targets: from }));
+    const before = await targetsFrom(from);
+    expect(before).toHaveLength(7);
+    await press('Custom, You choose the shares of protein, carbs and fat');
+    await next(DIET);
+    expect(question(SPLIT)).toBeTruthy();
+    expect(screen.getByLabelText('Carbs: 40%')).toBeTruthy();
+    await slide('split-protein', 40);
+    await slide('split-fat', 25);
+    expect(screen.getByLabelText('Carbs: 35%')).toBeTruthy();
+    await next(SPLIT, FLOOR, TRAINING, EXTRA);
+    await press('Save');
+    expect(question(READY)).toBeTruthy();
+    expect((await active())[0]).toMatchObject({
+      id: 'program-1',
+      macro_style: 'custom',
+      custom_protein_pct: 40,
+      custom_carb_pct: 35,
+      custom_fat_pct: 25,
+    });
+    const now = await targetsFrom(today());
+    expect(now).toHaveLength(7);
+    expect((now[0]!.protein_g * 4) / now[0]!.kcal).toBeCloseTo(0.4, 2);
+    expect(await targetsFrom(from)).toEqual(before);
+  });
+
+  it('a split’s numbers are changed, and closing asks first', async () => {
+    await open('edit', table({ program: CUSTOM }));
+    await next(DIET);
+    await slide('split-protein', 45);
+    await press('Close');
+    expect(alert).toHaveBeenCalledTimes(1);
+    await answer('Cancel');
+    await next(SPLIT, FLOOR, TRAINING, EXTRA);
+    await press('Save');
+    expect((await active())[0]).toMatchObject({ custom_protein_pct: 45, custom_carb_pct: 25 });
+  });
+
+  it('turned on and off again, a split changes nothing; another diet drops it', async () => {
+    await open('edit');
+    await press(/^Custom/);
+    await press(/^Balanced/);
+    await press('Close');
+    expect(alert).not.toHaveBeenCalled();
+    await act(
+      async () => void (await data!.write([{ table: 'programs', op: 'upsert', row: programRow(CUSTOM) }])),
+    );
+    await act(async () => router.push(routes.program('edit')));
+    await settle();
+    await press(/^Balanced/);
+    await next(DIET, FLOOR, TRAINING, EXTRA);
+    await press('Save');
+    expect((await active())[0]).toMatchObject({ macro_style: 'balanced', custom_protein_pct: null });
+  });
+
+  it('a collaborative program says where a split of one’s own is', async () => {
+    await open('edit', table({ program: COLLABORATIVE }));
+    expect(screen.getByText('To set your own split, start a new coached program.')).toBeTruthy();
   });
 
   it('as Collaborative, a custom program is saved as Balanced', async () => {
