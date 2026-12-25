@@ -152,9 +152,11 @@ export function planReplace({ have, file }: ReplaceInput): Replacement {
       const before = stored.get(row[key]);
       kept.add(row[key]);
       const whole = { ...row };
-      // An older app's file doesn't have the newer columns.
+      // An older app's file doesn't have the newer columns. Without a row here, null: the server
+      // may still have a deleted one, and keeps what it isn't told.
       for (const c of optional) {
         if (!Object.hasOwn(row, c) && before?.[c] !== undefined) whole[c] = before[c];
+        else if (!before) whole[c] ??= null;
       }
       const parsed = schema.safeParse(whole);
       if (!parsed.success) {

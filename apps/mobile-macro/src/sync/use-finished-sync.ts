@@ -23,17 +23,19 @@ export function useFinishedSync(
   const fail = (why: Unfinished, detail: string | null = null) => settle(words.current(why, detail));
 
   // Starting a sync says `syncing` at once, so any other phase seen here is how it ended.
-  const { phase, lastSyncedAt, error, available } = sync;
+  const { phase, lastSyncedAt, pending, error, available } = sync;
   useEffect(() => {
     const w = waiting.current;
     if (!w || (available && phase === 'syncing')) return;
     if (available && phase === 'idle') {
+      // A run sends only so much. While more waits, another one follows.
+      if (pending > 0) return;
       if (lastSyncedAt !== null && Date.parse(lastSyncedAt) >= w.from) settle(null);
       return;
     }
     if (phase === 'offline' || !available) fail('offline');
     else fail('error', error?.message);
-  }, [phase, lastSyncedAt, error, available]);
+  }, [phase, lastSyncedAt, pending, error, available]);
 
   useEffect(() => () => fail('closed'), []);
 

@@ -96,7 +96,14 @@ describe('the old app’s backup', () => {
 
   it('gives an empty account exactly its rows', () => {
     const r = backup.planReplace({ have: empty(), file: backup.readBackup(oldFile) });
-    expect(applied(empty(), r)).toEqual(synced);
+    // The columns the old app doesn't have come as null.
+    const newer: Partial<Record<string, object>> = {
+      foods: { archived: null, nutrients: null },
+      recipes: { archived: null },
+    };
+    expect(applied(empty(), r)).toEqual(
+      Object.fromEntries(SYNC_TABLES.map((t) => [t, synced[t].map((row) => ({ ...newer[t], ...row }))])),
+    );
     expect(r.deletes).toEqual([]);
     expect(r.unreadable).toEqual([]);
     expect(r.counts).toEqual(Object.fromEntries(SYNC_TABLES.map((t) => [t, synced[t].length])));
@@ -239,6 +246,13 @@ describe('planReplace', () => {
     // One it has counts, null too.
     expect(plan({ foods: [own] }, { foods: [food('f', { archived: 0, nutrients: null })] }).upserts).toEqual([
       { table: 'foods', row: food('f', { archived: 0, nutrients: null }) },
+    ]);
+  });
+
+  it('says null for a column the file is too old for when the account has no such row: the server may keep a deleted one', () => {
+    const { archived: _a, nutrients: _n, ...old } = food('f');
+    expect(plan({}, { foods: [old] }).upserts).toEqual([
+      { table: 'foods', row: { ...old, archived: null, nutrients: null } },
     ]);
   });
 

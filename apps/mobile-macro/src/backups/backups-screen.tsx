@@ -7,7 +7,6 @@ import {
   FieldRow,
   ListRow,
   Page,
-  ProgressBar,
   RowContent,
   Section,
   SwitchRow,
@@ -44,7 +43,7 @@ import { counted, fileProblem, moment, Problem, syncProblem } from './words';
 
 type Stage =
   | { at: 'home' }
-  | { at: 'working'; text: string; share?: number; cancel?: boolean }
+  | { at: 'working'; text: string; cancel?: boolean }
   | { at: 'password'; bytes: Uint8Array; wrong: boolean }
   | { at: 'review'; review: Review; changed: boolean }
   | { at: 'done'; sent: 'sending' | 'waiting' | { later: number } };
@@ -55,7 +54,6 @@ const STEPS: Record<Step, string> = {
   syncing: 'Syncing your account…',
   replacing: 'Replacing. This can take a moment…',
 };
-const SPINNING = 'The password takes a moment…';
 
 const appVersion = () => appInfo(Constants.expoConfig, Platform.OS, __DEV__).version;
 
@@ -95,7 +93,7 @@ function Backups({ data }: { data: MacroData }) {
     const show = (s: Stage) => {
       if (mine.signal.aborted) return;
       setStage(s);
-      if (s.at === 'working' && !s.share) AccessibilityInfo.announceForAccessibility(s.text);
+      if (s.at === 'working') AccessibilityInfo.announceForAccessibility(s.text);
     };
     setProblem(null);
     try {
@@ -122,9 +120,7 @@ function Backups({ data }: { data: MacroData }) {
       await drawn(signal);
       const at = data.now();
       const b = exportOf(data, readHere(data), { at, appVersion: appVersion() });
-      const bytes = await packFile(b, password, steps(signal), (share) =>
-        show({ at: 'working', text: SPINNING, share, cancel: true }),
-      );
+      const bytes = await packFile(b, password, steps(signal));
       show(HOME);
       // The share sheet may stay open for long, and what happens in it doesn't matter here.
       void shareFile(bytes, fileName(at, password !== null)).catch(fail);
@@ -145,13 +141,11 @@ function Backups({ data }: { data: MacroData }) {
     show: (s: Stage) => void,
     signal: AbortSignal,
   ) => {
-    show({ at: 'working', text: password === null ? 'Reading the file…' : SPINNING, cancel: true });
+    show({ at: 'working', text: 'Reading the file…', cancel: true });
     await drawn(signal);
     let file: backup.Backup;
     try {
-      file = await openFile(bytes, password, steps(signal), (share) =>
-        show({ at: 'working', text: SPINNING, share, cancel: true }),
-      );
+      file = await openFile(bytes, password, steps(signal));
     } catch (e) {
       if (!(e instanceof WrongPassword)) throw e;
       return show({ at: 'password', bytes, wrong: true });
@@ -390,17 +384,7 @@ function Home({
   );
 }
 
-function Working({
-  text,
-  share,
-  cancel,
-  onCancel,
-}: {
-  text: string;
-  share?: number;
-  cancel?: boolean;
-  onCancel: () => void;
-}) {
+function Working({ text, cancel, onCancel }: { text: string; cancel?: boolean; onCancel: () => void }) {
   return (
     <>
       <Section>
@@ -413,11 +397,6 @@ function Working({
           <RowContent title={text} accessory={<ActivityIndicator />} />
         </View>
       </Section>
-      {share === undefined ? null : (
-        <View style={{ paddingHorizontal: 16 }}>
-          <ProgressBar share={share} />
-        </View>
-      )}
       {cancel ? <AppButton title="Cancel" kind="plain" testID="backups-cancel" onPress={onCancel} /> : null}
     </>
   );

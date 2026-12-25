@@ -8,11 +8,12 @@ const mockSync = {
   lastSyncedAt: null as string | null,
   error: null as { message: string } | null,
   available: true,
+  pending: 0,
   syncNow: jest.fn(),
 };
 jest.mock('../../src/sync/provider', () => ({ useSyncStatus: () => ({ ...mockSync }) }));
 beforeEach(() => {
-  Object.assign(mockSync, { phase: 'idle', lastSyncedAt: null, error: null, available: true });
+  Object.assign(mockSync, { phase: 'idle', lastSyncedAt: null, error: null, available: true, pending: 0 });
   mockSync.syncNow.mockReset().mockImplementation(() => void (mockSync.phase = 'syncing'));
 });
 
@@ -58,4 +59,12 @@ it('says so when it can’t start, or its screen was closed', async () => {
   const { hook, ended } = await start();
   await hook.unmount();
   expect(ended()).toBe('closed');
+});
+
+it('isn’t over while changes still wait: a large import is sent in several runs', async () => {
+  const { become } = await start();
+  const now = () => new Date(Date.now() + 1).toISOString();
+  expect(await become({ phase: 'idle', lastSyncedAt: now(), pending: 5000 })).toBe('waiting');
+  expect(await become({ phase: 'syncing' })).toBe('waiting');
+  expect(await become({ phase: 'idle', lastSyncedAt: now(), pending: 0 })).toBe('synced');
 });

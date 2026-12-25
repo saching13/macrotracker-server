@@ -24,12 +24,7 @@ export function fileName(at: Date, locked: boolean): string {
   return `macrotracker_backup_${day}_${time}.json.gz${locked ? '.enc' : ''}`;
 }
 
-export async function packFile(
-  b: backup.Backup,
-  password: string | null,
-  pause: Pause,
-  onProgress?: (share: number) => void,
-): Promise<Uint8Array> {
+export async function packFile(b: backup.Backup, password: string | null, pause: Pause): Promise<Uint8Array> {
   const json = new TextEncoder().encode(backup.backupJson(b));
   await pause();
   const parts: Uint8Array[] = [];
@@ -40,7 +35,10 @@ export async function packFile(
     await pause();
   }
   const packed = joined(parts);
-  return password === null ? packed : lock(packed, password, pause, onProgress);
+  if (password === null) return packed;
+  const locked = await lock(packed, password);
+  await pause();
+  return locked;
 }
 
 /** Throws a BackupError, a FileError (too large) or WrongPassword. `password` is for a locked file only. */
@@ -48,12 +46,12 @@ export async function openFile(
   bytes: Uint8Array,
   password: string | null,
   pause: Pause,
-  onProgress?: (share: number) => void,
 ): Promise<backup.Backup> {
   let clear = bytes;
   if (isLocked(bytes)) {
     if (bytes.length < LOCKED_MIN) throw new backup.BackupError('damaged');
-    clear = await unlock(bytes, password ?? '', pause, onProgress);
+    clear = await unlock(bytes, password ?? '');
+    await pause();
   }
   const json = await textOf(clear, pause);
   await pause();

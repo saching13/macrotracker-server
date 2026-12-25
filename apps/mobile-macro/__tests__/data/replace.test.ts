@@ -87,8 +87,8 @@ it('changes the rows, the Indian recipes and the stars, and leaves USDA’s food
   ]);
   expect(t.phone().stars).toEqual(['i2']);
   expect((await t.store.outbox(10)).map((e) => [e.id, e.op])).toEqual([
-    ['w1', 'delete'],
     ['w2', 'insert'],
+    ['w1', 'delete'],
   ]);
   expect(seen.at(-1)).toBeGreaterThan(before); // the lists of foods are read again
 });

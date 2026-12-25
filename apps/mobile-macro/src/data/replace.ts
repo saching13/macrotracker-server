@@ -38,9 +38,10 @@ export async function replaceAll(
 ): Promise<void> {
   checkSynced(data);
   if (data.version(REPLACED) !== version) throw new Error('Your account changed. Try again.');
+  // They're sent in this order: if that stops halfway, the other devices have too much for a while, never too little.
   const writes: LocalWrite<SyncTable>[] = [
-    ...r.deletes.map(({ table, id }) => ({ table, op: 'delete' as const, id })),
     ...r.upserts.map(({ table, row }) => ({ table, op: 'upsert' as const, row })),
+    ...r.deletes.map(({ table, id }) => ({ table, op: 'delete' as const, id })),
   ];
   await data.write(writes, (tx) => {
     // Those the file doesn't have stay: entries on this phone may still need their names.

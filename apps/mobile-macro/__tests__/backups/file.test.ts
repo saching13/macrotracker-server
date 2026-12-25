@@ -5,6 +5,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { strToU8, zipSync } from 'fflate';
 import { backup } from '@macrotracker/shared';
 import { fileName, isLocked, MAX_BYTES, openFile, packFile } from '../../src/backups/file';
+import { derive } from '../../modules/password-key';
 import { lock, unlock, WrongPassword } from '../../src/backups/password';
 import { Canceled, steps } from '../../src/backups/steps';
 
@@ -117,27 +118,19 @@ describe('files that can’t be read', () => {
   });
 });
 
-describe('the work on a password', () => {
-  it('lets the screen draw, says how far it is, and stops when canceled', async () => {
-    const control = new AbortController();
-    const seen: number[] = [];
-    let turns = 0;
-    const turn = setInterval(() => turns++, 1);
-    const run = lock(new Uint8Array(3), 'a password', steps(control.signal, 1), (share) => {
-      seen.push(share);
-      if (share > 0.2) control.abort();
-    });
-    await expect(run).rejects.toThrow(Canceled);
-    clearInterval(turn);
-    expect(turns).toBeGreaterThan(2);
-    expect(seen).toEqual([...seen].sort((a, b) => a - b));
-    expect(seen.at(-1)).toBeLessThan(0.9);
-  });
+it('opens what it locked, however short, and says when something else went wrong than the password', async () => {
+  const some = new Uint8Array([1, 2, 3]);
+  const locked = await lock(some, 'p');
+  expect(await unlock(locked, 'p')).toEqual(some);
+  jest.mocked(derive).mockRejectedValueOnce(new Error('no memory'));
+  await expect(unlock(locked, 'p')).rejects.toThrow('no memory');
+});
 
-  it('opens what it locked, however short', async () => {
-    const some = new Uint8Array([1, 2, 3]);
-    expect(await unlock(await lock(some, 'p', go), 'p', go)).toEqual(some);
-  });
+it('stops when canceled during the work on a password', async () => {
+  const control = new AbortController();
+  const run = packFile(backup.readBackup(text), PASSWORD, steps(control.signal, 0));
+  setTimeout(() => control.abort(), 1);
+  await expect(run).rejects.toThrow(Canceled);
 });
 
 it('names a file as the old app does, in UTC', () => {

@@ -80,12 +80,6 @@ export const LIBRARY_LICENSES: LicenseEntry[] = [
     packages: ['fflate'],
   },
   {
-    title: 'noble-hashes and noble-ciphers',
-    license: 'MIT License',
-    detail: 'Paul Miller: the encryption of a file with a password.',
-    packages: ['@noble/hashes', '@noble/ciphers'],
-  },
-  {
     title: 'Drizzle ORM',
     license: 'Apache License 2.0',
     detail: 'Drizzle Team: the local database’s schema and queries.',
