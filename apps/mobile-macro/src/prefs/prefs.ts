@@ -32,6 +32,8 @@ export interface Prefs {
   health_ignored_imports: string[];
   /** The photos are to be cleared, since the diary was (src/photos/stores.ts). */
   photos_clearing: true;
+  /** The account as it was before the last import (src/backups/undo.ts). It goes when the account's data does. */
+  undo_import: { file: string; at: string };
 }
 
 type Db = Pick<SyncDb, 'select' | 'insert'>;
