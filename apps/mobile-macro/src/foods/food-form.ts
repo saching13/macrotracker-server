@@ -1,4 +1,4 @@
-import { NUTRIENTS, type NutrientKey, type Nutrients, units } from '@macrotracker/shared';
+import { type NamedServing, NUTRIENTS, type NutrientKey, type Nutrients, units } from '@macrotracker/shared';
 import type { Food, FoodInput } from '../data/types';
 import type { Energy } from '../ui/energy';
 import { fieldText, readAmount, readNutrient } from './numbers';
@@ -44,6 +44,9 @@ export interface FoodDraft {
   /** `named`: the food is counted in something of its own, `unitName`. */
   unit: 'g' | 'ml' | 'named';
   unitName: string;
+  /** What a named serving weighs, or its volume, in `weightUnit` (`units.SERVING_WEIGHT_UNITS`). Blank: not known. */
+  weight: string;
+  weightUnit: string;
   /** Blank or left out: not known. */
   numbers: Partial<Record<NumberKey, string>>;
   servings: ServingDraft[];
@@ -80,6 +83,8 @@ export function foodDraft(f: FoodStart, energy: EnergyUnit = 'kcal'): FoodDraft 
     qty: fieldText(f.serving_qty ?? 100),
     unit: metric === 'g' || metric === 'ml' ? metric : 'named',
     unitName: metric === 'g' || metric === 'ml' ? '' : unit,
+    weight: '',
+    weightUnit: 'g',
     numbers,
     servings: (f.servings ?? []).map((s, i) => ({
       key: `stored-${i}`,
@@ -89,8 +94,19 @@ export function foodDraft(f: FoodStart, energy: EnergyUnit = 'kcal'): FoodDraft 
   };
 }
 
+/** What the serving is counted in. */
 export const unitOf = (d: FoodDraft): string =>
   d.unit === 'named' ? d.unitName.trim() || 'serving' : d.unit;
+
+const hasWeight = (d: FoodDraft) => d.unit === 'named' && d.weight.trim() !== '';
+
+/** What the food itself is counted in: with a serving's weight known, g or ml. */
+export const baseUnitOf = (d: FoodDraft): string =>
+  hasWeight(d) ? units.servingToBase(1, d.weightUnit).base : unitOf(d);
+
+/** "1 slice (30 g)" */
+export const servingOf = (d: FoodDraft): string =>
+  `${d.qty.trim() || '?'} ${unitOf(d)}${hasWeight(d) ? ` (${d.weight.trim()} ${d.weightUnit})` : ''}`;
 
 /** Which part of the form a problem is in. */
 export type FormPart = 'about' | 'serving' | 'macros' | 'label' | 'nutrients' | 'servings';
@@ -143,6 +159,15 @@ function readFood(d: FoodDraft, start: FoodStart, before: FoodDraft, energy: Ene
   if (d.unit === 'named' && !d.unitName.trim()) {
     throw new Problem('serving', false, 'Enter a name for the serving.');
   }
+  // 4 pieces of 100 g: a food in grams, with a piece of 25 g to log it by.
+  const weighed: NamedServing[] = [];
+  if (hasWeight(d)) {
+    const r = readAmount(d.weight);
+    if (!r.ok) throw new Problem('serving', true, `Weight: ${r.reason}`);
+    const { amount } = units.servingToBase(r.value, d.weightUnit);
+    weighed.push({ label: d.unitName.trim(), base_amount: amount / serving_qty });
+    serving_qty = amount;
+  }
 
   const read = (key: NumberKey, label: string, part: FormPart): number | null => {
     const text = d.numbers[key] ?? '';
@@ -175,18 +200,18 @@ function readFood(d: FoodDraft, start: FoodStart, before: FoodDraft, energy: Ene
     barcode: d.barcode === before.barcode ? (start.barcode ?? null) : barcode || null,
     serving_qty,
     serving_unit:
-      d.unit === before.unit && d.unitName === before.unitName
+      d.unit === before.unit && d.unitName === before.unitName && !hasWeight(d)
         ? (start.serving_unit ?? unitOf(d))
-        : unitOf(d),
+        : baseUnitOf(d),
     ...macros,
     ...label,
     nutrients,
-    servings: readServings(d, start, before),
+    servings: [...weighed, ...readServings(d, start, before, weighed)],
   };
 }
 
-function readServings(d: FoodDraft, start: FoodStart, before: FoodDraft) {
-  const names = new Set<string>();
+function readServings(d: FoodDraft, start: FoodStart, before: FoodDraft, weighed: readonly NamedServing[]) {
+  const names = new Set(weighed.map((s) => s.label.toLowerCase()));
   return d.servings
     .filter((s) => s.label.trim() !== '' || s.amount.trim() !== '')
     .map((s) => {

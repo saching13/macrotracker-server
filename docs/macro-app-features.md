@@ -9,29 +9,28 @@ Made by going through the old app's screens and settings in its code, and lookin
 
 ## Missing, and nobody decided it
 
-The first one changes what someone can do. The rest is information or a shortcut.
+These are information or shortcuts: none keeps anyone from doing something.
 
-| Old app                                                                                                    | New app                                                                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A food's serving with its weight**: "1 slice" and "30 g" in one step, which also offers all weight units | Either a named serving without a weight, or a weight with named servings added below. The second gives the same choices, but the label's numbers have to be typed for the weight. |
-| Food pictures: an emoji by the food's name, in the diary, lists and editor                                 | None. `foodEmoji` was ported to `packages/shared`, but no screen uses it.                                                                                                         |
-| Protein, carbs and fat of each food in the diary's timeline                                                | Calories only. The macros show after opening the food.                                                                                                                            |
-| Each macro's share of a food's calories, on the food's page                                                | Grams, and the share of the day's targets.                                                                                                                                        |
-| Your recipes sorted by name or by newest                                                                   | One order.                                                                                                                                                                        |
-| Filter field for your own recipes, foods and favorites                                                     | The search field finds them, but among all foods.                                                                                                                                 |
-| Save & Add in the food editor; Log Foods straight from a food's page while others are picked               | Saving a new food opens its amount; from there it's logged or added.                                                                                                              |
-| "Type at least 3 letters to search online"                                                                 | With fewer letters, online results are left out without a word.                                                                                                                   |
-| Insights: the usual daily swing around the weight trend, and how sure the expenditure is, as bands         | Lines only. Strategy says the expenditure's ± for today.                                                                                                                          |
-| Insights: average expenditure over the range                                                               | Per week only, in the summary of each week.                                                                                                                                       |
-| Insights: average macros as shares of the calories                                                         | In grams, beside the target.                                                                                                                                                      |
-| Measurements: change over about 30 days, and a small chart, in the list                                    | The change since the entry before. The chart is on the measurement's own page.                                                                                                    |
-| Measurements: a 6-month range                                                                              | 30 Days, 90 Days, Year and All.                                                                                                                                                   |
-| "How to Measure": one page of advice for all measurements                                                  | Each measurement's page says where to measure it.                                                                                                                                 |
-| Photos: every measurement taken that day, under the photo                                                  | The weight trend and the waist.                                                                                                                                                   |
-| Before and after picture: light, dark or matching background                                               | One look.                                                                                                                                                                         |
-| Taking photos in Log Measurements, on the same page                                                        | Add Photo is a separate step, in the + menu on Body.                                                                                                                              |
-| Weight: today's average when there's more than one weigh-in                                                | Each weigh-in in the list, without their average.                                                                                                                                 |
-| Strategy: a link to Insights                                                                               | Insights is on the Dashboard.                                                                                                                                                     |
+| Old app                                                                                            | New app                                                                        |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Food pictures: an emoji by the food's name, in the diary, lists and editor                         | None. `foodEmoji` was ported to `packages/shared`, but no screen uses it.      |
+| Protein, carbs and fat of each food in the diary's timeline                                        | Calories only. The macros show after opening the food.                         |
+| Each macro's share of a food's calories, on the food's page                                        | Grams, and the share of the day's targets.                                     |
+| Your recipes sorted by name or by newest                                                           | One order.                                                                     |
+| Filter field for your own recipes, foods and favorites                                             | The search field finds them, but among all foods.                              |
+| Save & Add in the food editor; Log Foods straight from a food's page while others are picked       | Saving a new food opens its amount; from there it's logged or added.           |
+| "Type at least 3 letters to search online"                                                         | With fewer letters, online results are left out without a word.                |
+| Insights: the usual daily swing around the weight trend, and how sure the expenditure is, as bands | Lines only. Strategy says the expenditure's ± for today.                       |
+| Insights: average expenditure over the range                                                       | Per week only, in the summary of each week.                                    |
+| Insights: average macros as shares of the calories                                                 | In grams, beside the target.                                                   |
+| Measurements: change over about 30 days, and a small chart, in the list                            | The change since the entry before. The chart is on the measurement's own page. |
+| Measurements: a 6-month range                                                                      | 30 Days, 90 Days, Year and All.                                                |
+| "How to Measure": one page of advice for all measurements                                          | Each measurement's page says where to measure it.                              |
+| Photos: every measurement taken that day, under the photo                                          | The weight trend and the waist.                                                |
+| Before and after picture: light, dark or matching background                                       | One look.                                                                      |
+| Taking photos in Log Measurements, on the same page                                                | Add Photo is a separate step, in the + menu on Body.                           |
+| Weight: today's average when there's more than one weigh-in                                        | Each weigh-in in the list, without their average.                              |
+| Strategy: a link to Insights                                                                       | Insights is on the Dashboard.                                                  |
 
 ## Moving around
 
@@ -96,7 +95,7 @@ The first one changes what someone can do. The rest is information or a shortcut
 | Old app                                      | New app                                                                   |
 | -------------------------------------------- | ------------------------------------------------------------------------- |
 | Create a food in three steps                 | Changed (spec): one form                                                  |
-| Nutrition for a serving, 100 g or 100 ml     | Any amount and unit; see the missing list for a serving with its weight   |
+| Nutrition for a serving, 100 g or 100 ml     | Any amount and unit; a named serving can have its weight or volume        |
 | Rest of the label                            | Same, with minerals and vitamins                                          |
 | Warning when macros and calories don't match | Same                                                                      |
 | Edit a food; past entries keep their numbers | Same; a food can also be deleted (hidden)                                 |
