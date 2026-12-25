@@ -52,7 +52,7 @@ export function MetricRow({
       <RowContent
         testID={`metric-${metric.key}-content`}
         title={metric.label}
-        subtitle={(pinned ? 'Pinned · ' : '') + (latest?.day ?? none)}
+        subtitle={latest?.day ?? none}
         value={latest ? [latest.value, latest.change].filter(Boolean).join('\n') : undefined}
         accessory={<Icon name="chevron" size={14} color={colors.tertiaryLabel} />}
       />

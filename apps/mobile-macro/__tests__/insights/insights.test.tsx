@@ -241,6 +241,12 @@ describe('what’s missing', () => {
     expect(label('energy-chart')).toMatch(/Eaten 2,\d{3} kcal, Target No target, Expenditure No estimate$/);
     expect(headers()).not.toContain('Weight');
     expect(headers()).not.toContain('On Target');
+    // No columns that would only have dashes.
+    const week = within(screen.getByTestId('week-2026-12-21-values'));
+    expect(week.getByText('Eaten')).toBeTruthy();
+    expect(week.queryByText('Target')).toBeNull();
+    expect(week.queryByText('Expenditure')).toBeNull();
+    expect(week.queryByText('Trend')).toBeNull();
     await press(/^Set Up Your Plan/);
     expect(screen).toHavePathname('/setup');
   });

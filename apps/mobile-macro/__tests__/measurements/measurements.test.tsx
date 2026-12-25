@@ -148,7 +148,7 @@ describe('Body', () => {
       'Body Fat: Not measured yet',
     ]);
     const pinned = within(screen.getByTestId('metric-waist'));
-    expect(pinned.getByText('Pinned · Tue, Dec 22')).toBeTruthy();
+    expect(pinned.getByText('Tue, Dec 22')).toBeTruthy();
     expect(pinned.getByText('84.0 cm\n−0.5 cm')).toBeTruthy();
     // Under the trend, over the weigh-ins.
     const headers = screen.getAllByRole('header').map((h) => h.props.children as string);

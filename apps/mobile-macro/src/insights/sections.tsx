@@ -265,25 +265,40 @@ export function EmptySection({ data }: Pick<Props, 'data'>) {
   );
 }
 
+const WEEK_VALUES = ['avgIntakeKcal', 'avgTargetKcal', 'avgExpenditureKcal', 'trendChangeKg'] as const;
+export type WeekValue = (typeof WEEK_VALUES)[number];
+
+/** The values any of these weeks has: without a plan, only what was eaten. */
+export const weekValues = (weeks: readonly insights.InsightsWeek[]): readonly WeekValue[] =>
+  WEEK_VALUES.filter((key) => key === 'avgIntakeKcal' || weeks.some((w) => w[key] !== null));
+
 export function WeekRow({
   week,
+  shown,
   today,
   energy,
   weight,
 }: {
   week: insights.InsightsWeek;
+  /** From `weekValues`, so that every week has the same columns. */
+  shown: readonly WeekValue[];
   today: string;
   energy: Energy;
   weight: WeightUnit;
 }) {
   const stacked = useLargeText();
   const kcal = (v: number | null) => (v === null ? null : `${energy.format(v)} ${energy.unit}`);
-  const values = [
-    { title: 'Eaten', text: kcal(week.avgIntakeKcal) },
-    { title: 'Target', text: kcal(week.avgTargetKcal) },
-    { title: 'Expenditure', text: kcal(week.avgExpenditureKcal) },
-    { title: 'Trend', text: week.trendChangeKg === null ? null : weight.change(week.trendChangeKg) },
-  ];
+  const all = [
+    { key: 'avgIntakeKcal', title: 'Eaten', text: kcal(week.avgIntakeKcal) },
+    { key: 'avgTargetKcal', title: 'Target', text: kcal(week.avgTargetKcal) },
+    { key: 'avgExpenditureKcal', title: 'Expenditure', text: kcal(week.avgExpenditureKcal) },
+    {
+      key: 'trendChangeKg',
+      title: 'Trend',
+      text: week.trendChangeKg === null ? null : weight.change(week.trendChangeKg),
+    },
+  ] as const;
+  const values = all.filter((v) => shown.includes(v.key));
   const title = weekTitle(week.start, today);
   const days = week.daysInRange;
   const logged =

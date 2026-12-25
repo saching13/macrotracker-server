@@ -18,6 +18,7 @@ import {
   LogFoodSection,
   OnTargetSection,
   SetUpSection,
+  weekValues,
   WeekRow,
   WeightSection,
 } from './sections';
@@ -40,6 +41,7 @@ export function InsightsScreen() {
     const weeks = data ? shownWeeks(data) : [];
     return weeks.length > 0 ? [{ key: 'weeks', title: 'Weeks', data: weeks }] : [];
   }, [data]);
+  const shown = useMemo(() => weekValues(sections[0]?.data ?? []), [sections]);
   if (plan && !plan.synced) return <SyncNoticePage />;
   if (!plan || !data) return <DataNotice />;
 
@@ -69,7 +71,9 @@ export function InsightsScreen() {
           )}
         </View>
       }
-      renderRow={(week) => <WeekRow week={week} today={today} energy={energy} weight={weight} />}
+      renderRow={(week) => (
+        <WeekRow week={week} shown={shown} today={today} energy={energy} weight={weight} />
+      )}
     />
   );
 }
