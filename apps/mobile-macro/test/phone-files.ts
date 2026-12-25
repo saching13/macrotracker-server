@@ -23,6 +23,7 @@ import { loadSql, type OldAppDb } from './old-app';
 const root = mkdtempSync(join(tmpdir(), 'move-'));
 export const phone = {
   cache: join(root, 'cache'),
+  documents: join(root, 'documents'),
   /** What the person picks: a folder, or an error the picker rejects with. */
   picks: null as string | Error | null,
   freeSpace: 10e9 as number | null,
@@ -30,10 +31,13 @@ export const phone = {
   onCopy: (_name: string) => undefined as void,
   /** Runs before each file is read into memory. */
   onRead: (_name: string) => undefined as void,
+  /** What ends up in a file that's written: the disk may be full (throw), or lose some of it. */
+  onWrite: (_name: string, content: string | Uint8Array) => content,
   /** The copied databases opened, and what lay beside each. */
   opened: [] as { path: string; beside: string[] }[],
 };
 mkdirSync(phone.cache);
+mkdirSync(phone.documents);
 
 const pathOf = (p: string | Node) =>
   typeof p === 'string' ? decodeURIComponent(p.replace(/^file:\/\//, '')) : p.path;
@@ -66,6 +70,17 @@ class File extends Node {
     phone.onRead(this.name);
     return new Uint8Array(readFileSync(this.path));
   }
+  async text() {
+    return Buffer.from(await this.bytes()).toString();
+  }
+  create() {
+    if (this.exists) throw new Error('already there');
+    writeFileSync(this.path, '');
+  }
+  async write(content: string | Uint8Array) {
+    if (!this.exists) throw new Error('no such file');
+    writeFileSync(this.path, phone.onWrite(this.name, content));
+  }
   async copy(to: File) {
     phone.onCopy(this.name);
     if (to.exists) throw new Error('already there');
@@ -92,6 +107,9 @@ export const fileSystem = {
   Paths: {
     get cache() {
       return new Directory(phone.cache);
+    },
+    get document() {
+      return new Directory(phone.documents);
     },
     get availableDiskSpace() {
       return phone.freeSpace;
