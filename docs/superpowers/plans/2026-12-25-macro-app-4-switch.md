@@ -34,13 +34,13 @@
 
 ## Order
 
-| Phase | Tasks at the same time                                          | Needs |
-| ----- | --------------------------------------------------------------- | ----- |
-| A     | 1 Rules · 2 Groundwork                                          |       |
-| B     | 3 Import history · 4 Export and import a file · 5 Reminders and the move's last steps | A |
-| C     | 6 Verify, PR, SideStore                                         | B     |
-| D     | 7 Health modules and sync · 8 Widgets                           | C     |
-| E     | 9 Verify, PR, the table of features                             | D     |
+| Phase | Tasks at the same time                                                                | Needs |
+| ----- | ------------------------------------------------------------------------------------- | ----- |
+| A     | 1 Rules · 2 Groundwork                                                                |       |
+| B     | 3 Import history · 4 Export and import a file · 5 Reminders and the move's last steps | A     |
+| C     | 6 Verify, PR, SideStore                                                               | B     |
+| D     | 7 Health modules and sync · 8 Widgets                                                 | C     |
+| E     | 9 Verify, PR, the table of features                                                   | D     |
 
 Each builder has its own worktree, branch and Compose project name (`-p mt-<task>`), and changes only the files it lists. Runs of jest, tsc, eslint or export take turns (`turn.sh`). Before a commit: lint, format, and the touched packages' `typecheck` and `test:unit`.
 
@@ -56,24 +56,67 @@ Each builder has its own worktree, branch and Compose project name (`-p mt-<task
 
 ```ts
 // history: pure; the app unzips first
-interface HistoryDay { date: string; kcal: number; protein_g: number; carb_g: number; fat_g: number }
-interface HistoryWeight { date: string; value: number }              // as in the file, averaged per day
-interface History { source: 'macrofactor' | 'myfitnesspal'; days: HistoryDay[]; weights: HistoryWeight[]; unit: 'kg' | 'lb' | null } // null: ask
-class HistoryError extends Error {}                                  // its message is for the person
-function readSpreadsheet(files: ReadonlyMap<string, string>): History // an .xlsx's XML parts by path
-function readCsvs(files: ReadonlyMap<string, string>): History
-interface HistoryPlan { days: HistoryDay[]; weights: { date: string; kg: number }[]; skippedDays: number; skippedWeights: number; partial: string[]; leftOut: number }
-function planHistory(h: History, unit: 'kg' | 'lb', have: { intakes: Readonly<Record<string, number>>; weights: Readonly<Record<string, number>> }, today: string): HistoryPlan
+interface HistoryDay {
+  date: string;
+  kcal: number;
+  protein_g: number;
+  carb_g: number;
+  fat_g: number;
+}
+interface HistoryWeight {
+  date: string;
+  value: number;
+} // as in the file, averaged per day
+interface History {
+  source: 'macrofactor' | 'myfitnesspal';
+  days: HistoryDay[];
+  weights: HistoryWeight[];
+  unit: 'kg' | 'lb' | null;
+} // null: ask
+class HistoryError extends Error {} // its message is for the person
+function readSpreadsheet(files: ReadonlyMap<string, string>): History; // an .xlsx's XML parts by path
+function readCsvs(files: ReadonlyMap<string, string>): History;
+interface HistoryPlan {
+  days: HistoryDay[];
+  weights: { date: string; kg: number }[];
+  skippedDays: number;
+  skippedWeights: number;
+  partial: string[];
+  leftOut: number;
+}
+function planHistory(
+  h: History,
+  unit: 'kg' | 'lb',
+  have: { intakes: Readonly<Record<string, number>>; weights: Readonly<Record<string, number>> },
+  today: string,
+): HistoryPlan;
 
 // backup
 const BACKUP_SCHEMA = 11;
-interface Backup { schema_version: number; exported_at: string; app_version: string | null; tables: Record<string, WireRow[]> }
-class BackupError extends Error { readonly code: 'not-a-backup' | 'older' | 'newer' | 'damaged' }
-function readBackup(json: string): Backup
-function backupJson(b: Backup): string
-interface ReplaceInput { have: Record<SyncTable, readonly WireRow[]>; file: Backup }
-interface Replacement { upserts: { table: SyncTable; row: WireRow }[]; deletes: { table: SyncTable; id: string }[]; unreadable: { table: string; count: number }[]; indb: WireRow[]; stars: string[]; counts: Record<SyncTable, number> }
-function planReplace(a: ReplaceInput): Replacement
+interface Backup {
+  schema_version: number;
+  exported_at: string;
+  app_version: string | null;
+  tables: Record<string, WireRow[]>;
+}
+class BackupError extends Error {
+  readonly code: 'not-a-backup' | 'older' | 'newer' | 'damaged';
+}
+function readBackup(json: string): Backup;
+function backupJson(b: Backup): string;
+interface ReplaceInput {
+  have: Record<SyncTable, readonly WireRow[]>;
+  file: Backup;
+}
+interface Replacement {
+  upserts: { table: SyncTable; row: WireRow }[];
+  deletes: { table: SyncTable; id: string }[];
+  unreadable: { table: string; count: number }[];
+  indb: WireRow[];
+  stars: string[];
+  counts: Record<SyncTable, number>;
+}
+function planReplace(a: ReplaceInput): Replacement;
 ```
 
 - History, as `history_import.dart` and `history_importer.dart`: sheets and columns by name, Excel serial dates, meals summed, days already here skipped, `partial` by `engine.isPartialDay` over the two weeks before. Differences, each named in a test: a date that isn't on the calendar, a day after today, or a number the server would refuse is left out and counted; a CSV may start with a byte order mark; a non-UTF-8 name doesn't stop it.

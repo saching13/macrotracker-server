@@ -70,6 +70,8 @@ export function SettingsScreen() {
       {state === 'ready' ? <Preferences /> : null}
       <Section title="Data">
         <ListRow title="Move From the Old App" onPress={() => router.navigate('/move-from-old-app')} />
+        <ListRow title="Import History" onPress={() => router.navigate('/import-history')} />
+        <ListRow title="Backups" onPress={() => router.navigate('/backups')} />
         <ListRow
           title="About and Licenses"
           testID="settings-about"
@@ -145,6 +147,7 @@ function Preferences() {
           value={regionsText(regions ?? [])}
           onPress={() => router.navigate('/food-regions')}
         />
+        <ListRow title="Reminders" onPress={() => router.navigate('/reminders')} />
       </Section>
       <Section title="Body">
         <ListRow title="Measurements Shown" onPress={() => router.navigate('/measurements-shown')} />

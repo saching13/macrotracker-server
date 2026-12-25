@@ -134,6 +134,9 @@ it.each([
   '/photo-poses',
   '/about',
   '/move-from-old-app',
+  '/import-history',
+  '/backups',
+  '/reminders',
 ])('%s opens', async (url) => {
   await open(url);
   expect(screen).toHavePathname(url);
@@ -159,11 +162,14 @@ it.each([
   expect(screen).toHavePathname('/');
 });
 
-it.each(['/diary-hours', '/profile'])('a link to %s has Settings under it', async (url) => {
-  await open(url);
-  await act(async () => router.back());
-  expect(screen).toHavePathname('/settings');
-});
+it.each(['/diary-hours', '/profile', '/import-history', '/backups', '/reminders'])(
+  'a link to %s has Settings under it',
+  async (url) => {
+    await open(url);
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/settings');
+  },
+);
 
 it.each(['/past-goals', '/partial-days'])('a link to %s has Strategy under it', async (url) => {
   await open(url);
@@ -227,6 +233,9 @@ it.each([
   ['/settings', /^me@example.com/, '/account'],
   ['/settings', /^Server/, '/server'],
   ['/settings', 'Move From the Old App', '/move-from-old-app'],
+  ['/settings', 'Import History', '/import-history'],
+  ['/settings', 'Backups', '/backups'],
+  ['/settings', 'Reminders', '/reminders'],
   ['/settings', 'About and Licenses', '/about'],
   ['/settings', /^Diary Hours/, '/diary-hours'],
   ['/settings', /^Food Regions/, '/food-regions'],

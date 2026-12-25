@@ -1,4 +1,4 @@
-import type { LocalWrite, SqliteStore, SyncDb } from '@macrotracker/mobile-core/sync';
+import type { Also, LocalWrite, SqliteStore, SyncDb } from '@macrotracker/mobile-core/sync';
 import type { SyncTable } from '@macrotracker/shared';
 
 /*
@@ -16,9 +16,9 @@ export interface MacroDataOptions {
   /**
    * Writes edits and starts a sync (the sync provider's `useLocalWrite`). It
    * must write before it first waits: what an edit read just before is then
-   * still true.
+   * still true. `also` changes phone-only tables in the same transaction.
    */
-  write: (writes: LocalWrite<SyncTable>[]) => Promise<void>;
+  write: (writes: LocalWrite<SyncTable>[], also?: Also) => Promise<void>;
   uuid: () => string;
   now?: () => Date;
 }

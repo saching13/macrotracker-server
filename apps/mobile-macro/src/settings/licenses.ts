@@ -53,7 +53,7 @@ export const LIBRARY_LICENSES: LicenseEntry[] = [
     title: 'Expo SDK and Expo Router',
     license: 'MIT License',
     detail:
-      '650 Industries, Inc. (Expo): the native modules for SQLite, secure storage, the camera and more.',
+      '650 Industries, Inc. (Expo): the native modules for SQLite, secure storage, notifications, the camera and more.',
     packages: ['expo', 'expo-*', '@expo/log-box', '@expo/metro-runtime', '@expo/ui'],
   },
   {
@@ -72,6 +72,18 @@ export const LIBRARY_LICENSES: LicenseEntry[] = [
     license: 'MIT License',
     detail: 'Gaëtan Renaudeau: makes the picture of a shared comparison.',
     packages: ['react-native-view-shot'],
+  },
+  {
+    title: 'fflate',
+    license: 'MIT License',
+    detail: 'Arjun Barrett: opens and makes compressed files.',
+    packages: ['fflate'],
+  },
+  {
+    title: 'noble-hashes and noble-ciphers',
+    license: 'MIT License',
+    detail: 'Paul Miller: the encryption of a file with a password.',
+    packages: ['@noble/hashes', '@noble/ciphers'],
   },
   {
     title: 'Drizzle ORM',

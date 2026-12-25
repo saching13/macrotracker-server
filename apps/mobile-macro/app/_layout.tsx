@@ -10,6 +10,7 @@ import { DiaryDateProvider } from '../src/log/diary-date';
 import { deleteOldCopies } from '../src/move/old-files';
 import { Orb } from '../src/orb';
 import { PhotosProvider } from '../src/photos/provider';
+import { RemindersKeeper } from '../src/reminders/reminders-keeper';
 import { SessionProvider, useSession } from '../src/session';
 import { SyncProvider } from '../src/sync/provider';
 
@@ -88,6 +89,7 @@ export default function RootLayout() {
               <DiaryDateProvider>
                 <LogBasketProvider>
                   <StatusBar style="auto" />
+                  <RemindersKeeper />
                   <NavigationTheme>
                     <Root />
                   </NavigationTheme>
