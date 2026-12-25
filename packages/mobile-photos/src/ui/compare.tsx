@@ -23,10 +23,12 @@ import {
   ordered,
   photoNames,
   posePairs,
+  presetBefore,
   startPair,
 } from '../photos';
 import { usePhotoImage } from '../provider';
 import type { PhotoRow } from '../types';
+import { type Capture, SharePicture } from './compare-picture';
 import { CompareSlider } from './compare-slider';
 import { ImagePlaceholder, PhotoThumb, whyMissing } from './photo-image';
 
@@ -40,7 +42,24 @@ const LAYOUTS = [
   { value: 'slider', label: 'Slider' },
 ] as const;
 
-export interface CompareProps {
+/** A date to compare with, such as "Last Month". */
+export interface ComparePreset {
+  /** Different for each preset. */
+  label: string;
+  /** `YYYY-MM-DD`. */
+  from: string;
+}
+
+/** Sharing needs both: `capture` is `capturePicture` from `./share`. */
+type Sharing =
+  | {
+      /** Gets one picture of both photos with their dates: a temporary file, the app's to delete. */
+      onShare: (uri: string) => void;
+      capture: Capture;
+    }
+  | { onShare?: undefined; capture?: undefined };
+
+export type CompareProps = Sharing & {
   /** The photo rows; null while they're read. */
   rows: readonly PhotoRow[] | null;
   /** The local date. */
@@ -50,7 +69,9 @@ export interface CompareProps {
   after?: string;
   /** What to say under a photo's date, such as that day's body fat. */
   caption?: (row: PhotoRow) => string | null;
-}
+  /** A menu of dates: each picks the "before" photo of the "after" one's pose nearest to it. */
+  presets?: readonly ComparePreset[];
+};
 
 /**
  * Two photos side by side, or under a slider: the two asked for, else the
@@ -67,6 +88,8 @@ function Pairs({
   before,
   after,
   caption,
+  presets,
+  ...sharing
 }: CompareProps & {
   rows: readonly PhotoRow[];
 }) {
@@ -74,6 +97,8 @@ function Pairs({
   const [ids, setIds] = useState(() => startPair(rows, before, after));
   const [layout, setLayout] = useState<(typeof LAYOUTS)[number]['value']>('sides');
   const [tapped, setTapped] = useState<Side>('after');
+  /** The preset last used, and the two photos it left. */
+  const [used, setUsed] = useState<{ label: string; before: string; after: string } | null>(null);
   // Tried again: a new key asks for the images again.
   const [attempt, setAttempt] = useState(0);
   const names = useMemo(() => photoNames(rows, today), [rows, today]);
@@ -129,6 +154,11 @@ function Pairs({
     );
   };
 
+  const dates = presets?.map(({ label, from }) => ({
+    label,
+    before: pair.after ? presetBefore(rows, pair.after, from) : null,
+  }));
+  const preset = used && used.before === pair.before?.id && used.after === pair.after?.id ? used.label : null;
   const poses = [...new Set([pair.before, pair.after].flatMap((r) => (r ? [r.pose] : [])))];
   return (
     <Page>
@@ -148,12 +178,28 @@ function Pairs({
             if (next) setIds({ before: next.before.id, after: next.after.id });
           }}
         />
+        {dates?.length ? (
+          <PickerRow
+            title="Compare With"
+            value={preset}
+            valueLabel={preset === null && pair.before ? shortDate(pair.before.date, today) : undefined}
+            choices={dates.map((d) => ({ value: d.label, label: d.label, disabled: !d.before }))}
+            onChange={(label) => {
+              const next = dates.find((d) => d.label === label)?.before;
+              if (!next || !pair.after) return;
+              const chosen = { before: next.id, after: pair.after.id };
+              setIds(chosen);
+              setUsed({ label, ...chosen });
+            }}
+          />
+        ) : null}
       </Section>
       <Fragment key={attempt}>
         <Images
           // A new pair starts from its own images, with the divider in the middle again.
           key={`${pair.before?.id}:${pair.after?.id}`}
           pair={pair}
+          sharing={sharing}
           onRetry={() => setAttempt((n) => n + 1)}
         >
           {(images) =>
@@ -188,16 +234,27 @@ function Pairs({
 /** Both sides' images, with a way to ask again for one that isn't here. */
 function Images({
   pair,
+  sharing,
   onRetry,
   children,
 }: {
   pair: Pair;
+  sharing: Sharing;
   onRetry: () => void;
   children: (images: Record<Side, ImageState>) => ReactNode;
 }) {
   const images = { before: usePhotoImage(pair.before), after: usePhotoImage(pair.after) };
+  const side = (which: Side) => {
+    const row = pair[which];
+    const image = images[which];
+    return row && image.kind === 'local' ? { row, uri: image.uri } : null;
+  };
+  const [before, after] = [side('before'), side('after')];
   return (
     <View style={styles.images}>
+      {sharing.onShare ? (
+        <SharePicture sides={before && after ? [before, after] : null} {...sharing} />
+      ) : null}
       {children(images)}
       {whyMissing(images.before) || whyMissing(images.after) ? (
         <AppButton title="Try Again" kind="tinted" onPress={onRetry} />

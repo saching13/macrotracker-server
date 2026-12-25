@@ -39,7 +39,9 @@ export function PhotosScreen({
           }
           onCompare={(before, after) =>
             router.push(
-              before && after ? { pathname: '/photos/compare', params: { before, after } } : '/photos/compare',
+              before && after
+                ? { pathname: '/photos/compare', params: { before, after } }
+                : '/photos/compare',
             )
           }
         />

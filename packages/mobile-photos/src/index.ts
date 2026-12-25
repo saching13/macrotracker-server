@@ -20,7 +20,8 @@ export {
   usePhotos,
   useUploads,
 } from './provider';
-export { Compare, type CompareProps } from './ui/compare';
+export { Compare, type ComparePreset, type CompareProps } from './ui/compare';
+export type { Capture } from './ui/compare-picture';
 export { CompareSlider, type SlideImage } from './ui/compare-slider';
 export { PhotoEditor, type PhotoEditorProps } from './ui/photo-editor';
 export { ImagePlaceholder, PhotoThumb } from './ui/photo-image';

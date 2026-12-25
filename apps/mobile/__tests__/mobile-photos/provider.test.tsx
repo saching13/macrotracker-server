@@ -7,7 +7,13 @@ import {
   useUploads,
 } from '@macrotracker/mobile-photos';
 import { device_kv } from '@macrotracker/mobile-photos/tables';
-import { FakePhotoServer, MemoryFiles, jpeg, sha256, sha256Sync } from '@macrotracker/mobile-photos/test/photos';
+import {
+  FakePhotoServer,
+  MemoryFiles,
+  jpeg,
+  sha256,
+  sha256Sync,
+} from '@macrotracker/mobile-photos/test/photos';
 import { act, render } from '@testing-library/react-native';
 import { eq } from 'drizzle-orm';
 import { PlainPhotos, kvDb, photoRow } from '../../test/plain-photos';

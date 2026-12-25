@@ -135,6 +135,22 @@ export function compareChoices(rows: readonly PhotoRow[], pose: PhotoPose): Phot
   return [...sorted.filter((r) => r.pose === pose), ...sorted.filter((r) => r.pose !== pose)];
 }
 
+/**
+ * The "before" photo for a date, such as a month ago: of the photos of the
+ * same pose taken no later than `after`, the one nearest to the date (the
+ * earlier of two as near). Never `after` itself; null when there's no other.
+ */
+export function presetBefore(rows: readonly PhotoRow[], after: PhotoRow, from: string): PhotoRow | null {
+  const away = (r: PhotoRow) => Math.abs(Date.parse(r.date) - Date.parse(from));
+  let best: PhotoRow | null = null;
+  // Newest first, so an earlier one as near replaces a later one.
+  for (const r of [...rows].sort(byNewest)) {
+    if (r.id === after.id || r.pose !== after.pose || r.date > after.date) continue;
+    if (!best || away(r) <= away(best)) best = r;
+  }
+  return best;
+}
+
 /** Older first: whichever of two photos was taken first is "before". Two of one day stay as given. */
 export function ordered(a: PhotoRow, b: PhotoRow): { before: PhotoRow; after: PhotoRow } {
   return a.date <= b.date ? { before: a, after: b } : { before: b, after: a };

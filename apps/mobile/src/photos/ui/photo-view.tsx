@@ -15,9 +15,7 @@ export function PhotoViewScreen({ id }: { id: string }) {
         rows={snap?.loaded ? snap.photos : null}
         today={localDateOf(Date.now())}
         onEdit={(photo) => router.push({ pathname: '/photos/add', params: { id: photo } })}
-        onCompare={(before, after) =>
-          router.push({ pathname: '/photos/compare', params: { before, after } })
-        }
+        onCompare={(before, after) => router.push({ pathname: '/photos/compare', params: { before, after } })}
         onDeleted={() => router.back()}
       />
     </>
