@@ -1,5 +1,5 @@
 import { stripPhotoMetadata } from '@macrotracker/shared';
-import { addPhoto, type PipelineDeps } from '../../src/photos/pipeline';
+import { addPhoto, type PipelineDeps } from '@macrotracker/mobile-photos/core';
 import type { LocalWrite } from '../../src/sync/types';
 import { MemoryFiles, jpeg, sha256, sha256Sync } from '../../test/photos';
 

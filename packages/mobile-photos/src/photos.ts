@@ -1,7 +1,6 @@
 import { PHOTO_POSES, type PhotoPose, fitnessRowSchemas, isStatDate } from '@macrotracker/shared';
-import { shortDate } from '../history/feed';
-import type { LocalWrite } from '../sync/types';
-import type { ProgressPhotoRow } from '../workout/types';
+import { shortDate } from './dates';
+import type { PhotoRow, PhotoWrite } from './types';
 
 const schema = fitnessRowSchemas.fit_progress_photos;
 
@@ -40,7 +39,7 @@ export function resizeTarget(
 }
 
 /** Newest first: by date, then by id (stable). */
-export function byNewest(a: ProgressPhotoRow, b: ProgressPhotoRow): number {
+export function byNewest(a: PhotoRow, b: PhotoRow): number {
   if (a.date !== b.date) return a.date < b.date ? 1 : -1;
   return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
 }
@@ -48,12 +47,12 @@ export function byNewest(a: ProgressPhotoRow, b: ProgressPhotoRow): number {
 export interface PhotoDay {
   date: string;
   /** In pose order (front, side, back, other). */
-  photos: ProgressPhotoRow[];
+  photos: PhotoRow[];
 }
 
 /** The grid: one section per date, newest first, optionally only one pose. */
-export function photoDays(rows: readonly ProgressPhotoRow[], pose: PhotoPose | null = null): PhotoDay[] {
-  const days = new Map<string, ProgressPhotoRow[]>();
+export function photoDays(rows: readonly PhotoRow[], pose: PhotoPose | null = null): PhotoDay[] {
+  const days = new Map<string, PhotoRow[]>();
   for (const r of [...rows].sort(byNewest)) {
     if (pose && r.pose !== pose) continue;
     const list = days.get(r.date) ?? [];
@@ -71,7 +70,7 @@ export function photoDays(rows: readonly ProgressPhotoRow[], pose: PhotoPose | n
  * What a screen reader calls each photo: "Front photo, Dec 1", with the year
  * when it isn't this one, and "Front photo 1 of 2" when a day has more of a pose.
  */
-export function photoNames(rows: readonly ProgressPhotoRow[], today: string): Map<string, string> {
+export function photoNames(rows: readonly PhotoRow[], today: string): Map<string, string> {
   const names = new Map<string, string>();
   for (const { date, photos } of photoDays(rows)) {
     for (const r of photos) {
@@ -86,8 +85,8 @@ export function photoNames(rows: readonly ProgressPhotoRow[], today: string): Ma
 
 /** The oldest and newest photo of each pose that has at least two, in pose order. */
 export function posePairs(
-  rows: readonly ProgressPhotoRow[],
-): { pose: PhotoPose; before: ProgressPhotoRow; after: ProgressPhotoRow }[] {
+  rows: readonly PhotoRow[],
+): { pose: PhotoPose; before: PhotoRow; after: PhotoRow }[] {
   const sorted = [...rows].sort(byNewest);
   return PHOTO_POSES.flatMap((pose) => {
     const same = sorted.filter((r) => r.pose === pose);
@@ -102,7 +101,7 @@ export function posePairs(
  * no pose has two photos.
  */
 export function startPair(
-  rows: readonly ProgressPhotoRow[],
+  rows: readonly PhotoRow[],
   before?: string,
   after?: string,
 ): { before: string; after: string } | null {
@@ -118,9 +117,9 @@ export function startPair(
  * newest as "after"). Null when it's the only photo of its pose.
  */
 export function defaultPair(
-  rows: readonly ProgressPhotoRow[],
+  rows: readonly PhotoRow[],
   id: string,
-): { before: ProgressPhotoRow; after: ProgressPhotoRow } | null {
+): { before: PhotoRow; after: PhotoRow } | null {
   const photo = rows.find((r) => r.id === id);
   if (!photo) return null;
   const same = rows.filter((r) => r.pose === photo.pose).sort(byNewest);
@@ -131,16 +130,13 @@ export function defaultPair(
 }
 
 /** The photos to choose the other side of a comparison from: the same pose first, newest first. */
-export function compareChoices(rows: readonly ProgressPhotoRow[], pose: PhotoPose): ProgressPhotoRow[] {
+export function compareChoices(rows: readonly PhotoRow[], pose: PhotoPose): PhotoRow[] {
   const sorted = [...rows].sort(byNewest);
   return [...sorted.filter((r) => r.pose === pose), ...sorted.filter((r) => r.pose !== pose)];
 }
 
 /** Older first: whichever of two photos was taken first is "before". Two of one day stay as given. */
-export function ordered(
-  a: ProgressPhotoRow,
-  b: ProgressPhotoRow,
-): { before: ProgressPhotoRow; after: ProgressPhotoRow } {
+export function ordered(a: PhotoRow, b: PhotoRow): { before: PhotoRow; after: PhotoRow } {
   return a.date <= b.date ? { before: a, after: b } : { before: b, after: a };
 }
 
@@ -192,8 +188,8 @@ export function checkInput(input: PhotoInput): void {
 export function photoRow(
   id: string,
   input: PhotoInput,
-  image: { sha256: string; width: number; height: number; content_type: ProgressPhotoRow['content_type'] },
-): ProgressPhotoRow {
+  image: { sha256: string; width: number; height: number; content_type: PhotoRow['content_type'] },
+): PhotoRow {
   checkInput(input);
   const note = input.note.trim();
   const parsed = schema.safeParse({
@@ -212,7 +208,7 @@ export function photoRow(
 }
 
 /** Changing a photo's date, pose or note (the image stays). */
-export function editWrites(row: ProgressPhotoRow, input: PhotoInput): LocalWrite[] {
+export function editWrites(row: PhotoRow, input: PhotoInput): PhotoWrite[] {
   const next = photoRow(row.id, input, {
     sha256: row.blob_sha256,
     width: row.width,
@@ -227,9 +223,9 @@ export function editWrites(row: ProgressPhotoRow, input: PhotoInput): LocalWrite
  * image), and its local file unless another photo row names the same bytes.
  */
 export function deletePlan(
-  rows: readonly ProgressPhotoRow[],
+  rows: readonly PhotoRow[],
   id: string,
-): { writes: LocalWrite[]; orphaned: string | null } {
+): { writes: PhotoWrite[]; orphaned: string | null } {
   const row = rows.find((r) => r.id === id);
   if (!row) return { writes: [], orphaned: null };
   const shared = rows.some((r) => r.id !== id && r.blob_sha256 === row.blob_sha256);

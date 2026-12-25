@@ -1,4 +1,4 @@
-import { UPLOADS_KEY, PhotoUploads } from '../../src/photos/uploads';
+import { UPLOADS_KEY, PhotoUploads } from '@macrotracker/mobile-photos/core';
 import { FakePhotoServer, MemoryFiles, MemoryKv, jpeg, sha256Sync } from '../../test/photos';
 import { ManualClock, settle } from '../../test/timers';
 

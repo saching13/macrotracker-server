@@ -1,9 +1,9 @@
 import { AppText, useAppTheme } from '@macrotracker/native-ui';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
-import type { ProgressPhotoRow } from '../../workout/types';
 import type { ImageState } from '../cache';
 import { POSE_LABEL } from '../photos';
 import { usePhotoImage } from '../provider';
+import type { PhotoRow } from '../types';
 
 /** Why an image isn't here; null while it loads, and once it is. */
 export const whyMissing = (state: ImageState): string | null =>
@@ -31,7 +31,7 @@ export function PhotoThumb({
   onPress,
   selected,
 }: {
-  row: ProgressPhotoRow;
+  row: PhotoRow;
   /** What a screen reader calls it (`photoNames`). */
   name: string;
   size: number;

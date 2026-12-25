@@ -19,6 +19,7 @@
     "@macrotracker/api-client": "workspace:*",
     "@macrotracker/design-tokens": "workspace:*",
     "@macrotracker/mobile-core": "workspace:*",
+    "@macrotracker/mobile-photos": "workspace:*",
     "@macrotracker/native-ui": "workspace:*",
     "@macrotracker/shared": "workspace:*",
     "drizzle-orm": "0.45.4",

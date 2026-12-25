@@ -22,7 +22,7 @@ jest.mock('../../src/workout/provider', () => ({
   useLiveWorkout: () => ({ live: null, snap: mockSnap }),
 }));
 const mockPhotos = { edit: jest.fn(async () => undefined), add: jest.fn(async () => undefined) };
-jest.mock('../../src/photos/provider', () => ({
+jest.mock('@macrotracker/mobile-photos/provider', () => ({
   usePhotos: () => mockPhotos,
   usePhotoImage: () => ({ kind: 'loading' }),
 }));

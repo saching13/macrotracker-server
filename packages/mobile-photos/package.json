@@ -1,0 +1,43 @@
+{
+  "name": "@macrotracker/mobile-photos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Progress photos for the mobile apps: the files on the phone, the upload queue, and the grid, viewer, editor and comparison.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./core": "./src/core.ts",
+    "./files.device": "./src/files.device.ts",
+    "./provider": "./src/provider.tsx",
+    "./share": "./src/share.ts",
+    "./tables": "./src/tables.ts",
+    "./transport": "./src/transport.ts",
+    "./test/photos": "./test/photos.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "echo 'tested in apps/mobile/__tests__/{photos,mobile-photos}'",
+    "test:int": "echo 'no integration tests'"
+  },
+  "dependencies": {
+    "@macrotracker/api-client": "workspace:*",
+    "@macrotracker/design-tokens": "workspace:*",
+    "@macrotracker/mobile-core": "workspace:*",
+    "@macrotracker/native-ui": "workspace:*",
+    "@macrotracker/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/react": "19.3.0",
+    "drizzle-orm": "0.45.4",
+    "expo": "58.1.1",
+    "expo-crypto": "58.0.9",
+    "expo-file-system": "58.0.16",
+    "expo-image-manipulator": "58.0.16",
+    "expo-image-picker": "58.0.10",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-view-shot": "6.1.1",
+    "typescript": "~6.0.0"
+  }
+}

@@ -17,4 +17,4 @@ export interface MediaFiles {
   writeUsage(usage: Record<string, number>): Promise<void>;
 }
 
-export { hex, isSha256, type Sha256 } from '../photos/files';
+export { hex, isSha256, type Sha256 } from '@macrotracker/mobile-photos/core';

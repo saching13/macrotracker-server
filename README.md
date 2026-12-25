@@ -45,6 +45,7 @@ repo.
 | `packages/api-client`    | Typed API client from `openapi.json` (web and mobile)                  |
 | `packages/design-tokens` | Design tokens; generates the web's `tokens.css`, styles the mobile app |
 | `packages/mobile-core`   | Sign-in, session and sync engine for the mobile apps                   |
+| `packages/mobile-photos` | Progress photos for the mobile apps: files, uploads, screens           |
 | `packages/native-ui`     | The mobile apps' native controls, colors and text styles               |
 | `apps/mobile`            | Expo (React Native) fitness app; see "Mobile app"                      |
 | `apps/mobile-macro`      | Expo (React Native) diary app, in progress; see its README             |
@@ -377,8 +378,8 @@ Dependencies are installed with a 7-day minimum release age (`pnpm-workspace.yam
 
 `apps/mobile` is the fitness app (Expo SDK 58, React Native 0.88, Expo Router), in the same workspace: it uses
 `packages/api-client` (the typed client generated from `openapi.json`), `packages/design-tokens`,
-`packages/native-ui`, `packages/mobile-core` (session and sync) and `packages/shared` directly. The plan is
-`docs/fitness-mobile-plan.md`. Lint, type-checking and Jest run with the rest (`make lint`, `make typecheck`,
+`packages/native-ui`, `packages/mobile-core` (session and sync), `packages/mobile-photos` and `packages/shared`
+directly. The plan is `docs/fitness-mobile-plan.md`. Lint, type-checking and Jest run with the rest (`make lint`, `make typecheck`,
 `make test-unit`).
 
 **Development loop.** Install a development build on the phone once, then edit and save: Metro reloads the JavaScript

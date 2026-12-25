@@ -1,5 +1,5 @@
-import { photoPruner } from '../../src/photos/prune';
-import { PhotoUploads } from '../../src/photos/uploads';
+import { photoPruner } from '@macrotracker/mobile-photos/core';
+import { PhotoUploads } from '@macrotracker/mobile-photos/core';
 import { MemoryFiles, MemoryKv, jpeg, sha256Sync } from '../../test/photos';
 import { settle } from '../../test/timers';
 
