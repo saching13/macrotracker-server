@@ -61,10 +61,16 @@ interface Running {
   served: boolean;
   /** Changes when a sync began or ended. */
   tick: string;
+  phase: SyncStatusInfo['phase'];
+  lastSyncedAt: string | null;
   syncNow: () => void;
 }
 
+/** The sync of the photos' rows. `served`: the server has them, whether or not it stores images. */
+export type PhotoSyncRun = Pick<Running, 'served' | 'phase' | 'lastSyncedAt' | 'syncNow'>;
+
 interface Value {
+  run: PhotoSyncRun | null;
   state: PhotoState;
   rows: readonly PhotoRow[] | null;
   sync: PhotoSyncInfo;
@@ -73,7 +79,14 @@ interface Value {
 }
 
 const NONE: PhotoSyncInfo = { served: true, waiting: 0, failed: 0 };
-const Ctx = createContext<Value>({ state: 'loading', rows: null, sync: NONE, unsynced: 0, syncNow: null });
+const Ctx = createContext<Value>({
+  run: null,
+  state: 'loading',
+  rows: null,
+  sync: NONE,
+  unsynced: 0,
+  syncNow: null,
+});
 
 const warn = (e: unknown) => console.warn('photos:', e instanceof Error ? e.message : e);
 const quiet = () => () => undefined;
@@ -153,8 +166,8 @@ function Report({ to }: { to: (running: Running | null) => void }) {
     usePhotoSyncStatus();
   const tick = `${phase}:${pending}:${lastSyncedAt}`;
   useEffect(() => {
-    to(store && write ? { store, write, served, tick, syncNow } : null);
-  }, [to, store, write, served, tick, syncNow]);
+    to(store && write ? { store, write, served, tick, phase, lastSyncedAt, syncNow } : null);
+  }, [to, store, write, served, tick, phase, lastSyncedAt, syncNow]);
   useEffect(() => () => to(null), [to]);
   return null;
 }
@@ -201,8 +214,8 @@ function Told({
     void uploads?.retryAll().catch(warn);
   }, [syncRows, uploads]);
   const value = useMemo<Value>(
-    () => ({ state, rows, sync: { served, waiting, failed }, unsynced: counts.all, syncNow }),
-    [state, rows, served, waiting, failed, counts.all, syncNow],
+    () => ({ run: running, state, rows, sync: { served, waiting, failed }, unsynced: counts.all, syncNow }),
+    [running, state, rows, served, waiting, failed, counts.all, syncNow],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -224,6 +237,9 @@ export const usePhotoRows = (): readonly PhotoRow[] | null => useContext(Ctx).ro
 
 /** Whether the server stores photos, and how many it doesn't have yet. */
 export const usePhotoSync = (): PhotoSyncInfo => useContext(Ctx).sync;
+
+/** The sync of the photos' rows; null while there's none. */
+export const usePhotoSyncRun = (): PhotoSyncRun | null => useContext(Ctx).run;
 
 /** Photos on this phone that aren't on a server, whoever's they are: what a reset would lose. */
 export const useUnsyncedPhotos = (): number => useContext(Ctx).unsynced;

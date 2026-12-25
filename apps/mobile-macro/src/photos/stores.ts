@@ -6,7 +6,13 @@ import { openMacroDb } from '../db/client';
 import { sync_state } from '../db/schema';
 import { deletePref, readPref, writePref } from '../prefs/prefs';
 import { openPhotosDb } from './db/client';
-import { device_kv, sync_outbox, sync_state as photo_sync_state } from './db/schema';
+import {
+  device_kv,
+  fit_progress_photos,
+  sync_outbox,
+  sync_rejected,
+  sync_state as photo_sync_state,
+} from './db/schema';
 import { photoDomain } from './domain';
 
 /*
@@ -123,11 +129,33 @@ export function photoStanding(accountId: string): PhotoStanding {
   }
 }
 
+/**
+ * Photos copied from the old app that go with a clear weren't deleted by
+ * anyone, so they can be copied again: only the ids of deleted ones are kept.
+ * Before the rows go, so that a clear cut short comes to the same.
+ */
+function forgetMoved(db: SyncDb): void {
+  const moved = macro && readPref(macro, 'moved_photos');
+  if (!macro || !moved) return;
+  const here = new Set(
+    [
+      ...db.select({ id: fit_progress_photos.id }).from(fit_progress_photos).all(),
+      ...db.select({ id: sync_rejected.row_id }).from(sync_rejected).all(),
+    ].map((r) => r.id),
+  );
+  writePref(
+    macro,
+    'moved_photos',
+    moved.filter((id) => !here.has(id)),
+  );
+}
+
 /** Clears the photos' rows, sync and uploads. The images go once no row names them. */
 export async function clearPhotos(): Promise<void> {
   const db = photosDb();
   // Photos whose account can't be read are never cleared.
   photosOwner();
+  forgetMoved(db);
   await new SqliteStore(db, photoDomain, { uuid: randomUUID, held: photoUploadsHeld(device_kv) }).reset();
   if (macro) deletePref(macro, 'photos_clearing');
 }

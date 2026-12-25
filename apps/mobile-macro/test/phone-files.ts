@@ -28,6 +28,8 @@ export const phone = {
   freeSpace: 10e9 as number | null,
   /** Runs before each file is copied (the old app writing meanwhile, an app being killed). */
   onCopy: (_name: string) => undefined as void,
+  /** Runs before each file is read into memory. */
+  onRead: (_name: string) => undefined as void,
   /** The copied databases opened, and what lay beside each. */
   opened: [] as { path: string; beside: string[] }[],
 };
@@ -59,6 +61,10 @@ class File extends Node {
   }
   get modificationTime() {
     return statSync(this.path).mtimeMs;
+  }
+  async bytes() {
+    phone.onRead(this.name);
+    return new Uint8Array(readFileSync(this.path));
   }
   async copy(to: File) {
     phone.onCopy(this.name);
