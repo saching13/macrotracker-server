@@ -15,6 +15,7 @@ import { DataNotice } from '../ui/data-notice';
 import { useAnnounce } from '../ui/announce';
 import { BottomBar } from './bar-page';
 import { LoggingTo } from './notes';
+import { useBarcodeReader } from './read-barcode';
 
 /** What food packages carry. iOS calls a UPC-A code `ean13`, so nothing here looks at the type. */
 const TYPES: BarcodeType[] = ['ean13', 'ean8', 'upc_a', 'upc_e'];
@@ -25,20 +26,33 @@ const digitsOf = (text: string): string | null => {
   return /^\d{8,14}$/.test(digits) ? digits : null;
 };
 
-/** Reads a package's barcode, or takes its number, and opens the food it's on. */
+/** Reads a package's barcode, or takes its number, and opens the food it's on, or gives a form the number. */
 export function BarcodeScreen() {
   const router = useRouter();
   const open = useMacroData() !== null;
+  const reader = useBarcodeReader();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
     <View style={styles.fill}>
       <HeaderActions placement="left" actions={[{ label: 'Cancel', onPress: back }]} />
-      {open ? <Scanner /> : <DataNotice />}
+      {open ? (
+        <Scanner
+          onNumber={
+            reader &&
+            ((digits) => {
+              reader(digits);
+              back();
+            })
+          }
+        />
+      ) : (
+        <DataNotice />
+      )}
     </View>
   );
 }
 
-function Scanner() {
+function Scanner({ onNumber }: { onNumber: ((digits: string) => void) | null }) {
   const router = useRouter();
   const log = useLogParams();
   const focused = useIsFocused();
@@ -51,8 +65,11 @@ function Scanner() {
   const { lookup, retry } = useOffLookup(code !== null && food === undefined ? code : null);
 
   const start = (digits: string) => {
+    // A form gets one: the camera can read while a number is being typed.
+    if (onNumber && reading.current) return;
     reading.current = true;
-    setCode(digits);
+    if (onNumber) onNumber(digits);
+    else setCode(digits);
   };
   const scanAgain = () => {
     reading.current = false;
@@ -63,7 +80,7 @@ function Scanner() {
       title: 'Enter Number',
       initial,
       message: 'The digits under the barcode.',
-      action: 'Look Up',
+      action: onNumber ? 'Use Number' : 'Look Up',
       keyboardType: 'number-pad',
     });
     if (typed === null) return;
@@ -139,7 +156,7 @@ function Scanner() {
   }
   return (
     <>
-      <LoggingTo log={log} />
+      {onNumber ? null : <LoggingTo log={log} />}
       <View style={styles.fill}>{body}</View>
       <BottomBar>
         {buttons}

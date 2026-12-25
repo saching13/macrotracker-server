@@ -252,23 +252,46 @@ export function SwitchRow({
 }
 
 /** A labeled text field in a row, typed at the trailing edge. */
-export function FieldRow({ title, style, ...input }: { title: string } & TextInputProps) {
+export function FieldRow({
+  title,
+  style,
+  accessory,
+  ...input
+}: {
+  title: string;
+  /** After the field, such as a button that fills it in. */
+  accessory?: ReactNode;
+} & TextInputProps) {
   const { colors } = useAppTheme();
   const stacked = useWindowDimensions().fontScale > STACK_FROM;
+  const field = (
+    <TextInput
+      accessibilityLabel={title}
+      placeholderTextColor={colors.tertiaryLabel}
+      {...input}
+      style={[
+        apple.text.body,
+        styles.field,
+        { color: colors.label, textAlign: stacked ? 'left' : 'right' },
+        accessory && stacked ? styles.title : null,
+        style,
+      ]}
+    />
+  );
   return (
     <View style={[styles.row, styles.fieldRow, stacked ? styles.stackedField : null]}>
       <AppText style={stacked ? null : styles.title}>{title}</AppText>
-      <TextInput
-        accessibilityLabel={title}
-        placeholderTextColor={colors.tertiaryLabel}
-        {...input}
-        style={[
-          apple.text.body,
-          styles.field,
-          { color: colors.label, textAlign: stacked ? 'left' : 'right' },
-          style,
-        ]}
-      />
+      {accessory && stacked ? (
+        <View style={styles.fieldAccessory}>
+          {field}
+          {accessory}
+        </View>
+      ) : (
+        <>
+          {field}
+          {accessory}
+        </>
+      )}
     </View>
   );
 }
@@ -297,6 +320,7 @@ const styles = StyleSheet.create({
   // The field itself is a full tap area high.
   fieldRow: { paddingVertical: 4 },
   stackedField: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
+  fieldAccessory: { flexDirection: 'row', alignItems: 'center' },
   // The line height would push the typed text off center on iOS.
   field: { minWidth: 96, minHeight: minTouch, paddingVertical: 0, lineHeight: undefined },
   disabled: { opacity: 0.4 },

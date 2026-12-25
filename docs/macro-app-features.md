@@ -9,11 +9,10 @@ Made by going through the old app's screens and settings in its code, and lookin
 
 ## Missing, and nobody decided it
 
-The first three change what someone can do. The rest is information or a shortcut.
+The first two change what someone can do. The rest is information or a shortcut.
 
 | Old app                                                                                                    | New app                                                                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Scan button in the food editor**, beside the barcode                                                     | The number is typed. Scanning first, then New Food, fills it in.                                                                                                                  |
 | **Open Food Facts while adding an ingredient** to a recipe                                                 | Only foods on the phone. The product has to be logged or saved from Log Food first.                                                                                               |
 | **A food's serving with its weight**: "1 slice" and "30 g" in one step, which also offers all weight units | Either a named serving without a weight, or a weight with named servings added below. The second gives the same choices, but the label's numbers have to be typed for the weight. |
 | Food pictures: an emoji by the food's name, in the diary, lists and editor                                 | None. `foodEmoji` was ported to `packages/shared`, but no screen uses it.                                                                                                         |
@@ -90,6 +89,7 @@ The first three change what someone can do. The rest is information or a shortcu
 | Star on a food                            | Same                                                            |
 | Barcode by camera or number               | Same                                                            |
 | Product not found: make it                | Same, with the number filled in                                 |
+| Scan button in the food editor            | Same, beside the barcode                                        |
 
 ## Foods and recipes
 

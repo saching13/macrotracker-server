@@ -1,8 +1,10 @@
+import { apple } from '@macrotracker/design-tokens';
 import {
   AppText,
   ErrorText,
   FieldRow,
   HeaderActions,
+  Icon,
   ListRow,
   Page,
   PickerRow,
@@ -14,10 +16,11 @@ import {
 import { NUTRIENTS } from '@macrotracker/shared';
 import { Stack, useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useFood, useFoodByBarcode } from '../data/hooks';
 import { useActions, useReferenceFoods } from '../data/provider';
 import type { Food } from '../data/types';
+import { useReadBarcode } from '../log/read-barcode';
 import { routes, useEditedId, useNewFoodStart } from '../navigation/routes';
 import { useUnsavedChanges } from '../navigation/unsaved';
 import { DataNotice } from '../ui/data-notice';
@@ -122,7 +125,8 @@ function Form({
   copy?: boolean;
   gone?: boolean;
 }) {
-  const { scheme } = useAppTheme();
+  const { colors, scheme } = useAppTheme();
+  const readBarcode = useReadBarcode();
   const largeText = useLargeText();
   const router = useRouter();
   const { saveFood, archiveFood } = useActions();
@@ -263,6 +267,16 @@ function Form({
             keyboardType="number-pad"
             keyboardAppearance={scheme}
             onChangeText={(barcode) => change({ barcode })}
+            accessory={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Scan Barcode"
+                onPress={() => readBarcode((barcode) => change({ barcode }))}
+                style={({ pressed }) => [styles.scan, pressed ? styles.pressed : null]}
+              >
+                <Icon name="barcode" color={colors.tint} />
+              </Pressable>
+            }
           />
         </Section>
         {/* At large text it would push the field being typed in under the keyboard. */}
@@ -385,4 +399,13 @@ function Form({
 const styles = StyleSheet.create({
   part: { gap: 8 },
   note: { paddingHorizontal: 16 },
+  // Its tap area reaches the row's edge.
+  scan: {
+    minWidth: apple.metrics.minTouch,
+    minHeight: apple.metrics.minTouch,
+    marginRight: -10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.7 },
 });
