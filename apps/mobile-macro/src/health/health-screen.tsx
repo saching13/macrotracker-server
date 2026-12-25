@@ -174,7 +174,7 @@ function Health({
             title="What Syncs"
             footer={`Only what you log from when you turned this on is sent. Imported history never is. Turning something off leaves what’s in ${HEALTH} as it is.`}
           >
-            {row('readWeight', 'Read Weight', 'From scales and other apps, 90 days back')}
+            {row('readWeight', 'Read Weight', 'From scales and other apps, up to 90 days back')}
             {row('writeWeight', 'Send Weight', 'The weigh-ins you log')}
             {row('writeMeals', 'Send Food', 'Calories, protein, carbs and fat')}
           </Section>
