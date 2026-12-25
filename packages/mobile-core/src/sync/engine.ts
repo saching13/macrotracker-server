@@ -51,7 +51,9 @@ import {
  * with exponential backoff and jitter when they might pass (no connection,
  * 5xx, 429, 401 while the session refreshes); other errors wait for the next
  * trigger. A schema mismatch or a different account blocks sync until the
- * app is updated (or the user resolves it): retrying can't help.
+ * app is updated (or the user resolves it): retrying can't help. An optional
+ * engine takes a 404 as "this server doesn't have the domain": no error, the
+ * changes wait, and only a start or a manual sync asks again.
  */
 
 export type SyncPhase = 'idle' | 'syncing' | 'offline' | 'error' | 'blocked';
@@ -67,6 +69,8 @@ export interface SyncSnapshot {
   error: { code: string; message: string } | null;
   /** When the next automatic retry is due (device ms), if one is scheduled. */
   retryAt: number | null;
+  /** False once the server said it doesn't have the domain (`optional`); absent until it has. */
+  served?: boolean;
 }
 
 export type SyncTrigger = 'start' | 'foreground' | 'manual' | 'local-write' | 'retry';
@@ -96,6 +100,8 @@ export interface SyncEngineOptions<T extends string> {
   /** Longest a stream of edits can hold sync off. */
   maxDebounceMs?: number;
   backoff?: { baseMs?: number; maxMs?: number };
+  /** The server may not have this domain: its 404 isn't an error (`served: false`). */
+  optional?: boolean;
   /** Unexpected errors (not network or HTTP), for logging. */
   onError?: (error: unknown) => void;
 }
@@ -146,6 +152,7 @@ export class SyncEngine<T extends string> {
   private readonly debounceMs: number;
   private readonly maxDebounceMs: number;
   private readonly backoff: { baseMs?: number; maxMs?: number };
+  private readonly optional: boolean;
   private readonly onError: (error: unknown) => void;
 
   private snap: SyncSnapshot = {
@@ -181,6 +188,7 @@ export class SyncEngine<T extends string> {
     this.debounceMs = o.debounceMs ?? 2_000;
     this.maxDebounceMs = o.maxDebounceMs ?? 10_000;
     this.backoff = o.backoff ?? {};
+    this.optional = o.optional ?? false;
     this.onError = o.onError ?? (() => undefined);
   }
 
@@ -213,13 +221,14 @@ export class SyncEngine<T extends string> {
   /**
    * Asks for a sync. Manual and foreground syncs run now (and reset the
    * backoff); a local edit waits for a quiet moment, and not while a retry
-   * is already scheduled or sync is blocked.
+   * is already scheduled or sync is blocked. Once the server said it doesn't
+   * have the domain, only a start or a manual sync asks it again.
    */
   trigger(reason: SyncTrigger): void {
     if (this.stopped) return;
     if (reason === 'local-write') {
       void this.refreshCounts().catch(this.onError);
-      if (this.snap.phase === 'blocked' || this.retryTimer !== null) return;
+      if (this.snap.phase === 'blocked' || this.snap.served === false || this.retryTimer !== null) return;
       const now = this.now();
       this.debounceStartedAt ??= now;
       const wait = Math.max(0, Math.min(this.debounceMs, this.debounceStartedAt + this.maxDebounceMs - now));
@@ -231,6 +240,7 @@ export class SyncEngine<T extends string> {
       return;
     }
     if (reason === 'retry' && this.snap.phase === 'blocked') return;
+    if (reason === 'foreground' && this.snap.served === false) return;
     if (reason === 'manual' || reason === 'foreground') this.failures = 0;
     void this.sync();
   }
@@ -336,6 +346,14 @@ export class SyncEngine<T extends string> {
       this.set({ phase: 'blocked', error: { code: e.code, message: e.message } });
       return;
     }
+    if (this.optional && e instanceof SyncHttpError && e.status === 404) {
+      // Nor does anything asked for during this run ask again.
+      this.again = false;
+      this.clearTimers();
+      this.failures = 0;
+      this.set({ phase: 'idle', served: false, error: null, retryAt: null });
+      return;
+    }
     const retryable =
       e instanceof SyncNetworkError ||
       (e instanceof SyncHttpError && (e.status >= 500 || [401, 408, 429].includes(e.status)));
@@ -390,6 +408,7 @@ export class SyncEngine<T extends string> {
     }
     const sentAt = this.now();
     const status = await this.call((o) => this.transport.status(o));
+    if (this.snap.served === false) this.set({ served: true });
     // The server read its clock somewhere between sending and receiving: assume halfway.
     const offset = Date.parse(status.server_now) - (sentAt + this.now()) / 2;
     checkSchema(this.schemaVersion, status.schema);

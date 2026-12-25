@@ -658,9 +658,15 @@ export class SyncService<T extends string = SyncTable> {
    * Current state of every row in this domain changed after `since`, oldest
    * first. One repeatable-read snapshot covers all tables, so a page never
    * mixes before and after a concurrent push. Revs that other domains took
-   * are simply absent.
+   * are simply absent, and so are rows of tables left out of `tables` (all by
+   * default).
    */
-  async pull(actor: SyncActor, since: number, limit: number): Promise<SyncPullResponse<T>> {
+  async pull(
+    actor: SyncActor,
+    since: number,
+    limit: number,
+    tables?: readonly T[],
+  ): Promise<SyncPullResponse<T>> {
     const now = this.clock();
     return withContext(
       this.db,
@@ -675,6 +681,7 @@ export class SyncService<T extends string = SyncTable> {
         }
         const all: SyncRowState<string>[] = [];
         for (const sp of this.domain.specs.values()) {
+          if (tables && !(tables as readonly string[]).includes(sp.name)) continue;
           const rows = await tx
             .select()
             .from(sp.table)

@@ -11,6 +11,7 @@ export * from './sync/rows.js';
 export * from './sync/domain.js';
 export * from './sync/fitness-rows.js';
 export * from './sync/fitness-rules.js';
+export * from './sync/photo-rows.js';
 export * from './fitness/index.js';
 export * from './api/webhooks.js';
 export * as engine from './engine/index.js';
