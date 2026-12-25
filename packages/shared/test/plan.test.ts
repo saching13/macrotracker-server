@@ -294,42 +294,48 @@ describe('programs', () => {
                     ].map((days) => ({ ...base, extraDays: null, days }));
               for (const c of variants) {
                 const back = plan.choicesOf(plan.startProgram(r, c, ids, at).programs[0]!);
-                expect(back).toEqual(
-                  style === 'collaborative' && c.days === null ? { ...c, days: evenDays } : c,
-                );
+                expect(back).toEqual(c);
                 n++;
               }
-              const none = { ...base, extraDays: null, days: null };
-              expect(plan.choicesOf(plan.startProgram(r, none, ids, at, true).programs[0]!)).toEqual(none);
             }
     expect(n).toBe(48 * (5 * 3 + 4 * 2 * 2));
   });
 
-  const flags = [false, true];
   it.each([
+    ['balanced', [2050, 144, 184, 82]],
     ['highCarb', [2050, 144, 240, 57]],
     ['lowCarb', [2050, 144, 111, 115]],
     ['keto', [2050, 144, 30, 150]],
-  ] as const)('owner case 1: collaborative with %s', (diet, fixed) => {
+  ] as const)('owner case 1: a collaborative program with no changed day follows %s', (diet, macrosADay) => {
     const c = choices({ style: 'collaborative', diet });
-    for (const on of flags) {
-      const week = Array(7).fill(on ? fixed : [2050, 144, 184, 82]);
-      expect(weekMacros(plan.draftWeek(rows(), c, TODAY, on))).toEqual(week);
-      expect(plan.startProgram(rows(), c, ids, at, on).targets.map(macros)).toEqual(week);
-      expect(plan.editProgram(rows(), c, at, on).targets.map(macros)).toEqual(week);
-    }
-    // Until the owner says so.
-    expect(plan.DIET_SETS_COLLABORATIVE_CARBS).toBe(false);
-    expect(plan.draftWeek(rows(), c, TODAY)).toEqual(plan.draftWeek(rows(), c, TODAY, false));
+    const week = Array(7).fill(macrosADay);
+    expect(weekMacros(plan.draftWeek(rows(), c, TODAY))).toEqual(week);
+    expect(plan.startProgram(rows(), c, ids, at).targets.map(macros)).toEqual(week);
+    expect(plan.editProgram(rows(), c, at).targets.map(macros)).toEqual(week);
   });
 
-  it('another diet clears a collaborative program’s days only when it sets them', () => {
+  it('a collaborative program saved with its days keeps their carbs until its diet changes', () => {
+    const p = program({
+      program_style: 'collaborative',
+      macro_style: 'keto',
+      day_plan: engine.encodeDayPlans(evenDays),
+    });
+    const r = rows({ programs: [p] });
+    const c = plan.choicesOf(p);
+    const even = Array(7).fill([2050, 144, 184, 82]);
+    expect(plan.issueTargets(r, at, 'check_in').map(macros)).toEqual(even);
+    expect(plan.editProgram(r, plan.withDiet(c, 'keto'), at).targets.map(macros)).toEqual(even);
+    expect(plan.editProgram(r, plan.withDiet(c, 'lowCarb'), at).targets.map(macros)).toEqual(
+      Array(7).fill([2050, 144, 111, 115]),
+    );
+  });
+
+  it('another diet clears a collaborative program’s days, and only there', () => {
     const c = choices({ style: 'collaborative', days: evenDays });
-    expect(plan.withDiet(c, 'keto')).toEqual({ ...c, diet: 'keto' });
-    expect(plan.withDiet(c, 'keto', true)).toEqual({ ...c, diet: 'keto', days: null });
-    expect(plan.withDiet(c, 'balanced', true)).toEqual(c);
+    expect(plan.withDiet(c, 'keto')).toEqual({ ...c, diet: 'keto', days: null });
+    expect(plan.withDiet(c, 'balanced')).toEqual(c);
     const m = choices({ style: 'manual', days: manualDays });
-    expect(plan.withDiet(m, 'keto', true).days).toBe(manualDays);
+    expect(plan.withDiet(m, 'keto').days).toBe(manualDays);
   });
 
   it('owner case 2: a corrected profile keeps the program', () => {
