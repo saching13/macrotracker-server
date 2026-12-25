@@ -202,7 +202,7 @@ Routes: `(tabs)/(body)/{measurements,metric/[key],photos/index,photos/[id],compa
 
 ### Task 6: Photos and Compare
 
-**Files:** `apps/mobile-macro/src/photos/ui/**`, `photo-poses` screen; tests in `__tests__/photos/ui`.
+**Files:** `apps/mobile-macro/src/photos/ui/**`, `photo-poses` screen; tests in `__tests__/photos/ui`. Also `packages/mobile-photos` (nobody else changes it in this phase), for optional props that Fitness doesn't pass: the poses offered, the grid's status line, content under Compare for the pair shown and without photos, Choose Dates, and extra lines in the shared picture. Fitness's tests pass unedited.
 
 - The grid, viewer, editor, Side by Side and Slider from `mobile-photos`, as in Fitness. Captions: weight trend and waist on or before the photo's day, when known.
 - **Compare presets**, as in the old app's `compare_screen.dart`: Last Week (7 days), Last Month (30), Last 3 Months (91), Since Goal Start (with an active goal) and Choose Dates, in a menu beside the pose. Under the photos, Changes lists weight trend and each visible metric on or before both dates with the difference. With no photos, Compare still shows Changes.
