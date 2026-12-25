@@ -1,3 +1,4 @@
+import type * as PhotoKitModule from '../test/photo-kit';
 import { Dimensions } from 'react-native';
 
 // React Native's own Jest setup says the text size is 200%. Tests run at the
@@ -10,3 +11,16 @@ beforeEach(() => {
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
 }));
+
+// The photos' database and files, the camera and the library: in memory (test/photo-kit.ts).
+jest.mock('../src/photos/db/client', () => ({
+  openPhotosDb: () => jest.requireActual<typeof PhotoKitModule>('../test/photo-kit').openPhotosDb(),
+}));
+jest.mock(
+  '../../../packages/mobile-photos/src/files.device',
+  () => jest.requireActual<typeof PhotoKitModule>('../test/photo-kit').filesModule,
+);
+jest.mock(
+  '../../../packages/mobile-photos/src/device',
+  () => jest.requireActual<typeof PhotoKitModule>('../test/photo-kit').deviceModule,
+);

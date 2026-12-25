@@ -1,13 +1,13 @@
 import { ListRow, Page, Section, confirm } from '@macrotracker/native-ui';
 import { useState } from 'react';
 import { useSession } from '../session';
-import { useSyncStatus } from '../sync/provider';
+import { useAllSync } from './waiting';
 import { changes } from './words';
 
 /** Settings › the account: who's signed in, and Sign Out. */
 export function AccountScreen() {
   const { email, signOut } = useSession();
-  const sync = useSyncStatus();
+  const sync = useAllSync();
   const [busy, setBusy] = useState(false);
   // Another account's changes, which this one signing out doesn't touch.
   const n = sync.error?.code === 'account_mismatch' ? 0 : sync.pending;

@@ -9,6 +9,7 @@ import { LogBasketProvider } from '../src/log/basket';
 import { DiaryDateProvider } from '../src/log/diary-date';
 import { deleteOldCopies } from '../src/move/old-files';
 import { Orb } from '../src/orb';
+import { PhotosProvider } from '../src/photos/provider';
 import { SessionProvider, useSession } from '../src/session';
 import { SyncProvider } from '../src/sync/provider';
 
@@ -53,6 +54,8 @@ function Root() {
         <Stack.Screen name="recipes/[id]/edit" options={sheet('Recipe')} />
         <Stack.Screen name="(ingredient)" options={{ presentation: 'modal' }} />
         <Stack.Screen name="log-weight" options={sheet('Log Weight')} />
+        <Stack.Screen name="measure" options={sheet('Log Measurements')} />
+        <Stack.Screen name="photo" options={sheet('Photo')} />
         <Stack.Screen name="check-in" options={sheet('Weekly Check-In')} />
         <Stack.Screen name="goal" options={sheet('Goal')} />
         <Stack.Screen name="program" options={sheet('Program')} />
@@ -81,14 +84,16 @@ export default function RootLayout() {
       <SessionProvider>
         <SyncProvider>
           <MacroDataProvider>
-            <DiaryDateProvider>
-              <LogBasketProvider>
-                <StatusBar style="auto" />
-                <NavigationTheme>
-                  <Root />
-                </NavigationTheme>
-              </LogBasketProvider>
-            </DiaryDateProvider>
+            <PhotosProvider>
+              <DiaryDateProvider>
+                <LogBasketProvider>
+                  <StatusBar style="auto" />
+                  <NavigationTheme>
+                    <Root />
+                  </NavigationTheme>
+                </LogBasketProvider>
+              </DiaryDateProvider>
+            </PhotosProvider>
           </MacroDataProvider>
         </SyncProvider>
       </SessionProvider>

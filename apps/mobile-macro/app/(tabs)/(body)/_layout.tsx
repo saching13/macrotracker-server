@@ -4,5 +4,18 @@ import { TabStack } from '../../../src/navigation/tab-stack';
 export const unstable_settings = { anchor: 'body' };
 
 export default function BodyTab() {
-  return <TabStack root="body" title="Body" />;
+  return (
+    <TabStack
+      root="body"
+      title="Body"
+      screens={{
+        measurements: 'Measurements',
+        // The screen says which.
+        'metric/[key]': '',
+        'photos/index': 'Photos',
+        'photos/[id]': 'Photo',
+        compare: 'Compare',
+      }}
+    />
+  );
 }

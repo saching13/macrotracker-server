@@ -55,10 +55,20 @@ export interface Picked {
 
 export async function addPhoto(deps: PipelineDeps, picked: Picked, input: PhotoInput): Promise<PhotoRow> {
   checkInput(input);
-  const encoded = await deps.resize(picked.uri);
+  return addImage(deps, await deps.resize(picked.uri), input);
+}
+
+/** `addPhoto` from step 2, for an image that's small enough as it is; `id` for a row that had one. */
+export async function addImage(
+  deps: Omit<PipelineDeps, 'resize'>,
+  image: Uint8Array,
+  input: PhotoInput,
+  id?: string,
+): Promise<PhotoRow> {
+  checkInput(input);
   let clean;
   try {
-    clean = stripPhotoMetadata(encoded);
+    clean = stripPhotoMetadata(image);
   } catch (e) {
     if (e instanceof PhotoFormatError)
       throw new Error('Couldn’t read that image. Try another one.', { cause: e });
@@ -67,14 +77,15 @@ export async function addPhoto(deps: PipelineDeps, picked: Picked, input: PhotoI
   const sha256 = await deps.sha256(clean.bytes);
   const release = deps.hold?.(sha256);
   try {
-    return await store(deps, sha256, clean, input);
+    return await store(deps, id ?? deps.uuid(), sha256, clean, input);
   } finally {
     release?.();
   }
 }
 
 async function store(
-  deps: PipelineDeps,
+  deps: Omit<PipelineDeps, 'resize'>,
+  id: string,
   sha256: string,
   clean: ReturnType<typeof stripPhotoMetadata>,
   input: PhotoInput,
@@ -83,7 +94,7 @@ async function store(
   if (isNew) await deps.files.write(sha256, clean.bytes);
   let row: PhotoRow;
   try {
-    row = photoRow(deps.uuid(), input, {
+    row = photoRow(id, input, {
       sha256,
       width: clean.width,
       height: clean.height,
@@ -114,7 +125,7 @@ async function store(
 }
 
 /** Whether the row is stored: null when that can't be told. */
-async function rowStored(deps: PipelineDeps, id: string): Promise<boolean | null> {
+async function rowStored(deps: Pick<PipelineDeps, 'exists'>, id: string): Promise<boolean | null> {
   if (!deps.exists) return null;
   try {
     return await deps.exists(id);

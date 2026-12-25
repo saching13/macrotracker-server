@@ -1,7 +1,8 @@
-import type { SYNCED_META_KEYS, SyncRow } from '@macrotracker/shared';
+import type { PhotoPose, SYNCED_META_KEYS, SyncRow } from '@macrotracker/shared';
 import { eq } from 'drizzle-orm';
 import { type DependencyList, useCallback, useDeferredValue, useMemo, useSyncExternalStore } from 'react';
 import { app_meta, user_profile } from '../db/schema';
+import { OFFERED_POSES } from '../photos/poses';
 import { DEFAULT_DIARY_HOURS, type DiaryHours, readPref, validHours } from '../prefs/prefs';
 import { DAY_TABLES, WEEK_TABLES, diaryDay, diaryWeek, entryById, targetsOn } from './diary';
 import {
@@ -130,4 +131,13 @@ const PREFS = ['prefs'] as const;
 export function useDiaryHours(): DiaryHours {
   const saved = useLive(PREFS, (d) => readPref(d.db, 'diary_hours'));
   return validHours(saved) ? saved : DEFAULT_DIARY_HOURS;
+}
+
+/** The poses new photos are offered on this phone, front first: all of them until someone chooses. */
+export function usePhotoPoses(): readonly PhotoPose[] {
+  const saved = useLive(PREFS, (d) => readPref(d.db, 'photo_poses'));
+  return useMemo(() => {
+    const chosen = OFFERED_POSES.filter((p) => Array.isArray(saved) && saved.includes(p));
+    return chosen.length > 0 ? chosen : OFFERED_POSES;
+  }, [saved]);
 }

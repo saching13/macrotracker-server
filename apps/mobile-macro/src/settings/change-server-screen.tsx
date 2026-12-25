@@ -2,11 +2,12 @@ import { type AccountLink, type Credentials, SignInForm } from '@macrotracker/mo
 import { AppText, ErrorText, Loading, Page, confirm } from '@macrotracker/native-ui';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { unsyncedPhotos } from '../photos/stores';
 import { useSession } from '../session';
 import { useServerChange, useSyncStatus } from '../sync/provider';
 import { connect, ConnectError, hostOf, signInMessage } from './connect';
 import { LinkForm } from './link-form';
-import { changes } from './words';
+import { DATA, wouldLose } from './words';
 
 /**
  * Settings › Server › Change Server: sign in at another address. The current
@@ -39,12 +40,8 @@ export function ChangeServerScreen() {
           title: 'Replace What’s on This Phone?',
           message: [
             `${next.email} at ${hostOf(next.serverUrl)} isn’t the account this phone has now.`,
-            'Its diary, foods and recipes will replace the ones on this phone.',
-            found.unsynced > 0
-              ? `${changes(found.unsynced)} on this phone ${
-                  found.unsynced === 1 ? 'hasn’t' : 'haven’t'
-                } synced and will be lost.`
-              : 'Everything on this phone has synced.',
+            `Its ${DATA} will replace the ones on this phone.`,
+            wouldLose(found.unsynced, unsyncedPhotos()),
           ].join(' '),
           action: 'Replace',
           destructive: true,

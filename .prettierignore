@@ -19,6 +19,7 @@ apps/mobile-macro/ios
 apps/mobile-macro/.expo
 apps/mobile-macro/dist-ios
 apps/mobile-macro/src/db/migrations
+apps/mobile-macro/src/photos/db/migrations
 fixtures/fitness/stats/expected.json
 fixtures/fitness/free-exercise-db/media-manifest.json
 .superpowers/

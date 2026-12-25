@@ -4,5 +4,5 @@ import { TabStack } from '../../../src/navigation/tab-stack';
 export const unstable_settings = { anchor: 'index' };
 
 export default function DashboardTab() {
-  return <TabStack root="index" title="Dashboard" />;
+  return <TabStack root="index" title="Dashboard" screens={{ insights: 'Insights' }} />;
 }

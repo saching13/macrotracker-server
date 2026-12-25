@@ -18,7 +18,7 @@ import type { PhotoFiles, Sha256 } from './files';
 import { deviceFiles, deviceSha256 } from './files.device';
 import { deviceKv } from './kv';
 import { type PhotoInput, deletePlan, editWrites } from './photos';
-import { type Picked, addPhoto } from './pipeline';
+import { type Picked, type PipelineDeps, addImage, addPhoto } from './pipeline';
 import { photoPruner } from './prune';
 import { apiPhotoTransport } from './transport';
 import type { PhotoRow, PhotoWrite } from './types';
@@ -57,6 +57,11 @@ export interface Photos {
   cache: PhotoCache;
   /** Resize → strip → hash → store → row → queue (pipeline.ts). */
   add: (picked: Picked, input: PhotoInput) => Promise<PhotoRow>;
+  /**
+   * Keeps an image as it is, but for its metadata: strip → hash → store → row
+   * → queue. `id` for a photo that had one elsewhere: its row is replaced.
+   */
+  addImage: (image: Uint8Array, input: PhotoInput, id?: string) => Promise<PhotoRow>;
   edit: (row: PhotoRow, input: PhotoInput) => Promise<void>;
   /** The row's tombstone; the local file too unless another row names it. */
   remove: (id: string) => Promise<void>;
@@ -156,33 +161,37 @@ export function PhotosProvider({
     if (parts && list) void parts.prune();
   }, [parts, list]);
 
+  const pipeline = useCallback((): PipelineDeps => {
+    if (!parts) throw new Error('The local database is not open');
+    // The source as it is now: the photo mustn't end up in another one's rows if that changes meanwhile.
+    const into = latest.current;
+    return {
+      resize,
+      sha256,
+      files,
+      write: (w) => into.write(w),
+      enqueue: (sha, type) => parts.uploads.enqueue(sha, type),
+      uuid: randomUUID,
+      exists: (id) => into.exists(id),
+      hold: (sha) => {
+        adding.set(sha, (adding.get(sha) ?? 0) + 1);
+        return () => {
+          const n = (adding.get(sha) ?? 1) - 1;
+          if (n > 0) adding.set(sha, n);
+          else adding.delete(sha);
+        };
+      },
+      onError: (m) => console.warn('photos:', m),
+    };
+  }, [parts, resize, sha256, files, adding]);
+
   const add = useCallback(
-    async (picked: Picked, input: PhotoInput) => {
-      if (!parts) throw new Error('The local database is not open');
-      return addPhoto(
-        {
-          resize,
-          sha256,
-          files,
-          write: (w) => latest.current.write(w),
-          enqueue: (sha, type) => parts.uploads.enqueue(sha, type),
-          uuid: randomUUID,
-          exists: (id) => latest.current.exists(id),
-          hold: (sha) => {
-            adding.set(sha, (adding.get(sha) ?? 0) + 1);
-            return () => {
-              const n = (adding.get(sha) ?? 1) - 1;
-              if (n > 0) adding.set(sha, n);
-              else adding.delete(sha);
-            };
-          },
-          onError: (m) => console.warn('photos:', m),
-        },
-        picked,
-        input,
-      );
-    },
-    [parts, resize, sha256, files, adding],
+    async (picked: Picked, input: PhotoInput) => addPhoto(pipeline(), picked, input),
+    [pipeline],
+  );
+  const keep = useCallback(
+    async (image: Uint8Array, input: PhotoInput, id?: string) => addImage(pipeline(), image, input, id),
+    [pipeline],
   );
 
   const edit = useCallback(async (row: PhotoRow, input: PhotoInput) => {
@@ -206,8 +215,11 @@ export function PhotosProvider({
 
   const value = useMemo(
     // `wired` is a new object per transport: the photo hooks run again with it.
-    () => (parts && wired ? { uploads: parts.uploads, cache: parts.cache, add, edit, remove, wired } : null),
-    [parts, wired, add, edit, remove],
+    () =>
+      parts && wired
+        ? { uploads: parts.uploads, cache: parts.cache, add, addImage: keep, edit, remove, wired }
+        : null,
+    [parts, wired, add, keep, edit, remove],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

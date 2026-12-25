@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { SyncStatusInfo } from '@macrotracker/mobile-core';
 import { offered, regionsText } from '../../src/settings/food-regions';
 import { FOOD_LICENSES, LIBRARY_LICENSES } from '../../src/settings/licenses';
-import { changes, connection, syncLine, syncedAgo } from '../../src/settings/words';
+import { changes, connection, syncLine, syncedAgo, wouldLose } from '../../src/settings/words';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -70,4 +70,14 @@ it('the licenses cover the food data and every dependency the app ships', () => 
   expect(shipped.filter((name) => !patterns.some((p) => covers(p, name)))).toEqual([]);
   // Nor any the app no longer has.
   expect(patterns.filter((p) => !shipped.some((name) => covers(p, name)))).toEqual([]);
+});
+
+it('says what another account would lose, photos by name', () => {
+  expect([wouldLose(0, 0), wouldLose(1, 0), wouldLose(1, 1), wouldLose(3, 1), wouldLose(3, 2)]).toEqual([
+    'Everything on this phone has synced.',
+    '1 change on this phone hasn’t synced and will be lost.',
+    '1 photo on this phone hasn’t synced and will be lost.',
+    '3 changes on this phone, 1 of them a photo, haven’t synced and will be lost.',
+    '3 changes on this phone, 2 of them photos, haven’t synced and will be lost.',
+  ]);
 });

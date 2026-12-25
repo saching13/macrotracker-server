@@ -165,3 +165,54 @@ it('says so when the database isn’t open', async () => {
   await flush();
   expect(photos).toBeNull();
 });
+
+it('keeps an image it’s given, under the id it had, without its metadata', async () => {
+  await render(ui());
+  await flush();
+  const given = jpeg({ seed: 9, exif: true });
+  const input = { date: DAY, pose: 'side', note: '' } as const;
+  await act(async () => {
+    await photos!.addImage(given, input, 'old-id');
+    await settle();
+  });
+  const kept = sha256Sync(jpeg({ seed: 9 }));
+  expect(app.rows).toEqual([expect.objectContaining({ id: 'old-id', pose: 'side', blob_sha256: kept })]);
+  expect(files.map.get(kept)).toEqual(jpeg({ seed: 9 }));
+  expect(mockServer.stored.get(kept)?.bytes).toEqual(jpeg({ seed: 9 }));
+  await expect(photos!.addImage(Uint8Array.of(1, 2, 3), input, 'x')).rejects.toThrow(
+    'Couldn’t read that image',
+  );
+  expect(app.rows).toHaveLength(1);
+});
+
+it('a photo still being made smaller goes to the source it was added to', async () => {
+  let made!: () => void;
+  const slow = new Promise<void>((r) => (made = r));
+  const resizeSlowly = async () => slow.then(() => jpeg({ seed: 7 }));
+  const at = (source: PlainPhotos) => (
+    <PhotosProvider
+      source={source.source()}
+      session={session}
+      files={files}
+      sha256={sha256}
+      resize={resizeSlowly}
+    >
+      <Probe />
+    </PhotosProvider>
+  );
+  const view = await render(at(app));
+  await flush();
+  const adding = photos!.add(
+    { uri: 'file:///1.jpg', width: 3, height: 4 },
+    { date: DAY, pose: 'front', note: '' },
+  );
+  const next = new PlainPhotos(await kvDb());
+  await view.rerender(at(next));
+  await flush();
+  await act(async () => {
+    made();
+    await adding;
+  });
+  expect(next.rows).toEqual([]);
+  expect(app.rows).toHaveLength(1);
+});

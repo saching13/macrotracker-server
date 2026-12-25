@@ -1,3 +1,4 @@
+import type { Picked } from '@macrotracker/mobile-photos';
 import { useLocalSearchParams } from 'expo-router';
 import type { FoodInput } from '../data/types';
 import type { LogParams } from '../log/diary-date';
@@ -67,6 +68,22 @@ export const routes = {
   sharedRecipe: (id: string) => ({ pathname: '/library/[id]' as const, params: { id } }),
   goal: (mode: FlowMode) => ({ pathname: '/goal' as const, params: { mode } }),
   program: (mode: FlowMode) => ({ pathname: '/program' as const, params: { mode } }),
+  /** One measurement, by its key in `body.METRICS`. */
+  metric: (key: string) => ({ pathname: '/metric/[key]' as const, params: { key } }),
+  /** Log Measurements, on this day; today without one. */
+  measure: (date?: string) => ({ pathname: '/measure' as const, params: params({ date }) }),
+  photo: (id: string) => ({ pathname: '/photos/[id]' as const, params: { id } }),
+  /** A photo just taken or chosen, to be given its day and pose. */
+  newPhoto: ({ uri, width, height }: Picked) => ({
+    pathname: '/photo' as const,
+    params: { uri, width: String(width), height: String(height) },
+  }),
+  editPhoto: (id: string) => ({ pathname: '/photo' as const, params: { id } }),
+  /** Compare, on these two photos (their ids); it chooses without them. */
+  compare: (before?: string, after?: string) => ({
+    pathname: '/compare' as const,
+    params: params({ before, after }),
+  }),
 };
 
 /** The day and time the screen logs to, as `logFoods` and `basket.log` take them. */
@@ -121,4 +138,26 @@ export function useEditedId(): string | null {
 /** What `routes.goal` or `routes.program` was given; an address that doesn't say is for a new one. */
 export function useFlowMode(): FlowMode {
   return useLocalSearchParams<{ mode?: string }>().mode === 'edit' ? 'edit' : 'new';
+}
+
+/** The measurement in the address: not always one there is. */
+export const useMetricKey = (): string => useLocalSearchParams<{ key: string }>().key ?? '';
+
+/** The day Log Measurements opens on; null for today. */
+export const useMeasuredDay = (): string | null => useLocalSearchParams<{ date?: string }>().date || null;
+
+export const usePhotoId = (): string => useLocalSearchParams<{ id: string }>().id ?? '';
+
+/** What the photo editor is for: a photo to add, or one there is (its id). Neither: the address says nothing usable. */
+export function usePhotoEdit(): { picked: Picked | null; id: string | null } {
+  const { id, uri, width, height } = useLocalSearchParams<Params>();
+  if (id) return { picked: null, id };
+  const [w, h] = [Number(width), Number(height)];
+  return { picked: uri && w > 0 && h > 0 ? { uri, width: w, height: h } : null, id: null };
+}
+
+/** The photos Compare starts with. */
+export function useCompared(): { before?: string; after?: string } {
+  const { before, after } = useLocalSearchParams<{ before?: string; after?: string }>();
+  return { ...(before ? { before } : {}), ...(after ? { after } : {}) };
 }

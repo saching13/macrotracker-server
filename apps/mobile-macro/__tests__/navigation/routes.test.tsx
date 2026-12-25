@@ -52,11 +52,23 @@ let mockLog: LogParams;
 let mockAmount: AmountOf | null;
 let mockId: string | null;
 let mockMode: Routes.FlowMode;
+const mockRead: {
+  metric?: string;
+  day?: string | null;
+  photo?: string;
+  edit?: ReturnType<typeof Routes.usePhotoEdit>;
+  compare?: ReturnType<typeof Routes.useCompared>;
+} = {};
 jest.mock('../../src/navigation/routes', () => {
   const real = jest.requireActual<typeof Routes>('../../src/navigation/routes');
   return {
     ...real,
     useFlowMode: () => (mockMode = real.useFlowMode()),
+    useMetricKey: () => (mockRead.metric = real.useMetricKey()),
+    useMeasuredDay: () => (mockRead.day = real.useMeasuredDay()),
+    usePhotoId: () => (mockRead.photo = real.usePhotoId()),
+    usePhotoEdit: () => (mockRead.edit = real.usePhotoEdit()),
+    useCompared: () => (mockRead.compare = real.useCompared()),
     useEditedId: () => (mockId = real.useEditedId()),
     // Log Food reads the day it logs to; Amount, what it's for.
     useLogParams: () => (mockLog = real.useLogParams()),
@@ -88,6 +100,14 @@ it.each([
   '/strategy',
   '/body',
   '/log-weight',
+  '/measurements',
+  '/metric/waist',
+  '/photos',
+  '/photos/p1',
+  '/compare',
+  '/insights',
+  '/measure',
+  '/photo',
   '/past-goals',
   '/partial-days',
   '/check-in',
@@ -110,6 +130,8 @@ it.each([
   '/change-server',
   '/diary-hours',
   '/food-regions',
+  '/measurements-shown',
+  '/photo-poses',
   '/about',
   '/move-from-old-app',
 ])('%s opens', async (url) => {
@@ -124,6 +146,8 @@ it.each([
   '/amount',
   '/foods/new/edit',
   '/log-weight',
+  '/measure',
+  '/photo',
   '/check-in',
   '/goal?mode=edit',
   '/program?mode=new',
@@ -145,6 +169,21 @@ it.each(['/past-goals', '/partial-days'])('a link to %s has Strategy under it', 
   await open(url);
   await act(async () => router.back());
   expect(screen).toHavePathname('/strategy');
+});
+
+it.each(['/measurements', '/metric/waist', '/photos', '/photos/p1', '/compare'])(
+  'a link to %s has Body under it',
+  async (url) => {
+    await open(url);
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/body');
+  },
+);
+
+it('a link to Insights has the Dashboard under it', async () => {
+  await open('/insights');
+  await act(async () => router.back());
+  expect(screen).toHavePathname('/');
 });
 
 it.each(['/library/share', '/library/00000000-0000-4000-8000-0000000000b1'])(
@@ -191,6 +230,8 @@ it.each([
   ['/settings', 'About and Licenses', '/about'],
   ['/settings', /^Diary Hours/, '/diary-hours'],
   ['/settings', /^Food Regions/, '/food-regions'],
+  ['/settings', 'Measurements Shown', '/measurements-shown'],
+  ['/settings', /^Photo Poses/, '/photo-poses'],
   ['/server', 'Change Server', '/change-server'],
 ])('from %s a double tap on %s opens %s once', async (from, row, to) => {
   await open(from);
@@ -278,6 +319,26 @@ describe('addresses with params', () => {
     // A link that doesn't say.
     await act(async () => router.push('/goal'));
     expect(mockMode).toBe('new');
+  });
+
+  it('say which metric, day or photo, and what Compare starts with', async () => {
+    await open('/body');
+    const go = async (to: Parameters<typeof router.push>[0]) => {
+      await act(async () => router.push(to));
+      const read = { ...mockRead };
+      await act(async () => router.back());
+      return read;
+    };
+    expect((await go(routes.metric('waist_to_hip'))).metric).toBe('waist_to_hip');
+    expect((await go(routes.measure('2026-11-30'))).day).toBe('2026-11-30');
+    expect((await go(routes.measure())).day).toBeNull();
+    expect((await go(routes.photo('p1'))).photo).toBe('p1');
+    const picked = { uri: 'file:///a b/50%&1.jpg', width: 3, height: 4 };
+    expect((await go(routes.newPhoto(picked))).edit).toEqual({ picked, id: null });
+    expect((await go(routes.editPhoto('p1'))).edit).toEqual({ picked: null, id: 'p1' });
+    expect((await go('/photo?uri=x&width=no')).edit).toEqual({ picked: null, id: null });
+    expect((await go(routes.compare('a', 'b'))).compare).toEqual({ before: 'a', after: 'b' });
+    expect((await go(routes.compare())).compare).toEqual({});
   });
 
   it('tell a new food from one being edited', async () => {

@@ -11,7 +11,7 @@ module.exports = {
     // @macrotracker/shared's TypeScript sources (see metro.config.js).
     customExportConditions: [...(preset.testEnvironmentOptions?.customExportConditions ?? []), 'development'],
   },
-  // packages/native-ui and packages/mobile-core use the app's copies of native packages.
+  // packages/native-ui, mobile-core and mobile-photos use the app's copies of native packages.
   resolver: './jest.resolver.js',
   // packages/shared imports `./x.js` meaning `./x.ts` (Node ESM style).
   moduleNameMapper: {

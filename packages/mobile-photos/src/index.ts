@@ -27,3 +27,4 @@ export { PhotoEditor, type PhotoEditorProps } from './ui/photo-editor';
 export { ImagePlaceholder, PhotoThumb } from './ui/photo-image';
 export { PhotoViewer, type PhotoViewerProps } from './ui/photo-viewer';
 export { PhotosGrid, type PhotosGridProps } from './ui/photos-grid';
+export { startPhoto } from './ui/start-photo';

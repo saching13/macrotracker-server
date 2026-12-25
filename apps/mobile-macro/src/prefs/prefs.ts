@@ -1,4 +1,5 @@
 import type { SyncDb } from '@macrotracker/mobile-core/sync';
+import type { PhotoPose } from '@macrotracker/shared';
 import { eq } from 'drizzle-orm';
 import { prefs } from '../db/schema';
 
@@ -21,6 +22,10 @@ export interface Prefs {
   moved_stars: string[];
   /** The accounts that skipped setup on this phone. */
   setup_skipped: string[];
+  /** The poses new photos are offered; all of them until someone chooses. */
+  photo_poses: PhotoPose[];
+  /** The photos are to be cleared, since the diary was (src/photos/stores.ts). */
+  photos_clearing: true;
 }
 
 type Db = Pick<SyncDb, 'select' | 'insert'>;
@@ -32,6 +37,10 @@ export function readPref<K extends keyof Prefs>(db: Db, key: K): Prefs[K] | null
 
 export function writePref<K extends keyof Prefs>(db: Db, key: K, value: Prefs[K]): void {
   db.insert(prefs).values({ key, value }).onConflictDoUpdate({ target: prefs.key, set: { value } }).run();
+}
+
+export function deletePref(db: Pick<SyncDb, 'delete'>, key: keyof Prefs): void {
+  db.delete(prefs).where(eq(prefs.key, key)).run();
 }
 
 /** 7 AM to 10 PM, until someone chooses. */

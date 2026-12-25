@@ -15,6 +15,8 @@ export default function SettingsLayout() {
       <Stack.Screen name="change-server" options={{ title: 'Change Server' }} />
       <Stack.Screen name="diary-hours" options={{ title: 'Diary Hours' }} />
       <Stack.Screen name="food-regions" options={{ title: 'Food Regions' }} />
+      <Stack.Screen name="measurements-shown" options={{ title: 'Measurements Shown' }} />
+      <Stack.Screen name="photo-poses" options={{ title: 'Photo Poses' }} />
       <Stack.Screen name="about" options={{ title: 'About and Licenses' }} />
       <Stack.Screen name="move-from-old-app" options={{ title: 'Move From the Old App' }} />
     </Stack>

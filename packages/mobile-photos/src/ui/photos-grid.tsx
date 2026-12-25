@@ -1,22 +1,12 @@
-import {
-  AppText,
-  HeaderActions,
-  ListRow,
-  Loading,
-  Section,
-  Segmented,
-  notify,
-} from '@macrotracker/native-ui';
+import { AppText, HeaderActions, ListRow, Loading, Section, Segmented } from '@macrotracker/native-ui';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { type PickResult, pickPhoto } from '../device';
 import { type PhotoPose, photoDays, photoNames, posePairs } from '../photos';
 import type { Picked } from '../pipeline';
 import { usePhotos, useUploads } from '../provider';
 import type { PhotoRow } from '../types';
 import { PhotoGrid } from './photo-grid';
-
-type Pick = (source: 'camera' | 'library') => Promise<PickResult>;
+import { type Pick, startPhoto } from './start-photo';
 
 const FILTERS = [
   { value: 'all', label: 'All' },
@@ -54,27 +44,16 @@ function Photos({
   onOpen,
   onAdd,
   onCompare,
-  pick = pickPhoto,
+  pick,
 }: PhotosGridProps & { rows: readonly PhotoRow[] }) {
   const [filter, setFilter] = useState<Filter>('all');
   const days = useMemo(() => photoDays(rows, filter === 'all' ? null : filter), [rows, filter]);
   const names = useMemo(() => photoNames(rows, today), [rows, today]);
   const pairs = useMemo(() => posePairs(rows), [rows]);
 
-  // Alerts: the list may be scrolled away from anything shown in it.
   const start = async (source: 'camera' | 'library') => {
-    let r: PickResult;
-    try {
-      r = await pick(source);
-    } catch {
-      notify(source === 'camera' ? 'Couldn’t Open the Camera' : 'Couldn’t Open Your Photos');
-      return;
-    }
-    if (r.kind === 'denied') {
-      notify('No Access to the Camera', 'Allow camera access in Settings to take progress photos.');
-    } else if (r.kind === 'picked') {
-      onAdd(r.photo);
-    }
+    const photo = await startPhoto(source, pick);
+    if (photo) onAdd(photo);
   };
   const compare = () => {
     const pair = pairs.find((x) => x.pose === filter);

@@ -32,6 +32,9 @@ const buildNumber = /^[1-9]\d{0,8}$/.test(process.env.MT_BUILD_NUMBER ?? '')
   : 1;
 const commit = /^[0-9a-f]{7,40}$/.test(process.env.MT_GIT_COMMIT ?? '') ? process.env.MT_GIT_COMMIT! : null;
 
+/** Both plugins set iOS's one text for the camera. */
+const CAMERA = 'Take progress photos, and scan the barcodes on packages to find the food.';
+
 const withCleartextTraffic: ConfigPlugin = (config) =>
   withAndroidManifest(config, (c) => {
     const app = c.modResults.manifest.application?.[0];
@@ -71,7 +74,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#3f82f0' },
       package: 'com.macrotracker.macro',
       // Expo's libraries ask for these; the app uses none of them. There is no
-      // push, no biometrics, no overlay, and the camera only reads barcodes.
+      // push, no biometrics, no overlay, and the camera takes no sound. Photos come through the
+      // system's picker, which needs no access to the library.
       blockedPermissions: [
         'android.permission.SYSTEM_ALERT_WINDOW',
         'android.permission.DUMP',
@@ -88,9 +92,17 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       [
         'expo-camera',
         {
-          cameraPermission: 'The camera reads the barcodes on packages, to find the food.',
+          cameraPermission: CAMERA,
           microphonePermission: false,
           recordAudioAndroid: false,
+        },
+      ],
+      [
+        'expo-image-picker',
+        {
+          cameraPermission: CAMERA,
+          photosPermission: 'Choose progress photos.',
+          microphonePermission: false,
         },
       ],
     ],
