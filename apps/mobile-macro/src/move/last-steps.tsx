@@ -2,7 +2,8 @@ import { ErrorText, ListRow, Section } from '@macrotracker/native-ui';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import type { MacroData } from '../data/macro-data';
-import { type Prefs, readPref, writePref } from '../prefs/prefs';
+import { OldHealth } from '../health/old-health';
+import type { Prefs } from '../prefs/prefs';
 import { PermissionSection } from '../reminders/permission-section';
 import { changeReminders, usePermission, useReminders } from '../reminders/settings';
 import type { OldApp } from './old-app';
@@ -13,14 +14,7 @@ export function LastSteps({ data, old }: { data: MacroData; old: Pick<OldApp, 'r
   return (
     <>
       <OldReminders data={data} old={old.reminders} />
-      {old.health.on ? (
-        <Section title="Apple Health">
-          <ListRow
-            title="On in the Old App"
-            subtitle="Leave it on there for now. This app doesn’t use Apple Health yet."
-          />
-        </Section>
-      ) : null}
+      <OldHealth data={data} on={old.health.on} />
     </>
   );
 }
@@ -85,15 +79,4 @@ function OldReminders({ data, old }: { data: MacroData; old: Prefs['reminders'] 
       <ErrorText>{error}</ErrorText>
     </>
   );
-}
-
-const MOST_IGNORED = 1000;
-
-/** Keeps which weigh-ins in Apple Health to leave out, for when this app reads them. The latest, as the old app does. */
-export function keepIgnoredImports(data: MacroData, ids: readonly string[]): void {
-  const kept = readPref(data.db, 'health_ignored_imports') ?? [];
-  const all = [...new Set([...kept, ...ids])].slice(-MOST_IGNORED);
-  if (all.length === kept.length && all.every((id, i) => id === kept[i])) return;
-  writePref(data.db, 'health_ignored_imports', all);
-  data.changed(['prefs']);
 }

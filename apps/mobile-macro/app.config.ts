@@ -35,6 +35,13 @@ const commit = /^[0-9a-f]{7,40}$/.test(process.env.MT_GIT_COMMIT ?? '') ? proces
 /** Both plugins set iOS's one text for the camera. */
 const CAMERA = 'Take progress photos, and scan the barcodes on packages to find the food.';
 
+/*
+ * Apple Health needs an entitlement that only Xcode's signing gives, also with
+ * a free account; `make macro-ios` sets this. An app signed by SideStore can't
+ * have it, so without this nothing in the build says Health.
+ */
+const health = process.env.MT_HEALTH === '1';
+
 const withCleartextTraffic: ConfigPlugin = (config) =>
   withAndroidManifest(config, (c) => {
     const app = c.modResults.manifest.application?.[0];
@@ -57,16 +64,24 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     // then the app's own loading orb.
     icon: './assets/icon.png',
     // Left out when unknown: Expo embeds a null here as {}.
-    extra: commit ? { commit } : {},
+    extra: { ...(commit ? { commit } : {}), ...(health ? { health } : {}) },
     ios: {
       buildNumber: String(buildNumber),
       bundleIdentifier: 'com.macrotracker.macro',
       supportsTablet: false,
+      ...(health ? { entitlements: { 'com.apple.developer.healthkit': true } } : {}),
       infoPlist: {
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
         // iOS asks when the server is on the home network. Without this, the
         // question talks about Expo's developer tools.
         NSLocalNetworkUsageDescription: 'To reach your MacroTracker server when it’s on your home network.',
+        ...(health
+          ? {
+              NSHealthShareUsageDescription:
+                'Weigh-ins from your scale and other apps count in your weight trend.',
+              NSHealthUpdateUsageDescription: 'The food and weigh-ins you log are saved in Apple Health.',
+            }
+          : {}),
       },
     },
     android: {

@@ -7,6 +7,8 @@ import { useState } from 'react';
 import { useDiaryHours, usePhotoPoses, useProfile } from '../data/hooks';
 import { usePlan } from '../data/plan-hooks';
 import { useActions, useDataState } from '../data/provider';
+import { HEALTH, NEEDS_MAC } from '../health/device';
+import { useHealthChoices, useHealthState } from '../health/settings';
 import { CHECK_IN_DAYS } from '../plan/words';
 import { useUnsyncedPhotos } from '../photos/provider';
 import { OFFERED_POSES } from '../photos/poses';
@@ -148,6 +150,7 @@ function Preferences() {
           onPress={() => router.navigate('/food-regions')}
         />
         <ListRow title="Reminders" onPress={() => router.navigate('/reminders')} />
+        <HealthRow />
       </Section>
       <Section title="Body">
         <ListRow title="Measurements Shown" onPress={() => router.navigate('/measurements-shown')} />
@@ -158,6 +161,20 @@ function Preferences() {
         />
       </Section>
     </>
+  );
+}
+
+function HealthRow() {
+  const router = useRouter();
+  const state = useHealthState();
+  const on = useHealthChoices()?.on ?? false;
+  return (
+    <ListRow
+      title={HEALTH}
+      subtitle={state === 'none' && NEEDS_MAC ? 'Needs installing from a Mac' : undefined}
+      value={state === 'available' ? (on ? 'On' : 'Off') : undefined}
+      onPress={() => router.navigate('/health')}
+    />
   );
 }
 

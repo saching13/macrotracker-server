@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MacroDataProvider } from '../src/data/provider';
+import { HealthKeeper } from '../src/health/health-keeper';
 import { LogBasketProvider } from '../src/log/basket';
 import { DiaryDateProvider } from '../src/log/diary-date';
 import { deleteOldCopies } from '../src/move/old-files';
@@ -90,6 +91,7 @@ export default function RootLayout() {
                 <LogBasketProvider>
                   <StatusBar style="auto" />
                   <RemindersKeeper />
+                  <HealthKeeper />
                   <NavigationTheme>
                     <Root />
                   </NavigationTheme>

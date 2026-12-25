@@ -1,3 +1,5 @@
+import type * as HealthModule from '../src/health/device';
+import type * as HealthDeviceModule from '../test/health-device';
 import type * as PhoneCryptoModule from '../test/phone-crypto';
 import type * as PhotoKitModule from '../test/photo-kit';
 import type * as ReminderDeviceModule from '../test/reminder-device';
@@ -34,4 +36,10 @@ jest.mock(
 // The phone's notifications: in memory (test/reminder-device.ts).
 jest.mock('../src/reminders/device', () => ({
   reminderDevice: jest.requireActual<typeof ReminderDeviceModule>('../test/reminder-device').reminderDevice,
+}));
+
+// Apple Health: in memory (test/health-device.ts).
+jest.mock('../src/health/device', () => ({
+  ...jest.requireActual<typeof HealthModule>('../src/health/device'),
+  healthDevice: jest.requireActual<typeof HealthDeviceModule>('../test/health-device').healthDevice,
 }));
