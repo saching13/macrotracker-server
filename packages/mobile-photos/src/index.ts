@@ -10,6 +10,7 @@
  */
 export * from './core';
 export { type PickResult, pickPhoto, resizeForUpload } from './device';
+export { shortDate } from './dates';
 export { deviceFiles, deviceSha256 } from './files.device';
 export {
   type PhotoSource,
@@ -20,11 +21,11 @@ export {
   usePhotos,
   useUploads,
 } from './provider';
-export { Compare, type ComparePreset, type CompareProps } from './ui/compare';
+export { Compare, type CompareDays, type ComparePreset, type CompareProps } from './ui/compare';
 export type { Capture } from './ui/compare-picture';
 export { CompareSlider, type SlideImage } from './ui/compare-slider';
 export { PhotoEditor, type PhotoEditorProps } from './ui/photo-editor';
 export { ImagePlaceholder, PhotoThumb } from './ui/photo-image';
 export { PhotoViewer, type PhotoViewerProps } from './ui/photo-viewer';
 export { PhotosGrid, type PhotosGridProps } from './ui/photos-grid';
-export { startPhoto } from './ui/start-photo';
+export { type Pick, startPhoto } from './ui/start-photo';

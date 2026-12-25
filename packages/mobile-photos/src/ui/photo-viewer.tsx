@@ -11,7 +11,7 @@ import {
   confirm,
   useAppTheme,
 } from '@macrotracker/native-ui';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { dayLabel } from '../dates';
 import { POSE_LABEL, defaultPair, frameSize, photoNames } from '../photos';
@@ -30,6 +30,10 @@ export interface PhotoViewerProps {
   onCompare: (before: string, after: string) => void;
   /** The photo is deleted: leave the screen. */
   onDeleted: () => void;
+  /** What to say under the photo's pose, such as that day's weight. */
+  caption?: (row: PhotoRow) => string | null;
+  /** The server doesn't store photos: deleting one says it's nowhere else. */
+  onlyHere?: boolean;
 }
 
 /**
@@ -73,6 +77,8 @@ function Photo({
   onEdit,
   onCompare,
   onDeleted,
+  caption,
+  onlyHere = false,
   onRetry,
   onDeleting,
 }: Omit<PhotoViewerProps, 'id' | 'rows'> & {
@@ -90,15 +96,25 @@ function Photo({
   const names = useMemo(() => photoNames(rows, today), [rows, today]);
   const frame = frameSize(row, width, height * 0.7);
   const pair = defaultPair(rows, row.id);
+  const about = caption?.(row);
 
+  const asking = useRef(false);
   const remove = async () => {
+    // A second tap can come before the question is up.
+    if (asking.current) return;
+    asking.current = true;
     const ok = await confirm({
       title: 'Delete This Photo?',
-      message: 'It’s deleted from all your devices and your server.',
+      message: onlyHere
+        ? 'It’s only on this phone, so you can’t get it back.'
+        : 'It’s deleted from all your devices and your server.',
       action: 'Delete Photo',
       destructive: true,
     });
-    if (!ok) return;
+    if (!ok) {
+      asking.current = false;
+      return;
+    }
     setBusy(true);
     setError(null);
     onDeleting(row);
@@ -107,6 +123,7 @@ function Photo({
       onDeleted();
     } catch (e) {
       onDeleting(null);
+      asking.current = false;
       setBusy(false);
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -139,6 +156,11 @@ function Photo({
           <AppText variant="subheadline" color="secondaryLabel">
             {POSE_LABEL[row.pose]}
           </AppText>
+          {about ? (
+            <AppText variant="subheadline" color="secondaryLabel">
+              {about}
+            </AppText>
+          ) : null}
           {row.note ? <AppText style={styles.note}>{row.note}</AppText> : null}
         </View>
       </Section>

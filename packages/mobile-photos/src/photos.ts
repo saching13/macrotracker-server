@@ -141,14 +141,37 @@ export function compareChoices(rows: readonly PhotoRow[], pose: PhotoPose): Phot
  * earlier of two as near). Never `after` itself; null when there's no other.
  */
 export function presetBefore(rows: readonly PhotoRow[], after: PhotoRow, from: string): PhotoRow | null {
-  const away = (r: PhotoRow) => Math.abs(Date.parse(r.date) - Date.parse(from));
+  return nearest(
+    rows.filter((r) => r.id !== after.id && r.pose === after.pose && r.date <= after.date),
+    from,
+  );
+}
+
+/** The photo nearest to a date: the earlier of two as near. */
+function nearest(rows: readonly PhotoRow[], date: string): PhotoRow | null {
+  const away = (r: PhotoRow) => Math.abs(Date.parse(r.date) - Date.parse(date));
   let best: PhotoRow | null = null;
   // Newest first, so an earlier one as near replaces a later one.
   for (const r of [...rows].sort(byNewest)) {
-    if (r.id === after.id || r.pose !== after.pose || r.date > after.date) continue;
     if (!best || away(r) <= away(best)) best = r;
   }
   return best;
+}
+
+/**
+ * The two photos of a pose to show for two dates: the nearest to each, and
+ * always two, the earlier first. Null when the pose doesn't have two.
+ */
+export function datesPair(
+  rows: readonly PhotoRow[],
+  pose: PhotoPose,
+  days: { before: string; after: string },
+): { before: PhotoRow; after: PhotoRow } | null {
+  const same = rows.filter((r) => r.pose === pose).sort(byNewest);
+  // The oldest is left out, so there's one to go before it.
+  const after = nearest(same.slice(0, -1), days.after);
+  const before = after && presetBefore(same, after, days.before);
+  return before && { before, after };
 }
 
 /** Older first: whichever of two photos was taken first is "before". Two of one day stay as given. */
