@@ -123,6 +123,20 @@ describe('the old app’s backup', () => {
     const byId = (rows: backup.WireRow[]) => [...rows].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1));
     for (const t of SYNC_TABLES) expect(byId(after[t]), t).toEqual(byId(synced[t]));
 
+    // As a sync gives them back: the server keeps 15 digits.
+    const rounded = Object.fromEntries(
+      SYNC_TABLES.map((t) => [
+        t,
+        synced[t].map((row) =>
+          Object.fromEntries(
+            Object.entries(row).map(([c, v]) => [c, typeof v === 'number' ? Number(v.toPrecision(15)) : v]),
+          ),
+        ),
+      ]),
+    ) as Rows;
+    expect(rounded).not.toEqual(synced);
+    expect(backup.planReplace({ have: rounded, file: backup.readBackup(oldFile) }).upserts).toEqual([]);
+
     const again = backup.planReplace({ have: synced, file: backup.readBackup(oldFile) });
     expect([again.upserts, again.deletes]).toEqual([[], []]);
   });
@@ -197,6 +211,25 @@ describe('readBackup', () => {
       'damaged',
     );
     expect(code(text({ exported_at: 'yesterday' }))).toBe('damaged');
+  });
+});
+
+describe('sameRow', () => {
+  it('takes a missing column for null, and a number the server rounded for the same', () => {
+    expect(backup.sameRow({ id: 'a', x: null }, { id: 'a' })).toBe(true);
+    expect(backup.sameRow({ kg: 81.36608426583676 }, { kg: 81.3660842658368 })).toBe(true);
+    expect(backup.sameRow({ kg: -81.36608426583676 }, { kg: -81.3660842658368 })).toBe(true);
+  });
+
+  it.each([
+    [{ kg: 81.3 }, { kg: 81.300001 }],
+    [{ kg: 0 }, { kg: 0.000001 }],
+    [{ kg: 0 }, { kg: null }],
+    [{ note: '1' }, { note: 1 }],
+    [{ id: 'a' }, { id: 'a', note: 'x' }],
+  ])('tells %j from %j', (a, b) => {
+    expect(backup.sameRow(a, b)).toBe(false);
+    expect(backup.sameRow(b, a)).toBe(false);
   });
 });
 

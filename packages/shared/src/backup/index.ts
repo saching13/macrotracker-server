@@ -127,6 +127,18 @@ const isSynced = (table: SyncTable, row: WireRow): boolean =>
       typeof row.key !== 'string' ||
       (SYNCED_META_KEYS as readonly string[]).includes(row.key);
 
+/** A missing column is null. The server keeps 15 digits of a number, the phone all 17. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (typeof a === 'number' && typeof b === 'number') {
+    return Math.abs(a - b) <= 1e-13 * Math.max(Math.abs(a), Math.abs(b));
+  }
+  return (a ?? null) === (b ?? null);
+}
+
+/** Whether two versions of a row say the same. */
+export const sameRow = (a: WireRow, b: WireRow): boolean =>
+  Object.keys({ ...a, ...b }).every((c) => sameValue(a[c], b[c]));
+
 export function planReplace({ have, file }: ReplaceInput): Replacement {
   const out: Replacement = {
     upserts: [],
@@ -165,7 +177,7 @@ export function planReplace({ have, file }: ReplaceInput): Replacement {
       }
       out.counts[table]++;
       const next: WireRow = parsed.data;
-      const same = before && columns.every(([c]) => (before[c] ?? null) === (next[c] ?? null));
+      const same = before && columns.every(([c]) => sameValue(before[c], next[c]));
       if (!same) out.upserts.push({ table, row: next });
     }
     for (const id of stored.keys()) {

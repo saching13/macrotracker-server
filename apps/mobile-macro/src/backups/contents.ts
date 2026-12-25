@@ -99,8 +99,7 @@ export function wanted(b: backup.Backup): backup.Backup {
   return { ...b, tables: { ...b.tables, foods } };
 }
 
-const keyed = (rows: readonly WireRow[], key: string) =>
-  new Map(rows.map((r) => [r[key], JSON.stringify(r)]));
+const keyed = (rows: readonly WireRow[], key: string) => new Map(rows.map((r) => [r[key], r]));
 
 /** How many rows are only in one of the two, or not the same in both. */
 export function rowsChanged(before: Account['rows'], after: Account['rows']): number {
@@ -109,7 +108,8 @@ export function rowsChanged(before: Account['rows'], after: Account['rows']): nu
     const key = syncKeyColumn(table);
     const old = keyed(before[table], key);
     for (const [id, row] of keyed(after[table], key)) {
-      if (old.get(id) !== row) n++;
+      const was = old.get(id);
+      if (!was || !backup.sameRow(was, row)) n++;
       old.delete(id);
     }
     n += old.size;

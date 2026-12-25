@@ -387,6 +387,16 @@ describe('Undo Last Import', () => {
   });
 });
 
+it('a number the server rounded isn’t a change', () => {
+  const rows = (weight_kg: number) =>
+    ({
+      ...Object.fromEntries(SYNC_TABLES.map((t) => [t, []])),
+      weight_entries: [{ id: 'w', weight_kg }],
+    }) as never;
+  expect(rowsChanged(rows(81.36608426583676), rows(81.3660842658368))).toBe(0);
+  expect(rowsChanged(rows(81.4), rows(81.3))).toBe(1);
+});
+
 describe('edits made meanwhile', () => {
   /** A phone looking at a file with the weigh-ins `w1` and `w2`; the account has `w1` with another weight. */
   const looking = async () => {
