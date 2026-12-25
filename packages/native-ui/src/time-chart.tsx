@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { type GestureResponderEvent, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
+import { useSidewaysDrag } from './chart-touch.ts';
 import { useWidth } from './charts.tsx';
 import { AppText } from './text.tsx';
 import { useAppTheme } from './theme.tsx';
@@ -13,8 +14,6 @@ export interface TimePoint {
 
 /** Room for the marks at the edges. */
 const PAD = 6;
-/** How far a finger goes before it counts as dragging. */
-const DRAG = 4;
 
 /** Whole days, whatever the clock does in between. */
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
@@ -54,7 +53,6 @@ export function TimeChart({
   const { hex } = useAppTheme();
   const [width, onLayout] = useWidth(given);
   const [picked, setPicked] = useState<string | null>(null);
-  const start = useRef({ x: 0, y: 0 });
 
   const path = byDate(line);
   const marks = byDate(dots);
@@ -85,6 +83,7 @@ export function TimeChart({
     }
     if (nearest !== undefined) setPicked(nearest);
   };
+  const drag = useSidewaysDrag(pick);
   const step = (by: 1 | -1) => {
     const next = at === undefined ? undefined : dates[dates.indexOf(at) + by];
     if (next !== undefined) setPicked(next);
@@ -106,22 +105,7 @@ export function TimeChart({
             accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
             onAccessibilityAction: (e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1),
           })}
-      onStartShouldSetResponderCapture={(e) => {
-        start.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-        return false;
-      }}
-      // A sideways drag is taken over from the press below; any other goes to the page.
-      onMoveShouldSetResponder={(e) => {
-        const dx = Math.abs(e.nativeEvent.pageX - start.current.x);
-        return dx > DRAG && dx > Math.abs(e.nativeEvent.pageY - start.current.y);
-      }}
-      onResponderGrant={(e) => {
-        pick(e);
-        // React Native then keeps the page from scrolling until the finger lifts.
-        return true;
-      }}
-      onResponderMove={pick}
-      onResponderTerminationRequest={() => false}
+      {...drag}
     >
       <AppText variant="footnote" color="secondaryLabel" testID="time-selected">
         {at === undefined ? ' ' : `${dateText(at)} · ${words(at)}`}

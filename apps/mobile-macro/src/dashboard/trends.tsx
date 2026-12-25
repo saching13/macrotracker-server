@@ -39,6 +39,7 @@ export function Trends({ plan, today }: { plan: PlanView; today: string }) {
     return (
       <Section title="Trends">
         <ListRow title="Log Weight" tone="tint" onPress={() => router.navigate('/log-weight')} />
+        <InsightsRow />
       </Section>
     );
   }
@@ -51,6 +52,7 @@ export function Trends({ plan, today }: { plan: PlanView; today: string }) {
           value={weight.format(newest.weight_kg)}
           onPress={() => router.navigate('/body')}
         />
+        <InsightsRow />
       </Section>
     );
   }
@@ -69,8 +71,15 @@ export function Trends({ plan, today }: { plan: PlanView; today: string }) {
         color={calories.fill}
         onPress={() => router.navigate('/strategy')}
       />
+      <InsightsRow />
     </Section>
   );
+}
+
+function InsightsRow() {
+  const router = useRouter();
+  // `navigate`, not `push`: a double tap opens one.
+  return <ListRow title="Insights" onPress={() => router.navigate('/insights')} />;
 }
 
 /** A row with its newest value and a line under it: one button, with the line's two ends in words. */
