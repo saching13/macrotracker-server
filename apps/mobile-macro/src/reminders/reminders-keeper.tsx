@@ -8,11 +8,12 @@ import { readReminders } from '../prefs/prefs';
 import { useSession } from '../session';
 import { localDate } from '../time';
 import { useToday } from '../ui/today';
+import { onWidgetTap } from '../widget/device';
 import { reminderDevice } from './device';
 import { type Planned, plannedReminders, type ReminderId, type ReminderTarget } from './plan';
 import { useReturns } from './settings';
 
-/** Plans the reminders that are on, and opens what a tap on one is for. Mounted for as long as the app runs. */
+/** Plans the reminders that are on, and opens what a tap on one, or on the widget, is for. Mounted for as long as the app runs. */
 export function RemindersKeeper(): null {
   usePlanning();
   useTaps();
@@ -66,6 +67,7 @@ function useTaps(): void {
   const { goToToday } = useDiaryDate();
   const [tapped, setTapped] = useState<ReminderTarget | null>(null);
   useEffect(() => reminderDevice.onTap(setTapped), []);
+  useEffect(() => onWidgetTap(() => setTapped('diary')), []);
 
   useEffect(() => {
     if (!tapped || !ready) return;

@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { DiaryDay } from '../data/types';
 import { type MacroColor, useMacroColors } from '../ui/macro-colors';
-import { type CaloriesShown, caloriesFigure, shareOf } from './calories';
-import { MACROS, wholeNumber } from '../ui/format';
+import { type CaloriesShown, caloriesFigure, macroFigures } from './calories';
 
 /**
  * A day's calories and macros against its targets, as the content of a card.
@@ -60,28 +59,22 @@ export function DayTotals({
       )}
       {share === null ? null : <Bar share={share} color={macro.calories} height={8} />}
       <View style={[styles.macros, stacked ? styles.stacked : null]}>
-        {MACROS.map(({ key, title, color }) => {
-          const eaten = wholeNumber(day.totals[key]);
-          const target = day.targets ? wholeNumber(day.targets[key]) : null;
-          return (
-            <View
-              key={key}
-              accessible
-              accessibilityLabel={`${title}: ${eaten}${target === null ? '' : ` of ${target}`} g`}
-              style={stacked ? styles.macroStacked : styles.macro}
-            >
-              <AppText variant="footnote" color="secondaryLabel">
-                {title}
-              </AppText>
-              {day.targets ? (
-                <Bar share={shareOf(day.totals[key], day.targets[key])} color={macro[color]} height={6} />
-              ) : null}
-              <AppText variant="footnote" style={styles.digits}>
-                {target === null ? `${eaten} g` : `${eaten} / ${target} g`}
-              </AppText>
-            </View>
-          );
-        })}
+        {macroFigures(day).map(({ key, title, color, text, label: spoken, share: filled }) => (
+          <View
+            key={key}
+            accessible
+            accessibilityLabel={spoken}
+            style={stacked ? styles.macroStacked : styles.macro}
+          >
+            <AppText variant="footnote" color="secondaryLabel">
+              {title}
+            </AppText>
+            {filled === null ? null : <Bar share={filled} color={macro[color]} height={6} />}
+            <AppText variant="footnote" style={styles.digits}>
+              {text}
+            </AppText>
+          </View>
+        ))}
       </View>
     </View>
   );

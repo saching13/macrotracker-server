@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's own (packages/design-tokens); a test checks that they match. -->
+<resources>
+    <color name="widget_surface">#FFFFFFFF</color>
+    <color name="widget_label">#FF000000</color>
+    <color name="widget_secondary">#BF3C3C43</color>
+    <color name="widget_track">#33787880</color>
+    <color name="widget_bar">#FF3F82F0</color>
+</resources>

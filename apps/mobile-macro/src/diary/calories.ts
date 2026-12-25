@@ -1,6 +1,6 @@
 import type { DiaryDay } from '../data/types';
 import { units } from '@macrotracker/shared';
-import { wholeNumber } from '../ui/format';
+import { MACROS, wholeNumber } from '../ui/format';
 
 /** A whole number in the account's unit, so that figures shown together add up. */
 const energy = (kcal: number, unit: string): number => Math.round(units.kcalToDisplay(kcal, unit));
@@ -48,3 +48,19 @@ export function caloriesFigure(
 /** How much of a bar or ring is filled. */
 export const shareOf = (eaten: number, target: number): number =>
   target > 0 ? Math.min(1, Math.max(0, eaten / target)) : eaten > 0 ? 1 : 0;
+
+/** The day's macros in whole grams: "80 / 150 g", or "80 g" without targets. */
+export const macroFigures = ({ totals, targets }: Pick<DiaryDay, 'totals' | 'targets'>) =>
+  MACROS.map(({ key, title, color }) => {
+    const eaten = wholeNumber(totals[key]);
+    const target = targets ? wholeNumber(targets[key]) : null;
+    return {
+      key,
+      title,
+      color,
+      text: target === null ? `${eaten} g` : `${eaten} / ${target} g`,
+      /** For screen readers. */
+      label: `${title}: ${eaten}${target === null ? '' : ` of ${target}`} g`,
+      share: targets ? shareOf(totals[key], targets[key]) : null,
+    };
+  });

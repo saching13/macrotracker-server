@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An example, for the list of widgets. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="@dimen/widget_padding">
+
+    <TextView
+        style="@style/WidgetText"
+        android:text="@string/widget_today" />
+
+    <TextView
+        style="@style/WidgetNumber"
+        android:text="@string/widget_example_number" />
+
+    <TextView
+        style="@style/WidgetText"
+        android:text="@string/widget_example_words" />
+
+    <ProgressBar
+        style="@style/WidgetBar"
+        android:progress="55" />
+</LinearLayout>
