@@ -1,6 +1,5 @@
 import { apple } from '@macrotracker/design-tokens';
 import {
-  AppButton,
   AppText,
   ErrorText,
   HeaderActions,
@@ -9,18 +8,20 @@ import {
   Page,
   Section,
   confirm,
-  useAppTheme,
 } from '@macrotracker/native-ui';
 import { useMemo, useRef, useState } from 'react';
-import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { dayLabel } from '../dates';
-import { POSE_LABEL, defaultPair, frameSize, photoNames } from '../photos';
-import { type Photos, usePhotoImage, usePhotos } from '../provider';
+import { POSE_LABEL, type PhotoPose, defaultPair, photoDays, photoNames } from '../photos';
+import { type Photos, usePhotos } from '../provider';
 import type { PhotoRow } from '../types';
-import { ImagePlaceholder, whyMissing } from './photo-image';
+import { PhotoPager } from './photo-pager';
 
 export interface PhotoViewerProps {
+  /** The one to open with. */
   id: string;
+  /** Go through the photos of this pose only, as the grid it was opened from shows them. */
+  pose?: PhotoPose;
   /** The photo rows; null while they're read. */
   rows: readonly PhotoRow[] | null;
   /** The local date. */
@@ -37,17 +38,22 @@ export interface PhotoViewerProps {
 }
 
 /**
- * One photo, as wide as the screen, with its pose, date and note; compare it,
- * edit its tags, or delete it. Viewing one of this phone's photos checks the
- * server has it, and queues it for upload again when it doesn't.
+ * One photo, as wide as the screen, with its pose, date and note, and the
+ * others in the grid's order beside it; compare it, edit its tags, or delete
+ * it. Viewing one of this phone's photos checks the server has it, and queues
+ * it for upload again when it doesn't.
  */
-export function PhotoViewer({ id, rows, ...rest }: PhotoViewerProps) {
+export function PhotoViewer(p: PhotoViewerProps) {
+  return <Viewer key={p.id} {...p} />;
+}
+
+function Viewer({ id, rows: latest, ...rest }: PhotoViewerProps) {
   const photos = usePhotos();
-  // Tried again: a new key asks for the image again.
-  const [attempt, setAttempt] = useState(0);
-  // A photo deleted here stays on screen while the screen closes.
-  const [deleted, setDeleted] = useState<PhotoRow | null>(null);
-  const row = rows ? (rows.find((p) => p.id === id) ?? deleted) : null;
+  const [shown, setShown] = useState(id);
+  // While one is deleted here they stay as they were, until the screen has closed.
+  const [kept, setKept] = useState<readonly PhotoRow[] | null>(null);
+  const rows = kept ?? latest;
+  const row = rows?.find((p) => p.id === shown);
   if (!rows || !photos) return <Loading />;
   if (!row) {
     return (
@@ -58,20 +64,25 @@ export function PhotoViewer({ id, rows, ...rest }: PhotoViewerProps) {
   }
   return (
     <Photo
-      key={`${id}:${attempt}`}
       {...rest}
       row={row}
       rows={rows}
       photos={photos}
-      onRetry={() => setAttempt((n) => n + 1)}
-      onDeleting={setDeleted}
+      onShow={setShown}
+      onDeleting={(going) => setKept(going ? rows : null)}
     />
   );
+}
+
+/** In the grid's order; all of them when the one shown isn't of this pose (anymore). */
+function inOrder(rows: readonly PhotoRow[], shown: PhotoRow, pose: PhotoPose | undefined): PhotoRow[] {
+  return photoDays(rows, pose === shown.pose ? pose : null).flatMap((d) => d.photos);
 }
 
 function Photo({
   row,
   rows,
+  pose,
   today,
   photos,
   onEdit,
@@ -79,22 +90,19 @@ function Photo({
   onDeleted,
   caption,
   onlyHere = false,
-  onRetry,
+  onShow,
   onDeleting,
 }: Omit<PhotoViewerProps, 'id' | 'rows'> & {
   row: PhotoRow;
   rows: readonly PhotoRow[];
   photos: Photos;
-  onRetry: () => void;
-  onDeleting: (row: PhotoRow | null) => void;
+  onShow: (id: string) => void;
+  onDeleting: (going: boolean) => void;
 }) {
-  const { colors } = useAppTheme();
-  const { width, height } = useWindowDimensions();
-  const image = usePhotoImage(row, { verify: true });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const names = useMemo(() => photoNames(rows, today), [rows, today]);
-  const frame = frameSize(row, width, height * 0.7);
+  const all = useMemo(() => inOrder(rows, row, pose), [rows, row, pose]);
   const pair = defaultPair(rows, row.id);
   const about = caption?.(row);
 
@@ -117,12 +125,12 @@ function Photo({
     }
     setBusy(true);
     setError(null);
-    onDeleting(row);
+    onDeleting(true);
     try {
       await photos.remove(row.id);
       onDeleted();
     } catch (e) {
-      onDeleting(null);
+      onDeleting(false);
       asking.current = false;
       setBusy(false);
       setError(e instanceof Error ? e.message : String(e));
@@ -132,24 +140,17 @@ function Photo({
   return (
     <Page>
       <HeaderActions actions={[{ label: 'Edit', disabled: busy, onPress: () => onEdit(row.id) }]} />
-      <View style={[styles.frame, { minHeight: frame.height, backgroundColor: colors.fill }]}>
-        {image.kind === 'local' ? (
-          <Image
-            accessible
-            accessibilityRole="image"
-            accessibilityIgnoresInvertColors
-            accessibilityLabel={names.get(row.id) ?? 'Photo'}
-            source={{ uri: image.uri }}
-            style={frame}
-            resizeMode="contain"
-          />
-        ) : (
-          <>
-            <ImagePlaceholder state={image} />
-            {whyMissing(image) ? <AppButton title="Try Again" kind="plain" onPress={onRetry} /> : null}
-          </>
-        )}
-      </View>
+      <PhotoPager
+        photos={all}
+        index={all.indexOf(row)}
+        names={names}
+        locked={busy}
+        onChange={(next) => {
+          // An error is about the one shown.
+          setError(null);
+          onShow(next);
+        }}
+      />
       <Section>
         <View accessible style={styles.about}>
           <AppText variant="headline">{row.date === today ? 'Today' : dayLabel(row.date, today)}</AppText>
@@ -187,8 +188,6 @@ function Photo({
 
 const { margin } = apple.metrics;
 const styles = StyleSheet.create({
-  // To the screen's edges, past the page's margins.
-  frame: { marginHorizontal: -margin, marginTop: -margin, alignItems: 'center', justifyContent: 'center' },
   about: { paddingHorizontal: margin, paddingVertical: 12, gap: 2 },
   note: { marginTop: 8 },
 });

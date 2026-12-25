@@ -1,4 +1,4 @@
-import type { Picked } from '@macrotracker/mobile-photos';
+import type { PhotoPose, Picked } from '@macrotracker/mobile-photos';
 import { useLocalSearchParams } from 'expo-router';
 import type { FoodInput } from '../data/types';
 import type { LogParams } from '../log/diary-date';
@@ -72,7 +72,11 @@ export const routes = {
   metric: (key: string) => ({ pathname: '/metric/[key]' as const, params: { key } }),
   /** Log Measurements, on this day; today without one. */
   measure: (date?: string) => ({ pathname: '/measure' as const, params: params({ date }) }),
-  photo: (id: string) => ({ pathname: '/photos/[id]' as const, params: { id } }),
+  /** With `pose`, only the photos of that one are beside it. */
+  photo: (id: string, pose?: PhotoPose) => ({
+    pathname: '/photos/[id]' as const,
+    params: { id, ...params({ pose }) },
+  }),
   /** A photo just taken or chosen, to be given its day and pose. */
   newPhoto: ({ uri, width, height }: Picked) => ({
     pathname: '/photo' as const,
@@ -147,6 +151,9 @@ export const useMetricKey = (): string => useLocalSearchParams<{ key: string }>(
 export const useMeasuredDay = (): string | null => useLocalSearchParams<{ date?: string }>().date || null;
 
 export const usePhotoId = (): string => useLocalSearchParams<{ id: string }>().id ?? '';
+
+/** The pose whose photos are beside it; all of them when left out. */
+export const usePhotoPose = () => useLocalSearchParams<{ pose?: PhotoPose }>().pose;
 
 /** What the photo editor is for: a photo to add, or one there is (its id). Neither: the address says nothing usable. */
 export function usePhotoEdit(): { picked: Picked | null; id: string | null } {

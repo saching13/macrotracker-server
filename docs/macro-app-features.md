@@ -9,11 +9,10 @@ Made by going through the old app's screens and settings in its code, and lookin
 
 ## Missing, and nobody decided it
 
-The first four change what someone can do. The rest is information or a shortcut.
+The first three change what someone can do. The rest is information or a shortcut.
 
 | Old app                                                                                                    | New app                                                                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Photos: zoom in, and swipe to the next one**                                                             | One photo at a time, without zoom.                                                                                                                                                |
 | **Scan button in the food editor**, beside the barcode                                                     | The number is typed. Scanning first, then New Food, fills it in.                                                                                                                  |
 | **Open Food Facts while adding an ingredient** to a recipe                                                 | Only foods on the phone. The product has to be logged or saved from Log Food first.                                                                                               |
 | **A food's serving with its weight**: "1 slice" and "30 g" in one step, which also offers all weight units | Either a named serving without a weight, or a weight with named servings added below. The second gives the same choices, but the label's numbers have to be typed for the weight. |
@@ -139,17 +138,18 @@ The first four change what someone can do. The rest is information or a shortcut
 
 ## Weight and body
 
-| Old app                                           | New app                                                    |
-| ------------------------------------------------- | ---------------------------------------------------------- |
-| Weight screen: log, trend chart, history, delete  | Body; a weigh-in can have any date, and deleting has Undo  |
-| Log measurements, for any date                    | Same                                                       |
-| Choose which measurements and photo poses to show | Settings › Measurements Shown and Photo Poses              |
-| Pin up to three                                   | Same, on each measurement's page                           |
-| A measurement's chart and entries                 | Same; editing opens that day                               |
-| Waist to height, waist to hip                     | Same                                                       |
-| Compare two dates, with presets                   | Compare, with the same presets and every measurement shown |
-| Photos front, side and back                       | Same; also stored on the server and shared with Fitness    |
-| Before and after, shared as a picture             | Same, also as a slider; weight and waist can be added      |
+| Old app                                           | New app                                                                              |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Weight screen: log, trend chart, history, delete  | Body; a weigh-in can have any date, and deleting has Undo                            |
+| Log measurements, for any date                    | Same                                                                                 |
+| Choose which measurements and photo poses to show | Settings › Measurements Shown and Photo Poses                                        |
+| Pin up to three                                   | Same, on each measurement's page                                                     |
+| A measurement's chart and entries                 | Same; editing opens that day                                                         |
+| Waist to height, waist to hip                     | Same                                                                                 |
+| Compare two dates, with presets                   | Compare, with the same presets and every measurement shown                           |
+| Photos front, side and back                       | Same; also stored on the server and shared with Fitness                              |
+| Zoom into a photo, and swipe to the next one      | Same, also with buttons. Opened from one pose, only that pose's photos are beside it |
+| Before and after, shared as a picture             | Same, also as a slider; weight and waist can be added                                |
 
 ## Insights
 

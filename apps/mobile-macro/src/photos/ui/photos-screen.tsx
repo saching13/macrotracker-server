@@ -26,7 +26,7 @@ export function PhotosScreen() {
         alwaysCompare
         keepFailed
         pick={pick}
-        onOpen={(id) => router.navigate(routes.photo(id))}
+        onOpen={(id, pose) => router.navigate(routes.photo(id, pose))}
         onAdd={(photo) => router.navigate(routes.newPhoto(photo))}
         onCompare={(before, after) => router.navigate(routes.compare(before, after))}
       />

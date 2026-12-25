@@ -15,13 +15,13 @@ import {
 import { device_kv } from '@macrotracker/mobile-photos/tables';
 import { MemoryFiles, jpeg, sha256, sha256Sync } from '@macrotracker/mobile-photos/test/photos';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
-import { Alert, Pressable, Text } from 'react-native';
+import type { ComponentProps, ReactNode } from 'react';
+import { AccessibilityInfo, Alert, Pressable, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PlainPhotos, kvDb, photoRow } from '../../test/plain-photos';
 import { settle } from '../../test/timers';
 
-/* What an app can add to the photo screens, and Fitness doesn't: the poses offered, a server without photos, Compare's dates and changes. */
+/* The viewer's swiping, and what an app can add to the photo screens, and Fitness doesn't: the poses offered, a server without photos, Compare's dates and changes. */
 
 jest.mock('expo-router', () => jest.requireActual<object>('../../jest/expo-router-screens'));
 jest.mock('expo-crypto', () => ({
@@ -177,6 +177,108 @@ describe('the viewer', () => {
     expect(screen.getByText('Trend on 2026-12-01')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Delete Photo' }));
     expect(alert.mock.calls[0]![1]).toBe('It’s only on this phone, so you can’t get it back.');
+  });
+
+  describe('with others beside it', () => {
+    const view = (id: string, more: Partial<ComponentProps<typeof PhotoViewer>> = {}) =>
+      show(
+        <PhotoViewer
+          id={id}
+          rows={app.rows}
+          today={TODAY}
+          onEdit={jest.fn()}
+          onCompare={jest.fn()}
+          onDeleted={jest.fn()}
+          {...more}
+        />,
+      );
+    const day = (d: string) => screen.queryByText(d) !== null;
+    const images = () =>
+      screen.getAllByRole('image', hidden).map((i) => i.props.accessibilityLabel as string);
+    const swipeTo = async (x: number) => {
+      const pager = screen.getByTestId('photo-pager');
+      await fireEvent(pager, 'scrollBeginDrag');
+      await fireEvent.scroll(pager, { nativeEvent: { contentOffset: { x, y: 0 } } });
+      await flush();
+    };
+    beforeEach(async () => {
+      for (const [id, date] of [
+        ['a', '2026-12-05'],
+        ['b', '2026-12-04'],
+        ['c', '2026-12-03'],
+        ['d', '2026-12-02'],
+        ['e', '2026-12-01'],
+      ] as const)
+        await here(id, date);
+      await here('s', '2026-12-03', 'side');
+    });
+
+    it('has only the one shown and its neighbors, and says only the one shown', async () => {
+      await view('a');
+      expect(images()).toEqual(['Front photo, Dec 5', 'Front photo, Dec 4']);
+      expect(screen.getAllByRole('image')).toHaveLength(1);
+      await swipeTo(390);
+      expect(images()).toEqual(['Front photo, Dec 5', 'Front photo, Dec 4', 'Front photo, Dec 3']);
+      expect(screen.getByRole('image').props.accessibilityLabel).toBe('Front photo, Dec 4');
+    });
+
+    it('a swipe takes the date, Edit and Compare along', async () => {
+      const onEdit = jest.fn();
+      await view('a', { onEdit });
+      expect(day('Sat, Dec 5')).toBe(true);
+      // Not half way yet.
+      await swipeTo(180);
+      expect(day('Sat, Dec 5')).toBe(true);
+      await swipeTo(390);
+      expect(day('Fri, Dec 4')).toBe(true);
+      expect(screen.getByText('2 of 6')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Edit' }));
+      expect(onEdit).toHaveBeenCalledWith('b');
+    });
+
+    it('has buttons for next and previous, which say the photo', async () => {
+      const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+      await view('a');
+      const step = (name: string) => screen.getByRole('button', { name });
+      expect(step('Previous Photo')).toBeDisabled();
+      await fireEvent.press(step('Next Photo'));
+      await flush();
+      expect(day('Fri, Dec 4')).toBe(true);
+      expect(said).toHaveBeenLastCalledWith('Front photo, Dec 4');
+      // On its way there it passes the first one again, which isn't a swipe back.
+      await fireEvent.scroll(screen.getByTestId('photo-pager'), {
+        nativeEvent: { contentOffset: { x: 100, y: 0 } },
+      });
+      expect(day('Fri, Dec 4')).toBe(true);
+      for (let i = 0; i < 4; i++) await fireEvent.press(step('Next Photo'));
+      expect(step('Next Photo')).toBeDisabled();
+      await fireEvent.press(step('Previous Photo'));
+      expect(day('Wed, Dec 2')).toBe(true);
+    });
+
+    it('keeps to one pose when it was opened from that', async () => {
+      await view('b', { pose: 'front' });
+      expect(screen.getByText('2 of 5')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Next Photo' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Next Photo' }));
+      expect(day('Wed, Dec 2')).toBe(true);
+    });
+
+    it('has no buttons for a photo alone', async () => {
+      await view('s', { pose: 'side' });
+      expect(screen.queryByRole('button', { name: 'Next Photo' })).toBeNull();
+    });
+
+    it('deletes the one shown', async () => {
+      const onDeleted = jest.fn();
+      jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons!.at(-1)!.onPress!());
+      await view('a', { onDeleted });
+      await swipeTo(390);
+      await fireEvent.press(screen.getByRole('button', { name: 'Delete Photo' }));
+      await flush();
+      expect(app.rows!.map((r) => r.id)).toEqual(['a', 'c', 'd', 'e', 's']);
+      expect(onDeleted).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
