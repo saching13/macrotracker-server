@@ -1,4 +1,5 @@
-# Logs a waist from Body, opens it, then deletes it and takes that back.
+# Logs a waist from Body and opens it, then deletes it, takes that back, and
+# deletes it again.
 appId: com.macrotracker.macro
 name: measurements
 tags:
@@ -14,8 +15,10 @@ tags:
     visible: Waist \(cm\)
     timeout: 8000
 - waitForAnimationToEnd
+# At its end: a day measured before has a number there.
 - tapOn:
     id: measure-waist
+    point: '97%,50%'
 - eraseText: 6
 - inputText: '84.5'
 - takeScreenshot: measurements-2-form
@@ -35,8 +38,38 @@ tags:
     id: metric-waist
 - waitForAnimationToEnd
 - takeScreenshot: measurements-5-waist
+# The row is one element to VoiceOver, so its button is tapped by place.
 - scrollUntilVisible:
     element:
-      text: '.*84\.5 cm.*'
-      index: 0
-- assertVisible: '.*84\.5 cm.*'
+      text: '[A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]+: 84\.5 cm.*'
+    centerElement: true
+- swipe:
+    from:
+      text: '[A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]+: 84\.5 cm.*'
+    direction: LEFT
+    duration: 400
+- waitForAnimationToEnd
+- tapOn:
+    text: '[A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]+: 84\.5 cm.*'
+    point: '92%,50%'
+- extendedWaitUntil:
+    visible: Undo
+    timeout: 4000
+- tapOn: Undo
+- waitForAnimationToEnd
+- assertVisible:
+    text: '[A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]+: 84\.5 cm.*'
+# Deleted for good, so that the flow can run again.
+- swipe:
+    from:
+      text: '[A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]+: 84\.5 cm.*'
+    direction: LEFT
+    duration: 400
+- waitForAnimationToEnd
+- tapOn:
+    text: '[A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]+: 84\.5 cm.*'
+    point: '92%,50%'
+- extendedWaitUntil:
+    notVisible:
+      text: '[A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]+: 84\.5 cm.*'
+    timeout: 8000
