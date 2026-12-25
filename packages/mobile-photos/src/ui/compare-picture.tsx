@@ -20,13 +20,18 @@ export interface PictureSide {
  */
 export function SharePicture({
   sides,
+  lines,
   capture,
   onShare,
+  release,
 }: {
   /** Null until both images are on the phone. */
   sides: readonly [PictureSide, PictureSide] | null;
+  /** Under both photos. */
+  lines: readonly string[];
   capture: Capture;
   onShare: (uri: string) => void;
+  release?: (uri: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const view = useRef<ComponentRef<typeof View>>(null);
@@ -52,7 +57,10 @@ export function SharePicture({
       failed();
       return;
     }
-    if (!open.current) return;
+    if (!open.current) {
+      release?.(uri);
+      return;
+    }
     setBusy(false);
     onShare(uri);
   };
@@ -61,7 +69,7 @@ export function SharePicture({
     <>
       <HeaderActions actions={[{ label: 'Share', disabled: busy || !sides, onPress: () => setBusy(true) }]} />
       {busy && sides ? (
-        <Picture view={view} sides={sides} onReady={() => void draw()} onFailed={failed} />
+        <Picture view={view} sides={sides} lines={lines} onReady={() => void draw()} onFailed={failed} />
       ) : null}
     </>
   );
@@ -71,11 +79,13 @@ export function SharePicture({
 function Picture({
   view,
   sides,
+  lines,
   onReady,
   onFailed,
 }: {
   view: RefObject<ComponentRef<typeof View> | null>;
   sides: readonly [PictureSide, PictureSide];
+  lines: readonly string[];
   onReady: () => void;
   onFailed: () => void;
 }) {
@@ -97,23 +107,30 @@ function Picture({
       importantForAccessibility="no-hide-descendants"
       style={styles.picture}
     >
-      {sides.map(({ row, uri }, i) => (
-        <View key={row.id} style={styles.side}>
-          <Image
-            testID="picture-image"
-            accessibilityIgnoresInvertColors
-            source={{ uri }}
-            style={{ width: SIDE, height }}
-            resizeMode="contain"
-            // Android would still be fading it in.
-            fadeDuration={0}
-            onLoad={() => loaded(i)}
-            onError={onFailed}
-          />
-          <Text allowFontScaling={false} style={styles.date}>
-            {shortDate(row.date)}
-          </Text>
-        </View>
+      <View style={styles.sides}>
+        {sides.map(({ row, uri }, i) => (
+          <View key={row.id} style={styles.side}>
+            <Image
+              testID="picture-image"
+              accessibilityIgnoresInvertColors
+              source={{ uri }}
+              style={{ width: SIDE, height }}
+              resizeMode="contain"
+              // Android would still be fading it in.
+              fadeDuration={0}
+              onLoad={() => loaded(i)}
+              onError={onFailed}
+            />
+            <Text allowFontScaling={false} style={styles.date}>
+              {shortDate(row.date)}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {lines.map((line) => (
+        <Text key={line} allowFontScaling={false} style={styles.lineText}>
+          {line}
+        </Text>
       ))}
     </View>
   );
@@ -127,11 +144,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: -10_000,
-    flexDirection: 'row',
-    gap: 4,
     padding: 4,
     backgroundColor: '#ffffff',
   },
+  sides: { flexDirection: 'row', gap: 4 },
   side: { width: SIDE },
   date: { padding: 8, textAlign: 'center', fontSize: 17, fontWeight: '600', color: '#000000' },
+  lineText: {
+    width: SIDE * 2 + 4,
+    paddingHorizontal: 8,
+    paddingBottom: 8,
+    textAlign: 'center',
+    fontSize: 15,
+    color: '#000000',
+  },
 });

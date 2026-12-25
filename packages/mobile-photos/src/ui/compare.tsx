@@ -19,6 +19,7 @@ import {
   PHOTO_POSES,
   POSE_LABEL,
   compareChoices,
+  datesPair,
   frameSize,
   ordered,
   photoNames,
@@ -48,6 +49,14 @@ export interface ComparePreset {
   label: string;
   /** `YYYY-MM-DD`. */
   from: string;
+  /** The one `changes` starts with when there aren't two photos to compare; the first when none says so. */
+  initial?: boolean;
+}
+
+/** The two days compared, `YYYY-MM-DD`, the earlier first. */
+export interface CompareDays {
+  before: string;
+  after: string;
 }
 
 /** Sharing needs both: `capture` is `capturePicture` from `./share`. */
@@ -56,8 +65,12 @@ type Sharing =
       /** Gets one picture of both photos with their dates: a temporary file, the app's to delete. */
       onShare: (uri: string) => void;
       capture: Capture;
+      /** Lines to draw under the two photos. */
+      pictureLines?: (days: CompareDays) => readonly string[];
+      /** Deletes a picture that was ready only once the screen had closed: `onShare` doesn't get that one. */
+      release?: (uri: string) => void;
     }
-  | { onShare?: undefined; capture?: undefined };
+  | { onShare?: undefined; capture?: undefined; pictureLines?: undefined; release?: undefined };
 
 export type CompareProps = Sharing & {
   /** The photo rows; null while they're read. */
@@ -71,6 +84,13 @@ export type CompareProps = Sharing & {
   caption?: (row: PhotoRow) => string | null;
   /** A menu of dates: each picks the "before" photo of the "after" one's pose nearest to it. */
   presets?: readonly ComparePreset[];
+  /** Asks for two dates, for "Choose Dates…" in that menu. Null when canceled. */
+  chooseDates?: (now: CompareDays) => Promise<CompareDays | null>;
+  /**
+   * What else to say about the days of the two photos, under them. Without two
+   * photos to compare (`photos` is false) it's about the days in the menu.
+   */
+  changes?: (days: CompareDays, photos: boolean) => ReactNode;
 };
 
 /**
@@ -89,6 +109,8 @@ function Pairs({
   after,
   caption,
   presets,
+  chooseDates,
+  changes,
   ...sharing
 }: CompareProps & {
   rows: readonly PhotoRow[];
@@ -111,6 +133,9 @@ function Pairs({
         <Section>
           <ListRow title="Comparing takes two photos of the same pose. Add another to see them together." />
         </Section>
+        {changes ? (
+          <OnlyChanges today={today} presets={presets ?? []} chooseDates={chooseDates} changes={changes} />
+        ) : null}
       </Page>
     );
   }
@@ -159,6 +184,17 @@ function Pairs({
     before: pair.after ? presetBefore(rows, pair.after, from) : null,
   }));
   const preset = used && used.before === pair.before?.id && used.after === pair.after?.id ? used.label : null;
+  // The dates are for the pose shown, when it has two photos.
+  const datesPose = [pair.after, pair.before].find((r) => pairs.some((x) => x.pose === r?.pose))?.pose;
+  const days = pair.before && pair.after ? { before: pair.before.date, after: pair.after.date } : null;
+  const askDates = async () => {
+    const chosen = await chooseDates?.({
+      before: pair.before?.date ?? today,
+      after: pair.after?.date ?? today,
+    });
+    const next = chosen && datesPose ? datesPair(rows, datesPose, chosen) : null;
+    if (next) setIds({ before: next.before.id, after: next.after.id });
+  };
   const poses = [...new Set([pair.before, pair.after].flatMap((r) => (r ? [r.pose] : [])))];
   return (
     <Page>
@@ -183,8 +219,15 @@ function Pairs({
             title="Compare With"
             value={preset}
             valueLabel={preset === null && pair.before ? shortDate(pair.before.date, today) : undefined}
-            choices={dates.map((d) => ({ value: d.label, label: d.label, disabled: !d.before }))}
+            choices={[
+              ...dates.map((d) => ({ value: d.label, label: d.label, disabled: !d.before })),
+              ...(chooseDates ? [{ value: CHOOSE, label: CHOOSE, disabled: !datesPose }] : []),
+            ]}
             onChange={(label) => {
+              if (label === CHOOSE) {
+                void askDates();
+                return;
+              }
               const next = dates.find((d) => d.label === label)?.before;
               if (!next || !pair.after) return;
               const chosen = { before: next.id, after: pair.after.id };
@@ -227,7 +270,53 @@ function Pairs({
           </>
         )}
       </Fragment>
+      {days ? changes?.(days, true) : null}
     </Page>
+  );
+}
+
+const CHOOSE = 'Choose Dates…';
+
+/** The menu of dates, and what changed between them, when there are no two photos to show. */
+function OnlyChanges({
+  today,
+  presets,
+  chooseDates,
+  changes,
+}: Pick<CompareProps, 'today' | 'chooseDates'> & Required<Pick<CompareProps, 'presets' | 'changes'>>) {
+  const [label, setLabel] = useState(() => (presets.find((p) => p.initial) ?? presets[0])?.label ?? null);
+  const [chosen, setChosen] = useState<CompareDays | null>(null);
+  const preset = presets.find((p) => p.label === label);
+  const days = chosen ?? { before: preset?.from ?? today, after: today };
+  const askDates = async () => {
+    const next = await chooseDates?.(days);
+    if (next) setChosen(next);
+  };
+  return (
+    <>
+      <Section>
+        <PickerRow
+          title="Compare With"
+          value={chosen ? null : label}
+          valueLabel={
+            chosen ? `${shortDate(days.before, today)} – ${shortDate(days.after, today)}` : undefined
+          }
+          choices={[...presets.map((p) => p.label), ...(chooseDates ? [CHOOSE] : [])].map((value) => ({
+            value,
+            label: value,
+          }))}
+          onChange={(value) => {
+            if (value === CHOOSE) {
+              void askDates();
+              return;
+            }
+            setChosen(null);
+            setLabel(value);
+          }}
+        />
+      </Section>
+      {changes(days, false)}
+    </>
   );
 }
 
@@ -250,10 +339,19 @@ function Images({
     return row && image.kind === 'local' ? { row, uri: image.uri } : null;
   };
   const [before, after] = [side('before'), side('after')];
+  const { onShare, capture, release, pictureLines } = sharing;
   return (
     <View style={styles.images}>
-      {sharing.onShare ? (
-        <SharePicture sides={before && after ? [before, after] : null} {...sharing} />
+      {onShare ? (
+        <SharePicture
+          sides={before && after ? [before, after] : null}
+          lines={
+            before && after ? (pictureLines?.({ before: before.row.date, after: after.row.date }) ?? []) : []
+          }
+          onShare={onShare}
+          capture={capture}
+          release={release}
+        />
       ) : null}
       {children(images)}
       {whyMissing(images.before) || whyMissing(images.after) ? (

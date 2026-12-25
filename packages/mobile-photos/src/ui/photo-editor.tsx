@@ -9,14 +9,12 @@ import {
   Segmented,
   useAppTheme,
 } from '@macrotracker/native-ui';
-import { useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Image, Keyboard, StyleSheet, TextInput, useWindowDimensions } from 'react-native';
 import { PHOTO_POSES, POSE_LABEL, type PhotoPose, frameSize } from '../photos';
 import type { Picked } from '../pipeline';
 import { type Photos, usePhotos } from '../provider';
 import type { PhotoRow } from '../types';
-
-const POSES = PHOTO_POSES.map((value) => ({ value, label: POSE_LABEL[value] }));
 
 export interface PhotoEditorProps {
   /** A new photo, from the camera or the library. */
@@ -34,6 +32,12 @@ export interface PhotoEditorProps {
    * returns how to leave without asking. Always the same function.
    */
   useUnsavedChanges: (dirty: boolean) => (go: () => void) => void;
+  /** The poses to choose from, beside the photo's own; all of them when left out. */
+  poses?: readonly PhotoPose[];
+  /** The app's own row to choose the date with, instead of a text field. */
+  dateRow?: (date: string, onChange: (date: string) => void) => ReactNode;
+  /** The server doesn't store photos: nothing is said of an upload. */
+  onlyHere?: boolean;
 }
 
 /**
@@ -41,7 +45,7 @@ export interface PhotoEditorProps {
  * (`picked`) saving runs the pipeline (resize, strip, hash, store, row,
  * upload); for an existing one (`id`) it changes the row only.
  */
-export function PhotoEditor({ picked, id, rows, today, onClose, useUnsavedChanges }: PhotoEditorProps) {
+export function PhotoEditor({ picked, id, rows, today, onClose, ...rest }: PhotoEditorProps) {
   const photos = usePhotos();
   const ready = rows && photos;
   const row = ready && id ? (rows.find((p) => p.id === id) ?? null) : null;
@@ -55,7 +59,7 @@ export function PhotoEditor({ picked, id, rows, today, onClose, useUnsavedChange
           picked={id ? null : picked}
           today={today}
           onClose={onClose}
-          useUnsavedChanges={useUnsavedChanges}
+          {...rest}
         />
       ) : (
         <>
@@ -85,7 +89,10 @@ function Editor({
   today,
   onClose,
   useUnsavedChanges,
-}: Pick<PhotoEditorProps, 'picked' | 'today' | 'onClose' | 'useUnsavedChanges'> & {
+  poses = PHOTO_POSES,
+  dateRow,
+  onlyHere = false,
+}: Omit<PhotoEditorProps, 'id' | 'rows'> & {
   photos: Photos;
   row: PhotoRow | null;
 }) {
@@ -93,7 +100,7 @@ function Editor({
   const { width, height } = useWindowDimensions();
   // The tags as they were when editing began, to tell whether anything changed.
   const [base] = useState(() => ({
-    pose: row?.pose ?? ('front' as PhotoPose),
+    pose: row?.pose ?? poses[0] ?? ('front' as PhotoPose),
     date: row?.date ?? today,
     note: row?.note ?? '',
   }));
@@ -107,7 +114,11 @@ function Editor({
     picked !== null || pose !== base.pose || date !== base.date || note !== base.note,
   );
 
+  const saving = useRef(false);
   const save = async () => {
+    // A second tap can come before the first one's change is drawn.
+    if (saving.current) return;
+    saving.current = true;
     setError(null);
     setBusy(true);
     const input = { pose, date: date.trim(), note };
@@ -118,11 +129,16 @@ function Editor({
     } catch (e) {
       // The message is by the fields, where the keyboard may be.
       Keyboard.dismiss();
+      saving.current = false;
       setBusy(false);
       setError(e instanceof Error ? e.message : String(e));
     }
   };
 
+  const offered = PHOTO_POSES.filter((p) => poses.includes(p) || p === base.pose).map((value) => ({
+    value,
+    label: POSE_LABEL[value],
+  }));
   const preview = picked ? frameSize(picked, width - margin * 2, height * 0.35) : null;
   return (
     <Page>
@@ -141,24 +157,30 @@ function Editor({
           resizeMode="cover"
         />
       ) : null}
-      <Segmented name="Pose" options={POSES} value={pose} onChange={setPose} />
+      {offered.length > 1 ? (
+        <Segmented name="Pose" options={offered} value={pose} onChange={setPose} />
+      ) : null}
       <ErrorText>{error}</ErrorText>
       <Section>
-        <FieldRow
-          title="Date"
-          value={date}
-          onChangeText={setDate}
-          placeholder="YYYY-MM-DD"
-          keyboardType="numbers-and-punctuation"
-          keyboardAppearance={scheme}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
+        {dateRow ? (
+          dateRow(date, setDate)
+        ) : (
+          <FieldRow
+            title="Date"
+            value={date}
+            onChangeText={setDate}
+            placeholder="YYYY-MM-DD"
+            keyboardType="numbers-and-punctuation"
+            keyboardAppearance={scheme}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        )}
       </Section>
       <Section
         footer={
           picked
-            ? 'Saved smaller (2048 px at most) and without location or camera details, then uploaded to your server.'
+            ? `Saved smaller (2048 px at most) and without location or camera details${onlyHere ? '' : ', then uploaded to your server'}.`
             : undefined
         }
       >
