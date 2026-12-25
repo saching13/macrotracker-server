@@ -18,11 +18,14 @@ const MONTHS = [
   'December',
 ];
 
-/** Weigh-ins under their months ("December", "December 2025"), in the order they come. */
-export function byMonth(rows: readonly plan.WeightRow[], today: string): GroupedSection<plan.WeightRow>[] {
-  const months = new Map<string, plan.WeightRow[]>();
+/** Weigh-ins or measurements under their months ("December", "December 2025"), in the order they come. */
+export function byMonth<T extends { local_date: string } | { date: string }>(
+  rows: readonly T[],
+  today: string,
+): GroupedSection<T>[] {
+  const months = new Map<string, T[]>();
   for (const row of rows) {
-    const key = row.local_date.slice(0, 7);
+    const key = ('date' in row ? row.date : row.local_date).slice(0, 7);
     const month = months.get(key);
     if (month) month.push(row);
     else months.set(key, [row]);

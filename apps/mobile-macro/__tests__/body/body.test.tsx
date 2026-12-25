@@ -9,6 +9,7 @@ import { skipSetup } from '../../src/data/plan-actions';
 import { macroDomain } from '../../src/sync/domain';
 import type * as SyncProvider from '../../src/sync/provider';
 import { ACCOUNT, openDb } from '../../test/app';
+import { doubleTap } from '../../test/kit';
 import { answerAlerts, button, doublePress, openApp, press, seed, type, wait } from '../../test/log-kit';
 import { dataOver, type PlanSeed, profileRow, seedPlan, upsertAll, weightRow } from '../../test/plan-rows';
 
@@ -161,7 +162,8 @@ describe('Body', () => {
   it('opens one Log Weight for two taps', async () => {
     await plan();
     await openApp('/body');
-    await doublePress('Log Weight');
+    await act(async () => doubleTap(screen.getByRole('menuitem', { name: 'Log Weight' })));
+    await wait(50);
     expect(screen).toHavePathname('/log-weight');
     await press('Cancel');
     expect(screen).toHavePathname('/body');
@@ -210,7 +212,8 @@ describe('Log Weight', () => {
   const openSheet = async (more: PlanSeed = {}) => {
     await plan({ weights: { '2026-12-20': 81 }, ...more });
     await openApp('/body');
-    await press('Log Weight');
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Log Weight' }));
+    await wait(50);
   };
   const field = () => screen.getByLabelText(/^Weight \(/);
 

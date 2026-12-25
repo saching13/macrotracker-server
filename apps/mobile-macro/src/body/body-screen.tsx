@@ -5,7 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { usePlan, useWeights } from '../data/plan-hooks';
 import type { PlanView } from '../data/plan';
 import { UNDO_ROOM, UndoBar } from '../diary/undo-bar';
+import { MeasurementsSection } from '../measurements/measurements-section';
+import { routes } from '../navigation/routes';
 import { SettingsButton } from '../navigation/settings-button';
+import { useAddPhoto } from '../photos/ui/add-photo';
+import { LatestPhotos } from '../photos/ui/latest-photos';
 import { DataNotice } from '../ui/data-notice';
 import { dateLabel } from '../ui/format';
 import { useToday } from '../ui/today';
@@ -15,21 +19,38 @@ import { useDeleteWeight } from './use-delete-weight';
 import { WeightRowView } from './weight-row';
 import { byMonth, trendChart } from './weights';
 
-/** The weight trend, and every weigh-in under it. */
+/** The weight trend, the measurements, the latest photos, and every weigh-in under them. */
 export function BodyScreen() {
   const router = useRouter();
   const today = useToday();
   const w = useWeightUnit();
   const view = usePlan();
   const weights = useWeights();
+  const addPhoto = useAddPhoto();
   const { message, remove, undo } = useDeleteWeight();
   const sections = useMemo(() => byMonth(weights ?? [], today), [weights, today]);
-  const some = sections.length > 0;
   return (
     <>
       {/* `navigate`, not `push`: a double tap opens one. */}
       <SettingsButton
-        before={[{ icon: 'add', label: 'Log Weight', onPress: () => router.navigate('/log-weight') }]}
+        before={[
+          {
+            icon: 'add',
+            label: 'Add',
+            menu: [
+              { key: 'weight', title: 'Log Weight', onPress: () => router.navigate('/log-weight') },
+              { key: 'measure', title: 'Log Measurements', onPress: () => router.navigate(routes.measure()) },
+              {
+                key: 'photo',
+                title: 'Add Photo',
+                submenu: [
+                  { key: 'camera', title: 'Take Photo', onPress: () => void addPhoto('camera') },
+                  { key: 'library', title: 'Choose Photo', onPress: () => void addPhoto('library') },
+                ],
+              },
+            ],
+          },
+        ]}
       />
       {view && weights ? (
         <View style={styles.screen}>
@@ -38,15 +59,21 @@ export function BodyScreen() {
             keyOf={(r) => r.id}
             bottomRoom={message ? UNDO_ROOM : 0}
             header={
-              !view.synced ? (
-                <Section>
-                  <SyncNotice />
-                </Section>
-              ) : some ? (
-                <Trend view={view} />
-              ) : undefined
+              <View style={styles.header}>
+                {!view.synced ? (
+                  <Section>
+                    <SyncNotice />
+                  </Section>
+                ) : sections.length > 0 ? (
+                  <Trend view={view} />
+                ) : (
+                  <Empty />
+                )}
+                <MeasurementsSection />
+                <LatestPhotos />
+              </View>
             }
-            empty={view.synced ? <Empty /> : null}
+            empty={null}
             renderRow={(r) => <WeightRowView row={r} today={today} w={w} onDelete={remove} />}
           />
           {message ? <UndoBar message={message} onUndo={() => void undo()} /> : null}
@@ -123,6 +150,7 @@ function Empty() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  header: { gap: 24 },
   trend: { padding: 16, gap: 12 },
   figures: { fontVariant: ['tabular-nums'] },
   empty: { padding: 16, gap: 4 },

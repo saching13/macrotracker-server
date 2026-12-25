@@ -6,6 +6,8 @@ tags:
 ---
 - launchApp
 - tapOn: Body
+- tapOn: Add
+- waitForAnimationToEnd
 - tapOn: Log Weight
 - extendedWaitUntil:
     visible: Weight \(kg\)
@@ -19,15 +21,19 @@ tags:
     notVisible: Weight \(kg\)
     timeout: 8000
 - waitForAnimationToEnd
-- assertVisible: '.*71\.0 kg.*'
+# Under the measurements and photos.
+- scrollUntilVisible:
+    element:
+      text: '\w+, \w+ \d+: 71\.0 kg'
+    centerElement: true
 - swipe:
     from:
-      text: '.*: 71\.0 kg'
+      text: '\w+, \w+ \d+: 71\.0 kg'
     direction: LEFT
     duration: 400
 - waitForAnimationToEnd
 - tapOn:
-    text: '.*: 71\.0 kg'
+    text: '\w+, \w+ \d+: 71\.0 kg'
     point: '92%,50%'
 - tapOn: Undo
 - waitForAnimationToEnd
