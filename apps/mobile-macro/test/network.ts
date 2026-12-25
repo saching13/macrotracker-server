@@ -2,7 +2,9 @@ import { FakeHost, FakeNetwork, FakeServer } from '@macrotracker/mobile-core/tes
 import { MACRO_SYNC, type SyncTable } from '@macrotracker/shared';
 import { sync_outbox, sync_rejected, sync_row_revs, sync_state } from '@macrotracker/mobile-core/sync-tables';
 import { macroTables } from '../src/db/schema';
+import { deletePref } from '../src/prefs/prefs';
 import { ACCOUNT, openDb, startSignedIn } from './app';
+import { clearPhone, PhotoNetwork } from './photo-kit';
 
 /*
  * Servers at addresses, for tests of the whole app: `HOME` is where
@@ -23,12 +25,14 @@ export function addAccount(host: FakeHost<SyncTable>, email: string, id: string,
   return data;
 }
 
-/** An empty phone (signed in at HOME, or not) and the two servers. */
+/** An empty phone (signed in at HOME, or not) and the two servers. `photos` is their Fitness side. */
 export async function startNetwork(signedIn = true) {
   const db = await openDb();
   for (const t of [...Object.values(macroTables), sync_outbox, sync_rejected, sync_row_revs, sync_state]) {
     db.delete(t).run();
   }
+  deletePref(db, 'photos_clearing');
+  await clearPhone();
   const net = new FakeNetwork<SyncTable>();
   const home = new FakeHost<SyncTable>('macro');
   const away = new FakeHost<SyncTable>('macro');
@@ -36,9 +40,10 @@ export async function startNetwork(signedIn = true) {
   const yours = addAccount(away, YOU, OTHER, '00000000-0000-4000-8000-0000000000bb');
   net.at.set(HOME, home);
   net.at.set(AWAY, away);
-  global.fetch = net.fetch as typeof fetch;
+  const photos = new PhotoNetwork(net);
+  global.fetch = photos.fetch as typeof fetch;
   startSignedIn(signedIn);
   // The token `startSignedIn` saves.
   if (signedIn) home.sessions.set('Bearer a', { email: ME, live: true });
-  return { db, net, home, away, mine, yours };
+  return { db, net, home, away, mine, yours, photos };
 }

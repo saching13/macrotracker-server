@@ -8,6 +8,7 @@ import {
   recipeMacros,
   sumMacros,
   type NamedServing,
+  type PhotoPose,
   type SYNCED_META_KEYS,
   type SyncRow,
   type SyncTable,
@@ -15,6 +16,7 @@ import {
 } from '@macrotracker/shared';
 import { asc, eq } from 'drizzle-orm';
 import { food_servings, log_entries, reference_stars, user_profile } from '../db/schema';
+import { OFFERED_POSES } from '../photos/poses';
 import { type DiaryHours, validHours, writePref } from '../prefs/prefs';
 import { defaultTime, entryTime, localDate } from '../time';
 import { editedFood, sameUnit } from './food-edits';
@@ -419,5 +421,13 @@ export async function setUnits(
 export async function setDiaryHours(data: MacroData, hours: DiaryHours): Promise<void> {
   if (!validHours(hours)) throw new Error('The last hour must be after the first.');
   writePref(data.db, 'diary_hours', hours);
+  data.changed(['prefs']);
+}
+
+/** The poses new photos are offered on this phone; one at least. */
+export async function setPhotoPoses(data: MacroData, poses: readonly PhotoPose[]): Promise<void> {
+  const chosen = OFFERED_POSES.filter((p) => poses.includes(p));
+  if (chosen.length === 0) throw new Error('Keep at least one pose.');
+  writePref(data.db, 'photo_poses', chosen);
   data.changed(['prefs']);
 }

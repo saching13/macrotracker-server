@@ -1,17 +1,22 @@
 import { OtherAccountSection } from '@macrotracker/mobile-core';
+import { POSE_LABEL } from '@macrotracker/mobile-photos';
 import { ErrorText, HeaderActions, ListRow, Page, PickerRow, Section } from '@macrotracker/native-ui';
+import type { PhotoPose } from '@macrotracker/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { useDiaryHours, useProfile } from '../data/hooks';
+import { useDiaryHours, usePhotoPoses, useProfile } from '../data/hooks';
 import { usePlan } from '../data/plan-hooks';
 import { useActions, useDataState } from '../data/provider';
 import { CHECK_IN_DAYS } from '../plan/words';
+import { useUnsyncedPhotos } from '../photos/provider';
+import { OFFERED_POSES } from '../photos/poses';
 import { useSession } from '../session';
 import { useSyncStatus } from '../sync/provider';
 import { hostOf } from './connect';
 import { regionsText, useFoodRegions } from './food-regions';
 import { diaryHoursText } from '../ui/format';
-import { DATA, syncLine, useNow } from './words';
+import { useAllSync } from './waiting';
+import { DATA, notUploaded, syncLine, useNow } from './words';
 
 const WEIGHT = [
   { value: 'kg', label: 'kg, cm' },
@@ -30,6 +35,8 @@ export function SettingsScreen() {
   const router = useRouter();
   const { serverUrl, email } = useSession();
   const sync = useSyncStatus();
+  const all = useAllSync();
+  const theirPhotos = useUnsyncedPhotos();
   const now = useNow(sync.lastSyncedAt);
   const state = useDataState();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -48,7 +55,7 @@ export function SettingsScreen() {
       >
         <ListRow
           title={email ?? 'Account'}
-          subtitle={syncLine(sync, now)}
+          subtitle={syncLine(all, now)}
           testID="settings-account"
           onPress={() => router.navigate('/account')}
         />
@@ -59,7 +66,7 @@ export function SettingsScreen() {
           onPress={() => router.navigate('/server')}
         />
       </Section>
-      <OtherAccountSection s={sync} data={DATA} />
+      <OtherAccountSection s={sync} data={DATA} alsoDeletes={notUploaded(theirPhotos)} />
       {state === 'ready' ? <Preferences /> : null}
       <Section title="Data">
         <ListRow title="Move From the Old App" onPress={() => router.navigate('/move-from-old-app')} />
@@ -78,6 +85,7 @@ function Preferences() {
   const profile = useProfile();
   const hours = useDiaryHours();
   const regions = useFoodRegions();
+  const poses = usePhotoPoses();
   const view = usePlan();
   const { setCheckInDay, setUnits } = useActions();
   const [error, setError] = useState<string | null>(null);
@@ -138,6 +146,18 @@ function Preferences() {
           onPress={() => router.navigate('/food-regions')}
         />
       </Section>
+      <Section title="Body">
+        <ListRow title="Measurements Shown" onPress={() => router.navigate('/measurements-shown')} />
+        <ListRow
+          title="Photo Poses"
+          value={posesText(poses)}
+          onPress={() => router.navigate('/photo-poses')}
+        />
+      </Section>
     </>
   );
 }
+
+/** "All", or "Front, Side". */
+const posesText = (poses: readonly PhotoPose[]) =>
+  poses.length === OFFERED_POSES.length ? 'All' : poses.map((p) => POSE_LABEL[p]).join(', ');

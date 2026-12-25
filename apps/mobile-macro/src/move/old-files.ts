@@ -47,6 +47,25 @@ export async function pickOldFolder(): Promise<Directory | null> {
   }
 }
 
+/**
+ * The old app's photo files, by name. A photo is only ever looked up here: its
+ * name comes from a database, so no path is made of it.
+ */
+export function oldPhotoFiles(folder: Directory): Map<string, File> {
+  try {
+    const photos = folder
+      .list()
+      .find((f): f is Directory => f instanceof Directory && f.name === 'progress_photos');
+    const files = (photos?.list() ?? []).filter((f): f is File => f instanceof File);
+    return new Map(files.map((f) => [f.name, f]));
+  } catch {
+    throw noAccess();
+  }
+}
+
+/** Bytes free on this iPhone; null when it doesn't say. */
+export const freeSpace = (): number | null => (Paths.availableDiskSpace as number | null | undefined) ?? null;
+
 /** Copies the old app's database out of `folder`, hands the open copy to `read`, and deletes it whatever happens. */
 export async function readOldCopy<R>(folder: Directory, read: (db: SyncDb) => R): Promise<R> {
   deleteOldCopies();
@@ -87,10 +106,10 @@ async function copyDatabase(folder: Directory, into: Directory): Promise<void> {
   }
   const before = found(folder);
   const bytes = before.reduce((sum, f) => sum + f.size, 0);
-  const free = Paths.availableDiskSpace as number | null | undefined;
+  const free = freeSpace();
   // Twice: SQLite may write as much again while it brings the copy up to date.
   const needed = bytes * 2 + 20_000_000;
-  if (free != null && free < needed) {
+  if (free !== null && free < needed) {
     throw new MoveProblem(
       'Not Enough Space',
       `This needs about ${Math.ceil(needed / 1_000_000)} MB free on this iPhone for a moment. Make some room, then choose the folder again.`,

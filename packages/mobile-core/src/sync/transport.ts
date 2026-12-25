@@ -15,12 +15,14 @@ const TIMEOUT_MS = 30_000;
 /**
  * `/{domain}/v1/sync/*` through the generated API client. The client must be
  * bound to one session (see session.tsx): an engine's requests carry only
- * its own session's token.
+ * its own session's token. With `tables`, pulls ask for only those (an older
+ * server ignores that and sends the domain's others too).
  */
 export function apiTransport<T extends string>(
   api: ApiClient,
   domain: string,
   timeoutMs = TIMEOUT_MS,
+  tables?: readonly T[],
 ): SyncTransport<T> {
   async function call<R>(
     send: (signal: AbortSignal) => Promise<{ response: Response }>,
@@ -47,6 +49,7 @@ export function apiTransport<T extends string>(
   // Every domain serves the same four routes with the same shapes, apart from
   // the table names; the generated client only knows them by full path.
   const path = <E extends string>(endpoint: E) => `/${domain}/v1/sync/${endpoint}` as `/macro/v1/sync/${E}`;
+  const only = tables ? { tables: tables.join(',') } : {};
   return {
     status: (o) => call<SyncStatus>((signal) => api.GET(path('status'), { signal }), o?.signal),
     push: (body, o) =>
@@ -56,7 +59,7 @@ export function apiTransport<T extends string>(
       ),
     pull: (since, limit, o) =>
       call<SyncPullResponse<T>>(
-        (signal) => api.GET(path('pull'), { params: { query: { since, limit } }, signal }),
+        (signal) => api.GET(path('pull'), { params: { query: { since, limit, ...only } }, signal }),
         o?.signal,
       ),
     bootstrap: (body, o) =>

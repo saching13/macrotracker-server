@@ -1,9 +1,9 @@
-// packages/native-ui and packages/mobile-core list React Native and Expo for
+// packages/native-ui, mobile-core and mobile-photos list React Native and Expo for
 // their own type checking. Their imports must load the app's copies, as Metro does (metro.config.js):
 // two copies of a native package break its registered views and contexts.
 const path = require('node:path');
 
-const appPackages = ['native-ui', 'mobile-core'].map(
+const appPackages = ['native-ui', 'mobile-core', 'mobile-photos'].map(
   (p) => path.resolve(__dirname, '../../packages', p) + path.sep,
 );
 

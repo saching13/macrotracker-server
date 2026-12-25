@@ -1,10 +1,10 @@
+import { deviceSha256 } from '@macrotracker/mobile-photos/files.device';
 import { type ReactNode, createContext, useContext, useEffect, useState } from 'react';
 import { useSession } from '../session';
 import { MediaCache, type MediaState } from './cache';
 import type { MediaFiles, Sha256 } from './files';
 import { deviceMediaFiles } from './files.device';
 import { apiMediaTransport } from './transport';
-import { deviceSha256 } from '../photos/files.device';
 
 /*
  * Exercise media for the screens: one cache for the app's lifetime, which

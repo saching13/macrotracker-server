@@ -7,6 +7,7 @@ import { copyReferenceFoods, hasReferenceFoods } from '../db/reference-foods';
 import { useSession } from '../session';
 import { useLocalData, useLocalWrite, useSyncStatus } from '../sync/provider';
 import * as actions from './actions';
+import * as bodyActions from './body';
 import { MacroData } from './macro-data';
 import * as planActions from './plan-actions';
 import { PlanKeeper } from './plan-keeper';
@@ -168,6 +169,13 @@ export interface Actions {
   logWeight: Bound<typeof planActions.logWeight>;
   deleteWeight: Bound<typeof planActions.deleteWeight>;
   restoreWeight: Bound<typeof planActions.restoreWeight>;
+  saveMeasurements: Bound<typeof bodyActions.saveMeasurements>;
+  deleteMeasurement: Bound<typeof bodyActions.deleteMeasurement>;
+  restoreMeasurement: Bound<typeof bodyActions.restoreMeasurement>;
+  setMetricVisible: Bound<typeof bodyActions.setMetricVisible>;
+  setMetricPinned: Bound<typeof bodyActions.setMetricPinned>;
+  setInsightsRange: Bound<typeof bodyActions.setInsightsRange>;
+  setPhotoPoses: Bound<typeof actions.setPhotoPoses>;
 }
 
 /** Every change a screen can make. Each rejects with a sentence to show. */
@@ -208,6 +216,13 @@ export function useActions(): Actions {
       logWeight: bind(planActions.logWeight),
       deleteWeight: bind(planActions.deleteWeight),
       restoreWeight: bind(planActions.restoreWeight),
+      saveMeasurements: bind(bodyActions.saveMeasurements),
+      deleteMeasurement: bind(bodyActions.deleteMeasurement),
+      restoreMeasurement: bind(bodyActions.restoreMeasurement),
+      setMetricVisible: bind(bodyActions.setMetricVisible),
+      setMetricPinned: bind(bodyActions.setMetricPinned),
+      setInsightsRange: bind(bodyActions.setInsightsRange),
+      setPhotoPoses: bind(actions.setPhotoPoses),
     };
   }, [data]);
 }

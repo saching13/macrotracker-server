@@ -9,26 +9,32 @@ import {
   Section,
   useAppTheme,
 } from '@macrotracker/native-ui';
+import type { Directory } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, View } from 'react-native';
+import type { PhotoPose } from '@macrotracker/shared';
+import { type Photos, usePhotos } from '@macrotracker/mobile-photos';
 import { useMacroData } from '../data/provider';
 import { useSession } from '../session';
 import { useLocalData } from '../sync/provider';
 import { DataNotice } from '../ui/data-notice';
 import { checkAgainstAccount, type Checked, checkSameAccount } from './check';
 import { type Kind, KINDS } from './compare';
-import { readOldApp, type PhoneOnly } from './old-app';
+import { type OldApp, readOldApp, type PhoneOnly } from './old-app';
 import { canReadOldApp, pickOldFolder, readOldCopy } from './old-files';
 import { copyPhoneOnly, type CopyPlan, planCopy } from './phone-only';
+import { copyPoses, planPhotos } from './photos';
+import { type FoundPhotos, PhotosSection } from './photos-section';
 import { MoveProblem } from './problem';
 import { useFinishedSync } from './use-finished-sync';
+import { useSyncedPhotos } from './use-synced-photos';
 import { count, countOf, list } from './words';
 
 /*
  * Settings › Move From the Old App. The person picks the old app's folder;
  * its database is copied, read and deleted again in one go (old-files.ts).
  * What it holds is compared with the account, then what never syncs can be
- * copied here.
+ * copied here: stars and Indian recipes, then the photos (photos-section.tsx).
  */
 
 type Step = 'copying' | 'syncing' | 'checking';
@@ -42,6 +48,8 @@ interface Result {
   checked: Checked;
   phoneOnly: PhoneOnly;
   plan: CopyPlan;
+  photos: FoundPhotos;
+  poses: readonly PhotoPose[] | null;
 }
 
 export function MoveScreen() {
@@ -54,7 +62,7 @@ function NotOffered() {
     <Page>
       <Section
         title="Only on iPhone"
-        footer="Your diary, foods, recipes, goals and weights come from your account, so they’re here already. Stars on USDA foods and the Indian recipes don’t sync: star those foods again here."
+        footer="Your diary, foods, recipes, goals and weights come from your account, so they’re here already. Stars on USDA foods and the Indian recipes don’t sync: star those foods again here. Progress photos don’t sync either: keep the old app, which has the only copy."
       >
         <ListRow title="Android keeps every app’s files private, so this app can’t read the old app’s data." />
       </Section>
@@ -67,6 +75,11 @@ function Move() {
   const { store } = useLocalData();
   const { userId, email, serverUrl } = useSession();
   const finishSync = useFinishedSync();
+  const syncPhotos = useSyncedPhotos();
+  const photos = usePhotos();
+  const latestPhotos = useRef<Photos | null>(null);
+  useEffect(() => void (latestPhotos.current = photos), [photos]);
+  const [copyingPhotos, setCopyingPhotos] = useState(false);
   const [step, setStep] = useState<Step | null>(null);
   const [problem, setProblem] = useState<{ title: string; message: string } | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -91,6 +104,30 @@ function Move() {
     AccessibilityInfo.announceForAccessibility(`${p.title}. ${p.message}`);
   };
 
+  /** What there is to copy; a problem with the photos doesn't stop the rest. */
+  const findPhotos = async (
+    folder: Directory,
+    old: OldApp,
+    synced: () => Promise<void>,
+  ): Promise<FoundPhotos> => {
+    try {
+      if (old.photos.length > 0) await synced();
+      const into = latestPhotos.current;
+      if (!into && old.photos.length > 0) throw new Error('not open');
+      return { plan: await planPhotos(data, folder, old.photos, into!) };
+    } catch (e) {
+      if (e instanceof MoveProblem) return { problem: e };
+      // An error may name a photo's file or row: only that there was one is logged.
+      console.warn('move: the photos couldn’t be looked at');
+      return {
+        problem: new MoveProblem(
+          'The Photos Couldn’t Be Checked',
+          'None were copied. Choose the folder again. Keep the old app: its photos are only there.',
+        ),
+      };
+    }
+  };
+
   const choose = async () => {
     if (choosing.current) return; // a second tap while Files is opening
     choosing.current = true;
@@ -112,11 +149,20 @@ function Move() {
       const me = { userId, email, serverUrl };
       await checkSameAccount(old, me, store);
       setStep('syncing');
+      const photosSynced = syncPhotos();
       await finishSync();
       await checkSameAccount(old, me, store);
       setStep('checking');
       const checked = checkAgainstAccount(old, data);
-      setResult({ checked, phoneOnly: old.phoneOnly, plan: planCopy(data.db, old.phoneOnly) });
+      const found = await findPhotos(folder, old, photosSynced);
+      if (!open.current) return;
+      setResult({
+        checked,
+        phoneOnly: old.phoneOnly,
+        plan: planCopy(data.db, old.phoneOnly),
+        photos: found,
+        poses: copyPoses(data, old.poses),
+      });
       AccessibilityInfo.announceForAccessibility(summary(checked));
     } catch (e) {
       fail(e);
@@ -151,7 +197,7 @@ function Move() {
         Your diary, foods, goals and weights come from your account. This checks that they all arrived, and
         brings over what lives only on this iPhone.
       </AppText>
-      <Section footer="The old app isn’t changed. Keep it until everything here looks right, and don’t restore a backup in it while it’s signed in: that would replace your account’s data, here too.">
+      <Section footer="The old app isn’t changed. Keep it, and don’t restore a backup in it while it’s signed in: that would replace your account’s data, here too.">
         <StatusRow
           title="Old App’s Folder"
           subtitle={
@@ -181,10 +227,13 @@ function Move() {
       ) : null}
       {result ? <Differences checked={result.checked} /> : null}
       {result ? <OnlyHere result={result} copied={copied} onCopy={copy} /> : null}
+      {result ? (
+        <PhotosSection data={data} found={result.photos} poses={result.poses} onBusy={setCopyingPhotos} />
+      ) : null}
       <AppButton
         title={result || problem ? 'Choose the Folder Again' : 'Choose Folder'}
         kind={result ? 'tinted' : 'prominent'}
-        disabled={step !== null}
+        disabled={step !== null || copyingPhotos}
         testID="move-choose"
         onPress={() => void choose()}
       />

@@ -1,3 +1,4 @@
+import type { ApiClient } from '@macrotracker/api-client';
 import { randomUUID } from 'expo-crypto';
 import {
   type ReactNode,
@@ -79,6 +80,12 @@ export interface CreateSyncOptions<T extends string> {
   domain: LocalDomain<T>;
   /** The app's unsynced work outside the synced tables, if it has any. */
   held?: HeldWork;
+  /**
+   * A sync beside the app's main one, for a domain the server may not have: a
+   * 404 is no error but `served: false`, with no retries until the next start
+   * or Sync Now. It leaves an unfinished change of servers to the main sync.
+   */
+  optional?: boolean;
 }
 
 const IDLE: SyncSnapshot = {
@@ -92,9 +99,12 @@ const IDLE: SyncSnapshot = {
 const noop = () => () => undefined;
 
 /** An app's sync provider and hooks, for its database and domain. Call it once, at module level. */
-export function createSync<T extends string>({ open, domain, held }: CreateSyncOptions<T>) {
+export function createSync<T extends string>({ open, domain, held, optional }: CreateSyncOptions<T>) {
   let dbOnce: Promise<SyncDb> | null = null;
   const database = () => (dbOnce ??= open());
+
+  const transport = (api: ApiClient) =>
+    apiTransport<T>(api, domain.def.name, undefined, domain.part ? domain.def.tables : undefined);
 
   const Ctx = createContext<SyncContext<T>>({
     store: null,
@@ -131,7 +141,7 @@ export function createSync<T extends string>({ open, domain, held }: CreateSyncO
 
     // The app was stopped while changing servers: whose data this is says which session goes on.
     useEffect(() => {
-      if (!store || !unfinished) return;
+      if (!store || !unfinished || optional) return;
       const { userId: accountId, serverId, finish, discard } = unfinished;
       store
         .meta()
@@ -144,9 +154,10 @@ export function createSync<T extends string>({ open, domain, held }: CreateSyncO
       const onError = (err: unknown) => console.warn('sync:', err instanceof Error ? err.message : err);
       const e = new SyncEngine({
         store,
-        transport: apiTransport<T>(api, domain.def.name),
+        transport: transport(api),
         accountId: userId,
         schemaVersion: domain.schemaVersion,
+        optional,
         onError,
       });
       setEngine(e);
@@ -172,8 +183,11 @@ export function createSync<T extends string>({ open, domain, held }: CreateSyncO
     return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
   }
 
-  /** The engine's state, for status displays (idle and empty before sign-in). */
-  function useSyncStatus(): SyncStatusInfo {
+  /**
+   * The engine's state, for status displays (idle and empty before sign-in).
+   * `served` is true until the server says it doesn't have the domain.
+   */
+  function useSyncStatus(): SyncStatusInfo & { served: boolean } {
     const { engine, store, dbError } = useContext(Ctx);
     const snap = useSyncExternalStore(engine?.subscribe ?? noop, engine?.getSnapshot ?? (() => IDLE));
     const syncNow = useCallback(() => engine?.trigger('manual'), [engine]);
@@ -183,7 +197,7 @@ export function createSync<T extends string>({ open, domain, held }: CreateSyncO
       await engine?.refreshCounts();
       engine?.trigger('manual');
     }, [store, engine]);
-    return { ...snap, available: engine !== null, dbError, syncNow, resetLocal };
+    return { ...snap, served: snap.served ?? true, available: engine !== null, dbError, syncNow, resetLocal };
   }
 
   /**
@@ -225,7 +239,7 @@ export function createSync<T extends string>({ open, domain, held }: CreateSyncO
       };
       return {
         async look(next) {
-          const status = await apiTransport<T>(next.api, domain.def.name).status();
+          const status = await transport(next.api).status();
           checkSchema(domain.schemaVersion, status.schema);
           return compare(status.account_id, status.server_id);
         },

@@ -1,9 +1,13 @@
-import { units } from '@macrotracker/shared';
+import { POSE_LABEL } from '@macrotracker/mobile-photos/core';
+import { isStatDate, units } from '@macrotracker/shared';
 import type { WireRow } from '@macrotracker/mobile-core/sync';
-import { entryTime } from '../time';
+import type { PhotoSyncInfo } from '../photos/provider';
+import { PHOTOS_STAY } from '../photos/words';
+import { entryTime, localDate } from '../time';
 import { formatNumber, fullDate, nutrientText, timeLabel, weekdayName } from '../ui/format';
 import type { Comparison, Difference, Kind } from './compare';
-import type { OldAccount } from './old-app';
+import type { OldAccount, OldPhoto } from './old-app';
+import type { NotCopiedReason, PhotoPlan } from './photos';
 
 /* What the check found, in plain words. */
 
@@ -32,8 +36,9 @@ export interface WordsContext {
   unitEnergy: string;
 }
 
-/** A date, or the date of a time. */
 const day = (date: unknown) => fullDate(String(date));
+/** The phone's date at a stored time, which is in UTC. */
+const dayOf = (time: unknown) => fullDate(localDate(new Date(String(time))));
 
 const energy = (kcal: unknown, c: WordsContext) =>
   `${number(units.kcalToDisplay(Number(kcal), c.unitEnergy))} ${units.energyLabel(c.unitEnergy)}`;
@@ -66,7 +71,7 @@ function title(d: Difference, c: WordsContext): string {
     case 'goals':
       return `${goal(row.goal_type)}, from ${day(row.start_date)}`;
     case 'programs':
-      return `${goal(row.goal_type)}, started ${day(row.started_at)}`;
+      return `${goal(row.goal_type)}, started ${dayOf(row.started_at)}`;
     case 'targets':
       return `${energy(row.kcal, c)} from ${day(row.effective_date)}${
         row.weekday == null ? '' : `, ${weekdayName(Number(row.weekday))}`
@@ -242,6 +247,67 @@ export function advice(found: Comparison, account: OldAccount): string[] {
     out.push(
       'If something is still listed after that: in Account & Sync, tap “Disconnect this phone”, connect again, and choose “Combine”. Where both have something, your account’s version is kept.',
     );
+  }
+  return out;
+}
+
+// ── progress photos ──
+
+const photosCount = (n: number) => count(n, 'photo', 'photos');
+
+/** "Front, Dec 1, 2026". */
+export const photoTitle = ({ pose, date }: OldPhoto): string =>
+  `${POSE_LABEL[pose]}, ${isStatDate(date) ? fullDate(date) : 'unknown day'}`;
+
+export const WHY_NOT_COPIED: Record<NotCopiedReason, string> = {
+  missing: 'Its file isn’t in the old app’s folder.',
+  unreadable: 'Its file couldn’t be read. Choose the folder again to try once more.',
+  damaged: 'Its file is damaged or empty.',
+  invalid: 'The old app’s record of it can’t be read.',
+  different: 'Your account has another image for it, which was kept.',
+};
+
+const megabytes = (bytes: number) => `${number(Math.max(0.1, bytes / 1_000_000), 1)} MB`;
+
+/** Where it stands: "3 photos to copy, 4.1 MB". */
+export function photosSummary(plan: PhotoPlan): string {
+  const { toCopy, copied, here, deletedSince, notCopied } = plan;
+  if (toCopy.length > 0) {
+    const size = toCopy.reduce((sum, p) => sum + p.size, 0);
+    const rest = `${photosCount(toCopy.length)} to copy, ${megabytes(size)}`;
+    return copied > 0 ? `Copied ${number(copied)}. ${rest}` : rest;
+  }
+  if (copied > 0) return `Copied ${photosCount(copied)}`;
+  if (here + deletedSince + notCopied.length === 0) return 'None in the old app';
+  return here + deletedSince > 0 ? 'Nothing new to copy' : 'None could be copied';
+}
+
+/** What else there is to say about them. */
+export function photosNotes(plan: PhotoPlan, sync: PhotoSyncInfo): string[] {
+  const { copied, here, deletedSince, toCopy } = plan;
+  const out: string[] = [];
+  if (toCopy.length > 0) {
+    out.push(
+      'They’re only on this iPhone, in the old app. Copying leaves them there. Keep this screen open.',
+    );
+  }
+  if (here > 0) out.push(`${number(here)} ${here === 1 ? 'is' : 'are'} here already.`);
+  if (deletedSince > 0) {
+    out.push(
+      `${photosCount(deletedSince)} copied before and deleted since ${
+        deletedSince === 1 ? 'stays' : 'stay'
+      } deleted. The old app still has ${deletedSince === 1 ? 'it' : 'them'}.`,
+    );
+  }
+  if (copied + here > 0) {
+    if (copied > 0) out.push('The photos are on this iPhone now, under Body.');
+    if (!sync.served) out.push(PHOTOS_STAY);
+    else if (sync.waiting > 0) {
+      out.push(`${photosCount(sync.waiting)} ${sync.waiting === 1 ? 'is' : 'are'} still to upload.`);
+    }
+    if (sync.failed > 0) {
+      out.push(`Your server refused ${photosCount(sync.failed)}. Photos, under Body, says why.`);
+    }
   }
   return out;
 }

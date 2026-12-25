@@ -68,6 +68,12 @@ export const LIBRARY_LICENSES: LicenseEntry[] = [
     packages: ['react-native-screens', 'react-native-safe-area-context', 'react-native-svg'],
   },
   {
+    title: 'React Native View Shot',
+    license: 'MIT License',
+    detail: 'Gaëtan Renaudeau: makes the picture of a shared comparison.',
+    packages: ['react-native-view-shot'],
+  },
+  {
     title: 'Drizzle ORM',
     license: 'Apache License 2.0',
     detail: 'Drizzle Team: the local database’s schema and queries.',

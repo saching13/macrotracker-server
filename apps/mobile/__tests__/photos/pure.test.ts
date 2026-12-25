@@ -1,4 +1,4 @@
-import { orphanFiles } from '../../src/photos/files';
+import { orphanFiles } from '@macrotracker/mobile-photos/core';
 import {
   compareChoices,
   defaultPair,
@@ -14,7 +14,7 @@ import {
   resizeTarget,
   splitAt,
   startPair,
-} from '../../src/photos/photos';
+} from '@macrotracker/mobile-photos/core';
 import type { ProgressPhotoRow } from '../../src/workout/types';
 
 const H = (c: string) => c.repeat(64);

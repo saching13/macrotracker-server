@@ -95,6 +95,15 @@ mobile-e2e`, reaching the phone over USB or `ADB_CONNECT`; `make mobile-emulator
   `src/db/sync-tables.ts` is a migration in every app. Tests: `apps/mobile/__tests__/mobile-core`, on a toy domain.
   Changing servers is all or nothing, also when the app is killed: only `openSession`, then `useServerChange()`'s `look`
   and `adopt`; every change to the stored session runs through `inTurn` (`session.tsx`).
+- **`packages/mobile-photos` is both phone apps' progress photos**: no routes and nothing about one app. Each app passes
+  in a `PhotoSource`, and its screens rows, dates and links as props. Only `/share` may import `react-native-view-shot`.
+  Fitness's `device_kv`, `photos.uploads` and `photos/` folder never change. Tests: `apps/mobile/__tests__/{photos,mobile-photos}`.
+- **The MacroTracker phone app has two databases**: `macro.db` (the diary) and `photos.db`, a second, optional sync of
+  only Fitness's photo rows (`PHOTO_SYNC`), which works with servers that don't know `sync/pull?tables=`. Photos not on
+  the server yet block another account and count in what a reset loses (`src/photos/stores.ts`); clear `photos.db` only
+  with `clearPhotos`. `src/move` only ever reads the old app's folder, whose photos have no other copy: nothing may
+  suggest deleting that app.
+- **`packages/shared/src/{body,insights}` follow the old app's rules** (`fixtures/body`, `scripts/gen-body-fixtures.sh`).
 - **MCP tools (`routes/mcp.ts`, `routes/fitness-mcp.ts`) are thin wrappers over `DataService`** (fitness:
   `FitnessDataService` / `FitnessStatsService`), never their own queries or writes. A tool is registered only when the
   caller's scopes (`mcp:*` for the diary, `fitness:*` for fitness) and the `MCP_*_ENABLED` flags allow it; anything that

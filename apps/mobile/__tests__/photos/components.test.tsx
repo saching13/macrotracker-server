@@ -4,9 +4,9 @@ import type { ReactNode, useSyncExternalStore as UseStore } from 'react';
 import { Alert, Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PhotosProvider } from '../../src/photos/provider';
-import { UPLOADS_KEY } from '../../src/photos/uploads';
+import { UPLOADS_KEY } from '@macrotracker/mobile-photos/core';
 import { CompareScreen } from '../../src/photos/ui/compare-screen';
-import { CompareSlider } from '../../src/photos/ui/compare-slider';
+import { CompareSlider } from '@macrotracker/mobile-photos';
 import { PhotoEditScreen } from '../../src/photos/ui/photo-edit';
 import { PhotoViewScreen } from '../../src/photos/ui/photo-view';
 import { PhotosScreen } from '../../src/photos/ui/photos-screen';
@@ -58,8 +58,8 @@ jest.mock('../../src/sync/provider', () => ({
 const mockSession = { signedIn: true, api: {}, userId: 'user-1' };
 jest.mock('../../src/session', () => ({ useSession: () => mockSession }));
 let mockServer: FakePhotoServer;
-jest.mock('../../src/photos/transport', () => ({
-  ...jest.requireActual<object>('../../src/photos/transport'),
+jest.mock('@macrotracker/mobile-photos/transport', () => ({
+  ...jest.requireActual<object>('@macrotracker/mobile-photos/transport'),
   apiPhotoTransport: () => mockServer,
 }));
 

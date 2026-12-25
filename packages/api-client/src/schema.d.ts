@@ -1605,6 +1605,8 @@ export interface paths {
                 query?: {
                     since?: number;
                     limit?: number;
+                    /** @description Only these of the domain's tables, separated by commas (all when left out). */
+                    tables?: string;
                 };
                 header?: never;
                 path?: never;
@@ -1927,6 +1929,8 @@ export interface paths {
                 query?: {
                     since?: number;
                     limit?: number;
+                    /** @description Only these of the domain's tables, separated by commas (all when left out). */
+                    tables?: string;
                 };
                 header?: never;
                 path?: never;

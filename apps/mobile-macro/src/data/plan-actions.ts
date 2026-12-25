@@ -28,7 +28,7 @@ function checkDate(date: string): void {
 }
 
 /** Half an account would give wrong targets, and saving them would replace the right ones. */
-function checkSynced(data: MacroData): void {
+export function checkSynced(data: MacroData): void {
   if (!isSynced(data)) {
     throw new Error('Your account is still syncing to this phone. Try again when it’s done.');
   }

@@ -5,6 +5,24 @@ import { dayAndTime } from '../ui/format';
 /** "1 change", "3 changes". */
 export const changes = (n: number) => (n === 1 ? '1 change' : `${n} changes`);
 
+/** "1 photo", "3 photos". */
+const photoCount = (n: number) => (n === 1 ? '1 photo' : `${n} photos`);
+
+/** For a reset: "2 photos not uploaded yet"; nothing when there are none. Null: it can't be told. */
+export function notUploaded(n: number | null): string | undefined {
+  if (n === null) return 'any photos not uploaded yet, which couldn’t be counted';
+  return n === 0 ? undefined : `${photoCount(n)} not uploaded yet`;
+}
+
+/** What another account would lose: "3 changes on this phone, 2 of them photos, haven’t synced and will be lost." */
+export function wouldLose(all: number, photos: number): string {
+  if (all === 0) return 'Everything on this phone has synced.';
+  const some = photos > 0 && photos < all;
+  const what = `${photos === all ? photoCount(all) : changes(all)} on this phone`;
+  const of = some ? `, ${photos === 1 ? '1 of them a photo' : `${photos} of them photos`},` : '';
+  return `${what}${of} ${all === 1 ? 'hasn’t' : 'haven’t'} synced and will be lost.`;
+}
+
 const MINUTE = 60_000;
 
 /** "just now", "2 minutes ago", "3 hours ago", then the date and time; null for never. */
@@ -49,4 +67,4 @@ export function useNow(since: string | null): number {
 }
 
 /** What a reset deletes. */
-export const DATA = 'diary, foods and recipes';
+export const DATA = 'diary, foods, recipes and photos';

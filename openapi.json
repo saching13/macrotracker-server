@@ -23818,6 +23818,15 @@
             "in": "query",
             "name": "limit",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "tables",
+            "required": false,
+            "description": "Only these of the domain's tables, separated by commas (all when left out)."
           }
         ],
         "security": [
@@ -24239,6 +24248,15 @@
             "in": "query",
             "name": "limit",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "tables",
+            "required": false,
+            "description": "Only these of the domain's tables, separated by commas (all when left out)."
           }
         ],
         "security": [

@@ -29,11 +29,13 @@ config.resolver.unstable_conditionNames = [
 // source means `./units.ts`. Try the TypeScript file first for relative
 // imports inside the workspace packages.
 const packagesDir = path.join(workspaceRoot, 'packages') + path.sep;
-// packages/native-ui and packages/mobile-core list React Native and Expo for
+// packages/native-ui, mobile-core and mobile-photos list React Native and Expo for
 // their own type checking, but must use the app's copies: a second copy of a
 // native package would register its views twice. Resolve their package imports
 // as if they came from the app.
-const appPackageDirs = ['native-ui', 'mobile-core'].map((p) => path.join(packagesDir, p) + path.sep);
+const appPackageDirs = ['native-ui', 'mobile-core', 'mobile-photos'].map(
+  (p) => path.join(packagesDir, p) + path.sep,
+);
 const appOrigin = path.join(projectRoot, 'package.json');
 const defaultResolve = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {

@@ -16,4 +16,10 @@ export interface LocalDomain<T extends string> {
   schemaVersion: number;
   /** Rules beyond the row schemas that the server also checks: why a row is refused, or null. */
   rowRule?: (table: T, row: WireRow) => string | null;
+  /**
+   * Only some of the domain's tables (`def.tables`): pulls ask for these, and
+   * the store drops others a server sends anyway (one that doesn't know the
+   * pull's `tables`).
+   */
+  part?: boolean;
 }

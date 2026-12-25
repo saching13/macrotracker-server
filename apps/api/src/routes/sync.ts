@@ -1,4 +1,4 @@
-import { errorBody, syncBootstrapResponse, syncPullQuery, syncStatus } from '@macrotracker/shared';
+import { errorBody, syncBootstrapResponse, syncStatus } from '@macrotracker/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { authOf } from '../plugins/auth.js';
@@ -89,11 +89,11 @@ export const syncRoutes: FastifyPluginAsyncZod<SyncRouteOptions> = async (app, {
           'Returns the current state of each row changed after `since`, in rev order. 409 `cursor_ahead` means the ' +
           'server is behind the app (restored from a backup); pull again from 0.',
         security,
-        querystring: syncPullQuery,
+        querystring: wire.pullQuery,
         response: { 200: wire.pullResponse, 400: errorBody, 401: errorBody, 403: errorBody, 409: errorBody },
       },
     },
-    async (req) => sync.pull(actorOf(req), req.query.since, req.query.limit),
+    async (req) => sync.pull(actorOf(req), req.query.since, req.query.limit, req.query.tables),
   );
 
   app.post(
