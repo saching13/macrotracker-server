@@ -39,6 +39,12 @@ export const syncResultKind = z.enum([
   'rejected',
 ]);
 
+/** A pull's query, for any domain; each domain's `pullQuery` adds its tables. */
+export const syncPullQuery = z.object({
+  since: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(SYNC_PULL_MAX).default(500),
+});
+
 /**
  * The request and response schemas that name a domain's tables. `idPrefix`
  * keeps each domain's OpenAPI components apart (`''` for macro, so its
@@ -114,12 +120,22 @@ export function syncWireSchemas<T extends string>(tables: readonly T[], idPrefix
     })
     .meta({ id: `${idPrefix}SyncPullResponse` });
 
+  const pullQuery = syncPullQuery.extend({
+    /** Only these tables' rows, for an app that keeps some of the domain; `next` means the same. */
+    tables: z
+      .string()
+      .meta({ description: "Only these of the domain's tables, separated by commas (all when left out)." })
+      .transform((names) => names.split(','))
+      .pipe(z.array(table))
+      .optional(),
+  });
+
   const bootstrapBody = z.object({
     schema_version: z.number().int(),
     rows: z.array(z.object({ table, row })).min(1).max(SYNC_BOOTSTRAP_MAX),
   });
 
-  return { table, change, pushBody, rowState, result, pushResponse, pullResponse, bootstrapBody };
+  return { table, change, pushBody, rowState, result, pushResponse, pullQuery, pullResponse, bootstrapBody };
 }
 export type SyncWireSchemas<T extends string = string> = ReturnType<typeof syncWireSchemas<T>>;
 
@@ -162,11 +178,6 @@ export type SyncBootstrapBody<T extends string = SyncTable> = Omit<
 };
 
 // Table-independent; shared by every domain.
-
-export const syncPullQuery = z.object({
-  since: z.coerce.number().int().min(0).default(0),
-  limit: z.coerce.number().int().min(1).max(SYNC_PULL_MAX).default(500),
-});
 
 export const syncBootstrapResponse = z
   .object({
