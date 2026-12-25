@@ -18,13 +18,12 @@ import {
 } from '@macrotracker/shared';
 import { useNavigation, useRouter } from 'expo-router';
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import {
   useFavorites,
   useFoods,
   useFoodSearch,
   useLastServings,
-  useOwnBarcodes,
   useRecentFoods,
   useRecipes,
 } from '../data/hooks';
@@ -34,14 +33,12 @@ import type { Food, FoodInput, PickedItem, Recipe } from '../data/types';
 import { useNewFood } from '../foods/new-food';
 import { routes, useLogParams } from '../navigation/routes';
 import { useUnsavedChanges } from '../navigation/unsaved';
-import { OFF_CREDIT, offFailureText } from '../off/food';
-import { useOffSearch } from '../off/hooks';
+import { note, type Row, useOnlineRows } from '../off/online-rows';
 import { DataNotice } from '../ui/data-notice';
 import { useEnergy } from '../ui/energy';
 import { FoodRow } from '../ui/food-row';
 import { formatTime, servingWithSize } from '../ui/format';
 import { localDate } from '../time';
-import { useAnnounce } from '../ui/announce';
 import { useLogBasket } from './basket';
 import { BasketBar } from './basket-bar';
 import { LoggingTo } from './notes';
@@ -134,11 +131,6 @@ export function LogFoodScreen() {
   );
 }
 
-/** A row of the list: something to log, or anything else. */
-interface Row {
-  key: string;
-  row: ReactNode;
-}
 type Kind = 'recent' | 'favorites' | 'recipes' | 'foods';
 const KINDS: readonly { value: Kind; label: string }[] = [
   { value: 'recent', label: 'Recent' },
@@ -262,15 +254,6 @@ function useRows() {
   return { recent, food, product, recipe };
 }
 
-const note = (key: string, text: string): Row => ({
-  key,
-  row: (
-    <AppText color="secondaryLabel" style={styles.note}>
-      {text}
-    </AppText>
-  ),
-});
-
 const COPYING = 'The USDA foods are still being copied in. This happens once.';
 const NO_BUILT_IN = 'The USDA foods couldn’t be copied in. Close the app and open it again.';
 
@@ -362,9 +345,7 @@ function Results({ query }: { query: string }) {
   const found = useFoodSearch(query);
   const builtIn = useReferenceFoods();
   const recipes = useRecipes();
-  const own = useOwnBarcodes();
-  const { search, retry } = useOffSearch(query);
-  useAnnounce(search.state === 'failed' ? offFailureText(search.why) : null);
+  const online = useOnlineRows(query, rows.product);
 
   const mine = useMemo(() => {
     const as = (q: string) => rankFoods(recipes ?? [], searchTerms(q));
@@ -372,38 +353,6 @@ function Results({ query }: { query: string }) {
     return typed.length > 0 || !found?.corrected ? typed : as(found.corrected);
   }, [recipes, query, found?.corrected]);
   const foods = found?.foods ?? [];
-
-  const online: Row[] = [];
-  if (search.state === 'searching') {
-    online.push({
-      key: 'searching',
-      row: (
-        <View style={styles.searching}>
-          <ActivityIndicator />
-          <AppText color="secondaryLabel">Searching…</AppText>
-        </View>
-      ),
-    });
-  } else if (search.state === 'failed') {
-    online.push(note('failed', offFailureText(search.why)), {
-      key: 'retry',
-      row: <ListRow title="Try Again" tone="tint" onPress={retry} />,
-    });
-  } else if (search.state === 'done') {
-    // One that's an own food already isn't offered again, even if it has another name there.
-    const more = search.foods.filter((p) => !p.barcode || !own?.has(p.barcode));
-    online.push(
-      ...(more.length > 0 ? more.map(rows.product) : [note('no-products', 'No other products found.')]),
-    );
-    online.push({
-      key: 'credit',
-      row: (
-        <AppText variant="footnote" color="secondaryLabel" style={styles.note}>
-          {OFF_CREDIT}
-        </AppText>
-      ),
-    });
-  }
 
   const phone = foods.map((f) => rows.food(f));
   if (phone.length === 0) phone.push(note('no-foods', 'No foods match.'));
@@ -446,6 +395,4 @@ const styles = StyleSheet.create({
   header: { gap: 24 },
   above: { gap: 8 },
   day: { paddingHorizontal: 16 },
-  note: { paddingHorizontal: 16, paddingVertical: 14 },
-  searching: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 },
 });

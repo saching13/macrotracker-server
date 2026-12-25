@@ -1,7 +1,7 @@
 import type { ServingOption } from '@macrotracker/shared';
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
-import type { Food } from '../data/types';
+import type { Food, FoodInput } from '../data/types';
 
 /*
  * Choosing a recipe's ingredient: a food, then how much of it, in one sheet
@@ -16,7 +16,35 @@ export interface Ingredient {
   amount: number;
   /** In the food's `serving_unit`, as a recipe stores it. */
   quantity: number;
+  /** A product from Open Food Facts that isn't saved yet: the recipe saves it too. */
+  save?: FoodInput;
 }
+
+/** A product as a food, before it's saved. Its id is only for telling ingredients apart. */
+export const unsavedFood = (p: FoodInput): Food => ({
+  id: `off/${p.barcode ?? p.name}`,
+  name: p.name,
+  brand: p.brand ?? null,
+  barcode: p.barcode ?? null,
+  serving_qty: p.serving_qty,
+  serving_unit: p.serving_unit,
+  kcal_per_serving: p.kcal_per_serving,
+  protein_g: p.protein_g,
+  carb_g: p.carb_g,
+  fat_g: p.fat_g,
+  fiber_g: p.fiber_g ?? null,
+  saturated_fat_g: p.saturated_fat_g ?? null,
+  trans_fat_g: p.trans_fat_g ?? null,
+  cholesterol_mg: p.cholesterol_mg ?? null,
+  sodium_mg: p.sodium_mg ?? null,
+  sugar_g: p.sugar_g ?? null,
+  nutrients: p.nutrients ?? {},
+  servings: (p.servings ?? []).map((s, i) => ({ ...s, id: String(i) })),
+  source: 'off',
+  is_favorite: false,
+  archived: false,
+  reference: false,
+});
 
 export interface IngredientRequest {
   /** The one being changed; left out to add one. */

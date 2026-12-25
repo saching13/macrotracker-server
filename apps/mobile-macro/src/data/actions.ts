@@ -64,9 +64,7 @@ export interface LogWhen {
 
 /**
  * Logs everything picked, at one time, in one transaction. Returns the new
- * entries' ids. Foods from Open Food Facts are saved with them; one already
- * saved under the same barcode is used instead, if it counts in the same unit:
- * 40 g of one that counts in bars would be 40 bars.
+ * entries' ids. Foods from Open Food Facts are saved with them (`productSaver`).
  */
 export async function logFoods(
   data: MacroData,
@@ -81,22 +79,11 @@ export async function logFoods(
   checkTime(time);
   const writes: Write[] = [];
   const ids: string[] = [];
-  const saved = new Map<string, string>(); // barcode and unit → id, for the same product picked twice
+  const products = productSaver(data);
   items.forEach((item, i) => {
     if (item.kind === 'quick') checkMacros(item);
     else checkAmount(item.quantity);
-    let foodId = item.food_id;
-    if (item.save) {
-      const code = item.save.barcode ?? null;
-      const unit = item.save.serving_unit;
-      const known = code === null ? '' : [...barcodeForms(code).sort(), unit].join();
-      foodId = code === null ? null : (saved.get(known) ?? foodByBarcode(data, code, unit)?.id ?? null);
-      if (foodId === null) {
-        foodId = data.uuid();
-        writes.push(...foodWrites(data, foodId, { source: 'off', ...item.save }));
-        if (code !== null) saved.set(known, foodId);
-      }
-    }
+    const foodId = item.save ? products.idOf(item.save) : item.food_id;
     const id = data.uuid();
     ids.push(id);
     writes.push(
@@ -120,7 +107,7 @@ export async function logFoods(
       }),
     );
   });
-  await data.write(writes);
+  await data.write([...products.writes, ...writes]);
   return ids;
 }
 
@@ -275,6 +262,30 @@ export async function importHistory(
 
 // ── foods ──
 
+/**
+ * Saves products from Open Food Facts together with what uses them, each once:
+ * one already saved under the same barcode is used instead, if it counts in
+ * the same unit: 40 g of one that counts in bars would be 40 bars.
+ */
+function productSaver(data: MacroData) {
+  const ids = new Map<string, string>(); // barcode and unit → id, for the same product twice
+  const made = new Map<string, FoodInput>();
+  const writes: Write[] = [];
+  const idOf = (product: FoodInput): string => {
+    const code = product.barcode ?? null;
+    const unit = product.serving_unit;
+    const known = code === null ? '' : [...barcodeForms(code).sort(), unit].join();
+    const old = code === null ? undefined : (ids.get(known) ?? foodByBarcode(data, code, unit)?.id);
+    if (old !== undefined) return old;
+    const id = data.uuid();
+    writes.push(...foodWrites(data, id, { source: 'off', ...product }));
+    made.set(id, product);
+    if (code !== null) ids.set(known, id);
+    return id;
+  };
+  return { idOf, made, writes };
+}
+
 function foodWrites(data: MacroData, id: string, f: FoodInput): Write[] {
   const before = ownFoodRow(data, id);
   const name = clip(f.name.trim(), 300);
@@ -379,7 +390,7 @@ export async function toggleFavorite(data: MacroData, id: string): Promise<boole
 /**
  * Makes a recipe, or with `id` changes one. Its totals are its ingredients'
  * added up now, as the current app does; without `items` they stay as they
- * are. Returns its id.
+ * are. Products from Open Food Facts in it are saved with it. Returns its id.
  */
 export async function saveRecipe(data: MacroData, input: RecipeInput, id?: string): Promise<string> {
   const before = id === undefined ? undefined : recipeRow(data, id);
@@ -391,15 +402,24 @@ export async function saveRecipe(data: MacroData, input: RecipeInput, id?: strin
   }
   if (!before && !input.items?.length) throw new Error('Add an ingredient.');
   if (input.items?.length === 0) throw new Error('Add an ingredient.');
+  const products = productSaver(data);
+  const items = input.items?.map(({ food_id, quantity, save }) => ({
+    food_id: save ? products.idOf(save) : food_id,
+    quantity,
+  }));
   const recipeId = id ?? data.uuid();
   const row: SyncRow<'recipes'> = {
     ...(before ?? { created_at: data.now().toISOString(), archived: 0 }),
     id: recipeId,
     name,
     servings: input.servings,
-    ...(input.items ? recipeTotals(data, input.items) : totalsOf(before!)),
+    ...(items ? recipeTotals(data, items, products.made) : totalsOf(before!)),
   };
-  await data.write([upsert('recipes', row), ...(input.items ? itemWrites(data, recipeId, input.items) : [])]);
+  await data.write([
+    ...products.writes,
+    upsert('recipes', row),
+    ...(items ? itemWrites(data, recipeId, items) : []),
+  ]);
   return recipeId;
 }
 
@@ -415,14 +435,17 @@ const totalsOf = (r: Totals): Totals => ({
   total_weight_g: r.total_weight_g,
 });
 
-/** The ingredients' macros added up, and the weight of those measured in grams. */
-export function recipeTotals(data: MacroData, items: NonNullable<RecipeInput['items']>): Totals {
-  const foods = new Map(
-    foodsById(
-      data,
-      items.map((i) => i.food_id),
-    ).map((f) => [f.id, f]),
-  );
+type Items = readonly { food_id: string; quantity: number }[];
+
+/** The ingredients' macros added up, and the weight of those measured in grams. `made`: foods saved with it. */
+function recipeTotals(data: MacroData, items: Items, made: ReadonlyMap<string, FoodInput>): Totals {
+  const foods = new Map<string, Food | FoodInput>(made);
+  for (const f of foodsById(
+    data,
+    items.map((i) => i.food_id),
+  )) {
+    foods.set(f.id, f);
+  }
   let grams = 0;
   const sum = sumMacros(
     items.map(({ food_id, quantity }) => {
@@ -444,7 +467,7 @@ export function recipeTotals(data: MacroData, items: NonNullable<RecipeInput['it
 }
 
 /** The recipe's ingredients, replaced: rows of foods that stay are kept. A food may be in it twice. */
-function itemWrites(data: MacroData, recipeId: string, items: NonNullable<RecipeInput['items']>): Write[] {
+function itemWrites(data: MacroData, recipeId: string, items: Items): Write[] {
   const before = recipeItemRows(data, recipeId);
   const writes = items.flatMap(({ food_id, quantity }) => {
     const at = before.findIndex((r) => r.food_id === food_id);

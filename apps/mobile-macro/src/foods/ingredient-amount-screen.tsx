@@ -13,7 +13,9 @@ import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-rout
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { useFood } from '../data/hooks';
-import type { Food } from '../data/types';
+import type { Food, FoodInput } from '../data/types';
+import { OFF_CREDIT } from '../off/food';
+import { useOffNutrients } from '../off/hooks';
 import { DataNotice } from '../ui/data-notice';
 import {
   type Ingredient,
@@ -21,6 +23,7 @@ import {
   dropIngredientRequest,
   ingredientRequest,
   takeIngredientRequest,
+  unsavedFood,
 } from './ingredient';
 import { fieldText, readAmount, shown } from './numbers';
 import { MacroSection } from './nutrition';
@@ -29,9 +32,16 @@ import { MacroSection } from './nutrition';
 export function IngredientAmountScreen() {
   const router = useRouter();
   const navigation = useNavigation();
-  const params = useLocalSearchParams<{ food?: string; serving?: string; amount?: string }>();
+  const params = useLocalSearchParams<{
+    food?: string;
+    serving?: string;
+    amount?: string;
+    /** One from Open Food Facts, as JSON. */
+    product?: string;
+  }>();
   const [request] = useState(ingredientRequest);
   const editing = request?.editing;
+  const product = editing ? editing.save : params.product && (JSON.parse(params.product) as FoodInput);
   const food = useFood(editing?.food.id ?? params.food ?? '');
 
   const close = useCallback(() => {
@@ -48,7 +58,9 @@ export function IngredientAmountScreen() {
     <>
       <Stack.Screen options={{ title: editing ? 'Edit Ingredient' : 'Add Ingredient' }} />
       {editing ? <HeaderActions placement="left" actions={[{ label: 'Cancel', onPress: close }]} /> : null}
-      {food && request ? (
+      {product && request ? (
+        <ProductAmount request={request} product={product} />
+      ) : food && request ? (
         <Amount
           request={request}
           food={food}
@@ -67,6 +79,21 @@ export function IngredientAmountScreen() {
         <DataNotice />
       )}
     </>
+  );
+}
+
+/** Of a product that isn't saved yet. */
+function ProductAmount({ request, product }: { request: IngredientRequest; product: FoodInput }) {
+  const nutrients = useOffNutrients(product);
+  const save = nutrients ? { ...product, nutrients } : product;
+  const food = unsavedFood(save);
+  return (
+    <Amount
+      request={request}
+      food={food}
+      save={save}
+      start={request.editing ?? startFrom(food, undefined, undefined)}
+    />
   );
 }
 
@@ -92,10 +119,12 @@ const sameOption = (a: ServingOption, b: ServingOption) =>
 function Amount({
   request,
   food,
+  save,
   start,
 }: {
   request: IngredientRequest;
   food: Food;
+  save?: FoodInput;
   start: Pick<Ingredient, 'option' | 'amount'>;
 }) {
   const { scheme } = useAppTheme();
@@ -124,7 +153,7 @@ function Amount({
     const asked = takeIngredientRequest();
     if (!asked) return;
     closeSheet();
-    asked.onDone({ food, option, amount: read.value, quantity });
+    asked.onDone({ food, option, amount: read.value, quantity, save });
   };
   const remove = () => {
     const asked = takeIngredientRequest();
@@ -178,6 +207,11 @@ function Amount({
       ) : null}
       {quantity !== null && why === null ? (
         <MacroSection title="In This Amount" macros={foodMacros(food, quantity)} />
+      ) : null}
+      {food.source === 'off' ? (
+        <AppText variant="footnote" color="secondaryLabel" style={styles.note}>
+          {OFF_CREDIT}
+        </AppText>
       ) : null}
       {request.onRemove ? (
         <Section>

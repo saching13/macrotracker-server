@@ -74,7 +74,13 @@ export interface RecipeInput {
   /** How many servings it makes. */
   servings: number;
   /** Left out when editing: the ingredients and totals stay as they are. */
-  items?: readonly { food_id: string; quantity: number }[];
+  items?: readonly {
+    /** With `save`, not a food yet: it's saved with the recipe, and gets an id of its own. */
+    food_id: string;
+    quantity: number;
+    /** A product from Open Food Facts. */
+    save?: FoodInput;
+  }[];
 }
 
 export interface DiaryEntry extends Macros {

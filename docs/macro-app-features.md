@@ -9,11 +9,10 @@ Made by going through the old app's screens and settings in its code, and lookin
 
 ## Missing, and nobody decided it
 
-The first two change what someone can do. The rest is information or a shortcut.
+The first one changes what someone can do. The rest is information or a shortcut.
 
 | Old app                                                                                                    | New app                                                                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Open Food Facts while adding an ingredient** to a recipe                                                 | Only foods on the phone. The product has to be logged or saved from Log Food first.                                                                                               |
 | **A food's serving with its weight**: "1 slice" and "30 g" in one step, which also offers all weight units | Either a named serving without a weight, or a weight with named servings added below. The second gives the same choices, but the label's numbers have to be typed for the weight. |
 | Food pictures: an emoji by the food's name, in the diary, lists and editor                                 | None. `foodEmoji` was ported to `packages/shared`, but no screen uses it.                                                                                                         |
 | Protein, carbs and fat of each food in the diary's timeline                                                | Calories only. The macros show after opening the food.                                                                                                                            |
@@ -73,23 +72,24 @@ The first two change what someone can do. The rest is information or a shortcut.
 
 ## Logging food
 
-| Old app                                   | New app                                                         |
-| ----------------------------------------- | --------------------------------------------------------------- |
-| Time to log at                            | At the top of Log Food                                          |
-| Search on the phone, then Open Food Facts | Same order, synonyms, countries and corrected spelling          |
-| Latest, with the last amount              | Recent                                                          |
-| Favorites as tiles; tap adds, hold opens  | Favorites as a list; + adds, a tap opens                        |
-| Library: recipes, foods, favorites        | Recipes, My Foods, Favorites                                    |
-| Quick Add of calories or macros           | Same; empty calories come from the macros, and it says how many |
-| Describe (AI placeholder)                 | Dropped (spec)                                                  |
-| Basket: list, change, remove, log all     | Same, with the calories left after it; closing asks first       |
-| Amount with keypad, fractions and units   | Same                                                            |
-| Effect on the day's targets               | Same, as shares                                                 |
-| Nutrition label                           | Same, with minerals and vitamins                                |
-| Star on a food                            | Same                                                            |
-| Barcode by camera or number               | Same                                                            |
-| Product not found: make it                | Same, with the number filled in                                 |
-| Scan button in the food editor            | Same, beside the barcode                                        |
+| Old app                                    | New app                                                         |
+| ------------------------------------------ | --------------------------------------------------------------- |
+| Time to log at                             | At the top of Log Food                                          |
+| Search on the phone, then Open Food Facts  | Same order, synonyms, countries and corrected spelling          |
+| Open Food Facts while adding an ingredient | Same; the product is saved with the recipe                      |
+| Latest, with the last amount               | Recent                                                          |
+| Favorites as tiles; tap adds, hold opens   | Favorites as a list; + adds, a tap opens                        |
+| Library: recipes, foods, favorites         | Recipes, My Foods, Favorites                                    |
+| Quick Add of calories or macros            | Same; empty calories come from the macros, and it says how many |
+| Describe (AI placeholder)                  | Dropped (spec)                                                  |
+| Basket: list, change, remove, log all      | Same, with the calories left after it; closing asks first       |
+| Amount with keypad, fractions and units    | Same                                                            |
+| Effect on the day's targets                | Same, as shares                                                 |
+| Nutrition label                            | Same, with minerals and vitamins                                |
+| Star on a food                             | Same                                                            |
+| Barcode by camera or number                | Same                                                            |
+| Product not found: make it                 | Same, with the number filled in                                 |
+| Scan button in the food editor             | Same, beside the barcode                                        |
 
 ## Foods and recipes
 
