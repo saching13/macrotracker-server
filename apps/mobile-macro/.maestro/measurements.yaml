@@ -1,0 +1,42 @@
+# Logs a waist from Body, opens it, then deletes it and takes that back.
+appId: com.macrotracker.macro
+name: measurements
+tags:
+  - smoke
+---
+- launchApp
+- tapOn: Body
+- tapOn: Add
+- waitForAnimationToEnd
+- takeScreenshot: measurements-1-menu
+- tapOn: Log Measurements
+- extendedWaitUntil:
+    visible: Waist \(cm\)
+    timeout: 8000
+- waitForAnimationToEnd
+- tapOn:
+    id: measure-waist
+- eraseText: 6
+- inputText: '84.5'
+- takeScreenshot: measurements-2-form
+- tapOn: Save
+- extendedWaitUntil:
+    notVisible: Waist \(cm\)
+    timeout: 8000
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: All Measurements
+    centerElement: true
+- takeScreenshot: measurements-3-body
+- tapOn: All Measurements
+- waitForAnimationToEnd
+- takeScreenshot: measurements-4-all
+- tapOn:
+    id: metric-waist
+- waitForAnimationToEnd
+- takeScreenshot: measurements-5-waist
+- scrollUntilVisible:
+    element:
+      text: '.*84\.5 cm.*'
+      index: 0
+- assertVisible: '.*84\.5 cm.*'

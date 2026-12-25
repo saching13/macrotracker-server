@@ -6,7 +6,7 @@ import { usePhotoEdit } from '../../navigation/routes';
 import { useUnsavedChanges } from '../../navigation/unsaved';
 import { useToday } from '../../ui/today';
 import { usePhotoRows, usePhotoSync } from '../provider';
-import { DateRow } from './date-row';
+import { DateRow } from '../../ui/date-row';
 import { usePhotosProblem, WithPhotos } from './photos-notice';
 
 /** A new photo’s day, pose and note, or an earlier one’s. */

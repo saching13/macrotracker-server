@@ -5,7 +5,7 @@ import { type ReactNode, useCallback, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToday } from '../../ui/today';
-import { DateRow } from './date-row';
+import { DateRow } from '../../ui/date-row';
 
 /** Asks for two days in a sheet; null when canceled. Render `sheet` somewhere in the screen. */
 export function useDatesSheet(): {

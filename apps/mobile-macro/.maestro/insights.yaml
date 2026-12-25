@@ -1,0 +1,33 @@
+# Opens Insights from the Dashboard and goes through its ranges.
+appId: com.macrotracker.macro
+name: insights
+tags:
+  - smoke
+---
+- launchApp
+- tapOn: Dashboard
+- scrollUntilVisible:
+    element: Insights
+    centerElement: true
+- tapOn: Insights
+- extendedWaitUntil:
+    visible: Energy.*
+    timeout: 8000
+- waitForAnimationToEnd
+- takeScreenshot: insights-1-top
+- tapOn: 90 Days
+- waitForAnimationToEnd
+- takeScreenshot: insights-2-90
+- scrollUntilVisible:
+    element: Average Macros
+    centerElement: true
+- takeScreenshot: insights-3-middle
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: insights-4-weeks
+- scrollUntilVisible:
+    element: 90 Days
+    direction: UP
+- tapOn: All
+- waitForAnimationToEnd
+- takeScreenshot: insights-5-all
