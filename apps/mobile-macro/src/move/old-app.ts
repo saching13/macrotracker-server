@@ -1,7 +1,8 @@
 import type { SyncDb, WireRow } from '@macrotracker/mobile-core/sync';
-import { PHOTO_POSES, type PhotoPose, USER_FOOD_SOURCES } from '@macrotracker/shared';
+import { HM, PHOTO_POSES, type PhotoPose, USER_FOOD_SOURCES } from '@macrotracker/shared';
 import { sql } from 'drizzle-orm';
 import type { reference_foods } from '../db/schema';
+import { DEFAULT_REMINDERS, type Prefs } from '../prefs/prefs';
 import { type ComparedTable, COMPARED_TABLES, type OldSyncState, rowKey } from './compare';
 import { MoveProblem } from './problem';
 
@@ -55,6 +56,13 @@ export interface OldPhoto {
   fileName: string;
 }
 
+export interface OldHealth {
+  /** It writes to and reads from Apple Health. */
+  on: boolean;
+  /** Ids there of weigh-ins that were deleted after it had read them. */
+  ignoredImports: string[];
+}
+
 export interface OldApp {
   account: OldAccount;
   sync: OldSyncState;
@@ -66,6 +74,8 @@ export interface OldApp {
   photos: OldPhoto[];
   /** The poses it takes; null when nobody chose. */
   poses: PhotoPose[] | null;
+  reminders: Prefs['reminders'];
+  health: OldHealth;
 }
 
 const NEEDED = [...COMPARED_TABLES, 'progress_photos', 'app_meta', 'sync_control', 'sync_outbox'];
@@ -180,6 +190,8 @@ function read(db: SyncDb): OldApp {
     phoneOnly: readPhoneOnly(db),
     photos: readPhotos(db),
     poses: readPoses(db),
+    reminders: readOldReminders(db),
+    health: readHealth(db),
   };
 }
 
@@ -197,21 +209,39 @@ const readPhotos = (db: SyncDb): OldPhoto[] =>
       fileName: p.file_name,
     }));
 
-function readPoses(db: SyncDb): PhotoPose[] | null {
-  const raw = db.all<{ value: string }>(sql`select value from app_meta where key = 'body_photo_views'`)[0]
-    ?.value;
+const meta = (db: SyncDb, key: string): string | undefined =>
+  db.all<{ value: string }>(sql`select value from app_meta where key = ${key}`)[0]?.value;
+
+/** A list saved as JSON; null when there's none, or it can't be read. */
+function metaList(db: SyncDb, key: string): unknown[] | null {
+  const raw = meta(db, key);
   try {
-    const views: unknown = JSON.parse(raw ?? 'null');
-    return Array.isArray(views) ? views.filter(isPose) : null;
+    const list: unknown = JSON.parse(raw ?? 'null');
+    return Array.isArray(list) ? list : null;
   } catch {
     return null;
   }
 }
 
+const readPoses = (db: SyncDb): PhotoPose[] | null =>
+  metaList(db, 'body_photo_views')?.filter(isPose) ?? null;
+
+function readOldReminders(db: SyncDb): Prefs['reminders'] {
+  const time = meta(db, 'reminder_daily_time') ?? '';
+  return {
+    daily: meta(db, 'reminder_daily_enabled') === 'true',
+    time: HM.test(time) ? time : DEFAULT_REMINDERS.time,
+    checkIn: meta(db, 'reminder_targets_enabled') === 'true',
+  };
+}
+
+const readHealth = (db: SyncDb): OldHealth => ({
+  on: meta(db, 'health_enabled') === 'true',
+  ignoredImports: (metaList(db, 'health_ignored_imports') ?? []).filter((id) => typeof id === 'string'),
+});
+
 function readPhoneOnly(db: SyncDb): PhoneOnly {
-  const indbOn =
-    db.all<{ value: string }>(sql`select value from app_meta where key = 'indb_enabled'`)[0]?.value ===
-    'true';
+  const indbOn = meta(db, 'indb_enabled') === 'true';
   const starred = (source: string) =>
     db
       .all<{ id: string }>(sql`select id from foods where source = ${source} and is_favorite = 1 order by id`)

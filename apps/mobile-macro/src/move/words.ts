@@ -6,6 +6,7 @@ import { PHOTOS_STAY } from '../photos/words';
 import { entryTime, localDate } from '../time';
 import { formatNumber, fullDate, nutrientText, timeLabel, weekdayName } from '../ui/format';
 import type { Comparison, Difference, Kind } from './compare';
+import type { Prefs } from '../prefs/prefs';
 import type { OldAccount, OldPhoto } from './old-app';
 import type { NotCopiedReason, PhotoPlan } from './photos';
 
@@ -311,3 +312,9 @@ export function photosNotes(plan: PhotoPlan, sync: PhotoSyncInfo): string[] {
   }
   return out;
 }
+
+// ── reminders ──
+
+/** "Log Your Food at 7:30 AM and Weekly Check-In"; empty when none is on. */
+export const remindersText = ({ daily, time, checkIn }: Prefs['reminders']): string =>
+  list([...(daily ? [`Log Your Food at ${timeLabel(time)}`] : []), ...(checkIn ? ['Weekly Check-In'] : [])]);

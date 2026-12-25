@@ -1,4 +1,5 @@
 import type * as PhotoKitModule from '../test/photo-kit';
+import type * as ReminderDeviceModule from '../test/reminder-device';
 import { Dimensions } from 'react-native';
 
 // React Native's own Jest setup says the text size is 200%. Tests run at the
@@ -24,3 +25,8 @@ jest.mock(
   '../../../packages/mobile-photos/src/device',
   () => jest.requireActual<typeof PhotoKitModule>('../test/photo-kit').deviceModule,
 );
+
+// The phone's notifications: in memory (test/reminder-device.ts).
+jest.mock('../src/reminders/device', () => ({
+  reminderDevice: jest.requireActual<typeof ReminderDeviceModule>('../test/reminder-device').reminderDevice,
+}));
