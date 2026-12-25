@@ -7,7 +7,11 @@ import { useSyncStatus } from '../sync/provider';
  * an account would give wrong numbers. A spinner, or why it isn't coming.
  * Goes in a `Section`.
  */
-export function SyncNotice() {
+export function SyncNotice({
+  text = 'Your plan appears once your whole account is on this phone.',
+}: {
+  text?: string;
+}) {
   const { phase, error, dbError, available, syncNow } = useSyncStatus();
   const stopped = dbError
     ? 'The data on this phone couldn’t be opened.'
@@ -19,7 +23,7 @@ export function SyncNotice() {
   return (
     <View>
       <View style={styles.text}>
-        <AppText color="secondaryLabel">Your plan appears once your whole account is on this phone.</AppText>
+        <AppText color="secondaryLabel">{text}</AppText>
         {stopped === null ? (
           <ActivityIndicator accessibilityLabel="Syncing" style={styles.spinner} />
         ) : (

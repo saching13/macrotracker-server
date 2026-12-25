@@ -3,8 +3,10 @@ import {
   barcodeForms,
   engine,
   foodMacros,
+  type history,
   HM,
   mealForTime,
+  plan as planRules,
   recipeMacros,
   sumMacros,
   type NamedServing,
@@ -23,6 +25,8 @@ import { editedFood, sameUnit } from './food-edits';
 import { foodByBarcode, foodById, foodsById, nutrientsText, ownFoodRow } from './foods';
 import type { MacroData } from './macro-data';
 import { checkAmount, checkMacros } from './pick';
+import { planRows } from './plan';
+import { checkSynced } from './plan-actions';
 import { recipeItemRows, recipeRow, recipesById } from './recipes';
 import type { DeletedEntry, EntryChange, Food, FoodInput, PickedItem, RecipeInput } from './types';
 
@@ -204,6 +208,69 @@ export async function deleteEntry(data: MacroData, id: string): Promise<DeletedE
 /** Undo: the entry again, exactly as it was. */
 export async function restoreEntry(data: MacroData, entry: DeletedEntry): Promise<void> {
   await data.write([upsert('log_entries', entry)]);
+}
+
+/** What an account setting may hold (`SYNCED_META_KEYS`), in characters. */
+const META_MAX = 8000;
+
+/**
+ * Adds another app's history: a quick add at noon for each day, named after
+ * `source` (the app's name), and the weigh-ins. A day that has food or a
+ * weigh-in by now is skipped, so nothing is added twice. The `leaveOut` days
+ * added don't count in the estimate. Returns how many were added.
+ */
+export async function importHistory(
+  data: MacroData,
+  plan: history.HistoryPlan,
+  source: string,
+  leaveOut: readonly string[],
+): Promise<{ days: number; weights: number }> {
+  checkSynced(data);
+  const { intakes, weights: weighed, partialDays } = planRows(data);
+  const days = plan.days.filter((d) => !(d.date in intakes));
+  const weights = plan.weights.filter((w) => !(w.date in weighed));
+  const time = '12:00';
+  const noon = (date: string) => new Date(`${date}T${time}:00`).toISOString();
+  const writes: Write[] = [
+    ...days.map(({ date, kcal, protein_g, carb_g, fat_g }) =>
+      upsert('log_entries', {
+        id: data.uuid(),
+        local_date: date,
+        meal: mealForTime(time),
+        food_id: null,
+        recipe_id: null,
+        quantity: 1,
+        kcal,
+        protein_g,
+        carb_g,
+        fat_g,
+        health_uuid: null,
+        created_at: noon(date),
+        logged_time: time,
+        serving_label: clip(`Imported from ${source}`, 100),
+        serving_amount: null,
+      }),
+    ),
+    ...weights.map(({ date, kg }) =>
+      upsert('weight_entries', {
+        id: data.uuid(),
+        local_date: date,
+        weight_kg: kg,
+        source: 'import',
+        health_uuid: null,
+        created_at: noon(date),
+      }),
+    ),
+  ];
+  const added = new Set(days.map((d) => d.date));
+  const left = leaveOut.filter((date) => added.has(date));
+  if (left.length > 0) {
+    const value = planRules.partialDaysText(new Set([...partialDays, ...left]));
+    if (value.length > META_MAX) throw new Error('That’s too many days to leave out. Choose fewer.');
+    writes.push(upsert('app_meta', { key: 'partial_days', value }));
+  }
+  if (writes.length > 0) await data.write(writes);
+  return { days: days.length, weights: weights.length };
 }
 
 // ── foods ──

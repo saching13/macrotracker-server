@@ -1,0 +1,13 @@
+Date,Meal,Calories,Fat (g),Saturated Fat,Carbohydrates (g),Protein (g),Note
+2026-02-01,Breakfast,500,20,5,50,30,
+2026-02-01,Dinner,900.1,30.2,10,80.3,60.4,"pasta, big"
+2026-02-02,Lunch,700,25,8,60,40,"two ""lines""
+of note"
+
+2026-02-03,Snacks,0,0,0,0,0,
+2026-02-05,Lunch,"1,250.5",.5,1,5.,+3,
+2026-02-04,Lunch,0x10,1,1,1,1,
+2026-02-06,Lunch,-20,1,1,1,1,
+TOTAL,,99999,,,,,
+2026-02-07,Lunch,640
+2026-02-08,Lunch,1.1e3,n/a,,1 2,-4,

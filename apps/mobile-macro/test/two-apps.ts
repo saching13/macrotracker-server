@@ -146,7 +146,7 @@ export async function newApp(server: FakeServer<SyncTable>, clock: ManualClock, 
     store,
     uuid: r.uuid,
     now: () => new Date(clock.now()),
-    write: (w) => store.write(w),
+    write: (w, also) => store.write(w, { also }),
   });
   return { store, transport, engine, data };
 }

@@ -89,6 +89,26 @@ describe('local writes', () => {
     expect(await store.pendingCount()).toBe(0);
   });
 
+  it('change the app’s own tables in the same transaction, all or nothing', async () => {
+    const { store, db } = await toyPhone(server, clock);
+    db.run('create table own (id text primary key)');
+    const own = () => db.all<{ id: string }>('select id from own');
+    const changed = jest.fn();
+    store.onChange(changed);
+    const write = (id: string, fail: boolean) =>
+      store.write([upsert('notes', note(id))], {
+        also: (tx) => {
+          tx.run(`insert into own values ('${id}')`);
+          if (fail) throw new Error('full');
+        },
+      });
+    await expect(write('n1', true)).rejects.toThrow('full');
+    expect([await store.rows('notes'), own(), await store.pendingCount()]).toEqual([[], [], 0]);
+    expect(changed).not.toHaveBeenCalled();
+    await write('n2', false);
+    expect([await store.rows('notes'), own()]).toEqual([[note('n2')], [{ id: 'n2' }]]);
+  });
+
   it('a refused change is undone by its key', async () => {
     const { store, engine } = await toyPhone(server, clock);
     server.put('a_prefs', pref('theme', 'server'));

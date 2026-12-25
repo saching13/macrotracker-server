@@ -74,7 +74,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#3f82f0' },
       package: 'com.macrotracker.macro',
       // Expo's libraries ask for these; the app uses none of them. There is no
-      // push, no biometrics, no overlay, and the camera takes no sound. Photos come through the
+      // push, no biometrics, no overlay, no launcher badge, and the camera takes no sound. Photos come through the
       // system's picker, which needs no access to the library.
       blockedPermissions: [
         'android.permission.SYSTEM_ALERT_WINDOW',
@@ -84,11 +84,33 @@ export default ({ config }: ConfigContext): ExpoConfig =>
         'android.permission.USE_BIOMETRIC',
         'android.permission.USE_FINGERPRINT',
         'android.permission.RECORD_AUDIO',
+        'android.permission.READ_APP_BADGE',
+        'com.google.android.c2dm.permission.RECEIVE',
+        'com.anddoes.launcher.permission.UPDATE_COUNT',
+        'com.htc.launcher.permission.READ_SETTINGS',
+        'com.htc.launcher.permission.UPDATE_SHORTCUT',
+        'com.huawei.android.launcher.permission.CHANGE_BADGE',
+        'com.huawei.android.launcher.permission.READ_SETTINGS',
+        'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+        'com.majeur.launcher.permission.UPDATE_BADGE',
+        'com.oppo.launcher.permission.READ_SETTINGS',
+        'com.oppo.launcher.permission.WRITE_SETTINGS',
+        'com.sec.android.provider.badge.permission.READ',
+        'com.sec.android.provider.badge.permission.WRITE',
+        'com.sonyericsson.home.permission.BROADCAST_BADGE',
+        'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+        'me.everything.badger.permission.BADGE_COUNT_READ',
+        'me.everything.badger.permission.BADGE_COUNT_WRITE',
       ],
     },
     plugins: [
       'expo-router',
       ['expo-secure-store', { faceIDPermission: false }],
+      // Reminders are made on the phone. With push, a free Apple account couldn't sign the app.
+      [
+        'expo-notifications',
+        { enableRemoteNotifications: false, icon: './assets/adaptive-icon.png', color: '#3f82f0' },
+      ],
       [
         'expo-camera',
         {

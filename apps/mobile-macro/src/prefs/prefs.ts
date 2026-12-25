@@ -26,8 +26,14 @@ export interface Prefs {
   setup_skipped: string[];
   /** The poses new photos are offered; all of them until someone chooses. */
   photo_poses: PhotoPose[];
+  /** Which reminders are on, and when the daily one comes (`HH:mm`). */
+  reminders: { daily: boolean; time: string; checkIn: boolean };
+  /** Weigh-ins in Apple Health that the old app was told to leave out, by their ids there (src/move/last-steps.tsx). */
+  health_ignored_imports: string[];
   /** The photos are to be cleared, since the diary was (src/photos/stores.ts). */
   photos_clearing: true;
+  /** The account as it was before the last import (src/backups/undo.ts). It goes when the account's data does. */
+  undo_import: { file: string; at: string };
 }
 
 type Db = Pick<SyncDb, 'select' | 'insert'>;
@@ -52,3 +58,8 @@ const isHour = (h: unknown): h is number => Number.isInteger(h) && (h as number)
 
 export const validHours = (h: DiaryHours | null): h is DiaryHours =>
   h !== null && isHour(h.from) && isHour(h.to) && h.from < h.to;
+
+/** Off, and at 8 PM, until someone chooses. */
+export const DEFAULT_REMINDERS: Prefs['reminders'] = { daily: false, time: '20:00', checkIn: false };
+
+export const readReminders = (db: Db): Prefs['reminders'] => readPref(db, 'reminders') ?? DEFAULT_REMINDERS;

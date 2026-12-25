@@ -3,9 +3,11 @@ import { SyncHttpError } from '@macrotracker/mobile-core/sync';
 import { FakeServer } from '@macrotracker/mobile-core/test/fake-server';
 import { MACRO_SYNC, type SyncTable } from '@macrotracker/shared';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { readPref, readReminders, writePref } from '../../src/prefs/prefs';
 import * as app from '../../test/app';
 import { type OldAppDb, oldApp } from '../../test/old-app';
 import * as files from '../../test/phone-files';
+import { phone as notifications } from '../../test/reminder-device';
 import { sampleRow } from '../../test/rows';
 
 /*
@@ -85,6 +87,7 @@ const text = () =>
     .join('\n');
 
 beforeEach(async () => {
+  notifications.reset();
   server = new FakeServer<SyncTable>({ def: MACRO_SYNC, now: Date.now, accountId: app.ACCOUNT });
   offline = false;
   hang = null;
@@ -219,4 +222,75 @@ it('the app’s start deletes a copy left behind', async () => {
   writeFileSync(`${phone.cache}/move-from-old-app/x/macro_tracker.sqlite`, 'left');
   await open();
   expect(leftovers()).toEqual([]);
+});
+
+describe('the last steps', () => {
+  const put = (meta: Record<string, string>) => {
+    for (const [key, value] of Object.entries(meta)) old.put('app_meta', { key, value });
+  };
+  const both = {
+    reminder_daily_enabled: 'true',
+    reminder_daily_time: '07:30',
+    reminder_targets_enabled: 'true',
+  };
+
+  it('uses the old app’s times, then says to turn them off there', async () => {
+    put(both);
+    await open();
+    await choose(folderOf(old));
+    expect(screen.getByText('Log Your Food at 7:30 AM and Weekly Check-In')).toBeTruthy();
+    expect(text()).not.toMatch(/Turn them off/);
+    await fireEvent.press(screen.getByTestId('move-use-reminders'));
+    await settle();
+    expect(readReminders(await app.openDb())).toEqual({ daily: true, time: '07:30', checkIn: true });
+    expect(notifications.planned.get('daily')).toMatchObject({ time: '07:30' });
+    expect(text()).toMatch(/Turn them off in the old app’s settings/);
+    expect(screen.queryByTestId('move-use-reminders')).toBeNull();
+  });
+
+  it('refused: nothing is turned on, and it says how to allow it', async () => {
+    notifications.answer = false;
+    put(both);
+    await open();
+    await choose(folderOf(old));
+    await fireEvent.press(screen.getByTestId('move-use-reminders'));
+    await settle();
+    expect(readReminders(await app.openDb()).daily).toBe(false);
+    expect(screen.getByText('Open Settings')).toBeTruthy();
+    expect(screen.getByTestId('move-use-reminders')).toBeTruthy();
+    expect(text()).not.toMatch(/Turn them off/);
+  });
+
+  it('keeps on what was on here already', async () => {
+    writePref(await app.openDb(), 'reminders', { daily: true, time: '21:15', checkIn: false });
+    put({ reminder_targets_enabled: 'true' });
+    await open();
+    await choose(folderOf(old));
+    await fireEvent.press(screen.getByTestId('move-use-reminders'));
+    await settle();
+    expect(readReminders(await app.openDb())).toEqual({ daily: true, time: '21:15', checkIn: true });
+  });
+
+  it('with none on there and Health off, there’s nothing to do', async () => {
+    await open();
+    await choose(folderOf(old));
+    expect(screen.getByText('None are on')).toBeTruthy();
+    expect(screen.queryByTestId('move-use-reminders')).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Apple Health' })).toBeNull();
+  });
+
+  it('Apple Health stays on there, and its left-out weigh-ins are kept: the latest 1,000, once each', async () => {
+    const ids = Array.from({ length: 1000 }, (_, i) => `w${i}`);
+    put({ health_enabled: 'true', health_ignored_imports: JSON.stringify(ids) });
+    writePref(await app.openDb(), 'health_ignored_imports', ['before', 'w5']);
+    await open();
+    await choose(folderOf(old));
+    await choose(folderOf(old));
+    expect(screen.getByText(/^Leave it on there for now/)).toBeTruthy();
+    const kept = readPref(await app.openDb(), 'health_ignored_imports')!;
+    expect(kept).toHaveLength(1000);
+    expect(new Set(kept).size).toBe(1000);
+    expect(kept.at(-1)).toBe('w999');
+    expect(text()).not.toMatch(/delete the old app|remove the old app/i);
+  });
 });

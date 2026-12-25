@@ -192,6 +192,6 @@ export const dataOver = (
     db,
     store,
     uuid: () => crypto.randomUUID(),
-    write: (w) => store.write(w, { accountId }),
+    write: (w, also) => store.write(w, { accountId, also }),
     now,
   });

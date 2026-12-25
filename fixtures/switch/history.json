@@ -1,0 +1,623 @@
+{
+  "source": "b0977e5",
+  "reads": [
+    {
+      "name": "macrofactor-kg.xlsx",
+      "files": {
+        "xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<!-- made up --><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Calories &amp; Macros\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Scale Weight\" sheetId=\"2\" r:id=\"rId2\"/><sheet name=\"Other\" sheetId=\"3\" r:id=\"rId3\"/></sheets></workbook>",
+        "xl/_rels/workbook.xml.rels": "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Target=\"worksheets/sheet2.xml\"/><Relationship Id=\"rId3\" Target=\"worksheets/sheet3.xml\"/></Relationships>",
+        "xl/sharedStrings.xml": "<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Date</t></si><si><t>Calories (kcal)</t></si><si><t>Fat (g)</t></si><si><r><t>Carbs</t></r><r><t xml:space=\"preserve\"> (g)</t></r></si><si><t><![CDATA[Protein (g)]]></t></si><si><t>Weight (kg)</t></si><si><t>Fat Percent</t></si><si><t>Total &amp; r&#233;sum&#xE9;</t></si></sst>",
+        "xl/worksheets/sheet1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row><c t=\"s\"><v>0</v></c><c t=\"s\"><v>1</v></c><c t=\"s\"><v>2</v></c><c t=\"s\"><v>3</v></c><c t=\"s\"><v>4</v></c></row><row><c><v>46023</v></c><c><v>2000.0</v></c><c><v>70</v></c><c><v>200.25</v></c><c><v>150</v></c></row><row><c><v>46024</v></c><c><v>2012.5</v></c><c><v>70</v></c><c><v>200.25</v></c><c><v>150</v></c></row><row><c><v>46025</v></c><c><v>2025.0</v></c><c><v>70</v></c><c><v>200.25</v></c><c><v>150</v></c></row><row><c><v>46026</v></c><c><v>2037.5</v></c><c><v>70</v></c><c><v>200.25</v></c><c><v>150</v></c></row><row><c><v>46027</v></c><c><v>2050.0</v></c><c><v>70</v></c><c><v>200.25</v></c><c><v>150</v></c></row><row><c><v>46028</v></c><c><v>300</v></c><c><v>10</v></c><c><v>30</v></c><c><v>20</v></c></row><row><c><v>46029</v></c><c><v>0</v></c><c><v>0</v></c><c><v>0</v></c><c><v>0</v></c></row><row><c><v>46030.75</v></c><c><v>1.85E3</v></c><c><v>61.5</v></c></row><row><c t=\"s\"><v>7</v></c><c><v>9999</v></c></row></sheetData></worksheet>",
+        "xl/worksheets/sheet2.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row><c t=\"s\"><v>0</v></c><c t=\"s\"><v>5</v></c><c t=\"s\"><v>6</v></c></row><row><c><v>46023</v></c><c><v>80.0</v></c><c><v>30</v></c></row><row><c><v>46023</v></c><c><v>80.4</v></c><c><v>30</v></c></row><row><c><v>46025</v></c><c><v>79.8</v></c><c><v>30</v></c></row><row><c><v>46026</v></c><c><v>0</v></c><c><v>30</v></c></row></sheetData></worksheet>",
+        "xl/worksheets/sheet3.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData></sheetData></worksheet>"
+      },
+      "result": {
+        "source": "macrofactor",
+        "unitKnown": true,
+        "days": [
+          { "date": "2026-01-01", "kcal": 2000.0, "protein_g": 150.0, "carb_g": 200.25, "fat_g": 70.0 },
+          { "date": "2026-01-02", "kcal": 2012.5, "protein_g": 150.0, "carb_g": 200.25, "fat_g": 70.0 },
+          { "date": "2026-01-03", "kcal": 2025.0, "protein_g": 150.0, "carb_g": 200.25, "fat_g": 70.0 },
+          { "date": "2026-01-04", "kcal": 2037.5, "protein_g": 150.0, "carb_g": 200.25, "fat_g": 70.0 },
+          { "date": "2026-01-05", "kcal": 2050.0, "protein_g": 150.0, "carb_g": 200.25, "fat_g": 70.0 },
+          { "date": "2026-01-06", "kcal": 300.0, "protein_g": 20.0, "carb_g": 30.0, "fat_g": 10.0 },
+          { "date": "2026-01-08", "kcal": 1850.0, "protein_g": 0.0, "carb_g": 0.0, "fat_g": 61.5 }
+        ],
+        "weights": [
+          { "date": "2026-01-01", "value": 80.2, "kg": 80.2 },
+          { "date": "2026-01-03", "value": 79.8, "kg": 79.8 }
+        ]
+      },
+      "error": null
+    },
+    {
+      "name": "macrofactor-lb.xlsx",
+      "files": {
+        "xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<!-- made up --><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Scale Weight\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Calories &amp; Macros\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>",
+        "xl/_rels/workbook.xml.rels": "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Target=\"/xl/worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Target=\"/xl/worksheets/sheet2.xml\"/></Relationships>",
+        "xl/worksheets/sheet1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row><c r=\"A1\" t=\"inlineStr\"><is><t>Date</t></is></c><c r=\"AB1\" t=\"inlineStr\"><is><t>Weight (lbs)</t></is></c></row><row><c r=\"A2\"><v>46060</v></c><c r=\"AB2\"><v>176.4</v></c></row><row><c r=\"A3\"><v>46059</v></c><c r=\"AB3\"><v>177</v></c></row><row><c r=\"A4\"><v>46061</v></c></row></sheetData></worksheet>",
+        "xl/worksheets/sheet2.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row><c r=\"B1\" t=\"inlineStr\"><is><t> DATE </t></is></c><c r=\"D1\" t=\"inlineStr\"><is><t>Protein (g)</t></is></c><c r=\"E1\" t=\"inlineStr\"><is><t>Alcohol (g)</t></is></c><c r=\"F1\" t=\"inlineStr\"><is><r><t>Cal</t></r><r><t>ories</t></r></is></c><c r=\"H1\" t=\"inlineStr\"><is><t>Carbs (g)</t></is></c><c r=\"I1\" t=\"inlineStr\"><is><t>Fat (g)</t></is></c></row><row><c r=\"B2\"><v>46062</v></c><c r=\"D2\"><v>120</v></c><c r=\"F2\"><v>1900</v></c><c r=\"H2\"><v>180</v></c><c r=\"I2\"><v>60</v></c></row><row><c r=\"B3\" t=\"inlineStr\"><is><t>2026-02-08 07:30</t></is></c><c r=\"F3\"><v>2,150.5</v></c><c r=\"I3\"><v>71</v></c></row><row><c r=\"B4\"><v>46060</v></c><c r=\"D4\"><v>118.75</v></c><c r=\"F4\"><v>2010</v></c><c r=\"H4\"><v>190</v></c></row></sheetData></worksheet>"
+      },
+      "result": {
+        "source": "macrofactor",
+        "unitKnown": true,
+        "days": [
+          { "date": "2026-02-07", "kcal": 2010.0, "protein_g": 118.75, "carb_g": 190.0, "fat_g": 0.0 },
+          { "date": "2026-02-08", "kcal": 2150.5, "protein_g": 0.0, "carb_g": 0.0, "fat_g": 71.0 },
+          { "date": "2026-02-09", "kcal": 1900.0, "protein_g": 120.0, "carb_g": 180.0, "fat_g": 60.0 }
+        ],
+        "weights": [
+          { "date": "2026-02-06", "value": 177.0, "kg": 80.28594497010823 },
+          { "date": "2026-02-07", "value": 176.4, "kg": 80.01378922444685 }
+        ]
+      },
+      "error": null
+    },
+    {
+      "name": "macrofactor-weights-only.xlsx",
+      "files": {
+        "xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<!-- made up --><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Scale Weight\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+        "xl/_rels/workbook.xml.rels": "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\"/></Relationships>",
+        "xl/sharedStrings.xml": "<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Date</t></si><si></si><si></si><si></si><si></si><si><t>Weight (kg)</t></si><si><t>Fat Percent</t></si></sst>",
+        "xl/worksheets/sheet1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row><c t=\"s\"><v>0</v></c><c t=\"s\"><v>5</v></c><c t=\"s\"><v>6</v></c></row><row><c><v>46023</v></c><c><v>80.0</v></c><c><v>30</v></c></row><row><c><v>46023</v></c><c><v>80.4</v></c><c><v>30</v></c></row><row><c><v>46025</v></c><c><v>79.8</v></c><c><v>30</v></c></row><row><c><v>46026</v></c><c><v>0</v></c><c><v>30</v></c></row></sheetData></worksheet>"
+      },
+      "result": {
+        "source": "macrofactor",
+        "unitKnown": true,
+        "days": [],
+        "weights": [
+          { "date": "2026-01-01", "value": 80.2, "kg": 80.2 },
+          { "date": "2026-01-03", "value": 79.8, "kg": 79.8 }
+        ]
+      },
+      "error": null
+    },
+    {
+      "name": "no-sheets.xlsx",
+      "files": {
+        "xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<!-- made up --><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+        "xl/_rels/workbook.xml.rels": "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\"/></Relationships>",
+        "xl/worksheets/sheet1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData></sheetData></worksheet>"
+      },
+      "result": null,
+      "error": "This doesn’t look like a MacroFactor export (no \"Calories & Macros\" or \"Scale Weight\" sheet)."
+    },
+    {
+      "name": "no-carbs.xlsx",
+      "files": {
+        "xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<!-- made up --><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Calories &amp; Macros\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+        "xl/_rels/workbook.xml.rels": "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\"/></Relationships>",
+        "xl/worksheets/sheet1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row><c r=\"A1\" t=\"inlineStr\"><is><t>Date</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Calories (kcal)</t></is></c><c r=\"C1\" t=\"inlineStr\"><is><t>Fat (g)</t></is></c></row></sheetData></worksheet>"
+      },
+      "result": null,
+      "error": "MacroFactor export is missing \"carbs\"."
+    },
+    {
+      "name": "not-a-workbook.xlsx",
+      "files": { "hello.txt": "hello" },
+      "result": null,
+      "error": "That file isn’t a valid .xlsx."
+    },
+    {
+      "name": "myfitnesspal.zip",
+      "files": {
+        "Nutrition-Summary-2026.csv": "Date,Meal,Calories,Fat (g),Saturated Fat,Carbohydrates (g),Protein (g),Note\n2026-02-01,Breakfast,500,20,5,50,30,\n2026-02-01,Dinner,900.1,30.2,10,80.3,60.4,\"pasta, big\"\n2026-02-02,Lunch,700,25,8,60,40,\"two \"\"lines\"\"\nof note\"\n\n2026-02-03,Snacks,0,0,0,0,0,\n2026-02-05,Lunch,\"1,250.5\",.5,1,5.,+3,\n2026-02-04,Lunch,0x10,1,1,1,1,\n2026-02-06,Lunch,-20,1,1,1,1,\nTOTAL,,99999,,,,,\n2026-02-07,Lunch,640\n2026-02-08,Lunch,1.1e3,n/a,,1 2,-4,",
+        "Exercise-Summary-2026.csv": "Date,Exercise,Minutes\n2026-02-01,Walk,30\n",
+        "Measurement-Summary-2026.csv": "Date,Weight\r\n2026-02-01,176.4\r\n2026-02-02,176.0\r\n2026-02-02 21:00,175.1\r\n2026-02-03,\r\n2026-02-04,0\r\n"
+      },
+      "result": {
+        "source": "myfitnesspal",
+        "unitKnown": false,
+        "days": [
+          { "date": "2026-02-01", "kcal": 1400.1, "protein_g": 90.4, "carb_g": 130.3, "fat_g": 50.2 },
+          { "date": "2026-02-02", "kcal": 700.0, "protein_g": 40.0, "carb_g": 60.0, "fat_g": 25.0 },
+          { "date": "2026-02-05", "kcal": 1250.5, "protein_g": 3.0, "carb_g": 5.0, "fat_g": 0.5 },
+          { "date": "2026-02-07", "kcal": 640.0, "protein_g": 0.0, "carb_g": 0.0, "fat_g": 0.0 },
+          { "date": "2026-02-08", "kcal": 1100.0, "protein_g": -4.0, "carb_g": 0.0, "fat_g": 0.0 }
+        ],
+        "weights": [
+          { "date": "2026-02-01", "value": 176.4, "kg": 176.4 },
+          { "date": "2026-02-02", "value": 175.55, "kg": 175.55 }
+        ]
+      },
+      "error": null
+    },
+    {
+      "name": "myfitnesspal-nutrition.csv",
+      "files": {
+        "myfitnesspal-nutrition.csv": "Date,Meal,Calories,Fat (g),Saturated Fat,Carbohydrates (g),Protein (g),Note\n2026-02-01,Breakfast,500,20,5,50,30,\n2026-02-01,Dinner,900.1,30.2,10,80.3,60.4,\"pasta, big\"\n2026-02-02,Lunch,700,25,8,60,40,\"two \"\"lines\"\"\nof note\"\n\n2026-02-03,Snacks,0,0,0,0,0,\n2026-02-05,Lunch,\"1,250.5\",.5,1,5.,+3,\n2026-02-04,Lunch,0x10,1,1,1,1,\n2026-02-06,Lunch,-20,1,1,1,1,\nTOTAL,,99999,,,,,\n2026-02-07,Lunch,640\n2026-02-08,Lunch,1.1e3,n/a,,1 2,-4,"
+      },
+      "result": {
+        "source": "myfitnesspal",
+        "unitKnown": false,
+        "days": [
+          { "date": "2026-02-01", "kcal": 1400.1, "protein_g": 90.4, "carb_g": 130.3, "fat_g": 50.2 },
+          { "date": "2026-02-02", "kcal": 700.0, "protein_g": 40.0, "carb_g": 60.0, "fat_g": 25.0 },
+          { "date": "2026-02-05", "kcal": 1250.5, "protein_g": 3.0, "carb_g": 5.0, "fat_g": 0.5 },
+          { "date": "2026-02-07", "kcal": 640.0, "protein_g": 0.0, "carb_g": 0.0, "fat_g": 0.0 },
+          { "date": "2026-02-08", "kcal": 1100.0, "protein_g": -4.0, "carb_g": 0.0, "fat_g": 0.0 }
+        ],
+        "weights": []
+      },
+      "error": null
+    },
+    {
+      "name": "myfitnesspal-weights.csv",
+      "files": {
+        "myfitnesspal-weights.csv": "Date,Weight\r\n2026-02-01,176.4\r\n2026-02-02,176.0\r\n2026-02-02 21:00,175.1\r\n2026-02-03,\r\n2026-02-04,0\r\n"
+      },
+      "result": {
+        "source": "myfitnesspal",
+        "unitKnown": false,
+        "days": [],
+        "weights": [
+          { "date": "2026-02-01", "value": 176.4, "kg": 176.4 },
+          { "date": "2026-02-02", "value": 175.55, "kg": 175.55 }
+        ]
+      },
+      "error": null
+    },
+    {
+      "name": "myfitnesspal-us-dates.csv",
+      "files": {
+        "myfitnesspal-us-dates.csv": "date,calories,protein (g)\n02/03/2026,1800,120\n2/3/2026,200,10\n12/31/2025 08:00,2100,130\n"
+      },
+      "result": {
+        "source": "myfitnesspal",
+        "unitKnown": false,
+        "days": [
+          { "date": "2025-12-31", "kcal": 2100.0, "protein_g": 130.0, "carb_g": 0.0, "fat_g": 0.0 },
+          { "date": "2026-02-03", "kcal": 2000.0, "protein_g": 130.0, "carb_g": 0.0, "fat_g": 0.0 }
+        ],
+        "weights": []
+      },
+      "error": null
+    },
+    {
+      "name": "other.csv",
+      "files": { "other.csv": "Date,Steps\n2026-02-01,9000\n" },
+      "result": null,
+      "error": "This doesn’t look like a MyFitnessPal export (no Nutrition-Summary or Measurement-Summary file)."
+    }
+  ],
+  "plans": [
+    {
+      "seed": 1,
+      "unit": "lb",
+      "today": "2026-02-03",
+      "history": {
+        "source": "myfitnesspal",
+        "unit": null,
+        "days": [
+          { "date": "2025-12-20", "kcal": 1930.1, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-22", "kcal": 2208.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-23", "kcal": 1071.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-24", "kcal": 1797.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-25", "kcal": 2125.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-27", "kcal": 1823.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-28", "kcal": 1785.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-29", "kcal": 2395.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-30", "kcal": 2305.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-31", "kcal": 2397.5, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-02", "kcal": 2366.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-03", "kcal": 1949.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-04", "kcal": 2253.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-05", "kcal": 2257.5, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-06", "kcal": 313.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-07", "kcal": 2501.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-10", "kcal": 2591.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-11", "kcal": 905.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-12", "kcal": 2272.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-13", "kcal": 2079.1, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-15", "kcal": 2240.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-16", "kcal": 2393.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-17", "kcal": 1250.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-19", "kcal": 1906.5, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-20", "kcal": 2438.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-21", "kcal": 2435.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-22", "kcal": 2338.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-23", "kcal": 2442.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-24", "kcal": 1813.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-25", "kcal": 2187.1, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-27", "kcal": 2484.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-28", "kcal": 1786.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-29", "kcal": 1745.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-30", "kcal": 2090.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-31", "kcal": 1739.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 }
+        ],
+        "weights": [
+          { "date": "2025-12-20", "value": 181.4 },
+          { "date": "2025-12-21", "value": 181.6 },
+          { "date": "2025-12-25", "value": 181.6 },
+          { "date": "2025-12-27", "value": 180.2 },
+          { "date": "2025-12-29", "value": 181.4 },
+          { "date": "2025-12-30", "value": 181.9 },
+          { "date": "2025-12-31", "value": 181.3 },
+          { "date": "2026-01-02", "value": 180.7 },
+          { "date": "2026-01-03", "value": 181.3 },
+          { "date": "2026-01-06", "value": 182.0 },
+          { "date": "2026-01-07", "value": 181.5 },
+          { "date": "2026-01-08", "value": 180.4 },
+          { "date": "2026-01-13", "value": 181.8 },
+          { "date": "2026-01-14", "value": 181.2 },
+          { "date": "2026-01-15", "value": 180.9 },
+          { "date": "2026-01-16", "value": 180.1 },
+          { "date": "2026-01-17", "value": 180.0 },
+          { "date": "2026-01-18", "value": 180.7 },
+          { "date": "2026-01-19", "value": 181.1 },
+          { "date": "2026-01-22", "value": 180.1 },
+          { "date": "2026-01-25", "value": 181.3 },
+          { "date": "2026-01-26", "value": 180.5 },
+          { "date": "2026-01-28", "value": 180.9 },
+          { "date": "2026-01-31", "value": 180.5 },
+          { "date": "2026-02-02", "value": 180.4 }
+        ]
+      },
+      "have": {
+        "intakes": {
+          "2025-12-10": 1919.8,
+          "2025-12-16": 2532.7,
+          "2025-12-19": 2028.4,
+          "2025-12-23": 2551.1,
+          "2025-12-29": 432.4,
+          "2026-01-06": 2047.1,
+          "2026-01-08": 2192.2,
+          "2026-01-11": 2007.2,
+          "2026-01-12": 2456.9,
+          "2026-01-15": 2392.7,
+          "2026-01-16": 1930.5,
+          "2026-01-19": 2366.4,
+          "2026-01-27": 2163.2,
+          "2026-02-01": 160.4
+        },
+        "weights": {
+          "2025-12-12": 80.0,
+          "2025-12-14": 80.0,
+          "2025-12-19": 80.0,
+          "2025-12-20": 80.0,
+          "2025-12-25": 80.0,
+          "2025-12-26": 80.0,
+          "2025-12-28": 80.0,
+          "2025-12-29": 80.0,
+          "2026-01-07": 80.0,
+          "2026-01-08": 80.0,
+          "2026-01-11": 80.0,
+          "2026-01-15": 80.0,
+          "2026-01-16": 80.0,
+          "2026-01-17": 80.0,
+          "2026-01-18": 80.0,
+          "2026-01-24": 80.0,
+          "2026-01-26": 80.0,
+          "2026-01-31": 80.0,
+          "2026-02-01": 80.0,
+          "2026-02-02": 80.0
+        }
+      },
+      "plan": {
+        "days": [
+          { "date": "2025-12-20", "kcal": 1930.1, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-22", "kcal": 2208.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-24", "kcal": 1797.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-25", "kcal": 2125.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-27", "kcal": 1823.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-28", "kcal": 1785.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-30", "kcal": 2305.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2025-12-31", "kcal": 2397.5, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-02", "kcal": 2366.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-03", "kcal": 1949.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-04", "kcal": 2253.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-05", "kcal": 2257.5, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-07", "kcal": 2501.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-10", "kcal": 2591.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-13", "kcal": 2079.1, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-17", "kcal": 1250.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-20", "kcal": 2438.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-21", "kcal": 2435.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-22", "kcal": 2338.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-23", "kcal": 2442.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-24", "kcal": 1813.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-25", "kcal": 2187.1, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-28", "kcal": 1786.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-29", "kcal": 1745.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-30", "kcal": 2090.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-01-31", "kcal": 1739.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 }
+        ],
+        "weights": [
+          { "date": "2025-12-21", "kg": 82.37247235351218 },
+          { "date": "2025-12-27", "kg": 81.73744228030228 },
+          { "date": "2025-12-30", "kg": 82.50855022634288 },
+          { "date": "2025-12-31", "kg": 82.2363944806815 },
+          { "date": "2026-01-02", "kg": 81.9642387350201 },
+          { "date": "2026-01-03", "kg": 82.2363944806815 },
+          { "date": "2026-01-06", "kg": 82.55390951728643 },
+          { "date": "2026-01-13", "kg": 82.46319093539931 },
+          { "date": "2026-01-14", "kg": 82.19103518973792 },
+          { "date": "2026-01-19", "kg": 82.14567589879435 },
+          { "date": "2026-01-22", "kg": 81.69208298935871 },
+          { "date": "2026-01-25", "kg": 82.2363944806815 },
+          { "date": "2026-01-28", "kg": 82.05495731690723 }
+        ],
+        "skippedDays": 9,
+        "skippedWeights": 12,
+        "partial": [],
+        "leftOut": 0
+      }
+    },
+    {
+      "seed": 2,
+      "unit": "kg",
+      "today": "2026-04-21",
+      "history": {
+        "source": "myfitnesspal",
+        "unit": null,
+        "days": [
+          { "date": "2026-02-20", "kcal": 1708.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-21", "kcal": 2299.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-22", "kcal": 2419.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-23", "kcal": 2353.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-25", "kcal": 2258.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-26", "kcal": 2348.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-28", "kcal": 2439.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-01", "kcal": 2290.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-02", "kcal": 1780.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-04", "kcal": 2546.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-05", "kcal": 2231.1, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-06", "kcal": 1801.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-08", "kcal": 2156.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-09", "kcal": 1781.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-10", "kcal": 1821.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-11", "kcal": 1785.5, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-12", "kcal": 2543.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-14", "kcal": 2158.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-15", "kcal": 2264.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-16", "kcal": 1773.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-17", "kcal": 1971.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-18", "kcal": 2347.1, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-19", "kcal": 1871.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-20", "kcal": 2136.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-21", "kcal": 1292.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-22", "kcal": 2510.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-23", "kcal": 2014.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-24", "kcal": 2021.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-27", "kcal": 1065.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-28", "kcal": 1002.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-29", "kcal": 1964.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-31", "kcal": 1807.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-01", "kcal": 1967.1, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-02", "kcal": 618.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-03", "kcal": 1890.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-04", "kcal": 1835.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-08", "kcal": 2563.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-09", "kcal": 1924.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-10", "kcal": 2129.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-11", "kcal": 2389.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-13", "kcal": 2372.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-15", "kcal": 2323.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-16", "kcal": 2110.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-17", "kcal": 2234.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-18", "kcal": 2223.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-19", "kcal": 1195.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 }
+        ],
+        "weights": [
+          { "date": "2026-02-20", "value": 82.1 },
+          { "date": "2026-02-23", "value": 82.9 },
+          { "date": "2026-02-24", "value": 82.3 },
+          { "date": "2026-02-25", "value": 82.5 },
+          { "date": "2026-02-26", "value": 82.0 },
+          { "date": "2026-03-02", "value": 82.1 },
+          { "date": "2026-03-03", "value": 83.6 },
+          { "date": "2026-03-04", "value": 84.0 },
+          { "date": "2026-03-06", "value": 82.1 },
+          { "date": "2026-03-07", "value": 83.2 },
+          { "date": "2026-03-09", "value": 82.5 },
+          { "date": "2026-03-11", "value": 83.0 },
+          { "date": "2026-03-13", "value": 83.3 },
+          { "date": "2026-03-15", "value": 82.8 },
+          { "date": "2026-03-16", "value": 82.6 },
+          { "date": "2026-03-17", "value": 82.6 },
+          { "date": "2026-03-20", "value": 82.5 },
+          { "date": "2026-03-21", "value": 82.9 },
+          { "date": "2026-03-22", "value": 82.8 },
+          { "date": "2026-03-23", "value": 83.7 },
+          { "date": "2026-03-24", "value": 82.1 },
+          { "date": "2026-03-26", "value": 83.6 },
+          { "date": "2026-03-30", "value": 82.3 },
+          { "date": "2026-04-01", "value": 83.5 },
+          { "date": "2026-04-02", "value": 82.9 },
+          { "date": "2026-04-03", "value": 83.3 },
+          { "date": "2026-04-04", "value": 82.8 },
+          { "date": "2026-04-05", "value": 83.6 },
+          { "date": "2026-04-08", "value": 82.8 },
+          { "date": "2026-04-09", "value": 82.6 },
+          { "date": "2026-04-10", "value": 82.0 },
+          { "date": "2026-04-12", "value": 83.5 },
+          { "date": "2026-04-13", "value": 83.3 },
+          { "date": "2026-04-14", "value": 82.8 },
+          { "date": "2026-04-15", "value": 83.3 },
+          { "date": "2026-04-16", "value": 83.3 },
+          { "date": "2026-04-17", "value": 82.8 },
+          { "date": "2026-04-19", "value": 83.8 },
+          { "date": "2026-04-20", "value": 82.4 }
+        ]
+      },
+      "have": {
+        "intakes": {
+          "2026-02-15": 2291.3,
+          "2026-02-28": 1898.9,
+          "2026-03-04": 1926.6,
+          "2026-03-15": 1765.0,
+          "2026-03-17": 2518.5,
+          "2026-03-18": 2345.3,
+          "2026-03-25": 1844.0,
+          "2026-03-30": 754.4,
+          "2026-04-01": 1863.3,
+          "2026-04-03": 490.9,
+          "2026-04-04": 2432.5,
+          "2026-04-06": 904.6,
+          "2026-04-08": 2498.1,
+          "2026-04-11": 1989.7
+        },
+        "weights": {
+          "2026-02-16": 80.0,
+          "2026-02-18": 80.0,
+          "2026-02-21": 80.0,
+          "2026-02-22": 80.0,
+          "2026-02-26": 80.0,
+          "2026-03-01": 80.0,
+          "2026-03-04": 80.0,
+          "2026-03-05": 80.0,
+          "2026-03-08": 80.0,
+          "2026-03-13": 80.0,
+          "2026-03-17": 80.0,
+          "2026-03-20": 80.0,
+          "2026-04-02": 80.0,
+          "2026-04-09": 80.0,
+          "2026-04-12": 80.0,
+          "2026-04-14": 80.0,
+          "2026-04-16": 80.0
+        }
+      },
+      "plan": {
+        "days": [
+          { "date": "2026-02-20", "kcal": 1708.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-21", "kcal": 2299.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-22", "kcal": 2419.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-23", "kcal": 2353.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-25", "kcal": 2258.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-02-26", "kcal": 2348.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-01", "kcal": 2290.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-02", "kcal": 1780.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-05", "kcal": 2231.1, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-06", "kcal": 1801.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-08", "kcal": 2156.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-09", "kcal": 1781.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-10", "kcal": 1821.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-11", "kcal": 1785.5, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-12", "kcal": 2543.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-14", "kcal": 2158.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-16", "kcal": 1773.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-19", "kcal": 1871.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-20", "kcal": 2136.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-21", "kcal": 1292.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-22", "kcal": 2510.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-23", "kcal": 2014.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-24", "kcal": 2021.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-27", "kcal": 1065.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-28", "kcal": 1002.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-29", "kcal": 1964.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-03-31", "kcal": 1807.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-02", "kcal": 618.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-09", "kcal": 1924.7, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-10", "kcal": 2129.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-13", "kcal": 2372.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-15", "kcal": 2323.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-16", "kcal": 2110.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-17", "kcal": 2234.3, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-18", "kcal": 2223.8, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2026-04-19", "kcal": 1195.6, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 }
+        ],
+        "weights": [
+          { "date": "2026-02-20", "kg": 82.1 },
+          { "date": "2026-02-23", "kg": 82.9 },
+          { "date": "2026-02-24", "kg": 82.3 },
+          { "date": "2026-02-25", "kg": 82.5 },
+          { "date": "2026-03-02", "kg": 82.1 },
+          { "date": "2026-03-03", "kg": 83.6 },
+          { "date": "2026-03-06", "kg": 82.1 },
+          { "date": "2026-03-07", "kg": 83.2 },
+          { "date": "2026-03-09", "kg": 82.5 },
+          { "date": "2026-03-11", "kg": 83.0 },
+          { "date": "2026-03-15", "kg": 82.8 },
+          { "date": "2026-03-16", "kg": 82.6 },
+          { "date": "2026-03-21", "kg": 82.9 },
+          { "date": "2026-03-22", "kg": 82.8 },
+          { "date": "2026-03-23", "kg": 83.7 },
+          { "date": "2026-03-24", "kg": 82.1 },
+          { "date": "2026-03-26", "kg": 83.6 },
+          { "date": "2026-03-30", "kg": 82.3 },
+          { "date": "2026-04-01", "kg": 83.5 },
+          { "date": "2026-04-03", "kg": 83.3 },
+          { "date": "2026-04-04", "kg": 82.8 },
+          { "date": "2026-04-05", "kg": 83.6 },
+          { "date": "2026-04-08", "kg": 82.8 },
+          { "date": "2026-04-10", "kg": 82.0 },
+          { "date": "2026-04-13", "kg": 83.3 },
+          { "date": "2026-04-15", "kg": 83.3 },
+          { "date": "2026-04-17", "kg": 82.8 },
+          { "date": "2026-04-19", "kg": 83.8 },
+          { "date": "2026-04-20", "kg": 82.4 }
+        ],
+        "skippedDays": 10,
+        "skippedWeights": 10,
+        "partial": ["2026-03-28", "2026-04-02"],
+        "leftOut": 0
+      }
+    },
+    {
+      "seed": 3,
+      "unit": "lb",
+      "today": "2024-03-05",
+      "history": {
+        "source": "myfitnesspal",
+        "unit": null,
+        "days": [
+          { "date": "2024-02-25", "kcal": 1754.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2024-02-26", "kcal": 2298.5, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2024-02-27", "kcal": 2531.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2024-02-29", "kcal": 1719.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2024-03-01", "kcal": 2482.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2024-03-03", "kcal": 1747.0, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2024-03-04", "kcal": 2482.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 }
+        ],
+        "weights": [
+          { "date": "2024-02-25", "value": 181.3 },
+          { "date": "2024-02-26", "value": 181.8 },
+          { "date": "2024-02-28", "value": 181.2 },
+          { "date": "2024-02-29", "value": 181.9 },
+          { "date": "2024-03-01", "value": 180.7 },
+          { "date": "2024-03-02", "value": 181.8 }
+        ]
+      },
+      "have": {
+        "intakes": {
+          "2024-02-20": 2330.2,
+          "2024-02-22": 2162.0,
+          "2024-02-23": 2126.7,
+          "2024-02-24": 1957.5,
+          "2024-02-27": 2230.3,
+          "2024-02-28": 1727.5,
+          "2024-03-02": 811.3,
+          "2024-03-03": 1834.4
+        },
+        "weights": {
+          "2024-02-19": 80.0,
+          "2024-02-20": 80.0,
+          "2024-02-23": 80.0,
+          "2024-02-24": 80.0,
+          "2024-02-26": 80.0,
+          "2024-02-27": 80.0,
+          "2024-03-02": 80.0
+        }
+      },
+      "plan": {
+        "days": [
+          { "date": "2024-02-25", "kcal": 1754.2, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2024-02-26", "kcal": 2298.5, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2024-02-29", "kcal": 1719.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2024-03-01", "kcal": 2482.9, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 },
+          { "date": "2024-03-04", "kcal": 2482.4, "protein_g": 100.0, "carb_g": 200.0, "fat_g": 60.0 }
+        ],
+        "weights": [
+          { "date": "2024-02-25", "kg": 82.2363944806815 },
+          { "date": "2024-02-28", "kg": 82.19103518973792 },
+          { "date": "2024-02-29", "kg": 82.50855022634288 },
+          { "date": "2024-03-01", "kg": 81.9642387350201 }
+        ],
+        "skippedDays": 2,
+        "skippedWeights": 2,
+        "partial": [],
+        "leftOut": 0
+      }
+    }
+  ]
+}

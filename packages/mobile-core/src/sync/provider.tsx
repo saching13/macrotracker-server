@@ -14,7 +14,7 @@ import { AppState } from 'react-native';
 import { type NextSession, useSession } from '../session';
 import type { LocalDomain } from './domain';
 import { SyncEngine, checkSchema, type SyncSnapshot } from './engine';
-import { SqliteStore, type HeldWork, type SyncDb } from './sqlite-store';
+import { SqliteStore, type Also, type HeldWork, type SyncDb } from './sqlite-store';
 import { apiTransport } from './transport';
 import type { LocalWrite } from './types';
 
@@ -202,15 +202,16 @@ export function createSync<T extends string>({ open, domain, held, optional }: C
 
   /**
    * Local edits: written to SQLite with their outbox entries in one
-   * transaction, then synced after a quiet moment. Null until the database is open.
+   * transaction (and what `also` changes), then synced after a quiet moment.
+   * Null until the database is open.
    */
-  function useLocalWrite(): ((writes: LocalWrite<T>[]) => Promise<void>) | null {
+  function useLocalWrite(): ((writes: LocalWrite<T>[], also?: Also) => Promise<void>) | null {
     const { store, engine, accountId } = useContext(Ctx);
     return useMemo(
       () =>
         store
-          ? async (writes: LocalWrite<T>[]) => {
-              await store.write(writes, { accountId });
+          ? async (writes: LocalWrite<T>[], also?: Also) => {
+              await store.write(writes, { accountId, also });
               engine?.trigger('local-write');
             }
           : null,

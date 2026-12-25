@@ -37,9 +37,9 @@ export async function testData(now: () => Date = () => new Date()) {
     store,
     uuid: randomUUID,
     now,
-    write: (w) => {
+    write: (w, also) => {
       writes.push(w);
-      return store.write(w);
+      return store.write(w, { also });
     },
   });
   return { db, store, data, writes };

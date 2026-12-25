@@ -17,16 +17,17 @@ import { type Photos, usePhotos } from '@macrotracker/mobile-photos';
 import { useMacroData } from '../data/provider';
 import { useSession } from '../session';
 import { useLocalData } from '../sync/provider';
+import { useFinishedSync } from '../sync/use-finished-sync';
 import { DataNotice } from '../ui/data-notice';
 import { checkAgainstAccount, type Checked, checkSameAccount } from './check';
 import { type Kind, KINDS } from './compare';
+import { keepIgnoredImports, LastSteps } from './last-steps';
 import { type OldApp, readOldApp, type PhoneOnly } from './old-app';
 import { canReadOldApp, pickOldFolder, readOldCopy } from './old-files';
 import { copyPhoneOnly, type CopyPlan, planCopy } from './phone-only';
 import { copyPoses, planPhotos } from './photos';
 import { type FoundPhotos, PhotosSection } from './photos-section';
-import { MoveProblem } from './problem';
-import { useFinishedSync } from './use-finished-sync';
+import { MoveProblem, syncProblem } from './problem';
 import { useSyncedPhotos } from './use-synced-photos';
 import { count, countOf, list } from './words';
 
@@ -34,7 +35,8 @@ import { count, countOf, list } from './words';
  * Settings › Move From the Old App. The person picks the old app's folder;
  * its database is copied, read and deleted again in one go (old-files.ts).
  * What it holds is compared with the account, then what never syncs can be
- * copied here: stars and Indian recipes, then the photos (photos-section.tsx).
+ * copied here: stars and Indian recipes, then the photos (photos-section.tsx),
+ * then its reminders (last-steps.tsx).
  */
 
 type Step = 'copying' | 'syncing' | 'checking';
@@ -50,6 +52,7 @@ interface Result {
   plan: CopyPlan;
   photos: FoundPhotos;
   poses: readonly PhotoPose[] | null;
+  old: Pick<OldApp, 'reminders' | 'health'>;
 }
 
 export function MoveScreen() {
@@ -74,7 +77,7 @@ function Move() {
   const data = useMacroData();
   const { store } = useLocalData();
   const { userId, email, serverUrl } = useSession();
-  const finishSync = useFinishedSync();
+  const finishSync = useFinishedSync(syncProblem);
   const syncPhotos = useSyncedPhotos();
   const photos = usePhotos();
   const latestPhotos = useRef<Photos | null>(null);
@@ -156,12 +159,14 @@ function Move() {
       const checked = checkAgainstAccount(old, data);
       const found = await findPhotos(folder, old, photosSynced);
       if (!open.current) return;
+      keepIgnoredImports(data, old.health.ignoredImports);
       setResult({
         checked,
         phoneOnly: old.phoneOnly,
         plan: planCopy(data.db, old.phoneOnly),
         photos: found,
         poses: copyPoses(data, old.poses),
+        old: { reminders: old.reminders, health: old.health },
       });
       AccessibilityInfo.announceForAccessibility(summary(checked));
     } catch (e) {
@@ -230,6 +235,7 @@ function Move() {
       {result ? (
         <PhotosSection data={data} found={result.photos} poses={result.poses} onBusy={setCopyingPhotos} />
       ) : null}
+      {result ? <LastSteps data={data} old={result.old} /> : null}
       <AppButton
         title={result || problem ? 'Choose the Folder Again' : 'Choose Folder'}
         kind={result ? 'tinted' : 'prominent'}

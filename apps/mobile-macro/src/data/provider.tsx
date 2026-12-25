@@ -1,4 +1,4 @@
-import type { LocalWrite } from '@macrotracker/mobile-core/sync';
+import type { Also, LocalWrite } from '@macrotracker/mobile-core/sync';
 import type { SyncTable } from '@macrotracker/shared';
 import { randomUUID } from 'expo-crypto';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,6 +11,7 @@ import * as bodyActions from './body';
 import { MacroData } from './macro-data';
 import * as planActions from './plan-actions';
 import { PlanKeeper } from './plan-keeper';
+import * as replacing from './replace';
 
 /**
  * `loading`: the database is being opened. `other-account`: it holds another
@@ -47,9 +48,9 @@ export function MacroDataProvider({ children }: { children: ReactNode }) {
             db,
             store,
             uuid: randomUUID,
-            write: async (writes: LocalWrite<SyncTable>[]) => {
+            write: async (writes: LocalWrite<SyncTable>[], also?: Also) => {
               if (!writer.current) throw new Error(NOT_OPEN);
-              await writer.current(writes);
+              await writer.current(writes, also);
             },
           })
         : null,
@@ -176,6 +177,8 @@ export interface Actions {
   setMetricPinned: Bound<typeof bodyActions.setMetricPinned>;
   setInsightsRange: Bound<typeof bodyActions.setInsightsRange>;
   setPhotoPoses: Bound<typeof actions.setPhotoPoses>;
+  importHistory: Bound<typeof actions.importHistory>;
+  replaceAll: Bound<typeof replacing.replaceAll>;
 }
 
 /** Every change a screen can make. Each rejects with a sentence to show. */
@@ -223,6 +226,8 @@ export function useActions(): Actions {
       setMetricPinned: bind(bodyActions.setMetricPinned),
       setInsightsRange: bind(bodyActions.setInsightsRange),
       setPhotoPoses: bind(actions.setPhotoPoses),
+      importHistory: bind(actions.importHistory),
+      replaceAll: bind(replacing.replaceAll),
     };
   }, [data]);
 }
