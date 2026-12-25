@@ -4,6 +4,8 @@ import { checkAgainstAccount, checkSameAccount } from '../../src/move/check';
 import { COMPARED_TABLES } from '../../src/move/compare';
 import { readOldApp } from '../../src/move/old-app';
 import { ACCOUNT } from '../../test/app';
+import { localDate } from '../../src/time';
+import { fullDate } from '../../src/ui/format';
 import { testData } from '../../test/db';
 import { type OldAppDb, SERVER_ID, oldApp } from '../../test/old-app';
 import { sampleRow } from '../../test/rows';
@@ -179,6 +181,17 @@ describe('in words', () => {
     expect(groups[0]!.rows[1]!.examples).toEqual(['70.4 kg, Dec 1, 2026']);
     expect(groups[0]!.footer).toBe('All 6 are still waiting to sync in the old app.');
   });
+
+  // Says something only in a time zone other than UTC: run it with TZ=America/Los_Angeles too.
+  it.each(['2026-12-25T03:10:00.000Z', '2026-12-24T20:50:00.000Z'])(
+    'a program begins on the phone’s day, not UTC’s: %s',
+    async (at) => {
+      const t = await twoApps();
+      t.old.put('programs', sampleRow('programs', { started_at: at }));
+      const [example] = t.check().groups[0]!.rows[0]!.examples;
+      expect(example).toContain(`started ${fullDate(localDate(new Date(at)))}`);
+    },
+  );
 
   it('names what changed, in the account’s units', async () => {
     const t = await twoApps();

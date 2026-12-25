@@ -3,7 +3,7 @@ import { isStatDate, units } from '@macrotracker/shared';
 import type { WireRow } from '@macrotracker/mobile-core/sync';
 import type { PhotoSyncInfo } from '../photos/provider';
 import { PHOTOS_STAY } from '../photos/words';
-import { entryTime } from '../time';
+import { entryTime, localDate } from '../time';
 import { formatNumber, fullDate, nutrientText, timeLabel, weekdayName } from '../ui/format';
 import type { Comparison, Difference, Kind } from './compare';
 import type { OldAccount, OldPhoto } from './old-app';
@@ -36,8 +36,9 @@ export interface WordsContext {
   unitEnergy: string;
 }
 
-/** A date, or the date of a time. */
 const day = (date: unknown) => fullDate(String(date));
+/** The phone's date at a stored time, which is in UTC. */
+const dayOf = (time: unknown) => fullDate(localDate(new Date(String(time))));
 
 const energy = (kcal: unknown, c: WordsContext) =>
   `${number(units.kcalToDisplay(Number(kcal), c.unitEnergy))} ${units.energyLabel(c.unitEnergy)}`;
@@ -70,7 +71,7 @@ function title(d: Difference, c: WordsContext): string {
     case 'goals':
       return `${goal(row.goal_type)}, from ${day(row.start_date)}`;
     case 'programs':
-      return `${goal(row.goal_type)}, started ${day(row.started_at)}`;
+      return `${goal(row.goal_type)}, started ${dayOf(row.started_at)}`;
     case 'targets':
       return `${energy(row.kcal, c)} from ${day(row.effective_date)}${
         row.weekday == null ? '' : `, ${weekdayName(Number(row.weekday))}`

@@ -175,7 +175,9 @@ describe('sharing', () => {
         .getAllByTestId('picture-image', { includeHiddenElements: true })
         .map((i) => i.props.source.uri as string);
       expect(inside.getByText('Sep 20, 2025', { includeHiddenElements: true })).toBeTruthy();
-      expect(inside.getByText('Dec 24, 2026', { includeHiddenElements: true })).toBeTruthy();
+      const date = inside.getByText('Dec 24, 2026', { includeHiddenElements: true });
+      // Whole, or a JPEG gets a black line along its bottom.
+      expect(Number.isInteger(StyleSheet.flatten(date.props.style).lineHeight)).toBe(true);
       return URI;
     });
     await show({ onShare, capture });

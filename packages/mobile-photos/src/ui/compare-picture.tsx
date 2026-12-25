@@ -149,13 +149,22 @@ const styles = StyleSheet.create({
   },
   sides: { flexDirection: 'row', gap: 4 },
   side: { width: SIDE },
-  date: { padding: 8, textAlign: 'center', fontSize: 17, fontWeight: '600', color: '#000000' },
+  // Whole line heights: a picture that ends partway through a pixel gets a black line there as a JPEG.
+  date: {
+    padding: 8,
+    textAlign: 'center',
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '600',
+    color: '#000000',
+  },
   lineText: {
     width: SIDE * 2 + 4,
     paddingHorizontal: 8,
     paddingBottom: 8,
     textAlign: 'center',
     fontSize: 15,
+    lineHeight: 20,
     color: '#000000',
   },
 });
