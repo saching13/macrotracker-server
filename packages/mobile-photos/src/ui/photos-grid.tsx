@@ -24,7 +24,8 @@ export interface PhotosGridProps {
   rows: readonly PhotoRow[] | null;
   /** The local date. */
   today: string;
-  onOpen: (id: string) => void;
+  /** `pose`: only the photos of this one are shown. */
+  onOpen: (id: string, pose?: PhotoPose) => void;
   /** A photo was taken or chosen: open the form with it. */
   onAdd: (photo: Picked) => void;
   /** Opens Compare, on these two when a pose with two photos is shown. */
@@ -100,7 +101,7 @@ function Photos({
         days={days}
         names={names}
         today={today}
-        onOpen={onOpen}
+        onOpen={(id) => (filter === 'all' ? onOpen(id) : onOpen(id, filter))}
         header={
           <>
             {status ? (

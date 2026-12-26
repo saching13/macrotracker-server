@@ -1,0 +1,47 @@
+# Turns Apple Health on (only in a build with MT_HEALTH=1) and syncs.
+appId: com.macrotracker.macro
+name: health
+---
+- launchApp
+- tapOn: Dashboard
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Apple Health.*
+    centerElement: true
+- tapOn: Apple Health.*
+- waitForAnimationToEnd
+# The switch: the page's title says the same as its label.
+- tapOn:
+    point: '84%,20%'
+- tapOn: It’s Off
+# iOS asks only the first time, in a sheet of its own that Maestro can't read:
+# all topics, Continue, all recorded data, Allow. On later runs, uninstall first.
+- waitForAnimationToEnd:
+    timeout: 8000
+- runFlow:
+    when:
+      notVisible: What Syncs
+    commands:
+      - tapOn:
+          point: '30%,50%'
+      - swipe:
+          start: '50%,85%'
+          end: '50%,25%'
+      - swipe:
+          start: '50%,85%'
+          end: '50%,25%'
+      - waitForAnimationToEnd
+      - tapOn:
+          point: '50%,78%'
+      - waitForAnimationToEnd
+      - tapOn:
+          point: '50%,71%'
+      - tapOn:
+          point: '50%,85%'
+- extendedWaitUntil:
+    visible: What Syncs
+    timeout: 15000
+- extendedWaitUntil:
+    visible: Last Sync.*[Jj]ust now.*
+    timeout: 30000
+- takeScreenshot: health-on

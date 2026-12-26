@@ -200,6 +200,24 @@ describe('Photos', () => {
     expect(screen.getByLabelText(/^Before: Front photo, Nov 1/)).toBeTruthy();
   });
 
+  it('goes through the photos of the pose shown, each with its day’s numbers and Edit', async () => {
+    await diary();
+    await keep([
+      photo(1, 'a', '2026-11-01'),
+      photo(2, 's', '2026-12-01', { pose: 'side' }),
+      photo(3, 'b', TODAY),
+    ]);
+    await openApp('/photos');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Front' }));
+    await press('Front photo, Dec 22');
+    expect(text('1 of 2')).toBe(true);
+    await press('Next Photo');
+    expect(text('Sun, Nov 1')).toBe(true);
+    await press('Edit');
+    expect(screen).toHavePathname('/photo');
+    expect(screen).toHaveSearchParams({ id: 'a' });
+  });
+
   it('adds one photo from two quick taps on Save, on the day chosen, without its metadata', async () => {
     await diary();
     camera.next = { kind: 'picked', photo: picked(5) };

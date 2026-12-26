@@ -110,7 +110,7 @@ describe('Settings', () => {
     expect(screen.getByRole('button', { name: `${ME}, Synced just now` })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Server: 100.64.0.7:8080' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Diary Hours: 7 AM – 10 PM' })).toBeTruthy();
-    expect(screen.queryByText('Apple Health')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Apple Health: Off' })).toBeTruthy();
     const data = ['Move From the Old App', 'Import History', 'Backups', 'About and Licenses'];
     const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
     expect(names.slice(-4)).toEqual(data);

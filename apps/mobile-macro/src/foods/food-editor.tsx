@@ -1,8 +1,10 @@
+import { apple } from '@macrotracker/design-tokens';
 import {
   AppText,
   ErrorText,
   FieldRow,
   HeaderActions,
+  Icon,
   ListRow,
   Page,
   PickerRow,
@@ -11,13 +13,14 @@ import {
   useAppTheme,
   useLargeText,
 } from '@macrotracker/native-ui';
-import { NUTRIENTS } from '@macrotracker/shared';
+import { NUTRIENTS, units } from '@macrotracker/shared';
 import { Stack, useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useFood, useFoodByBarcode } from '../data/hooks';
 import { useActions, useReferenceFoods } from '../data/provider';
 import type { Food } from '../data/types';
+import { useReadBarcode } from '../log/read-barcode';
 import { routes, useEditedId, useNewFoodStart } from '../navigation/routes';
 import { useUnsavedChanges } from '../navigation/unsaved';
 import { DataNotice } from '../ui/data-notice';
@@ -29,9 +32,11 @@ import {
   MACRO_FIELDS,
   type NumberKey,
   OTHER_LABEL_FIELDS,
+  baseUnitOf,
   calorieMismatch,
   checkFood,
   foodDraft,
+  servingOf,
   unitOf,
 } from './food-form';
 import { dropNewFood, finishNewFood, newFoodRequest } from './new-food';
@@ -102,6 +107,7 @@ const UNITS = [
   { value: 'ml', label: 'ml' },
   { value: 'named', label: 'Named Serving' },
 ] as const;
+const WEIGHT_UNITS = units.SERVING_WEIGHT_UNITS.map(([value]) => ({ value, label: value }));
 
 /** 100 g, but 1 slice: a new food's untouched amount follows the unit picked. */
 function usualAmount(d: FoodDraft, unit: FoodDraft['unit']): string {
@@ -122,7 +128,8 @@ function Form({
   copy?: boolean;
   gone?: boolean;
 }) {
-  const { scheme } = useAppTheme();
+  const { colors, scheme } = useAppTheme();
+  const readBarcode = useReadBarcode();
   const largeText = useLargeText();
   const router = useRouter();
   const { saveFood, archiveFood } = useActions();
@@ -263,6 +270,16 @@ function Form({
             keyboardType="number-pad"
             keyboardAppearance={scheme}
             onChangeText={(barcode) => change({ barcode })}
+            accessory={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Scan Barcode"
+                onPress={() => readBarcode((barcode) => change({ barcode }))}
+                style={({ pressed }) => [styles.scan, pressed ? styles.pressed : null]}
+              >
+                <Icon name="barcode" color={colors.tint} />
+              </Pressable>
+            }
           />
         </Section>
         {/* At large text it would push the field being typed in under the keyboard. */}
@@ -278,7 +295,7 @@ function Form({
       <View style={styles.part}>
         <Section
           title="Serving"
-          footer={`The numbers below are for this much. Changing it leaves them as they are.${food ? ' A saved food’s unit can’t change, because your diary and recipes count in it.' : ''}`}
+          footer={`The numbers below are for this much. Changing it leaves them as they are.${food ? ' A saved food’s unit can’t change, because your diary and recipes count in it.' : ''}${!food && draft.unit === 'named' ? ' With its weight, you can also log the food in g, oz or any other unit.' : ''}`}
         >
           <FieldRow
             title="Amount"
@@ -320,12 +337,32 @@ function Form({
               onChangeText={(unitName) => change({ unitName })}
             />
           ) : null}
+          {!food && draft.unit === 'named' ? (
+            <FieldRow
+              title="Weight"
+              accessibilityLabel="Serving Weight"
+              value={draft.weight}
+              placeholder="Optional"
+              keyboardType="numbers-and-punctuation"
+              keyboardAppearance={scheme}
+              maxLength={20}
+              onChangeText={(weight) => change({ weight })}
+            />
+          ) : null}
+          {!food && draft.unit === 'named' ? (
+            <PickerRow
+              title="Weight Unit"
+              value={draft.weightUnit}
+              choices={WEIGHT_UNITS}
+              onChange={(weightUnit) => change({ weightUnit })}
+            />
+          ) : null}
         </Section>
         {problemIn('serving')}
       </View>
 
       <View style={styles.part}>
-        <Section title={`Nutrition for ${draft.qty.trim() || '?'} ${unitOf(draft)}`}>
+        <Section title={`Nutrition for ${servingOf(draft)}`}>
           {MACRO_FIELDS.map((f) => numberRow(f.key, f.name, f.unit === 'kcal' ? energyUnit : f.unit, true))}
         </Section>
         {problemIn('macros')}
@@ -362,7 +399,7 @@ function Form({
       <View style={styles.part}>
         <ServingFields
           servings={draft.servings}
-          unit={unitOf(draft)}
+          unit={baseUnitOf(draft)}
           onChange={(fn) => setDraft((d) => ({ ...d, servings: fn(d.servings) }))}
         />
         {problemIn('servings')}
@@ -385,4 +422,13 @@ function Form({
 const styles = StyleSheet.create({
   part: { gap: 8 },
   note: { paddingHorizontal: 16 },
+  // Its tap area reaches the row's edge.
+  scan: {
+    minWidth: apple.metrics.minTouch,
+    minHeight: apple.metrics.minTouch,
+    marginRight: -10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.7 },
 });

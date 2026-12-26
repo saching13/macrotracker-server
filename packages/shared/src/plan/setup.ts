@@ -1,6 +1,7 @@
 import * as engine from '../engine/index.js';
 import type * as units from '../units.js';
 import { newGoal, onlyActiveGoal } from './goals.js';
+import { FIRST_SPLIT, type Split } from './program.js';
 import {
   type At,
   type GoalType,
@@ -25,8 +26,7 @@ export interface SetupDraft {
   goal: GoalType;
   rateKg: number;
   diet: 'balanced' | 'high_protein' | 'keto' | 'custom';
-  /** Percent of calories; carbs are the rest. */
-  split: { protein: number; fat: number };
+  split: Split;
 }
 
 export type SetupStep =
@@ -47,8 +47,6 @@ export const HEIGHT_CM = { min: 120, max: 230 };
 export const AGE_YEARS = { min: 13, max: 100 };
 /** What a weigh-in may be. */
 export const WEIGHT_KG = { min: 20, max: 500 };
-const PROTEIN_PCT = { min: 10, max: 50 };
-const FAT_PCT = { min: 15, max: 70 };
 
 /** The region of a locale such as `en-US`, `en_US` or `en-Latn-US`. */
 function regionOf(locale: string): string | undefined {
@@ -72,7 +70,7 @@ export const newDraft = (locale: string): SetupDraft => ({
   goal: 'lose',
   rateKg: 0.5,
   diet: 'balanced',
-  split: { protein: 30, fat: 30 },
+  split: FIRST_SPLIT,
 });
 
 export const setupSteps = (d: SetupDraft, hasWeighIn: boolean): SetupStep[] => [
@@ -119,22 +117,6 @@ export function setupReady(step: SetupStep, d: SetupDraft, today: string): boole
 /** Over 1% of body weight a week. */
 export const aggressive = (d: SetupDraft): boolean =>
   d.goal !== 'maintain' && d.weightKg !== null && d.rateKg / d.weightKg > 0.01;
-
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
-/** A changed split. When the two leave less than nothing for carbs, the other one gives way. */
-export function withSplit(d: SetupDraft, change: { protein?: number; fat?: number }): SetupDraft {
-  let { protein, fat } = d.split;
-  if (change.protein !== undefined) {
-    protein = clamp(Math.round(change.protein), PROTEIN_PCT.min, PROTEIN_PCT.max);
-    fat = clamp(fat, FAT_PCT.min, 100 - protein);
-  }
-  if (change.fat !== undefined) {
-    fat = clamp(Math.round(change.fat), FAT_PCT.min, FAT_PCT.max);
-    protein = clamp(protein, PROTEIN_PCT.min, 100 - fat);
-  }
-  return { ...d, split: { protein, fat } };
-}
 
 /** Everything a new account starts with. */
 export function setUp(

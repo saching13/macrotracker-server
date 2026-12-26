@@ -78,9 +78,9 @@ const scan = async (data: string) => {
   await act(async () => mockRead!({ data, type: 'ean13' }));
   await wait(50);
 };
-const typeNumber = async (digits: string) => {
+const typeNumber = async (digits: string, action = 'Look Up') => {
   // Typed once: a prompt that opens again is canceled.
-  let answer: string | null = 'Look Up';
+  let answer: string | null = action;
   jest.spyOn(Alert, 'prompt').mockImplementation((_t, _m, buttons) => {
     const press = (buttons as { text: string; onPress: (t: string) => void }[]).find(
       (b) => b.text === (answer ?? 'Cancel'),
@@ -233,5 +233,65 @@ describe('the camera', () => {
     await open();
     expect(screen.getByText('No Camera')).toBeTruthy();
     expect(button('Enter Number')).toBeTruthy();
+  });
+});
+
+it('one that wasn’t found can be typed instead', async () => {
+  answer({ [PRODUCT]: () => Promise.resolve({ status: 404, body: {} }) });
+  await open();
+  await scan('4006381333931');
+  await typeNumber(MILK);
+  expect(screen).toHavePathname('/amount');
+});
+
+describe('for the food editor', () => {
+  const field = () => screen.getAllByLabelText('Barcode').at(-1)!.props.value as string;
+
+  it('fills in the number and looks nothing up', async () => {
+    await openApp('/foods/new/edit');
+    await type('Name', 'Oat Drink');
+    await press('Scan Barcode');
+    expect(screen).toHavePathname('/barcode');
+    expect(screen.queryByText(/^Logging/)).toBeNull();
+    // One that's a food already: the editor says so, it isn't opened.
+    await act(async () => {
+      mockRead!({ data: MILK, type: 'ean13' });
+      mockRead!({ data: '4006381333931', type: 'ean13' });
+    });
+    await wait(50);
+    expect(screen).toHavePathname('/foods/new/edit');
+    expect(field()).toBe(MILK);
+    expect(screen.getByLabelText('Name').props.value).toBe('Oat Drink');
+    expect(screen.getByText('“Milk” has this barcode already.')).toBeTruthy();
+    expect(asked).toEqual([]);
+  });
+
+  it('takes a typed number too, and Cancel leaves the field', async () => {
+    await openApp('/foods/milk/edit');
+    await press('Scan Barcode');
+    await press('Cancel');
+    expect(field()).toBe(`0${MILK}`);
+    await press('Scan Barcode');
+    await typeNumber('4006381333931', 'Use Number');
+    expect(screen).toHavePathname('/foods/milk/edit');
+    expect(field()).toBe('4006381333931');
+  });
+
+  it('over a scan that found nothing, and a scan to log is one again after it', async () => {
+    answer({ [PRODUCT]: () => Promise.resolve({ status: 404, body: {} }) });
+    await open();
+    await scan('4006381333931');
+    await press('New Food');
+    expect(field()).toBe('4006381333931');
+    await press('Scan Barcode');
+    await scan('5000159484695');
+    expect(screen).toHavePathname('/foods/new/edit');
+    expect(field()).toBe('5000159484695');
+    answerAlerts('Discard Changes');
+    await press('Cancel');
+    expect(screen).toHavePathname('/barcode');
+    await press('Scan Again');
+    await scan(MILK);
+    expect(screen).toHavePathname('/amount');
   });
 });

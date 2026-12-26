@@ -166,3 +166,57 @@ describe('calorieMismatch', () => {
     expect(of('380', '', '60', '7')).toBeNull();
   });
 });
+
+describe('a serving with its weight', () => {
+  const slices = (over: Partial<FoodDraft> = {}) =>
+    typed({ qty: '1', unit: 'named', unitName: 'slice', weight: '30', ...over });
+  const food = (d: FoodDraft) => {
+    const r = checkFood(d);
+    if (!r.ok) throw new Error(r.reason);
+    return r.food;
+  };
+
+  it('counts in grams, with the serving as one way to log it', () => {
+    expect(food(slices())).toMatchObject({
+      serving_qty: 30,
+      serving_unit: 'g',
+      kcal_per_serving: 380,
+      servings: [{ label: 'slice', base_amount: 30 }],
+    });
+  });
+
+  it('of several is shared among them, before the other servings', () => {
+    const servings = [{ key: 'x', label: 'pack', amount: '250' }];
+    expect(food(slices({ qty: '4', unitName: 'pieces', weight: '100', servings }))).toMatchObject({
+      serving_qty: 100,
+      servings: [
+        { label: 'pieces', base_amount: 25 },
+        { label: 'pack', base_amount: 250 },
+      ],
+    });
+  });
+
+  it('in ounces is grams, and in cups milliliters', () => {
+    expect(food(slices({ weight: '1', weightUnit: 'oz' })).serving_qty).toBeCloseTo(28.35, 2);
+    const cup = food(slices({ unitName: 'glass', weight: '1', weightUnit: 'cup' }));
+    expect(cup.serving_unit).toBe('ml');
+    expect(cup.servings![0]!.base_amount).toBeCloseTo(236.59, 2);
+  });
+
+  it('left out, counts in the serving itself', () => {
+    expect(food(slices({ weight: ' ' }))).toMatchObject({
+      serving_qty: 1,
+      serving_unit: 'slice',
+      servings: [],
+    });
+    // Typed before another unit was picked.
+    expect(food(slices({ unit: 'g', qty: '100' }))).toMatchObject({ serving_qty: 100, servings: [] });
+  });
+
+  it('says what’s wrong with it', () => {
+    expect(reason(slices({ weight: '0' }))).toBe('Weight: The amount must be more than 0.');
+    expect(reason(slices({ servings: [{ key: 'x', label: 'Slice', amount: '5' }] }))).toBe(
+      'Two servings are called “Slice”.',
+    );
+  });
+});

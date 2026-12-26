@@ -117,6 +117,28 @@ it('makes a food from what’s typed', async () => {
   expect(await servings()).toMatchObject([{ food_id: food!.id, label: 'bar', base_amount: 42.5 }]);
 });
 
+it('takes a named serving together with its weight', async () => {
+  await open('/foods/new/edit');
+  await type('Name', 'Rye Bread');
+  expect(screen.queryByLabelText('Serving Weight')).toBeNull();
+  await press('Named Serving');
+  await type('Serving Name', 'slice');
+  expect(screen.getByText('Nutrition for 1 slice')).toBeTruthy();
+  await type('Serving Weight', '30');
+  expect(screen.getByText('Nutrition for 1 slice (30 g)')).toBeTruthy();
+  await fillMacros();
+  // The other servings are in grams now too.
+  await press('Add Serving');
+  await type('Serving 1 Name', 'loaf');
+  await type('Serving 1 Amount, g', '900');
+  await press('Save');
+  expect(await stored()).toMatchObject([{ serving_qty: 30, serving_unit: 'g', kcal_per_serving: 380 }]);
+  expect(await servings()).toMatchObject([
+    { label: 'slice', base_amount: 30, sort_order: 0 },
+    { label: 'loaf', base_amount: 900, sort_order: 1 },
+  ]);
+});
+
 it('a double tap on Save makes one food', async () => {
   await open('/foods/new/edit');
   await type('Name', 'Once');

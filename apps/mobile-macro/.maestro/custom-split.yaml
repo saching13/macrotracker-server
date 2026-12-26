@@ -1,0 +1,46 @@
+# Edits the program to a split of one's own, and back to a diet. Needs a
+# coached program (setup-new-account makes one).
+appId: com.macrotracker.macro
+name: custom-split
+---
+- launchApp
+- tapOn: Strategy
+- scrollUntilVisible:
+    element:
+      id: program
+    centerElement: true
+- waitForAnimationToEnd
+- tapOn:
+    id: program
+- tapOn: Edit Program
+- extendedWaitUntil:
+    visible: How do you like to eat\?
+    timeout: 8000
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: Custom.*
+- tapOn: Custom.*
+- tapOn: Next
+- extendedWaitUntil:
+    visible: How should your calories be split\?
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: split-1
+- repeat:
+    while:
+      visible: Next
+    times: 8
+    commands:
+      - tapOn: Next
+      - waitForAnimationToEnd
+- takeScreenshot: split-2-review
+- tapOn: Save
+- extendedWaitUntil:
+    visible: Your Program Is Ready
+    timeout: 8000
+- waitForAnimationToEnd
+- tapOn: Done
+- waitForAnimationToEnd
+- takeScreenshot: split-3-strategy
+- scrollUntilVisible:
+    element: .*Custom.*

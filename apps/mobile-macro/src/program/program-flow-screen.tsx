@@ -74,7 +74,7 @@ export function ProgramFlowScreen() {
 }
 
 /** What someone editing a program sees of it. */
-const seen = (p: plan.ProgramRow | null) => JSON.stringify([plan.choicesOf(p), plan.customSplit(p)]);
+const seen = (p: plan.ProgramRow | null) => JSON.stringify(plan.choicesOf(p));
 
 function ProgramFlow({ start, view }: { start: Start; view: PlanView | null }) {
   const router = useRouter();
@@ -93,7 +93,7 @@ function ProgramFlow({ start, view }: { start: Start; view: PlanView | null }) {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const steps = plan.programSteps(draft.choices.style, editing);
+  const steps = plan.programSteps(draft.choices, editing);
   const step = steps[index]!;
   const last = index === steps.length - 1;
   const choices = choicesIn(draft, energy);
@@ -130,10 +130,8 @@ function ProgramFlow({ start, view }: { start: Start; view: PlanView | null }) {
     try {
       // Read now, in the same turn as the write: the screen may not have followed a sync yet.
       const current = data && plan.currentPlan(planRows(data)).program;
-      const replaced = editing
-        ? current?.id !== start.program?.id || seen(current) !== seen(start.program)
-        : choices.diet === 'custom' && seen(current) !== seen(start.program);
-      if (data && replaced) {
+      const replaced = current?.id !== start.program?.id || seen(current) !== seen(start.program);
+      if (data && editing && replaced) {
         throw new Error(
           'Your program was changed on another device. Close this and open it again to start from the latest.',
         );

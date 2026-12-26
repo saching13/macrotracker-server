@@ -7,6 +7,7 @@ import { food_servings, foods, log_entries, recipe_items, recipes } from '../../
 import { routes } from '../../src/navigation/routes';
 import { openDb, startSignedIn } from '../../test/app';
 import { doubleTap, sheetCount } from '../../test/kit';
+import { answer as online, hit } from '../../test/log-kit';
 import { sampleRow } from '../../test/rows';
 
 /* New Recipe and Edit Recipe with their two ingredient sheets, in the whole app. */
@@ -130,16 +131,81 @@ it('makes a recipe, the same food in it twice', async () => {
   expect(items.map((i) => Math.round(i.quantity * 10) / 10)).toEqual([80, 118.3, 20]);
 });
 
-it('finds USDA foods, and nothing online', async () => {
+it('finds USDA foods', async () => {
   await open('/recipes/new/edit');
   await press('Add Ingredient');
   await type('Search Foods', 'banana');
   await settle();
-  const calls = (global.fetch as jest.Mock).mock.calls.map(([r]) => (r as Request).url);
-  expect(calls.filter((u) => !u.startsWith('http://100.64.0.7:8080/'))).toEqual([]);
   await press(/^Bananas, raw/);
   await press('Add');
   expect(screen.getByLabelText('Bananas, raw: 100 g')).toBeTruthy();
+});
+
+describe('from Open Food Facts', () => {
+  const OFF = 'search.openfoodfacts.org';
+  const products = (...hits: object[]) => ({ [OFF]: () => Promise.resolve({ body: { hits } }) });
+  const search = async (text: string) => {
+    await press('Add Ingredient');
+    await type('Search Foods', text);
+    await act(async () => void (await jest.advanceTimersByTimeAsync(1000)));
+  };
+
+  it('puts a product in, saved with the recipe and only then', async () => {
+    online({
+      ...products(hit('5000159484695', 'Skyr')),
+      '/api/v3/product/': () =>
+        Promise.resolve({
+          body: { product: hit('5000159484695', 'Skyr', { calcium_100g: 0.15 }) },
+        }),
+    });
+    await open('/recipes/new/edit');
+    await type('Name', 'Bowl');
+    await search('skyr');
+    expect(screen.getByText(/^From Open Food Facts/)).toBeTruthy();
+    await press(/^Skyr/);
+    expect(screen).toHavePathname('/recipes/ingredient-amount');
+    expect(screen.getByText(/^From Open Food Facts/)).toBeTruthy();
+    await type('Amount', '200');
+    await press('Add');
+    expect(screen).toHavePathname('/recipes/new/edit');
+    expect(screen.getByLabelText('Calories: 120 kcal')).toBeTruthy();
+    expect(screen.getByLabelText('Calcium: 300 mg')).toBeTruthy();
+    expect(await (await openDb()).select().from(foods).all()).toHaveLength(2); // oats and milk
+
+    // Changed before it's saved, and a second time in the recipe.
+    await press('Skyr: 200 g');
+    await type('Amount', '100');
+    await press('Done');
+    await search('skyr');
+    await press(/^Skyr/);
+    await press('Add');
+    expect(screen.getAllByLabelText('Skyr: 100 g')).toHaveLength(2);
+    await press('Save');
+    const saved = (await (await openDb()).select().from(foods).all()).filter((f) => f.name === 'Skyr');
+    expect(saved).toMatchObject([{ barcode: '5000159484695', source: 'off', nutrients: '{"calcium":150}' }]);
+    expect(await storedRecipes()).toMatchObject([{ total_kcal: 120, total_weight_g: 200 }]);
+    expect((await storedItems()).map((i) => i.food_id)).toEqual([saved[0]!.id, saved[0]!.id]);
+  });
+
+  it('leaves out one that’s a food already', async () => {
+    await insert('foods', { id: 'f4', name: 'My Skyr', barcode: '5000159484695' });
+    online(products(hit('5000159484695', 'Skyr'), hit('3017620422003', 'Skyr Vanilla')));
+    await open('/recipes/new/edit');
+    await search('skyr');
+    expect(screen.getByLabelText(/^My Skyr/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Skyr:/)).toBeNull();
+    expect(screen.getByLabelText(/^Skyr Vanilla/)).toBeTruthy();
+  });
+
+  it('says when it can’t be reached, and tries again', async () => {
+    online({ [OFF]: () => Promise.resolve({ status: 429 }) });
+    await open('/recipes/new/edit');
+    await search('skyr');
+    expect(screen.getByText(/too many searches/)).toBeTruthy();
+    online(products(hit('5000159484695', 'Skyr')));
+    await press('Try Again');
+    expect(screen.getByLabelText(/^Skyr/)).toBeTruthy();
+  });
 });
 
 it('says why an amount can’t be used', async () => {
@@ -194,9 +260,7 @@ it('uses a food made on the way', async () => {
   await press('Add Ingredient');
   await type('Search Foods', 'Secret Spice');
   await settle();
-  expect(screen.getByText(/^No foods match/)).toBeTruthy();
-  // Unlike Log Food, it doesn't look online.
-  expect(screen.getByText(/Open Food Facts.*save it from Log Food first/)).toBeTruthy();
+  expect(screen.getByText('No foods match.')).toBeTruthy();
   await press('New Food');
   expect(screen.getByLabelText('Name').props.value).toBe('Secret Spice');
   for (const f of ['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)']) await type(f, '0');

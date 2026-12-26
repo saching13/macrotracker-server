@@ -15,13 +15,14 @@ import { AccessibilityInfo, ActivityIndicator, View } from 'react-native';
 import type { PhotoPose } from '@macrotracker/shared';
 import { type Photos, usePhotos } from '@macrotracker/mobile-photos';
 import { useMacroData } from '../data/provider';
+import { ignoreImports } from '../health/ignored';
 import { useSession } from '../session';
 import { useLocalData } from '../sync/provider';
 import { useFinishedSync } from '../sync/use-finished-sync';
 import { DataNotice } from '../ui/data-notice';
 import { checkAgainstAccount, type Checked, checkSameAccount } from './check';
 import { type Kind, KINDS } from './compare';
-import { keepIgnoredImports, LastSteps } from './last-steps';
+import { LastSteps } from './last-steps';
 import { type OldApp, readOldApp, type PhoneOnly } from './old-app';
 import { canReadOldApp, pickOldFolder, readOldCopy } from './old-files';
 import { copyPhoneOnly, type CopyPlan, planCopy } from './phone-only';
@@ -159,7 +160,7 @@ function Move() {
       const checked = checkAgainstAccount(old, data);
       const found = await findPhotos(folder, old, photosSynced);
       if (!open.current) return;
-      keepIgnoredImports(data, old.health.ignoredImports);
+      if (ignoreImports(data.db, old.health.ignoredImports)) data.changed(['prefs']);
       setResult({
         checked,
         phoneOnly: old.phoneOnly,

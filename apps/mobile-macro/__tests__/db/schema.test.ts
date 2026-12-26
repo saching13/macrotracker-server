@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { migrateDb as migrate, SqliteStore } from '@macrotracker/mobile-core/sync';
 import {
   SYNC_TABLES,
   syncKeyColumn,
@@ -6,9 +8,15 @@ import {
   type SyncTable,
 } from '@macrotracker/shared';
 import { getTableColumns, type InferSelectModel } from 'drizzle-orm';
-import { macroTables, prefs, reference_foods, reference_stars } from '../../src/db/schema';
-import { testDb, testStore } from '../../test/db';
+import { drizzle } from 'drizzle-orm/sql-js';
+import { migrateDb } from '../../src/db/migrate';
+import migrations from '../../src/db/migrations/migrations';
+import * as schema from '../../src/db/schema';
+import { macroDomain } from '../../src/sync/domain';
+import { sqliteFile, testDb, testStore } from '../../test/db';
 import { sampleRow } from '../../test/rows';
+
+const { health_records, macroTables, prefs, reference_foods, reference_stars } = schema;
 
 /*
  * The contract between the phone's tables and the server's rows: the same
@@ -90,10 +98,35 @@ it('a reset never touches the phone’s own tables', async () => {
     .run();
   db.insert(reference_stars).values({ food_id: 'u1' }).run();
   db.insert(prefs).values({ key: 'usda_version', value: 'v1' }).run();
+  const sent = { account_id: 'a', kind: 'meal' as const, row_id: 'e1', fingerprint: 'f', at: '2026-12-20' };
+  db.insert(health_records).values(sent).run();
   await store.write([{ table: 'foods', op: 'upsert', row: sampleRow('foods') }]);
   await store.reset();
+  expect(db.select().from(health_records).all()).toEqual([sent]);
   expect(await store.rows('foods')).toEqual([]);
   expect(db.select().from(reference_foods).all()).toHaveLength(1);
   expect(db.select().from(reference_stars).all()).toEqual([{ food_id: 'u1' }]);
   expect(db.select().from(prefs).all()).toEqual([{ key: 'usda_version', value: 'v1' }]);
+});
+
+it('build 61 upgrades with its data, and what waits to be sent, as they were', async () => {
+  const [first] = migrations.journal.entries;
+  const { db: file } = await sqliteFile();
+  const db = drizzle(file, { schema });
+  await migrate(db, { ...migrations, journal: { ...migrations.journal, entries: [first!] } });
+  expect(() => db.select().from(health_records).all()).toThrow();
+
+  const store = new SqliteStore(db, macroDomain, { uuid: randomUUID });
+  const row = sampleRow('log_entries');
+  await store.write([{ table: 'log_entries', op: 'upsert', row }]);
+  db.insert(prefs).values({ key: 'health_ignored_imports', value: '["w1"]' }).run();
+  const tables = ['log_entries', 'prefs', 'sync_outbox', 'sync_state'];
+  const all = () => tables.map((t) => file.exec(`select * from ${t}`));
+  const before = all();
+
+  await migrateDb(db);
+  expect(all()).toEqual(before);
+  expect(await store.rows('log_entries')).toEqual([row]);
+  expect(db.select().from(health_records).all()).toEqual([]);
+  await migrateDb(db); // and the next start does nothing
 });

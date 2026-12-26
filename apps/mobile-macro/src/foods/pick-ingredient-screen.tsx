@@ -5,25 +5,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useFoodSearch, useFoods, useRecentFoods } from '../data/hooks';
 import { useReferenceFoods } from '../data/provider';
-import type { Food } from '../data/types';
+import type { Food, FoodInput } from '../data/types';
+import { note, type Row, useOnlineRows } from '../off/online-rows';
 import { DataNotice } from '../ui/data-notice';
 import { useEnergy } from '../ui/energy';
 import { dropIngredientRequest, ingredientRequest } from './ingredient';
 import { useNewFood } from './new-food';
 import { shown } from './numbers';
 
-interface Choice {
-  key: string;
-  food: Food;
-  /** Set for a recent food: how much of it last time. */
-  last?: { option: ServingOption; amount: number };
+/** For a recent food: how much of it last time. */
+interface Last {
+  option: ServingOption;
+  amount: number;
 }
 
-/**
- * An ingredient's food, the first screen of its sheet. It looks only at foods
- * on this phone; one from Open Food Facts has to be saved before a recipe can
- * use it.
- */
+/** An ingredient's food, the first screen of its sheet: one on this phone, or a product from Open Food Facts. */
 export function PickIngredientScreen() {
   const router = useRouter();
   const navigation = useNavigation();
@@ -36,6 +32,7 @@ export function PickIngredientScreen() {
   const reference = useReferenceFoods();
   const newFood = useNewFood();
   const energy = useEnergy();
+  const online = useOnlineRows(q, productRow);
 
   const close = useCallback(() => {
     if (navigation.canGoBack()) navigation.goBack();
@@ -46,12 +43,40 @@ export function PickIngredientScreen() {
   }, [request, close]);
   useEffect(() => () => dropIngredientRequest(request), [request]);
 
-  const open = (food: string, last?: Choice['last']) =>
+  const open = (food: string, last?: Last) =>
     // Not `push`: a double tap would open two.
     router.navigate({
       pathname: '/recipes/ingredient-amount',
       params: { food, ...(last ? { serving: last.option.label, amount: String(last.amount) } : {}) },
     });
+
+  function foodRow(key: string, food: Food | FoodInput, last: Last | undefined, onPress: () => void): Row {
+    const option = last?.option ?? servingOptions(food.serving_unit, food.servings ?? [])[0]!;
+    const amount = last?.amount ?? defaultAmount(option, food.serving_qty);
+    const kcal =
+      food.serving_qty > 0
+        ? `${energy.format((food.kcal_per_serving * amount * option.base_amount) / food.serving_qty)} ${energy.unit}`
+        : undefined;
+    return {
+      key,
+      row: (
+        <ListRow
+          title={food.name}
+          subtitle={[food.brand, `${shown(amount)} ${option.label}`].filter(Boolean).join(' · ')}
+          value={kcal}
+          onPress={onPress}
+        />
+      ),
+    };
+  }
+  function productRow(p: FoodInput): Row {
+    return foodRow(`off/${p.barcode ?? p.name}`, p, undefined, () =>
+      router.navigate({
+        pathname: '/recipes/ingredient-amount',
+        params: { product: JSON.stringify(p) },
+      }),
+    );
+  }
 
   if (!found || !recent || !mine) {
     return (
@@ -61,19 +86,23 @@ export function PickIngredientScreen() {
       </>
     );
   }
-  const choices = (foods: readonly Food[]): Choice[] => foods.map((food) => ({ key: food.id, food }));
+  const choices = (foods: readonly Food[]): Row[] =>
+    foods.map((food) => foodRow(food.id, food, undefined, () => open(food.id)));
   const sections = (
     q
-      ? [{ key: 'found', title: 'Foods', data: choices(found.foods) }]
+      ? [
+          {
+            key: 'found',
+            title: 'On This Phone',
+            data: found.foods.length > 0 ? choices(found.foods) : [note('no-foods', 'No foods match.')],
+          },
+          { key: 'online', title: 'Open Food Facts', data: online },
+        ]
       : [
           {
             key: 'recent',
             title: 'Recent',
-            data: recent.map((r): Choice => ({
-              key: `recent/${r.key}`,
-              food: r.food,
-              last: { option: r.option, amount: r.amount },
-            })),
+            data: recent.map((r) => foodRow(`recent/${r.key}`, r.food, r, () => open(r.food.id, r))),
           },
           { key: 'mine', title: 'My Foods', data: choices(mine) },
         ]
@@ -83,7 +112,7 @@ export function PickIngredientScreen() {
     <>
       <HeaderActions placement="left" actions={[{ label: 'Cancel', onPress: close }]} />
       <SearchField placeholder="Search Foods" onChange={setQuery} />
-      <GroupedList<Choice>
+      <GroupedList<Row>
         sections={sections}
         keyOf={(c) => c.key}
         header={
@@ -111,29 +140,10 @@ export function PickIngredientScreen() {
         }
         empty={
           <Section>
-            <AppText style={styles.empty}>
-              {q
-                ? 'No foods match. To use a product from Open Food Facts, save it from Log Food first.'
-                : 'Search for a food, or make a new one.'}
-            </AppText>
+            <AppText style={styles.empty}>Search for a food, or make a new one.</AppText>
           </Section>
         }
-        renderRow={({ food, last }) => {
-          const option = last?.option ?? servingOptions(food.serving_unit, food.servings)[0]!;
-          const amount = last?.amount ?? defaultAmount(option, food.serving_qty);
-          const kcal =
-            food.serving_qty > 0
-              ? `${energy.format((food.kcal_per_serving * amount * option.base_amount) / food.serving_qty)} ${energy.unit}`
-              : undefined;
-          return (
-            <ListRow
-              title={food.name}
-              subtitle={[food.brand, `${shown(amount)} ${option.label}`].filter(Boolean).join(' · ')}
-              value={kcal}
-              onPress={() => open(food.id, last)}
-            />
-          );
-        }}
+        renderRow={(r) => r.row}
       />
     </>
   );

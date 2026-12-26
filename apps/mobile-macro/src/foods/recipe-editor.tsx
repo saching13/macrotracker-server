@@ -185,10 +185,9 @@ function Form({
       // Left out when they're the same: the totals stay as they were when it was made.
       ...(itemsChanged || !stored
         ? {
-            items: editedItems(base.items, items, now ? itemsOf(now) : []).map(({ food_id, quantity }) => ({
-              food_id,
-              quantity,
-            })),
+            items: editedItems(base.items, items, now ? itemsOf(now) : []).map(
+              ({ food_id, quantity, chosen }) => ({ food_id, quantity, save: chosen?.save }),
+            ),
           }
         : {}),
     };

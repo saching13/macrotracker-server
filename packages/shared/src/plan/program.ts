@@ -13,10 +13,18 @@ import {
   replayRows,
 } from './rows.js';
 
+/** Percent of calories; carbs are the rest. */
+export interface Split {
+  protein: number;
+  fat: number;
+}
+
 export interface ProgramChoices {
   style: engine.ProgramStyle;
   /** `custom` only counts for a coached program that has a split. */
   diet: engine.MacroStyle;
+  /** Only used by a custom diet, but kept while another one is looked at. */
+  split: Split | null;
   protein: engine.ProteinLevel;
   floor: engine.CalorieFloor;
   training: engine.Training;
@@ -26,7 +34,8 @@ export interface ProgramChoices {
   days: readonly engine.DayPlan[] | null;
 }
 
-export type ProgramStep = 'style' | 'diet' | 'floor' | 'training' | 'extra-days' | 'protein' | 'days';
+export type ProgramStep =
+  'style' | 'diet' | 'split' | 'floor' | 'training' | 'extra-days' | 'protein' | 'days';
 
 /** What a coached program's extra days get, next to the others. */
 export const EXTRA_DAY_SHARE = 1.2;
@@ -36,6 +45,12 @@ export const DAY_SHARE = { min: 0.6, max: 1.5, step: 0.05 };
 export const CARB_SHARE = { min: 0.05, max: 0.95, step: 0.05 };
 /** The most a manual day takes. */
 export const FIXED_MAX = { kcal: 10_000, grams: 1_000 };
+
+/** What a custom split starts with. */
+export const FIRST_SPLIT: Split = { protein: 30, fat: 30 };
+/** What the split's sliders offer. */
+export const PROTEIN_PCT = { min: 10, max: 50, step: 5 };
+export const FAT_PCT = { min: 15, max: 70, step: 5 };
 
 const DIET_CODES: Record<engine.MacroStyle, string> = {
   balanced: 'balanced',
@@ -70,6 +85,7 @@ export function choicesOf(program: ProgramRow | null): ProgramChoices {
     return {
       style: 'coached',
       diet: 'balanced',
+      split: null,
       protein: 'moderate',
       floor: 'standard',
       training: 'none',
@@ -80,10 +96,12 @@ export function choicesOf(program: ProgramRow | null): ProgramChoices {
   const p = programOf(program);
   const coached = p.style === 'coached';
   const diet = engine.effectiveMacroStyle(p);
+  const split = coached ? customSplit(program) : null;
   const extra = (p.dayPlans ?? []).flatMap((d, i) => (d.calorieShare > 1 ? i : []));
   return {
     style: p.style,
-    diet: diet === 'custom' && !(coached && customSplit(program)) ? 'balanced' : diet,
+    diet: diet === 'custom' && !split ? 'balanced' : diet,
+    split: split && { protein: split.protein, fat: split.fat },
     protein: p.proteinLevel,
     floor: p.calorieFloor,
     training: p.training,
@@ -93,9 +111,20 @@ export function choicesOf(program: ProgramRow | null): ProgramChoices {
 }
 
 /** The questions, in order. Editing doesn't ask the style: another one is a new program. */
-export function programSteps(style: engine.ProgramStyle, editing: boolean): ProgramStep[] {
+export function programSteps(
+  { style, diet }: Pick<ProgramChoices, 'style' | 'diet'>,
+  editing: boolean,
+): ProgramStep[] {
   const steps: Record<engine.ProgramStyle, ProgramStep[]> = {
-    coached: ['diet', 'floor', 'training', 'extra-days', 'protein'],
+    coached: [
+      'diet',
+      ...(diet === 'custom' ? (['split'] as const) : []),
+      'floor',
+      'training',
+      'extra-days',
+      // A split of one's own sets the protein.
+      ...(diet === 'custom' ? [] : (['protein'] as const)),
+    ],
     collaborative: ['diet', 'training', 'protein', 'days'],
     manual: ['days'],
   };
@@ -103,6 +132,7 @@ export function programSteps(style: engine.ProgramStyle, editing: boolean): Prog
 }
 
 export function stepReady(step: ProgramStep, c: ProgramChoices): boolean {
+  if (step === 'split') return c.split !== null;
   if (step === 'extra-days') return c.extraDays === null || c.extraDays.length > 0;
   if (step === 'days' && c.style === 'manual')
     return c.days?.length === 7 && c.days.every((d) => d.fixed !== null);
@@ -112,7 +142,24 @@ export function stepReady(step: ProgramStep, c: ProgramChoices): boolean {
 /** Another diet. A collaborative program's changed days have their own carbs and would hide it, so they go. */
 export function withDiet(c: ProgramChoices, diet: engine.MacroStyle): ProgramChoices {
   const clear = c.style === 'collaborative' && diet !== c.diet;
-  return { ...c, diet, days: clear ? null : c.days };
+  const split = diet === 'custom' ? (c.split ?? FIRST_SPLIT) : c.split;
+  return { ...c, diet, split, days: clear ? null : c.days };
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** A changed split. When the two leave less than nothing for carbs, the other one gives way. */
+export function withSplit<T extends { split: Split }>(d: T, change: Partial<Split>): T {
+  let { protein, fat } = d.split;
+  if (change.protein !== undefined) {
+    protein = clamp(Math.round(change.protein), PROTEIN_PCT.min, PROTEIN_PCT.max);
+    fat = clamp(fat, FAT_PCT.min, 100 - protein);
+  }
+  if (change.fat !== undefined) {
+    fat = clamp(Math.round(change.fat), FAT_PCT.min, FAT_PCT.max);
+    protein = clamp(protein, PROTEIN_PCT.min, 100 - fat);
+  }
+  return { ...d, split: { protein, fat } };
 }
 
 /** Not rounded. */
@@ -143,9 +190,8 @@ function dayPlans(c: ProgramChoices): readonly engine.DayPlan[] | null {
   return c.days;
 }
 
-/** The choices as columns. `from` is the program whose split a custom diet keeps. */
-function programColumns(c: ProgramChoices, from: ProgramRow | null) {
-  const split = c.style === 'coached' && c.diet === 'custom' ? customSplit(from) : null;
+function programColumns(c: ProgramChoices) {
+  const split = c.style === 'coached' && c.diet === 'custom' ? c.split : null;
   const days = dayPlans(c);
   return {
     program_style: c.style,
@@ -155,8 +201,10 @@ function programColumns(c: ProgramChoices, from: ProgramRow | null) {
     training: c.training,
     day_plan: days && engine.encodeDayPlans(days),
     custom_protein_pct: split?.protein ?? null,
-    custom_carb_pct: split?.carbs ?? null,
+    custom_carb_pct: split && 100 - split.protein - split.fat,
     custom_fat_pct: split?.fat ?? null,
+    // The Flutter app's Your Plan goes by this one.
+    ...(split && { diet_style: 'custom' }),
   };
 }
 
@@ -173,7 +221,7 @@ function newProgram(rows: PlanRows, c: ProgramChoices, id: string, now: string):
       diet_style: 'balanced',
       protein_policy: 'g_per_kg_bodyweight',
     });
-  return base && { ...base, ...programColumns(c, from), id, started_at: now, active: 1 };
+  return base && { ...base, ...programColumns(c), id, started_at: now, active: 1 };
 }
 
 /** The week these choices would give. Writes nothing; null when there's nothing to go on. */
@@ -204,5 +252,5 @@ export function startProgram(
 export function editProgram(rows: PlanRows, choices: ProgramChoices, at: At): PlanChange {
   const { program } = currentPlan(rows);
   if (program === null) throw new Error('Set a program first.');
-  return applyProgram(rows, { ...program, ...programColumns(choices, program) }, at);
+  return applyProgram(rows, { ...program, ...programColumns(choices) }, at);
 }

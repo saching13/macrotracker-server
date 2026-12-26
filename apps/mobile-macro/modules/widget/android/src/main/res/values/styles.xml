@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sizes are what the texts have at the standard text size; DayWidget.kt sets them to fit. -->
+<resources>
+    <style name="WidgetText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_secondary</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="WidgetNumber" parent="WidgetText">
+        <item name="android:textColor">@color/widget_label</item>
+        <item name="android:textSize">34sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetAmount" parent="WidgetText">
+        <item name="android:textColor">@color/widget_label</item>
+    </style>
+    <style name="WidgetBar" parent="@android:style/Widget.ProgressBar.Horizontal">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/widget_bar_height</item>
+        <item name="android:layout_marginTop">@dimen/widget_bar_gap</item>
+        <item name="android:max">100</item>
+        <item name="android:progressDrawable">@drawable/widget_bar</item>
+    </style>
+</resources>

@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MacroDataProvider } from '../src/data/provider';
+import { HealthKeeper } from '../src/health/health-keeper';
 import { LogBasketProvider } from '../src/log/basket';
 import { DiaryDateProvider } from '../src/log/diary-date';
 import { deleteOldCopies } from '../src/move/old-files';
@@ -13,6 +14,7 @@ import { PhotosProvider } from '../src/photos/provider';
 import { RemindersKeeper } from '../src/reminders/reminders-keeper';
 import { SessionProvider, useSession } from '../src/session';
 import { SyncProvider } from '../src/sync/provider';
+import { WidgetKeeper } from '../src/widget/widget-keeper';
 
 /** A link to a screen over the tabs opens with the tabs under it. */
 export const unstable_settings = { anchor: '(tabs)' };
@@ -90,6 +92,8 @@ export default function RootLayout() {
                 <LogBasketProvider>
                   <StatusBar style="auto" />
                   <RemindersKeeper />
+                  <WidgetKeeper />
+                  <HealthKeeper />
                   <NavigationTheme>
                     <Root />
                   </NavigationTheme>

@@ -30,7 +30,9 @@ export function PhotosScreen({
           rows={snap?.loaded ? snap.photos : null}
           today={today}
           pick={pick}
-          onOpen={(id) => router.push({ pathname: '/photos/[id]', params: { id } })}
+          onOpen={(id, pose) =>
+            router.push({ pathname: '/photos/[id]', params: pose ? { id, pose } : { id } })
+          }
           onAdd={({ uri, width, height }) =>
             router.push({
               pathname: '/photos/add',

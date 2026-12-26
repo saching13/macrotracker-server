@@ -2,6 +2,7 @@ import type { LocalWrite } from '@macrotracker/mobile-core/sync';
 import { engine, plan, type SyncRow, type SyncTable } from '@macrotracker/shared';
 import { eq } from 'drizzle-orm';
 import { weight_entries } from '../db/schema';
+import { ignoreImports } from '../health/ignored';
 import { readPref, writePref } from '../prefs/prefs';
 import { localDate } from '../time';
 import type { MacroData } from './macro-data';
@@ -100,7 +101,8 @@ export async function deleteGoal(data: MacroData, id: string): Promise<void> {
 // ── programs ──
 
 function checkChoices(c: plan.ProgramChoices): void {
-  const open = plan.programSteps(c.style, false).find((step) => !plan.stepReady(step, c));
+  const open = plan.programSteps(c, false).find((step) => !plan.stepReady(step, c));
+  if (open === 'split') throw new Error('Set your custom split first.');
   if (open === 'extra-days') throw new Error('Choose at least one day.');
   if (open !== undefined) throw new Error('Set the targets of all seven days first.');
   if (c.style !== 'manual') return;
@@ -257,7 +259,12 @@ export async function logWeight(data: MacroData, w: { kg: number; date?: string 
 export async function deleteWeight(data: MacroData, id: string): Promise<plan.WeightRow | null> {
   const row = data.db.select().from(weight_entries).where(eq(weight_entries.id, id)).get();
   if (!row) return null;
-  await data.write([{ table: 'weight_entries', op: 'delete', id }]);
+  const { health_uuid } = row;
+  // One read from Health stays deleted, also if Health is only turned on later.
+  const fromHealth = health_uuid !== null && !health_uuid.startsWith('mt:');
+  await data.write([{ table: 'weight_entries', op: 'delete', id }], (tx) => {
+    if (fromHealth) ignoreImports(tx, [health_uuid]);
+  });
   return row;
 }
 

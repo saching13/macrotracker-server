@@ -1,10 +1,11 @@
 import { ListRow, Section } from '@macrotracker/native-ui';
 import { engine, plan } from '@macrotracker/shared';
 import { type Option, OptionList } from '../plan/options';
+import { SplitQuestion } from '../plan/split';
 import { Question } from '../plan/flow';
-import { DIETS, FLOORS, PROTEINS, STYLES, TRAININGS } from '../plan/words';
+import { CUSTOM_DETAIL, DIETS, FLOORS, PROTEINS, STYLES, TRAININGS } from '../plan/words';
 import { useEnergy } from '../ui/energy';
-import { formatNumber, wholeNumber, weekdayName } from '../ui/format';
+import { wholeNumber, weekdayName } from '../ui/format';
 
 /* The questions that are a choice from a list. The seven days are in days.tsx. */
 
@@ -35,6 +36,13 @@ export function ChoiceStep(p: ChoiceStepProps) {
       );
     case 'diet':
       return <Diet {...p} />;
+    case 'split':
+      return (
+        <SplitQuestion
+          split={c.split!}
+          onChange={(change) => onChange({ ...c, ...plan.withSplit({ split: c.split! }, change) })}
+        />
+      );
     case 'floor':
       return <Floor {...p} />;
     case 'training':
@@ -55,27 +63,34 @@ export function ChoiceStep(p: ChoiceStepProps) {
   }
 }
 
-function Diet({ choices: c, onChange, from }: ChoiceStepProps) {
-  const split = c.style === 'coached' ? plan.customSplit(from) : null;
+function Diet({ choices: c, onChange }: ChoiceStepProps) {
+  const coached = c.style === 'coached';
   const options: Option<engine.MacroStyle>[] = [...DIETS];
-  if (split) {
-    const pct = (n: number) => `${formatNumber(n, 1)}%`;
+  if (coached) {
     options.push({
       value: 'custom',
       title: 'Custom',
-      detail: `${pct(split.protein)} protein, ${pct(split.carbs)} carbs, ${pct(split.fat)} fat`,
+      detail: c.split
+        ? `${c.split.protein}% protein, ${100 - c.split.protein - c.split.fat}% carbs, ${c.split.fat}% fat`
+        : CUSTOM_DETAIL,
     });
   }
   return (
     <Question
       title="How do you like to eat?"
-      detail={plan.hasShapedDays(c) ? 'Choosing another diet resets the days you’ve changed.' : undefined}
+      detail={
+        coached
+          ? undefined
+          : plan.hasShapedDays(c)
+            ? 'Choosing another diet resets the days you’ve changed.'
+            : 'To set your own split, start a new coached program.'
+      }
     >
       <OptionList
         name="Diet"
         options={options}
         // Only a coached program uses a custom split.
-        value={c.diet === 'custom' && !split ? 'balanced' : c.diet}
+        value={c.diet === 'custom' && !coached ? 'balanced' : c.diet}
         onChange={(diet) => onChange(plan.withDiet(c, diet))}
       />
     </Question>
@@ -110,21 +125,14 @@ function Floor({ choices: c, onChange, from, sex, trendKg }: ChoiceStepProps) {
 }
 
 function Protein({ choices: c, onChange, trendKg }: ChoiceStepProps) {
-  // A custom split sets the protein itself, so grams here would be wrong.
-  const custom = c.diet === 'custom' && c.style === 'coached';
   return (
-    <Question
-      title="How much protein do you want?"
-      detail={
-        custom ? 'Your custom split sets your protein. This is used when you choose another diet.' : undefined
-      }
-    >
+    <Question title="How much protein do you want?">
       <OptionList
         name="Protein"
         options={PROTEINS.map((o) => ({
           ...o,
           detail:
-            custom || trendKg === null
+            trendKg === null
               ? undefined
               : `About ${wholeNumber(plan.dailyProteinG(o.value, c.training, trendKg))} g a day`,
         }))}

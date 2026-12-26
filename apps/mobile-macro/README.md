@@ -26,6 +26,7 @@ The diary app for the server in this repo (Expo, iPhone first), beside Fitness (
 | `src/ui/energy.ts`                                     | `useEnergy()`: calories shown and typed in the account's unit                                       |
 | `src/db/`                                              | Schema, migrations, and copying in the bundled USDA foods                                           |
 | `src/move/`                                            | Move From the Old App: only reads a copy of that app's database                                     |
+| `src/health/`                                          | Apple Health and Health Connect: `sync.ts` compares the diary with what was sent                    |
 | `src/prefs/prefs.ts`                                   | This phone's settings (`Prefs`)                                                                     |
 | `test/`                                                | `testData()` for the data layer, `app.ts` for the whole app                                         |
 | `src/diary/`                                           | The Diary, Diary Hours, a day's totals (`DayTotals`), and times and numbers in words (`format.ts`)  |

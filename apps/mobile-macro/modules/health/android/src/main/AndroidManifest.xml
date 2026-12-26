@@ -1,0 +1,39 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+  <!-- Android 7 can't have Health Connect; `state` says so before anything of it is used. -->
+  <uses-sdk tools:overrideLibrary="androidx.health.connect.client" />
+
+  <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+  <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+  <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
+
+  <queries>
+    <package android:name="com.google.android.apps.healthdata" />
+  </queries>
+
+  <application>
+    <!-- Health Connect asks every app for a page that says why it wants these permissions. -->
+    <activity
+      android:name=".PermissionReasonsActivity"
+      android:exported="true"
+      android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.Alert"
+      android:excludeFromRecents="true"
+      android:taskAffinity="">
+      <!-- Android 13 and older -->
+      <intent-filter>
+        <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+      </intent-filter>
+    </activity>
+    <!-- Android 14 and later -->
+    <activity-alias
+      android:name=".PermissionUsageActivity"
+      android:exported="true"
+      android:targetActivity=".PermissionReasonsActivity"
+      android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+      </intent-filter>
+    </activity-alias>
+  </application>
+</manifest>

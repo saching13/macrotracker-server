@@ -1,14 +1,4 @@
-import {
-  AppText,
-  ErrorText,
-  FieldRow,
-  ListRow,
-  notify,
-  Page,
-  Section,
-  SliderRow,
-  useAppTheme,
-} from '@macrotracker/native-ui';
+import { AppText, ErrorText, FieldRow, notify, Page, Section, useAppTheme } from '@macrotracker/native-ui';
 import { plan, units } from '@macrotracker/shared';
 import { useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -20,6 +10,7 @@ import { Closable } from '../log/notes';
 import { useUnsavedChanges } from '../navigation/unsaved';
 import { FlowScreen, Question } from '../plan/flow';
 import { OptionList } from '../plan/options';
+import { SplitQuestion } from '../plan/split';
 import { useSession } from '../session';
 import { useAnnounce } from '../ui/announce';
 import { DataNotice } from '../ui/data-notice';
@@ -277,31 +268,7 @@ function Setup({ hasProfile, latestKg }: { hasProfile: boolean; latestKg: number
       </Question>
     ),
     split: () => (
-      <Question title="How should your calories be split?" detail="Carbs are what the other two leave.">
-        <Section>
-          <SliderRow
-            testID="split-protein"
-            title="Protein"
-            value={d.split.protein}
-            valueText={`${d.split.protein}%`}
-            min={10}
-            max={50}
-            step={5}
-            onChange={(protein) => setDraft((now) => plan.withSplit(now, { protein }))}
-          />
-          <SliderRow
-            testID="split-fat"
-            title="Fat"
-            value={d.split.fat}
-            valueText={`${d.split.fat}%`}
-            min={15}
-            max={70}
-            step={5}
-            onChange={(fat) => setDraft((now) => plan.withSplit(now, { fat }))}
-          />
-          <ListRow title="Carbs" value={`${100 - d.split.protein - d.split.fat}%`} />
-        </Section>
-      </Question>
+      <SplitQuestion split={d.split} onChange={(change) => setDraft((now) => plan.withSplit(now, change))} />
     ),
   };
 

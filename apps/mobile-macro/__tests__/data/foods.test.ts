@@ -351,6 +351,56 @@ describe('recipes', () => {
     ]);
   });
 
+  it('saves products from Open Food Facts with it, one food for each barcode', async () => {
+    const t = await kitchen();
+    const bar = food('Bar', { barcode: '0036000291452', kcal_per_serving: 400 });
+    const other = { ...bar, barcode: '036000291452' }; // the same one
+    const before = t.writes.length;
+    const id = await saveRecipe(t.data, {
+      name: 'Bars',
+      servings: 1,
+      items: [
+        { food_id: 'off/a', quantity: 50, save: bar },
+        { food_id: t.oats, quantity: 100 },
+        { food_id: 'off/b', quantity: 25, save: other },
+      ],
+    });
+    expect(t.writes).toHaveLength(before + 1);
+    const made = myFoods(t.data).filter((f) => f.name === 'Bar');
+    expect(made).toMatchObject([{ source: 'off', kcal_per_serving: 400 }]);
+    expect(recipeById(t.data, id)).toMatchObject({
+      total_kcal: 200 + 200 + 100,
+      total_weight_g: 175,
+      items: [
+        { food_id: made[0]!.id, quantity: 50 },
+        { food_id: t.oats },
+        { food_id: made[0]!.id, quantity: 25 },
+      ],
+    });
+
+    // The account's own numbers count, not the product's.
+    await saveFood(t.data, { ...bar, kcal_per_serving: 300 }, made[0]!.id);
+    const again = await saveRecipe(t.data, {
+      name: 'Again',
+      servings: 1,
+      items: [{ food_id: 'off/a', quantity: 100, save: other }],
+    });
+    expect(recipeById(t.data, again)).toMatchObject({ total_kcal: 300, items: [{ food_id: made[0]!.id }] });
+    expect(myFoods(t.data).filter((f) => f.name === 'Bar')).toHaveLength(1);
+  });
+
+  it('saves no product when the recipe can’t be', async () => {
+    const t = await kitchen();
+    const items = [
+      { food_id: 'off/a', quantity: 50, save: food('Bar', { barcode: '4006381333931' }) },
+      { food_id: 'elsewhere', quantity: 1 },
+    ];
+    await expect(saveRecipe(t.data, { name: 'P', servings: 1, items })).rejects.toThrow(
+      'isn’t on this phone',
+    );
+    expect(names(myFoods(t.data))).not.toContain('Bar');
+  });
+
   it('refuses one without a name, servings or ingredients', async () => {
     const t = await kitchen();
     const items = [{ food_id: t.oats, quantity: 1 }];

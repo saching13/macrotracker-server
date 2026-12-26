@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_radius">24dp</dimen>
+    <!-- DayWidget.kt counts with these too. -->
+    <dimen name="widget_padding">14dp</dimen>
+    <dimen name="widget_bar_height">8dp</dimen>
+    <dimen name="widget_bar_gap">8dp</dimen>
+    <dimen name="widget_macros_gap">8dp</dimen>
+    <dimen name="widget_column_gap">12dp</dimen>
+</resources>

@@ -19,4 +19,5 @@ export * from './series-chart.tsx';
 export * from './progress-bar.tsx';
 export * from './slider.tsx';
 export * from './wheel.tsx';
+export { ZoomView } from './zoom.tsx';
 export * from './search.tsx';

@@ -1,5 +1,6 @@
 import { useStackOptions } from '@macrotracker/native-ui';
 import { Stack } from 'expo-router';
+import { HEALTH } from '../../src/health/device';
 
 /** A link to a screen inside Settings opens with Settings under it. */
 export const unstable_settings = { anchor: 'settings' };
@@ -22,6 +23,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="import-history" options={{ title: 'Import History' }} />
       <Stack.Screen name="backups" options={{ title: 'Backups' }} />
       <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
+      <Stack.Screen name="health" options={{ title: HEALTH }} />
     </Stack>
   );
 }
