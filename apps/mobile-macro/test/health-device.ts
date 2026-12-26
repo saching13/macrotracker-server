@@ -15,6 +15,8 @@ const fresh = () => ({
   weights: [] as HealthWeight[],
   /** What the person doesn't allow. */
   denied: new Set<'weight' | 'meal' | 'read'>(),
+  /** How reading weigh-ins fails, as Android's may. */
+  readFails: null as 'denied' | 'failed' | null,
   asked: [] as Parameters<HealthDevice['ask']>[0][],
   /** Every call that could change something, in order. */
   calls: [] as string[],
@@ -34,6 +36,7 @@ export const healthDevice: HealthDevice = {
   ask: async (p) => void phoneHealth.asked.push({ ...p }),
   async weights(from, to) {
     phoneHealth.read.push({ from, to });
+    if (phoneHealth.readFails) throw refused(phoneHealth.readFails);
     // iOS answers with nothing when it isn't allowed.
     if (phoneHealth.denied.has('read')) return [];
     return phoneHealth.weights.filter((w) => w.at >= from && w.at <= to);

@@ -12,6 +12,9 @@ import { isOldApps, OLD_MARK } from './wanted';
 
 /* What the old app has put in Health, which only that app can change. */
 
+/** Its marks don't say which: on Android they may have come from an iPhone. */
+const OLD_PLACE = NEEDS_MAC ? HEALTH : 'Apple Health or Health Connect';
+
 const TABLES = ['log_entries', 'weight_entries'] as const;
 
 /** The newest one says it for all: Send Again takes over those up to a time. */
@@ -64,7 +67,7 @@ export function OldRecords({ data }: { data: MacroData }) {
         }. Then tap Send Again.`}
       >
         <ListRow
-          title={`The old app has put some of your food and weigh-ins in ${HEALTH}. Only that app can change those.`}
+          title={`The old app has put some of your food and weigh-ins in ${OLD_PLACE}. Only that app can change those.`}
         />
         <ListRow title="Send Again" tone="tint" testID="health-send-again" onPress={() => void again()} />
       </Section>
@@ -126,7 +129,7 @@ export function OldHealthNote({ entryId }: { entryId: string }) {
   if (!old) return null;
   return (
     <AppText variant="footnote" color="secondaryLabel" style={{ paddingHorizontal: 16 }}>
-      {`${HEALTH} keeps the old numbers. Only the old app can change them.`}
+      {`${OLD_PLACE} keeps the old numbers. Only the old app can change them.`}
     </AppText>
   );
 }

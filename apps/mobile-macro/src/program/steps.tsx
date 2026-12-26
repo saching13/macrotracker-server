@@ -125,21 +125,14 @@ function Floor({ choices: c, onChange, from, sex, trendKg }: ChoiceStepProps) {
 }
 
 function Protein({ choices: c, onChange, trendKg }: ChoiceStepProps) {
-  // A custom split sets the protein itself, so grams here would be wrong.
-  const custom = c.diet === 'custom' && c.style === 'coached';
   return (
-    <Question
-      title="How much protein do you want?"
-      detail={
-        custom ? 'Your custom split sets your protein. This is used when you choose another diet.' : undefined
-      }
-    >
+    <Question title="How much protein do you want?">
       <OptionList
         name="Protein"
         options={PROTEINS.map((o) => ({
           ...o,
           detail:
-            custom || trendKg === null
+            trendKg === null
               ? undefined
               : `About ${wholeNumber(plan.dailyProteinG(o.value, c.training, trendKg))} g a day`,
         }))}

@@ -122,7 +122,8 @@ export function programSteps(
       'floor',
       'training',
       'extra-days',
-      'protein',
+      // A split of one's own sets the protein.
+      ...(diet === 'custom' ? [] : (['protein'] as const)),
     ],
     collaborative: ['diet', 'training', 'protein', 'days'],
     manual: ['days'],

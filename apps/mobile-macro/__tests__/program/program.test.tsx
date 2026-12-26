@@ -277,9 +277,9 @@ describe('the owner’s table', () => {
     });
     await next(DIET, SPLIT, FLOOR);
     await press('Lifting');
-    await next(TRAINING, EXTRA);
-    // The split decides the protein, so no grams that wouldn't be true.
-    expect(screen.queryByText(/g a day/)).toBeNull();
+    await next(TRAINING);
+    // The split decides the protein, so that isn't asked.
+    expect(question(EXTRA)).toBeTruthy();
     await press('Save');
     expect(await issued()).toEqual(Array(7).fill([2050, 154, 205, 68]));
     expect((await active())[0]).toMatchObject({ ...CUSTOM, training: 'lifting' });
@@ -295,7 +295,7 @@ describe('the owner’s table', () => {
     await press(/^Coached/);
     await next(STYLE);
     expect(button(/^Custom/).props.accessibilityState).toMatchObject({ selected: true });
-    await next(DIET, SPLIT, FLOOR, TRAINING, EXTRA);
+    await next(DIET, SPLIT, FLOOR, TRAINING);
     await press('Start Program');
     expect((await active())[0]).toMatchObject(CUSTOM);
   });
@@ -312,7 +312,7 @@ describe('the owner’s table', () => {
     await slide('split-protein', 40);
     await slide('split-fat', 25);
     expect(screen.getByLabelText('Carbs: 35%')).toBeTruthy();
-    await next(SPLIT, FLOOR, TRAINING, EXTRA);
+    await next(SPLIT, FLOOR, TRAINING);
     await press('Save');
     expect(question(READY)).toBeTruthy();
     expect((await active())[0]).toMatchObject({
@@ -335,7 +335,7 @@ describe('the owner’s table', () => {
     await press('Close');
     expect(alert).toHaveBeenCalledTimes(1);
     await answer('Cancel');
-    await next(SPLIT, FLOOR, TRAINING, EXTRA);
+    await next(SPLIT, FLOOR, TRAINING);
     await press('Save');
     expect((await active())[0]).toMatchObject({ custom_protein_pct: 45, custom_carb_pct: 25 });
   });

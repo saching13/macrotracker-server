@@ -78,7 +78,7 @@ class DayWidget : AppWidgetProvider() {
         setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(context, 0, open, FLAGS))
       }
 
-    /** Comes soon after midnight, or when the phone next wakes: never late for whoever is looking. */
+    /** Comes within ten minutes after midnight, or when the phone next wakes. */
     private fun nextAtMidnight(context: Context) {
       val at =
         Calendar.getInstance().apply {

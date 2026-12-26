@@ -136,7 +136,15 @@ class MacroHealthModule : Module() {
   /** The one before goes first: Health Connect keeps the higher version, and a phone's clock can go back. */
   private suspend fun replace(type: KClass<out HealthRecord>, key: String, make: (Metadata) -> HealthRecord) =
     health {
-      delete(type, key)
+      try {
+        delete(type, key)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: SecurityException) {
+        throw e
+      } catch (_: Exception) {
+        // It may refuse to delete what isn't there, as with every new record. Saving replaces the one before anyway.
+      }
       client.insertRecords(
         listOf(make(Metadata.manualEntry(clientRecordId = key, clientRecordVersion = System.currentTimeMillis())))
       )

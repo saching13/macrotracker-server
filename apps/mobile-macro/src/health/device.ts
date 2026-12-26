@@ -67,6 +67,8 @@ export interface HealthDevice {
 export const HEALTH = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
 /** iOS gives Health only to an app installed from a Mac. */
 export const NEEDS_MAC = Platform.OS === 'ios';
+/** How far back other apps' weigh-ins can be read. Health Connect gives 30 days from before it was allowed, and may refuse to read further. */
+export const READ_DAYS = Platform.OS === 'ios' ? 90 : 29;
 /** Where the person allows it later. */
 export const WHERE =
   Platform.OS === 'ios'

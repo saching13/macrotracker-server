@@ -15,7 +15,7 @@ import { health, useHealthRun } from './runner';
 import { changeChoices, useHealthChoices, useHealthDone, useHealthState } from './settings';
 import { problemText } from './words';
 
-const HOW = 'https://github.com/saching13/macrotracker-server/blob/main/docs/mobile-install.md';
+const HOW = 'https://github.com/saching13/macrotracker-server/blob/integration/docs/mobile-install.md';
 const HEALTH_CONNECT = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
 
 /** Settings › Apple Health, or Health Connect. */
@@ -174,7 +174,11 @@ function Health({
             title="What Syncs"
             footer={`Only what you log from when you turned this on is sent. Imported history never is. Turning something off leaves what’s in ${HEALTH} as it is.`}
           >
-            {row('readWeight', 'Read Weight', 'From scales and other apps, up to 90 days back')}
+            {row(
+              'readWeight',
+              'Read Weight',
+              `From scales and other apps, up to ${NEEDS_MAC ? 90 : 30} days back`,
+            )}
             {row('writeWeight', 'Send Weight', 'The weigh-ins you log')}
             {row('writeMeals', 'Send Food', 'Calories, protein, carbs and fat')}
           </Section>

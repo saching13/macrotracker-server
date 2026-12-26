@@ -26,6 +26,8 @@ export function problemText({ result, broken }: Pick<HealthRun, 'result' | 'brok
       );
     }
   }
-  if (unread) lines.push(`Weigh-ins couldn’t be read from ${HEALTH}. The next sync tries again.`);
+  if (unread === 'denied') lines.push(`${HEALTH} doesn’t let this app read your weigh-ins. ${WHERE}`);
+  if (unread === 'failed')
+    lines.push(`Weigh-ins couldn’t be read from ${HEALTH}. The next sync tries again.`);
   return lines.join('\n\n') || null;
 }

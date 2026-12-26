@@ -49,7 +49,7 @@ function useDoubleTap(onDouble: (at: Point) => void) {
       last.current = null;
       // Held or dragged: not a tap.
       if (!from || now.time - from.time > 250 || !near(from, now, 10)) return;
-      if (before && now.time - before.time < 350 && near(before, now, 40)) {
+      if (before && now.time - before.time < 450 && near(before, now, 40)) {
         onDouble({ x: e.locationX, y: e.locationY });
       } else last.current = now;
     },
@@ -87,7 +87,8 @@ function SystemZoom({ width, height, active = true, children, testID }: ZoomView
       onScroll={(e) => (scale.current = e.nativeEvent.zoomScale ?? 1)}
     >
       <View style={[styles.middle, { width, height }]} {...taps}>
-        {children}
+        {/* Not touched itself, so that a tap is measured from the frame. */}
+        <View pointerEvents="none">{children}</View>
       </View>
     </ScrollView>
   );

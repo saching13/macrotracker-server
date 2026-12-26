@@ -422,7 +422,8 @@ describe('programs', () => {
       'protein',
     ]);
     const custom = choices({ diet: 'custom', split: { protein: 30, fat: 30 } });
-    expect(plan.programSteps(custom, true).slice(0, 3)).toEqual(['diet', 'split', 'floor']);
+    // The split sets the protein, so that isn't asked.
+    expect(plan.programSteps(custom, true)).toEqual(['diet', 'split', 'floor', 'training', 'extra-days']);
     expect(plan.programSteps({ ...custom, style: 'collaborative' }, true)).not.toContain('split');
     expect(plan.stepReady('split', choices({ diet: 'custom' }))).toBe(false);
     expect(plan.programSteps(choices({ style: 'collaborative' }), false)).toEqual([

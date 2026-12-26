@@ -104,6 +104,11 @@ mobile-e2e`, reaching the phone over USB or `ADB_CONNECT`; `make mobile-emulator
   with `clearPhotos`. `src/move` only ever reads the old app's folder, whose photos have no other copy: nothing may
   suggest deleting that app.
 - **`packages/shared/src/{body,insights}` follow the old app's rules** (`fixtures/body`, `scripts/gen-body-fixtures.sh`).
+- **The MacroTracker phone app's Apple Health / Health Connect sync** (`apps/mobile-macro/src/health`) compares the diary
+  with the phone-only `health_records` and never queues; it runs only while the account is whole, and only ever changes
+  records this app wrote. HealthKit exists only in a build with `MT_HEALTH=1` (`make macro-ios`): without it, as on
+  SideStore, nothing in the build may mention Health. Its backup files must stay readable by the old Flutter app
+  (`packages/shared/src/backup`). Local native modules are in `apps/mobile-macro/modules`.
 - **MCP tools (`routes/mcp.ts`, `routes/fitness-mcp.ts`) are thin wrappers over `DataService`** (fitness:
   `FitnessDataService` / `FitnessStatsService`), never their own queries or writes. A tool is registered only when the
   caller's scopes (`mcp:*` for the diary, `fitness:*` for fitness) and the `MCP_*_ENABLED` flags allow it; anything that

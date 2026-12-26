@@ -54,6 +54,8 @@ const App = ({ children }: { children: ReactNode }) => (
 );
 
 const today = () => localDate(new Date());
+/** A last check-in after which one is due on any weekday: a week and the two days it may be early. */
+const due = () => addDays(today(), -9);
 let actions: Actions;
 let sync: ReturnType<typeof useSyncStatus>;
 let view: ReturnType<typeof usePlan>;
@@ -139,7 +141,7 @@ const offline = () => net.net.at.clear();
 
 it('works nothing out until the whole account is here, and again after Reset', async () => {
   offline();
-  await seedHere({ synced: false });
+  await seedHere({ synced: false, targets: due() });
   await render(<Probe />, { wrapper: App });
   const before = {
     synced: false,
@@ -165,7 +167,7 @@ it('works nothing out until the whole account is here, and again after Reset', a
 
 it('every read follows a change of the plan', async () => {
   offline();
-  await seedHere({});
+  await seedHere({ targets: due() });
   await render(<Probe />, { wrapper: App });
   await shows({ synced: true, due: true, setup: false });
   const day = addDays(today(), -2);

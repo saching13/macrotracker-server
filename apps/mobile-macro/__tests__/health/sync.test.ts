@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import {
   deleteEntry,
   importHistory,
@@ -437,7 +438,7 @@ describe('weigh-ins from other apps', () => {
 
   it('one deleted here stays away, whether it came from here, the old app or another phone', async () => {
     phoneHealth.weights = [
-      scale('mine', 1),
+      scale('mine', 0.5),
       scale('old', 1, 81),
       scale('synced', 1, 82),
       scale('early', 1, 83),
@@ -459,6 +460,48 @@ describe('weigh-ins from other apps', () => {
     await p.data.write(weighIns().map((w) => ({ table: 'weight_entries', op: 'delete', id: w.id })));
     await p.sync();
     expect(weighIns()).toEqual([]);
+  });
+
+  it('one deleted on another phone stays away: a first read goes on from the newest the account has', async () => {
+    phoneHealth.weights = [scale('deleted there', 10), scale('kept', 5, 81), scale('new', 1, 82)];
+    const row = (id: string, uuid: string, daysAgo: number) =>
+      sampleRow('weight_entries', {
+        id,
+        source: 'import',
+        health_uuid: uuid,
+        created_at: scale(id, daysAgo).at,
+      });
+    await p.put('weight_entries', row('k', 'kept', 5));
+    await p.put('weight_entries', row('s', 'mt:sent by the old app', 0));
+    await p.sync();
+    expect(
+      weighIns()
+        .map((w) => w.health_uuid)
+        .sort(),
+    ).toEqual(['kept', 'mt:sent by the old app', 'new']);
+  });
+
+  it('says whether reading isn’t allowed or went wrong', async () => {
+    phoneHealth.readFails = 'denied';
+    expect(await p.sync()).toMatchObject({ unread: 'denied' });
+    phoneHealth.readFails = 'failed';
+    expect(await p.sync()).toMatchObject({ unread: 'failed' });
+    phoneHealth.readFails = null;
+    expect(await p.sync()).toMatchObject({ unread: null });
+  });
+
+  it('isn’t read while the app is away, when the phone may refuse', async () => {
+    phoneHealth.weights = [scale('A', 1)];
+    const was = AppState.currentState;
+    AppState.currentState = 'background';
+    try {
+      expect(await p.sync()).toMatchObject({ unread: null });
+      expect(phoneHealth.read).toEqual([]);
+    } finally {
+      AppState.currentState = was;
+    }
+    await p.sync();
+    expect(weighIns()).toHaveLength(1);
   });
 
   it('two phones that read the same one make one row', async () => {

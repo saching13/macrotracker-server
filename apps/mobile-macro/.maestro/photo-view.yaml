@@ -1,0 +1,43 @@
+# Goes from photo to photo with the buttons and by swiping, zooms, and gets
+# back. Needs two photos (photo-compare leaves some).
+appId: com.macrotracker.macro
+name: photo-view
+---
+- launchApp
+- tapOn: Body
+- scrollUntilVisible:
+    element: All Photos
+    centerElement: true
+- tapOn: All Photos
+- waitForAnimationToEnd
+- tapOn:
+    point: 17%,30%
+- extendedWaitUntil:
+    visible: Next Photo
+    timeout: 8000
+- waitForAnimationToEnd
+- assertVisible: 1 of .*
+- tapOn: Next Photo
+- assertVisible: 2 of .*
+- waitForAnimationToEnd
+- swipe:
+    start: 25%,45%
+    end: 85%,45%
+    duration: 200
+- extendedWaitUntil:
+    visible: 1 of .*
+    timeout: 5000
+- doubleTapOn:
+    point: 50%,45%
+- waitForAnimationToEnd
+- takeScreenshot: photo-zoomed
+# Zoomed, a short drag moves the photo instead of going to the next.
+- swipe:
+    start: 60%,45%
+    end: 50%,45%
+    duration: 400
+- assertVisible: 1 of .*
+- doubleTapOn:
+    point: 50%,45%
+- waitForAnimationToEnd
+- takeScreenshot: photo-fit

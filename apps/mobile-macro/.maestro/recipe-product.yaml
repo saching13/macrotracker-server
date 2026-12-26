@@ -1,0 +1,33 @@
+# Adds a product from Open Food Facts to a new recipe. Needs the server to
+# reach it (or to have the answer kept).
+appId: com.macrotracker.macro
+name: recipe-product
+---
+- launchApp
+- tapOn: Dashboard
+- tapOn:
+    text: Log Food
+    index: 0
+- waitForAnimationToEnd
+- tapOn: New Recipe
+- extendedWaitUntil:
+    visible: Recipe Name
+    timeout: 8000
+- waitForAnimationToEnd
+- tapOn: Recipe Name
+- inputText: Maestro Snack
+- runFlow: common/hide-keyboard.yaml
+- tapOn: Add Ingredient
+- waitForAnimationToEnd
+- tapOn: Search Foods
+- inputText: nutella
+- extendedWaitUntil:
+    visible: .*[Nn]utella.*Ferrero.*
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: recipe-1-search
+- tapOn:
+    text: .*[Nn]utella.*Ferrero.*
+    index: 0
+- waitForAnimationToEnd
+- takeScreenshot: recipe-2-amount

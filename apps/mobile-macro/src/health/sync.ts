@@ -1,14 +1,15 @@
 import type { LocalWrite, Tx } from '@macrotracker/mobile-core/sync';
 import { plan, type SyncTable } from '@macrotracker/shared';
-import { and, eq, gte, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, notLike, sql } from 'drizzle-orm';
+import { AppState } from 'react-native';
 import type { MacroData } from '../data/macro-data';
 import { isSynced } from '../data/plan';
 import { health_records, log_entries, sync_state, weight_entries } from '../db/schema';
 import { type HealthChoices, readPref } from '../prefs/prefs';
 import { localDate } from '../time';
-import { HealthError, type HealthDevice, type HealthRecord, type HealthWeight } from './device';
+import { HealthError, type HealthDevice, type HealthRecord, type HealthWeight, READ_DAYS } from './device';
 import { readChoices, readDone, saveDone } from './settings';
-import { type Compared, compareNext, isSame, keyOf, type SentKind } from './wanted';
+import { type Compared, compareNext, isSame, keyOf, OLD_MARK, type SentKind } from './wanted';
 
 /*
  * Makes Health say what the diary says. There's no queue of changes: each
@@ -36,8 +37,8 @@ export interface HealthResult {
   denied: SentKind[];
   /** How many of each couldn't be saved or removed for another reason. */
   failed: Record<SentKind, number>;
-  /** Weigh-ins couldn't be read. */
-  unread: boolean;
+  /** Why weigh-ins couldn't be read. iOS doesn't say when it isn't allowed. */
+  unread: 'denied' | 'failed' | null;
 }
 
 const PAGE = 100;
@@ -61,7 +62,7 @@ function whole({ data, accountId, goOn }: HealthSync): boolean {
 export async function syncHealth(s: HealthSync): Promise<HealthResult | null> {
   if (!whole(s) || (await s.device.state()) !== 'available') return null;
   const started = s.data.now();
-  const result: HealthResult = { finished: false, denied: [], failed: { meal: 0, weight: 0 }, unread: false };
+  const result: HealthResult = { finished: false, denied: [], failed: { meal: 0, weight: 0 }, unread: null };
   for (const kind of ['weight', 'meal'] as const) {
     if ((await send(s, kind, result)) === 'stopped') return result;
   }
@@ -162,7 +163,6 @@ function list(db: Pick<Tx, 'insert'>, row: typeof health_records.$inferInsert): 
 
 // ── weigh-ins from other apps ──
 
-const FIRST_DAYS = 90;
 /** Read again each time: a scale may bring its readings late. */
 const AGAIN_DAYS = 2;
 /** This app and the old one. A tool that installs them may add to their ids. */
@@ -175,9 +175,14 @@ async function read(s: HealthSync, started: Date, result: HealthResult): Promise
   const { data, accountId, device } = s;
   if (!whole(s)) return 'stopped';
   if (!readChoices(data.db, accountId).readWeight) return 'done';
+  // Behind another app or the lock screen, the system may refuse. Coming back syncs again.
+  if (AppState.currentState === 'background') return 'done';
   const last = readDone(data.db, accountId).read;
   const to = started.getTime();
-  const from = last === null ? to - FIRST_DAYS * DAY : Math.min(Date.parse(last), to) - AGAIN_DAYS * DAY;
+  const from = last === null ? to - READ_DAYS * DAY : Math.min(Date.parse(last), to) - AGAIN_DAYS * DAY;
+  // Only the phone that read a weigh-in knows that it was deleted. So a first
+  // read goes on from the newest the account has, or it would bring those back.
+  const newest = last === null ? newestRead(data) : null;
   let found: HealthWeight[];
   try {
     found = (await device.weights(new Date(from).toISOString(), started.toISOString())).filter(
@@ -185,20 +190,33 @@ async function read(s: HealthSync, started: Date, result: HealthResult): Promise
     );
   } catch (e) {
     if (!(e instanceof HealthError)) throw e;
-    result.unread = true;
+    result.unread = e.code;
     return 'done';
   }
   if (!whole(s)) return 'stopped';
-  await addWeights(s, found, from);
+  await addWeights(s, found, from, newest);
   // While nothing has ever arrived, it looks back all the way: reading may only be allowed later.
   if (found.length > 0 || last !== null) saveDone(data, accountId, { read: started.toISOString() });
   return 'done';
+}
+
+/** When the account's newest weigh-in from Health was, whichever phone read it. */
+function newestRead(data: MacroData): number | null {
+  const row = data.db
+    .select({ at: weight_entries.created_at })
+    .from(weight_entries)
+    .where(and(isNotNull(weight_entries.health_uuid), notLike(weight_entries.health_uuid, `${OLD_MARK}%`)))
+    .orderBy(desc(weight_entries.created_at))
+    .limit(1)
+    .get();
+  return row ? Date.parse(row.at) : null;
 }
 
 async function addWeights(
   { data, accountId }: HealthSync,
   found: HealthWeight[],
   from: number,
+  newest: number | null,
 ): Promise<void> {
   const here = data.db
     .select({ uuid: weight_entries.health_uuid, at: weight_entries.created_at, kg: weight_entries.weight_kg })
@@ -225,6 +243,7 @@ async function addWeights(
   for (const w of found) {
     if (known.has(w.id) || !(w.kg >= min && w.kg <= max)) continue;
     if (here.some((h) => second(h.at) === second(w.at) && Math.abs(h.kg - w.kg) < 0.01)) continue;
+    if (newest !== null && Date.parse(w.at) <= newest) continue;
     known.add(w.id);
     fresh.push(w);
   }
