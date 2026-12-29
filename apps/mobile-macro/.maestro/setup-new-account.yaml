@@ -18,11 +18,22 @@ tags:
     visible: When were you born\?
     timeout: 5000
 - waitForAnimationToEnd
-# Turns the year's wheel: a birth date has to be chosen.
-- swipe:
-    start: '70%,46%'
-    end: '70%,56%'
-    duration: 500
+# A birth date has to be chosen: iOS has wheels (this turns the year's), and
+# Android a dialog, where OK takes the date it opens on.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: '70%,46%'
+          end: '70%,56%'
+          duration: 500
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: Birth Date.*
+      - tapOn: OK
 - waitForAnimationToEnd
 - tapOn: Continue
 - extendedWaitUntil:

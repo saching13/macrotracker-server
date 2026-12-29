@@ -54,7 +54,8 @@ export function AppTabs({ tabs, accessory }: { tabs: readonly TabSpec[]; accesso
   const { bottom } = useSafeAreaInsets();
   const system = Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26;
   const bar = (
-    <NativeTabs minimizeBehavior="onScrollDown" tintColor={colors.tint}>
+    // Material names only the selected one of more than three tabs, unless told to.
+    <NativeTabs minimizeBehavior="onScrollDown" tintColor={colors.tint} labelVisibilityMode="labeled">
       {accessory && system ? <NativeTabs.BottomAccessory>{accessory}</NativeTabs.BottomAccessory> : null}
       {tabs.map((t) => (
         <NativeTabs.Trigger
@@ -205,7 +206,7 @@ export function HeaderActions({
     );
   }
   const buttons = () => (
-    <View style={styles.actions}>
+    <View style={[styles.actions, placement === 'left' ? styles.beforeTitle : null]}>
       {actions.map((a) =>
         a.menu ? (
           <Menu key={a.label} items={a.menu} accessibilityLabel={a.label}>
@@ -250,6 +251,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   actions: { flexDirection: 'row' },
+  // Android puts the title right against what's to its left.
+  beforeTitle: { marginEnd: 16 },
   // Material's smallest touch target.
   action: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.4 },

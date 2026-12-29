@@ -19,7 +19,13 @@ export function ThisWeek({ week, today }: { week: readonly DiaryWeekDay[]; today
   return (
     <View style={styles.section}>
       <View testID="this-week-header" style={[styles.header, stacked ? styles.stacked : null]}>
-        <AppText variant="headline" color="secondaryLabel" accessibilityRole="header">
+        <AppText
+          variant="headline"
+          color="secondaryLabel"
+          accessibilityRole="header"
+          // As wide as there's room for: at its own width, Android can wrap the last word out of sight.
+          style={stacked ? null : styles.title}
+        >
           This Week
         </AppText>
         <Menu
@@ -52,6 +58,7 @@ export function ThisWeek({ week, today }: { week: readonly DiaryWeekDay[]; today
 }
 
 const styles = StyleSheet.create({
+  title: { flex: 1 },
   // The menu is a full tap area high; the title stays as far from the cards as the other sections'.
   section: { marginTop: -11 },
   header: {

@@ -1,12 +1,15 @@
 #!/bin/sh
 # The Maestro flows against one Android device, inside the maestro image
-# (make mobile-e2e). The Makefile mounts apps/mobile at /work (read-only) and
-# apps/mobile/.maestro-out at /out, and passes:
+# (make mobile-e2e, or make macro-e2e for the MacroTracker app). The Makefile
+# mounts the app's directory at /work (read-only) and its .maestro-out at /out,
+# and passes:
 #   MT_E2E_SERVER, MT_E2E_EMAIL, MT_E2E_PASSWORD  the throwaway account
 #   ADB_CONNECT     unset: a USB phone; host:port: adb connect to it;
 #                   "emulator": the make mobile-emulator emulator on this host
 #   MT_E2E_DEVICE   the adb serial to use when more than one device is attached
-#   MT_E2E_APK      an APK (relative to apps/mobile) to install first, optional
+#   MT_E2E_APK      an APK (relative to the app's directory) to install first, optional
+#   APP_ID          the app to test; Fitness when unset
+#   E2E_FLOWS       flows to run in this order, by name, in place of the suite
 #   E2E_EXTRA_TAGS  tags kept out of the ordered pass; E2E_EXTRA_RUN: those run
 #                   afterwards, one pass each
 #   HOST_UID, HOST_GID  who owns /out, and who runs Maestro
@@ -21,7 +24,7 @@ set -eu
 # shellcheck source=adb-guard.sh
 . /usr/local/lib/adb-guard.sh
 
-APP_ID=com.macrotracker.fitness
+APP_ID=${APP_ID:-com.macrotracker.fitness}
 WAIT=${ADB_WAIT:-20}
 export HOME=/out MAESTRO_OPTS=-Duser.home=/out
 uid=${HOST_UID:-0}
@@ -107,7 +110,7 @@ if [ "$(adb -s "$serial" shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')"
 fi
 
 if [ -n "${MT_E2E_APK:-}" ]; then
-  [ -f "/work/$MT_E2E_APK" ] || fail "MT_E2E_APK=$MT_E2E_APK isn't a file under apps/mobile."
+  [ -f "/work/$MT_E2E_APK" ] || fail "MT_E2E_APK=$MT_E2E_APK isn't a file under the app's directory."
   adb -s "$serial" install -r "/work/$MT_E2E_APK"
 fi
 adb -s "$serial" shell pm path "$APP_ID" 2>/dev/null | grep -q '^package:' ||
@@ -151,12 +154,28 @@ chown -R "$uid:$gid" /out
 # so the password never appears on a command line (the flows use
 # ${MAESTRO_MT_PASSWORD}). Maestro still logs it where the sign-in flow types it.
 export MAESTRO_MT_PASSWORD="$MT_E2E_PASSWORD"
-run() {
+maestro_test() {
   setpriv --reuid="$uid" --regid="$gid" --clear-groups \
-    maestro test --platform android --device "$serial" -e MT_SERVER="$MT_E2E_SERVER" -e MT_EMAIL="$MT_E2E_EMAIL" "$@" .maestro
+    maestro test --platform android --device "$serial" -e MT_SERVER="$MT_E2E_SERVER" -e MT_EMAIL="$MT_E2E_EMAIL" "$@"
 }
+run() { maestro_test "$@" .maestro; }
 
 cd /work
+if [ -n "${E2E_FLOWS:-}" ]; then
+  # Every flow runs and is reported, whichever fails.
+  failed=
+  for flow in $E2E_FLOWS; do
+    [ -f ".maestro/$flow.yaml" ] || fail "there is no flow .maestro/$flow.yaml"
+    if maestro_test ".maestro/$flow.yaml"; then
+      echo "PASS $flow"
+    else
+      echo "FAIL $flow"
+      failed="$failed $flow"
+    fi
+  done
+  [ -z "$failed" ] || fail "failed:$failed"
+  exit 0
+fi
 run --exclude-tags="$(echo "${E2E_EXTRA_TAGS:-}" | tr ' ' ',')"
 for tag in ${E2E_EXTRA_RUN:-}; do
   run --include-tags="$tag"
