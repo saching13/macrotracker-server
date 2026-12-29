@@ -2,7 +2,7 @@ import { type MenuAction, type MenuComponentRef, MenuView } from '@expo/ui/commu
 import { SegmentedControl } from '@expo/ui/community/segmented-control';
 import { apple } from '@macrotracker/design-tokens';
 import { type ReactNode, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Icon, type IconName, sfSymbol } from './icon.tsx';
 import { RowContent, rowLabel } from './list.tsx';
 import { useAppTheme } from './theme.tsx';
@@ -33,6 +33,28 @@ function press(items: readonly MenuItem[], key: string): void {
     if (i.submenu) press(i.submenu, key);
     else if (i.key === key && !i.disabled) i.onPress?.();
   }
+}
+
+/**
+ * Runs what was picked in a menu. Android reports the pick before its menu
+ * has closed: a screen opened then loses its keyboard to the closing menu, so
+ * this waits for the app to have the focus back.
+ */
+function onceClosed(run: () => void): void {
+  if (Platform.OS !== 'android') {
+    run();
+    return;
+  }
+  let ran = false;
+  const go = () => {
+    if (ran) return;
+    ran = true;
+    clearTimeout(timer);
+    focus.remove();
+    run();
+  };
+  const timer = setTimeout(go, 500);
+  const focus = AppState.addEventListener('focus', go);
 }
 
 const toAction = (item: MenuItem): MenuAction => ({
@@ -103,7 +125,7 @@ export function ContextMenu({
           ref={menu}
           shouldOpenOnLongPress
           actions={toActions(items)}
-          onPressAction={(e) => press(items, e.nativeEvent.event)}
+          onPressAction={(e) => onceClosed(() => press(items, e.nativeEvent.event))}
         >
           <Pressable
             testID={testID}
@@ -148,7 +170,10 @@ export function Menu({
   children: ReactNode;
 }) {
   return (
-    <MenuView actions={toActions(items)} onPressAction={(e) => press(items, e.nativeEvent.event)}>
+    <MenuView
+      actions={toActions(items)}
+      onPressAction={(e) => onceClosed(() => press(items, e.nativeEvent.event))}
+    >
       <View
         testID={testID}
         accessible

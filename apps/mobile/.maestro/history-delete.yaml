@@ -15,8 +15,18 @@ name: history-delete
     direction: LEFT
     duration: 400
 # The row is one element to VoiceOver, so its red button is tapped by place.
-- tapOn:
-    point: '88%,29%'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: '88%,29%'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          point: '88%,18%'
 - extendedWaitUntil:
     visible: Delete .Maestro Edited .*
     timeout: 5000

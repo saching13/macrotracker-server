@@ -19,14 +19,34 @@ tags:
     timeout: 8000
 - waitForAnimationToEnd
 - assertNotVisible: Time.*
-- tapOn:
-    point: 84%,19%
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: 84%,19%
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          point: 86%,13%
 - extendedWaitUntil:
     visible: Time.*
     timeout: 8000
 - takeScreenshot: reminders-on
-- tapOn:
-    point: 84%,19%
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: 84%,19%
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          point: 86%,13%
 - extendedWaitUntil:
     notVisible: Time.*
     timeout: 8000

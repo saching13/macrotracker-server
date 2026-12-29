@@ -28,6 +28,7 @@
 #   make macro-export    bundle the JavaScript for Android and iOS
 #   make macro-ios       on the Mac only: a Release build with Apple Health onto a connected iPhone
 #   make macro-apk-preview  a release APK signed with the debug key
+#   make macro-e2e       Maestro flows on an Android phone/emulator, in Docker (MT_E2E_* …, FLOWS=…)
 #   make macro-e2e-ios   on the Mac only: Maestro flows on the iOS simulator (MT_E2E_* …)
 
 DC    := docker compose
@@ -41,7 +42,7 @@ TOOLS := $(TEST) run --rm node
         mobile-apk-preview mobile-ios mobile-maestro-image mobile-e2e mobile-emulator \
         mobile-emulator-logs mobile-emulator-stop mobile-e2e-ios mobile-adb-pair \
         catalog-media catalog-media-local catalog-media-manifest \
-        macro-dev macro-export macro-ios macro-apk-preview macro-e2e-ios
+        macro-dev macro-export macro-ios macro-apk-preview macro-e2e macro-e2e-ios
 
 help:
 	@grep -E '^#' Makefile | sed 's/^# \{0,1\}//'
@@ -189,7 +190,9 @@ mobile-doctor: install
 # Android builds: JDK + Android SDK image (docker/mobile-android). The repo is
 # mounted with the node_modules `make install` made; Gradle's cache is a volume.
 ANDROID_IMAGE := macrotracker/mobile-android
-ANDROID_RUN   := docker run --rm -v "$(CURDIR)":/work -v mt-gradle:/gradle -w /work/apps/mobile
+# Gradle's, like the node service's (compose.yaml), so a build can't take the memory other services need.
+MT_BUILD_MEMORY ?= 9g
+ANDROID_RUN   := docker run --rm --memory $(MT_BUILD_MEMORY) --memory-swap $(MT_BUILD_MEMORY) -v "$(CURDIR)":/work -v mt-gradle:/gradle -w /work/apps/mobile
 
 # Release numbering (app.config.ts): the build number (Android versionCode,
 # iOS buildNumber) is HEAD's commit count, so it only goes up along main; the
@@ -351,6 +354,7 @@ mobile-emulator:
 	docker container rm -f mt-emulator >/dev/null 2>&1; \
 	docker build -q -t $(EMULATOR_IMAGE) docker/mobile-emulator >/dev/null && \
 	docker run -d --rm --init --stop-timeout 60 --name mt-emulator --network host --device /dev/kvm \
+	  --memory 6g --memory-swap 6g \
 	  -v mt-avd:/avd $(EMULATOR_IMAGE) >/dev/null && \
 	echo "Booting (a minute or two: make mobile-emulator-logs). Then ADB_CONNECT=emulator make mobile-e2e"
 
@@ -402,6 +406,21 @@ macro-ios:
 	cd apps/mobile-macro && export MT_HEALTH=1 MT_BUILD_NUMBER=$(MT_BUILD_NUMBER) MT_GIT_COMMIT=$(MT_GIT_COMMIT) && \
 	  npx expo prebuild --platform ios --no-install --clean && \
 	  npx expo run:ios --configuration Release --device
+
+# apps/mobile-macro/.maestro on an Android phone or `make mobile-emulator`, in
+# Docker: mobile-e2e's variables (MT_E2E_APK is relative to apps/mobile-macro).
+# FLOWS="sign-in weigh-in" runs only those, in that order.
+MACRO_E2E_OUT := apps/mobile-macro/.maestro-out
+macro-e2e:
+	$(E2E_CHECK)
+	@mkdir -p $(MACRO_E2E_OUT) && docker build -q -t $(MAESTRO_IMAGE) docker/maestro >/dev/null
+	docker run --rm --init $$(test -t 1 && echo -t) --network host \
+	  $(if $(ADB_CONNECT),,--privileged -v /dev/bus/usb:/dev/bus/usb) \
+	  -v "$(CURDIR)/apps/mobile-macro":/work:ro -v "$(CURDIR)/$(MACRO_E2E_OUT)":/out \
+	  -e HOST_UID=$$(id -u) -e HOST_GID=$$(id -g) -e APP_ID=com.macrotracker.macro -e E2E_FLOWS="$(FLOWS)" \
+	  -e MT_E2E_SERVER -e MT_E2E_EMAIL -e MT_E2E_PASSWORD -e ADB_CONNECT -e ADB_WAIT \
+	  -e MT_E2E_DEVICE -e MT_E2E_APK \
+	  $(MAESTRO_IMAGE) run-e2e
 
 # apps/mobile-macro/.maestro against a Release build on the booted simulator,
 # on the Mac (see mobile-e2e-ios). With several simulators booted, pick one

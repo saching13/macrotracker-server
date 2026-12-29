@@ -1,6 +1,6 @@
 import { AppButton, Menu, PickerRow, Segmented, confirm } from '@macrotracker/native-ui';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, Platform, StyleSheet, Text } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert, AppState, Platform, StyleSheet, Text } from 'react-native';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -52,6 +52,48 @@ it('Menu runs only the pressed item, and not a disabled one', async () => {
   await fireEvent.press(screen.getByRole('menuitem', { name: 'Move Up' }));
   await fireEvent.press(screen.getByRole('menuitem', { name: 'Remove' }));
   expect([up, down, remove].map((f) => f.mock.calls.length)).toEqual([0, 0, 1]);
+});
+
+describe('Menu on Android, which closes after an item is picked', () => {
+  let focus: (() => void) | undefined;
+  const remove = jest.fn();
+  const pick = async (onPress: () => void) => {
+    await render(
+      <Menu accessibilityLabel="Add" items={[{ key: 'weight', title: 'Log Weight', onPress }]}>
+        <Text>+</Text>
+      </Menu>,
+    );
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Log Weight' }));
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    remove.mockClear();
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((type, listener) => {
+      if ((type as string) === 'focus') focus = listener as unknown as () => void;
+      return { remove } as unknown as ReturnType<typeof AppState.addEventListener>;
+    });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('runs the item once the app has the focus back, and only once', async () => {
+    const onPress = jest.fn();
+    await pick(onPress);
+    expect(onPress).not.toHaveBeenCalled();
+    await act(() => focus?.());
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalled();
+    await act(() => jest.advanceTimersByTime(5000));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs it anyway when Android never says so', async () => {
+    const onPress = jest.fn();
+    await pick(onPress);
+    await act(() => jest.advanceTimersByTime(500));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
 });
 
 it('Segmented reports the value, not the label', async () => {

@@ -19,7 +19,18 @@ name: recipe-product
 - runFlow: common/hide-keyboard.yaml
 - tapOn: Add Ingredient
 - waitForAnimationToEnd
-- tapOn: Search Foods
+# Android has a search button in the bar.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Search Foods
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          point: 94%,6%
 - inputText: nutella
 - extendedWaitUntil:
     visible: .*[Nn]utella.*Ferrero.*

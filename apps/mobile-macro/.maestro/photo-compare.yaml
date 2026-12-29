@@ -21,11 +21,22 @@ tags:
       - tapOn: Add Photo
       - tapOn: Choose Photo
       - extendedWaitUntil:
-          visible: Collections
+          visible: Collections|Albums
           timeout: 15000
       - waitForAnimationToEnd
-      - tapOn:
-          point: 17%,23%
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - tapOn:
+                point: 17%,23%
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - tapOn:
+                text: Photo taken on .*
+                index: 0
       - extendedWaitUntil:
           visible: Save
           timeout: 15000

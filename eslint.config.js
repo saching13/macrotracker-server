@@ -16,6 +16,7 @@ export default tseslint.config(
       'apps/mobile/ios/**',
       'apps/mobile/.expo/**',
       'apps/mobile/.maestro-out/**',
+      'apps/mobile-macro/.maestro-out/**',
       'apps/mobile/expo-env.d.ts',
       'apps/mobile-macro/android/**',
       'apps/mobile-macro/ios/**',
