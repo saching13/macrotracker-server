@@ -157,6 +157,10 @@ services:
   node:
     profiles: ['tools']
     image: node:26-alpine
+    # Other services share this machine: past this, what runs here is stopped, not they. The same number
+    # twice means no swap on top.
+    mem_limit: ${MT_TOOLS_MEMORY:-8g}
+    memswap_limit: ${MT_TOOLS_MEMORY:-8g}
     working_dir: /work
     environment:
       PNPM_HOME: /pnpm

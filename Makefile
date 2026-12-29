@@ -190,7 +190,9 @@ mobile-doctor: install
 # Android builds: JDK + Android SDK image (docker/mobile-android). The repo is
 # mounted with the node_modules `make install` made; Gradle's cache is a volume.
 ANDROID_IMAGE := macrotracker/mobile-android
-ANDROID_RUN   := docker run --rm -v "$(CURDIR)":/work -v mt-gradle:/gradle -w /work/apps/mobile
+# Gradle's, like the node service's (compose.yaml), so a build can't take the memory other services need.
+MT_BUILD_MEMORY ?= 9g
+ANDROID_RUN   := docker run --rm --memory $(MT_BUILD_MEMORY) --memory-swap $(MT_BUILD_MEMORY) -v "$(CURDIR)":/work -v mt-gradle:/gradle -w /work/apps/mobile
 
 # Release numbering (app.config.ts): the build number (Android versionCode,
 # iOS buildNumber) is HEAD's commit count, so it only goes up along main; the
@@ -352,6 +354,7 @@ mobile-emulator:
 	docker container rm -f mt-emulator >/dev/null 2>&1; \
 	docker build -q -t $(EMULATOR_IMAGE) docker/mobile-emulator >/dev/null && \
 	docker run -d --rm --init --stop-timeout 60 --name mt-emulator --network host --device /dev/kvm \
+	  --memory 6g --memory-swap 6g \
 	  -v mt-avd:/avd $(EMULATOR_IMAGE) >/dev/null && \
 	echo "Booting (a minute or two: make mobile-emulator-logs). Then ADB_CONNECT=emulator make mobile-e2e"
 
