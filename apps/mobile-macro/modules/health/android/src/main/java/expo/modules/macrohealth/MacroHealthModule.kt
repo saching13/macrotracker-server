@@ -2,6 +2,7 @@ package expo.modules.macrohealth
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -24,9 +25,13 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlin.coroutines.resume
 import kotlin.reflect.KClass
 
 class MealInput : Record {
@@ -38,9 +43,13 @@ class MealInput : Record {
   @Field val fat: Double = 0.0
 }
 
-// Neither says more: Health Connect's own texts may name what was being saved.
-class DeniedException : CodedException("Health isn't allowed")
-class HealthException : CodedException("Health couldn't do it")
+// Neither says more: Health Connect's own texts may name what was being saved. The codes are written out
+// because Expo otherwise makes them from the class names, which release builds shorten.
+class DeniedException : CodedException("ERR_DENIED", "Health isn't allowed", null)
+class HealthException : CodedException("ERR_HEALTH", "Health couldn't do it", null)
+
+/** Milliseconds. */
+private const val ANSWER_WITHIN = 30_000L
 
 class MacroHealthModule : Module() {
   private lateinit var asking: AppContextActivityResultLauncher<HashSet<String>, Set<String>>
@@ -66,7 +75,8 @@ class MacroHealthModule : Module() {
       if (writeWeight) wanted.add(HealthPermission.getWritePermission(WeightRecord::class))
       if (writeMeals) wanted.add(HealthPermission.getWritePermission(NutritionRecord::class))
       val granted = health { client.permissionController.getGrantedPermissions() }
-      if (!granted.containsAll(wanted)) asking.launch(wanted)
+      if (granted.containsAll(wanted)) return@Coroutine
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) askAndroid(wanted) else asking.launch(wanted)
       Unit
     }
 
@@ -133,6 +143,17 @@ class MacroHealthModule : Module() {
     }
   }
 
+  /**
+   * From Android 14 these are ordinary permissions, whose answers never reach a launcher of Expo's: it would wait
+   * for good.
+   */
+  private suspend fun askAndroid(wanted: Set<String>) {
+    val permissions = appContext.permissions ?: throw HealthException()
+    suspendCancellableCoroutine { waiting ->
+      permissions.askForPermissions({ if (waiting.isActive) waiting.resume(Unit) }, *wanted.toTypedArray())
+    }
+  }
+
   /** The one before goes first: Health Connect keeps the higher version, and a phone's clock can go back. */
   private suspend fun replace(type: KClass<out HealthRecord>, key: String, make: (Metadata) -> HealthRecord) =
     health {
@@ -155,9 +176,12 @@ class MacroHealthModule : Module() {
   private suspend fun delete(type: KClass<out HealthRecord>, key: String) =
     client.deleteRecords(type, recordIdsList = emptyList(), clientRecordIdsList = listOf(key))
 
+  /** Health Connect sometimes never answers, when it fails while replying: that's a failure too, not a wait. */
   private suspend fun <T> health(run: suspend () -> T): T =
     try {
-      run()
+      withTimeout(ANSWER_WITHIN) { run() }
+    } catch (e: TimeoutCancellationException) {
+      throw HealthException()
     } catch (e: CancellationException) {
       throw e
     } catch (e: SecurityException) {

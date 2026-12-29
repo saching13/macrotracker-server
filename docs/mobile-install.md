@@ -332,6 +332,20 @@ what it found and what to check.
 USB passthrough needs a Linux host. On a Mac, Docker can't reach USB devices; use `ADB_CONNECT` (Docker Desktop with
 host networking turned on) or the iOS flows below.
 
+**The MacroTracker app** has the same with `make macro-e2e`; `MT_E2E_APK` is then relative to `apps/mobile-macro`, and
+its reports land in `apps/mobile-macro/.maestro-out/`. `FLOWS` picks flows, run in that order and all of them even when
+one fails:
+
+```bash
+make macro-apk-preview
+ADB_CONNECT=emulator MT_E2E_APK=android/app/build/outputs/apk/release/app-release.apk FLOWS="sign-in weigh-in" \
+  MT_E2E_SERVER=http://127.0.0.1:8080 MT_E2E_EMAIL=e2e@example.com MT_E2E_PASSWORD='…' make macro-e2e
+```
+
+Check Health Connect and the Home Screen widget by hand, in a release build: its shortened class names and the
+permission sheet have both broken Health Connect in ways the unit tests can't see. `photo-compare` allows every
+permission, so revoke Health Connect's first (`adb shell pm revoke`).
+
 ### iOS, on the Mac
 
 Maestro drives the iOS simulator through Xcode's tools, so like `make mobile-ios` this runs on the Mac host, with
